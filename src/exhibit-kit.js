@@ -50,14 +50,14 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
 
   // ---------- 点击聚焦 ----------
   let flight = null;
-  function focusOn(entry) {
+  function focusOn(entry, { done, skipAction = false } = {}) {
     const bounds = new THREE.Box3().setFromObject(entry.root);
     const centre = bounds.getCenter(new THREE.Vector3());
     centre.y += entry.lift;
     const size = bounds.getSize(new THREE.Vector3()).length();
     const dist = entry.dist ?? Math.max(0.6, size * 1.6);
-    flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: centre.clone().add(entry.dir.clone().multiplyScalar(dist)), toTarget: centre };
-    entry.action?.();
+    flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: centre.clone().add(entry.dir.clone().multiplyScalar(dist)), toTarget: centre, done };
+    if (!skipAction) entry.action?.();
   }
   function focusable(root, { dir = [0.4, 0.35, 1], dist, lift = 0, action, tag: t } = {}) {
     const entry = { root, dir: new THREE.Vector3(...dir).normalize(), dist, lift, action };
@@ -275,7 +275,12 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       const g = (pieces[b.dataset.product] ?? []).find((x) => !x.userData.only || x.userData.only.includes(st.mode));
       if (!g) return;
       const cab = g.userData.cabinet;
-      if (cab) (toggle(cab, true), focusOn(cab.g.userData.focus));
+      if (cab) {
+        // 柜里的产品：先关着门飞到柜前对准这件产品，到了再开门
+        const face = new THREE.Vector3(0, 0, 1).applyQuaternion(cab.g.getWorldQuaternion(new THREE.Quaternion()));
+        face.y = 0.18;
+        focusOn({ root: g, dir: face.normalize(), dist: Math.max(0.9, cab.w * 1.1), lift: 0 }, { done: () => toggle(cab, true) });
+      }
       else focusOn(g.userData.focus ?? { root: g, dir: new THREE.Vector3(0.4, 0.35, 1).normalize(), lift: 0 });
     }));
     for (const input of inputs) {
@@ -360,7 +365,11 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       const e = flight.t < 0.5 ? 4 * flight.t ** 3 : 1 - (-2 * flight.t + 2) ** 3 / 2;
       camera.position.lerpVectors(flight.fromPos, flight.toPos, e);
       controls.target.lerpVectors(flight.fromTarget, flight.toTarget, e);
-      if (flight.t >= 1) flight = null;
+      if (flight.t >= 1) {
+        const done = flight.done;
+        flight = null;
+        done?.();
+      }
     }
     controls.update();
     renderer.render(scene, camera);
