@@ -157,7 +157,7 @@ const SPLITS = [-3.6, 0.4].map((x, i) => {
   const g = piece("E51");
   g.position.set(-4.4, FLOORS[1] + 0.8, -0.3);
   const d = X.product("E51", 2.5);
-  d.rotation.x = -Math.PI / 2.6;
+  d.rotation.y = 0.4;
   g.add(d);
   g.userData.tag = tag(g, `E51 掌上医生 <b data-screen="e51"></b>`, [0, 0.4, 0]);
   focusable(g, { dir: [0.2, 0.8, 0.8], dist: 1.1, tag: g.userData.tag });

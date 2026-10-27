@@ -70,7 +70,7 @@ def build(pid, spec):
         D = t.height * (W / t.width)
     print(f"{pid}: W {W:.0f} × H {H:.0f} × D {D:.0f} mm")
 
-    N = 170
+    N = 150
     v = max(W, H, D) / N
     nx, ny, nz = int(np.ceil(W / v)), int(np.ceil(H / v)), int(np.ceil(D / v))
     xs = (np.arange(nx) + 0.5) * v  # 0..W
@@ -127,60 +127,65 @@ def build(pid, spec):
         if mirror: u = 1 - u
         return uvmap(k, u, w)
 
-    pos, nor, uv, idx = [], [], [], []
-    pad = np.pad(occ, 1)
-    # 六个方向：法线、对应视图、扫描轴
-    dirs = [((0, 0, 1), "front"), ((0, 0, -1), "back"), ((1, 0, 0), "right"), ((-1, 0, 0), "left"), ((0, 1, 0), "top"), ((0, -1, 0), "bottom")]
-    for n, k in dirs:
-        ax = int(np.argmax(np.abs(n)))
-        sgn = n[ax]
-        shifted = np.roll(pad, -sgn, axis=ax)
-        exposed = (pad & ~shifted)[1:-1, 1:-1, 1:-1]
-        a1, a2 = [i for i in range(3) if i != ax]
-        dims = exposed.shape
-        for layer in range(dims[ax]):
-            sl = [slice(None)] * 3
-            sl[ax] = layer
-            m = exposed[tuple(sl)].copy()  # [a1, a2]
-            # 贪心合并矩形
-            for i in range(m.shape[0]):
-                j = 0
-                while j < m.shape[1]:
-                    if not m[i, j]:
-                        j += 1
-                        continue
-                    w = 1
-                    while j + w < m.shape[1] and m[i, j + w]:
-                        w += 1
-                    h = 1
-                    while i + h < m.shape[0] and m[i + h, j:j + w].all():
-                        h += 1
-                    m[i:i + h, j:j + w] = False
-                    # 角点（体素坐标）
-                    plane = layer + (1 if sgn > 0 else 0)
-                    corners = []
-                    for di, dj in ((0, 0), (h, 0), (h, w), (0, w)):
-                        c = [0, 0, 0]
-                        c[ax] = plane
-                        c[a1] = i + di
-                        c[a2] = j + dj
-                        corners.append(c)
-                    base = len(pos)
-                    for c in corners:
-                        x, y, z = c[0] * v, c[1] * v, c[2] * v - D / 2
-                        pos.append((x - W / 2, y, z))
-                        nor.append(n)
-                        uu, vv = face_uv(k, np.float64(x), np.float64(y), np.float64(z))
-                        uv.append((float(uu), float(vv)))
-                    # 绕向：保证法线朝外
-                    e1 = np.subtract(corners[1], corners[0])
-                    e2 = np.subtract(corners[2], corners[0])
-                    if np.dot(np.cross(e1, e2), n) > 0:
-                        idx += [base, base + 1, base + 2, base, base + 2, base + 3]
-                    else:
-                        idx += [base, base + 2, base + 1, base, base + 3, base + 2]
-                    j += w
-    write_glb(os.path.join(OUT, f"{pid}.glb"), np.array(pos, np.float32), np.array(nor, np.float32), np.array(uv, np.float32), np.array(idx, np.uint32), atlas)
+    # 平滑表面：体素占据场先轻度高斯模糊，再用 marching cubes 提 0.5 等值面，避免体素台阶；
+    # 每个三角形按面法线选最贴近的视图投影贴图（按面复制顶点，接缝处不串色）
+    from scipy.ndimage import gaussian_filter
+    from skimage.measure import marching_cubes
+    field = gaussian_filter(np.pad(occ, 2).astype(np.float32), 0.9)
+    verts, faces, _, _ = marching_cubes(field, 0.5)
+    verts = (verts - 2) * v  # 体素坐标 → 毫米（体素中心在 (i+0.5)v，这里整体偏 0.5 体素，对外形无影响）
+    # 顶点聚类减面：按约 2.2 体素的格子合并顶点（取平均位置），去掉退化三角形
+    cell = v * 2.2
+    keys = np.floor(verts / cell).astype(np.int64)
+    _, inv = np.unique(keys, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    nv = inv.max() + 1
+    merged = np.zeros((nv, 3)); cnt = np.zeros(nv)
+    np.add.at(merged, inv, verts); np.add.at(cnt, inv, 1)
+    verts = merged / cnt[:, None]
+    faces = inv[faces]
+    faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
+    # Taubin 平滑：再磨掉等值面上残留的细台阶，体积基本不缩
+    import trimesh
+    tm = trimesh.Trimesh(verts, faces, process=True)
+    tm.update_faces(tm.nondegenerate_faces())
+    tm.remove_unreferenced_vertices()
+    trimesh.smoothing.filter_taubin(tm, lamb=0.5, nu=-0.53, iterations=12)
+    verts, faces = np.asarray(tm.vertices), np.asarray(tm.faces)
+    tri = verts[faces]  # [n, 3, 3]
+    fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-9)
+    # marching_cubes 的绕向在这里朝内，翻转保证法线朝外
+    tri = tri[:, ::-1]
+    fn = -fn
+    axes = [((0, 0, 1), "front"), ((0, 0, -1), "back"), ((1, 0, 0), "right"), ((-1, 0, 0), "left"), ((0, 1, 0), "top"), ((0, -1, 0), "bottom")]
+    A = np.array([a for a, _ in axes], np.float32)
+    pick = np.argmax(fn @ A.T, axis=1)
+    P = tri.reshape(-1, 3)
+    x, y, z = P[:, 0], P[:, 1], P[:, 2] - D / 2
+    U = np.zeros(len(P)); Vv = np.zeros(len(P))
+    for k, (_, name) in enumerate(axes):
+        sel = np.repeat(pick == k, 3)
+        if not sel.any():
+            continue
+        uu, vv = face_uv(name, x[sel], y[sel], z[sel])
+        U[sel], Vv[sel] = uu, vv
+    # 顶点法线：同位置的面法线平均后再和面法线混合，曲面平滑、棱角不糊
+    from collections import defaultdict
+    key = np.round(P / (v * 0.25)).astype(np.int64)
+    acc = defaultdict(lambda: np.zeros(3))
+    fnr = np.repeat(fn, 3, axis=0)
+    for kk, nn in zip(map(tuple, key), fnr):
+        acc[kk] += nn
+    vn = np.array([acc[tuple(kk)] for kk in key])
+    vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-9)
+    smooth = (vn * fnr).sum(1) > 0.8  # 夹角小于约 37° 的用平均法线，大于的保留面法线（保住棱）
+    nrm = np.where(smooth[:, None], vn, fnr)
+    pos = np.stack([x - W / 2, y, z], 1).astype(np.float32)
+    nor = nrm.astype(np.float32)
+    uv = np.stack([U, Vv], 1).astype(np.float32)
+    idx = np.arange(len(P), dtype=np.uint32)
+    write_glb(os.path.join(OUT, f"{pid}.glb"), pos, nor, uv, idx, atlas)
     print(f"  {len(idx) // 3} 个三角面，{len(pos)} 个顶点")
     return dict(W=round(W, 1), H=round(H, 1), D=round(D, 1))
 

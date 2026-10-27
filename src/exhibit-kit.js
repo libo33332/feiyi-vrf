@@ -226,13 +226,13 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     if (cab) toggle(cab, true);
     const bounds = new THREE.Box3().setFromObject(g);
     const centre = bounds.getCenter(new THREE.Vector3());
-    // 方向：柜里的产品从柜门正面看，其余沿用当前视角方向；距离基本保持当前（至少 12 米），整栋楼仍在画面里，只是把产品挪到画面中心
+    // 方向：柜里的产品从柜门正面看，其余沿用当前视角方向；距离：柜内产品拉到整个柜子刚好占满画面；柜外设备按自身大小拉近
     let dir = camera.position.clone().sub(controls.target).normalize();
     if (cab) {
       const face = new THREE.Vector3(0, 0, 1).applyQuaternion(cab.g.getWorldQuaternion(new THREE.Quaternion()));
-      dir = face.multiplyScalar(0.8).add(dir.multiplyScalar(0.2)).setY(0.35).normalize();
+      dir = face.setY(0.12).normalize();
     }
-    flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: centre.clone().add(dir.multiplyScalar(Math.max(12, camera.position.distanceTo(controls.target) * 0.75))), toTarget: centre, done: () => startPulse(name, g) };
+    flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: centre.clone().add(dir.multiplyScalar(cab ? Math.max(1.6, cab.h * 1.6) : Math.max(2.6, bounds.getSize(new THREE.Vector3()).length() * 6))), toTarget: centre, done: () => startPulse(name, g) };
   }
   function startPulse(name, g) {
     if (pulse) scene.remove(pulse.mesh);
@@ -386,7 +386,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       const cls = o.element.classList;
       const far = cls.contains("tag-dim") ? 9 : cls.contains("tag-product") ? 12 : Infinity;
       const near = far === Infinity || camera.position.distanceTo(o.getWorldPosition(tmp)) < far;
-      const on = (o.userData.pieceVis ?? true) && near && !o.userData.hidden;
+      // 说明标签打开时，其余产品小标签都收起，画面只留说明
+      const on = (o.userData.pieceVis ?? true) && near && !o.userData.hidden && !(callout && cls.contains("tag-product"));
       o.visible = on;
       o.element.style.opacity = on ? 1 : 0;
     });
