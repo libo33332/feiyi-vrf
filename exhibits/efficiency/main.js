@@ -107,7 +107,8 @@ const AIR = FLOORS.map((y) => {
 const BOX = cabinet({ at: [-0.3, 0.9, -2.82], w: 0.6, h: 0.7, d: 0.25, plate: ["能效检测", "采集箱"] });
 din(BOX, "W01P", [0, 0.12], { scale: 3, text: `W01P 读主机 <b data-screen="w01"></b>`, labelAt: [0, 0.42, 0.2] });
 cyl(BOX.g, 0.012, 0.3, [0.2, 0.86, 0], MAT.dark, { segments: 8 });
-pipe(world, [[-0.3, 0.9, -2.68], [-0.3, 0.6, -2.68], [-0.7, 0.6, -1.6]], 0.012, CABLE);
+// 采集箱 → 主机顶部电控箱：从柜顶出线，沿墙上到 1.95 m，再水平走到电控箱正上方，往下接入箱顶
+CHL.ready.then(({ boxTop: [bx, by, bz] }) => pipe(world, [[-0.3, 1.6, -2.82], [-0.3, 1.95, -2.82], [bx, 1.95, -2.82], [bx, 1.95, bz], [bx, by, bz]], 0.015, CABLE));
 // 配电柜：E90 电压采集、电表（开口互感器套在出线上）
 const PDB = cabinet({ at: [-5.8, 0.15, 1.6], rotY: Math.PI / 2, w: 0.9, h: 1.9, d: 0.5, plate: ["机房配电", "动力柜"], rails: [1.45, 1.0] });
 for (let i = 0; i < 6; i++) cyl(PDB.inside, 0.02, 0.9, [-0.3 + i * 0.12, 0.5, 0.06], mat("#2b2f33"), { segments: 10 }); // 出线电缆

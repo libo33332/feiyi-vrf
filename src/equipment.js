@@ -155,17 +155,21 @@ export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e" } =
   parent.add(g);
   const H = (length * 25.94) / 60.72;
   const W = (length * 27.49) / 60.72;
-  loadModel("chiller.glb").then((model) => {
+  // ready：模型加载后给出机组顶部电控箱顶面的中心（控制柜的通讯线从这里接入）
+  const ready = loadModel("chiller.glb").then((model) => {
     model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) m.color?.set(color); });
     const holder = fit(model, length);
     holder.rotation.y = Math.PI / 2; // 模型长边沿 z，转 90° 让长边沿 x、水室（接管端）朝 -x
     g.add(holder);
+    g.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(g);
+    return { boxTop: [x + length * 0.06, b.max.y, z] };
   });
   const px = x - 0.47 * length - 0.04;
   const pz = 0.202 * W;
   const low = y + 0.278 * H;
   const high = y + 0.456 * H;
-  return { g, H, W, ports: { evapIn: [px, low, z + pz], evapOut: [px, high, z + pz], condIn: [px, low, z - pz], condOut: [px, high, z - pz] } };
+  return { g, H, W, ready, ports: { evapIn: [px, low, z + pz], evapOut: [px, high, z + pz], condIn: [px, low, z - pz], condOut: [px, high, z - pz] } };
 }
 
 // ---------- 横流冷却塔（照外滩源项目的建模）：底座、塔体、两侧进风百叶、顶部风筒和风机 ----------

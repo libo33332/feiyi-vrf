@@ -71,7 +71,7 @@ function frame(object, view = "three") {
   const centre = box.getCenter(new THREE.Vector3());
   const radius = Math.max(size.x, size.y, size.z) * 0.62;
   const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.05;
-  const dirs = { three: [0.55, 0.42, 1], front: [0, 0.08, 1], side: [1, 0.12, 0.15], top: [0.05, 1, 0.35] };
+  const dirs = { three: [0.55, 0.42, 1], front: [0, 0.0001, 1], side: [1, 0.0001, 0], top: [0, 1, 0.0001], back: [0, 0.0001, -1], left: [-1, 0.0001, 0], bottom: [0, -1, 0.0001] };
   const d = new THREE.Vector3(...dirs[view]).normalize();
   controls.target.copy(centre);
   camera.position.copy(centre).add(d.multiplyScalar(dist));

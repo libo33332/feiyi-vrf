@@ -20,7 +20,8 @@ PRODUCTS = {
     "FQ32": dict(dir="FQ32-TX_ALL", front="正.png", back="后.png", right="右.png", left="左.png", top="顶.png", bottom="底.png", size=("H", 128)),
     "FQ23": dict(dir="FQ23-KZ", front="FQ23-KZ正 (1).png", back="FQ23-KZ后.png", right="FQ23-KZ右.png", left="FQ23-KZ左.png", top="FQ23-KZ顶.png", bottom="FQ23-KZ底.png", size=("H", 104)),
     "E90": dict(dir="e90-a", front="11.png", back="4.png", right="8.png", left="10.png", top="5.png", bottom="3.png", size=("H", 100)),
-    "R7": dict(dir="R7-2026", front="前视图.png", back="后视图.png", top="顶视图.png", bottom="底视图.png", size=("H", 185)),
+    "R7": dict(dir="R7-2026", front="前视图.png", back="后视图.png", top="顶视图.png", bottom="底视图.png", size=("H", 185),
+               protrude=dict(top=(-0.5, -0.42), below=(-0.15, 0.4), rod=0.15)),  # 透视图：挂耳是贴背面的薄片，端子和天线在下方偏前
     "FD01G": dict(dir="FD01G", front="FD01G正.png", back="FD01G后.png", right="FD01G右.png", left="FD01G左.png", top="FD01G顶.png", bottom="FD01G底.png", size=("W", 168)),
     "B25LG": dict(dir="B25LG-2026", front="2-1.png", right="4-1.png", top="3-1.png", bottom="5-1.png", size=("W", 86)),
 }
@@ -86,6 +87,8 @@ def build(pid, spec):
     if "back" in views:
         sc, fl, views["back"] = best_flip(views["back"], fm, f.width, f.height, ["", "x"])
         print(f"  后视 与正视吻合 {sc:.2f}（{'已翻转' if fl else '未翻转'}）")
+    if "left" in views and "right" not in views:
+        views["right"] = views.pop("left").transpose(Image.FLIP_LEFT_RIGHT)
     sides = [k for k in ("right", "left") if k in views]
     if len(sides) == 2:
         r = views["right"]
@@ -113,35 +116,65 @@ def build(pid, spec):
         iw = np.clip((w * im.height).astype(int), 0, im.height - 1)
         return a[np.ix_(iw, iu)]
 
-    # 3. 顶 / 底视和正视的列轮廓、侧视的深度轮廓比对，决定它们的翻转
-    colF = fm.any(0)
-    colF = rs(colF[None, :], nx, 1)[0]
-    def topCands(im, bottom):
+    # 3. 先用正 / 后 / 侧视求出外壳，投影到顶面，和顶、底视图的各种翻转比对，选最吻合的那种
+    hull = np.ones((nx, ny, nz), bool)
+    hull &= mask(f, xs / W, 1 - ys / H).T[:, :, None]
+    if "back" in views: hull &= mask(views["back"], xs / W, 1 - ys / H).T[:, :, None]
+    if "right" in views: hull &= mask(views["right"], (D / 2 - zs) / D, 1 - ys / H)[None, :, :]
+    if "left" in views: hull &= mask(views["left"], (D / 2 - zs) / D, 1 - ys / H)[None, :, :]
+    proj = hull.any(1)  # [x, z]
+    def topCands(im):
         best = None
         for fl in ["", "x", "y", "xy"]:
             t = im
             if "x" in fl: t = t.transpose(Image.FLIP_LEFT_RIGHT)
             if "y" in fl: t = t.transpose(Image.FLIP_TOP_BOTTOM)
-            T = mask(t, xs / W, ((D / 2 - zs) / D) if bottom else ((zs + D / 2) / D))  # [z, x]
-            sc = iou(T.any(0), colF)
-            if sides:
-                S = mask(views[sides[0]] if sides[0] == "right" else views[sides[0]].transpose(Image.FLIP_LEFT_RIGHT), (D / 2 - zs) / D, 1 - ys / H)  # [y, z]
-                sc += iou(T.any(1), S.any(0))
-            if best is None or sc > best[0]: best = (sc, fl, t)
+            T = mask(t, xs / W, (zs + D / 2) / D).T  # [x, z]
+            sc = iou(T, proj)
+            if best is None or sc > best[0] + 1e-6: best = (sc, fl, t)
         return best
     for k in ("top", "bottom"):
         if k in views:
-            sc, fl, views[k] = topCands(views[k], k == "bottom")
-            print(f"  {k} 视图翻转 '{fl or '无'}'，轮廓吻合 {sc:.2f}")
+            sc, fl, views[k] = topCands(views[k])
+            print(f"  {k} 视图翻转 '{fl or '无'}'，与外壳投影吻合 {sc:.2f}")
 
     # 4. 所有视图的轮廓都参与求交（visual hull）
     occ = np.ones((nx, ny, nz), bool)
     occ &= mask(f, xs / W, 1 - ys / H).T[:, :, None]
-    if "back" in views: occ &= mask(views["back"], 1 - xs / W, 1 - ys / H).T[:, :, None]
+    if "back" in views: occ &= mask(views["back"], xs / W, 1 - ys / H).T[:, :, None]  # 已翻转对齐到正视
     if "right" in views: occ &= mask(views["right"], (D / 2 - zs) / D, 1 - ys / H)[None, :, :]
-    if "left" in views: occ &= mask(views["left"], (zs + D / 2) / D, 1 - ys / H)[None, :, :]
+    if "left" in views: occ &= mask(views["left"], (D / 2 - zs) / D, 1 - ys / H)[None, :, :]  # 已翻转对齐到右视
     if "top" in views: occ &= mask(views["top"], xs / W, (zs + D / 2) / D).T[:, None, :]
-    if "bottom" in views: occ &= mask(views["bottom"], xs / W, (D / 2 - zs) / D).T[:, None, :]
+    if "bottom" in views: occ &= mask(views["bottom"], xs / W, (zs + D / 2) / D).T[:, None, :]  # 已翻转对齐到顶视
+    # 没有侧视图时，正视里伸出主体上下方的部分（挂耳、端子、天线）深度无法确定：按 spec["protrude"] 给的经验范围约束
+    pr = spec.get("protrude")
+    if pr:
+        F = mask(f, xs / W, 1 - ys / H).T  # [x, y]
+        width = F.sum(0)
+        body = width >= width.max() * 0.7
+        rows = np.where(body)[0]
+        y0, y1 = rows.min(), rows.max()
+        zf = zs / D  # -0.5 背面 … 0.5 正面
+        for j in range(ny):
+            if y0 <= j <= y1:
+                continue
+            if j > y1:
+                occ[:, j, :] &= ((zf >= pr["top"][0]) & (zf <= pr["top"][1]))[None, :]
+                continue
+            run = F[:, j]
+            i = 0
+            while i < nx:
+                if not run[i]:
+                    i += 1
+                    continue
+                k0 = i
+                while i < nx and run[i]: i += 1
+                wrun = (i - k0) * v
+                if wrun < W * 0.08:  # 细杆（天线）：截面做成和宽度一样的方形
+                    c = pr["rod"] * D
+                    occ[k0:i, j, :] &= (np.abs(zs - c) <= wrun / 2)[None, :]
+                else:
+                    occ[k0:i, j, :] &= ((zf >= pr["below"][0]) & (zf <= pr["below"][1]))[None, :]
     side = views.get("right")
     print(f"  参与建模的视图：{', '.join(k for k in ('front','back','left','right','top','bottom') if k in views)}")
 
@@ -162,7 +195,7 @@ def build(pid, spec):
         ox, oy, rw, rh = rects[k]
         return ox + np.clip(u, 0, 1) * rw, oy + np.clip(w, 0, 1) * rh
 
-    fallback = {"back": ("front", True), "left": ("right", True), "right": ("left", True), "bottom": ("top", False), "top": ("bottom", False)}
+    fallback = {"back": ("front", False), "left": ("right", False), "right": ("left", False), "bottom": ("top", False), "top": ("bottom", False)}
 
     def face_uv(k, x, y, z):
         mirror = False
@@ -171,11 +204,11 @@ def build(pid, spec):
             if k not in rects:
                 k, mirror = "front", False
         if k == "front": u, w = x / W, 1 - y / H
-        elif k == "back": u, w = 1 - x / W, 1 - y / H
+        elif k == "back": u, w = x / W, 1 - y / H
         elif k == "right": u, w = (D / 2 - z) / D, 1 - y / H
-        elif k == "left": u, w = (z + D / 2) / D, 1 - y / H
+        elif k == "left": u, w = (D / 2 - z) / D, 1 - y / H
         elif k == "top": u, w = x / W, (z + D / 2) / D
-        else: u, w = x / W, (D / 2 - z) / D
+        else: u, w = x / W, (z + D / 2) / D
         if mirror: u = 1 - u
         return uvmap(k, u, w)
 
@@ -204,7 +237,16 @@ def build(pid, spec):
     fn = -fn
     axes = [((0, 0, 1), "front"), ((0, 0, -1), "back"), ((1, 0, 0), "right"), ((-1, 0, 0), "left"), ((0, 1, 0), "top"), ((0, -1, 0), "bottom")]
     A = np.array([a for a, _ in axes], np.float32)
-    pick = np.argmax(fn @ A.T, axis=1)
+    # 选贴图视图前先把面法线在邻域里平均几次，斜面上不再一块一块地在两张图之间跳
+    import trimesh as _tm
+    adj = _tm.Trimesh(verts, faces, process=False).face_adjacency
+    sn = fn.copy()
+    for _ in range(6):
+        acc2 = sn.copy()
+        np.add.at(acc2, adj[:, 0], sn[adj[:, 1]])
+        np.add.at(acc2, adj[:, 1], sn[adj[:, 0]])
+        sn = acc2 / np.maximum(np.linalg.norm(acc2, axis=1, keepdims=True), 1e-9)
+    pick = np.argmax(sn[:, ::1] @ A.T, axis=1)
     P = tri.reshape(-1, 3)
     x, y, z = P[:, 0], P[:, 1], P[:, 2] - D / 2
     U = np.zeros(len(P)); Vv = np.zeros(len(P))

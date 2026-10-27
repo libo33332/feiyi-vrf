@@ -36,7 +36,7 @@ const productTab = `<h2 class="t-h">自研控制器<span>${own.length} 款 · �
 const CSS = `
 *{box-sizing:border-box}
 body{margin:0;background:var(--anatomy-page);color:var(--anatomy-text);font:14px/1.6 ui-sans-serif,system-ui,-apple-system,"PingFang SC","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-.g-page{width:min(1180px,100% - 32px);margin:24px auto 96px}
+.g-page{width:min(1180px,100% - 32px);margin:16px auto 96px}
 .g-top{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;border-bottom:1px solid var(--anatomy-faint);padding-bottom:20px;margin-bottom:28px}
 .g-top h1{margin:0;font-size:28px;font-weight:600;color:var(--anatomy-strong);letter-spacing:.02em}
 .g-top p{margin:6px 0 0;max-width:620px}
@@ -61,13 +61,13 @@ body{margin:0;background:var(--anatomy-page);color:var(--anatomy-text);font:14px
 .g-chip{font-family:var(--anatomy-mono);font-size:11px;color:var(--anatomy-strong);border:1px solid var(--anatomy-lo);border-radius:3px;padding:0 5px}
 .g-go{margin-top:auto;align-self:flex-start;font-size:13px;color:var(--anatomy-strong);text-decoration:none;border-bottom:1px solid var(--anatomy-mid)}
 .g-foot{margin-top:40px;font-size:12px;color:var(--anatomy-muted)}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;margin:0 0 28px;background:#e6e4de;border-radius:12px;position:sticky;top:12px;z-index:5}
-.tab{display:flex;align-items:baseline;justify-content:center;gap:10px;font:inherit;color:var(--anatomy-text);background:transparent;border:0;border-radius:8px;padding:14px 0;cursor:pointer;transition:background .2s,color .2s}
-.tab b{font-size:20px;font-weight:600;letter-spacing:.1em}
-.tab small{font-size:12px;color:var(--anatomy-muted)}
-.tab:hover{background:rgba(255,255,255,.5)}
-.tab[aria-selected="true"]{background:#fff;color:var(--anatomy-strong);box-shadow:0 2px 10px rgba(0,0,0,.08),inset 0 -3px 0 #ef8a26}
-.tab[aria-selected="true"] small{color:#ef8a26}
+.tabs{display:inline-flex;gap:4px;padding:4px;margin:0 0 24px;background:#e6e4de;border-radius:10px}
+.tab{font:inherit;padding:7px 22px;border:0;border-radius:7px;background:transparent;font-size:15px;font-weight:600;letter-spacing:.1em;color:#6b6b70;cursor:pointer}
+.tab:hover{background:rgba(255,255,255,.55)}
+.tab[aria-selected="true"]{background:#fff;color:#1f1f23;box-shadow:0 1px 6px rgba(0,0,0,.08),inset 0 -2px 0 #ef8a26}
+.toptabs,.tabs{position:fixed!important;top:14px!important;left:16px!important;margin:0!important;z-index:50}
+.g-page{padding-top:56px}
+.toptabs a,.tabs .tab{line-height:1.6;font-size:15px}
 [role="tabpanel"][hidden]{display:none}
 .t-h{font-size:16px;color:var(--anatomy-strong);margin:8px 0 12px;display:flex;align-items:baseline;gap:10px}
 .t-h span{font-size:12px;color:var(--anatomy-muted);font-weight:400}
@@ -83,7 +83,7 @@ body{margin:0;background:var(--anatomy-page);color:var(--anatomy-text);font:14px
 `;
 
 const done = SCENARIOS.filter((s) => EXHIBITS[s.name]).length;
-const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕群控 · 解决方案数字展馆</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true"><b>产品</b><small>${PRODUCTS.length} 款</small></button><button class="tab" role="tab" data-tab="scenes" aria-selected="false"><b>场景</b><small>${SCENARIOS.length} 个</small></button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden><section class="g-grid">${cards}</section></div><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main><script>
+const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕群控 · 解决方案数字展馆</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true">产品</button><button class="tab" role="tab" data-tab="scenes" aria-selected="false">场景</button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden><section class="g-grid">${cards}</section></div><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main><script>
 const show = (tab) => {
   document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
   document.querySelectorAll("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== tab));

@@ -70,3 +70,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .tag-callout b{color:var(--strong);font-family:var(--mono)}
 .tag-callout::after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;background:#fff;box-shadow:1.5px 1.5px 0 var(--ret);transform:translateX(-50%) rotate(45deg)}
 .co-x{position:absolute;top:2px;right:4px;border:0;background:none;color:var(--muted);font-size:14px;cursor:pointer;padding:0 2px}
+.toptabs{display:inline-flex;gap:4px;padding:4px;background:#e6e4de;border-radius:10px}
+.toptabs a{padding:7px 22px;border-radius:7px;font-size:15px;font-weight:600;letter-spacing:.1em;color:#6b6b70;text-decoration:none}
+.toptabs a:hover{background:rgba(255,255,255,.55)}
+.toptabs a[aria-current="page"]{background:#fff;color:#1f1f23;box-shadow:0 1px 6px rgba(0,0,0,.08),inset 0 -2px 0 #ef8a26}
+.toptabs,.tabs{position:fixed!important;top:14px!important;left:16px!important;margin:0!important;z-index:50}
+.fs-top{padding-top:64px!important}
+.fs-top .fs-tools{position:fixed;top:16px;right:22px}
+.toptabs a,.tabs .tab{line-height:1.6;font-size:15px}

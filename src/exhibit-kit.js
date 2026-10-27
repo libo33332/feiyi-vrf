@@ -82,7 +82,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       let node = hit.object;
       let shown = true;
       while (node && !node.userData.focus) (shown &&= node.visible), (node = node.parent);
-      if (node && shown && node.visible) return focusOn(node.userData.focus);
+      if (node && shown && node.visible) return node.userData.focus.toggleOnly ? node.userData.focus.action() : focusOn(node.userData.focus);
     }
   });
 
@@ -163,7 +163,12 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     const t = tag(g, `控制柜<span class="hint-open">点击开门</span>`, [0, h + 0.18, 0], "tag tag-cabinet");
     const record = { g, inside, pivot, w, h, d, open: false, t: 0, tag: t, products: new Set() };
     CABINETS.push(record);
-    focusable(g, { dir: [Math.sin(rotY), 0.22, Math.cos(rotY)], dist: Math.max(1.4, Math.max(w, h) * 1.7), action: () => toggle(record), tag: t });
+    // 点柜子（柜门、柜体或标签）直接开 / 关门，镜头不动
+    const entry = focusable(g, { dir: [Math.sin(rotY), 0.22, Math.cos(rotY)], dist: Math.max(1.4, Math.max(w, h) * 1.7), action: () => toggle(record) });
+    entry.toggleOnly = true;
+    t.element.style.pointerEvents = "auto";
+    t.element.style.cursor = "pointer";
+    t.element.addEventListener("click", () => toggle(record));
     return record;
   }
   function toggle(record, open = !record.open) {

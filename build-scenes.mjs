@@ -16,7 +16,7 @@ SCENES.forEach((scene, i) => {
 <body>
 <div class="stage"></div>
 <header class="fs-top">
-  <a class="fs-back" href="../../index.html?tab=scenes">← 展馆</a>
+  <nav class="toptabs"><a href="../../index.html?tab=products">产品</a><a href="../../index.html?tab=scenes" aria-current="page">场景</a></nav>
   <div class="fs-title"><span class="fs-num">${String(i + 1).padStart(2, "0")} / ${String(SCENES.length).padStart(2, "0")}</span><h1>${scene.name}</h1><p>${scene.hint}</p></div>
   <div class="fs-tools"><span>拖拽旋转 · 滚轮缩放 · 右键平移 · 点设备聚焦</span><button type="button" data-reset>回到默认视角</button></div>
 </header>
