@@ -315,7 +315,7 @@ for (const p of PUMPS) {
     model.traverse((o) => o.isMesh && (o.material = mat("#7d8994", { rough: 0.45, metal: 0.35 })));
     g.add(holder);
   });
-  label(g, p.duty ? "冷冻水泵（用）" : "冷冻水泵（备）", [0, 1.05, 0], "tag tag-dim");
+  label(g, p.duty ? "冷冻水泵（用）" : "冷冻水泵（备）", [p.duty ? -0.5 : 0.5, 0.9, 0], "tag tag-dim");
 }
 // 吸入管：回水立管下来的管子已接到备用泵；用泵从三通取水
 pipe(world, [[3.0, PUMP_Y, -1.6], [PUMP_IN_X, PUMP_Y, -1.6]], R_MAIN, M_RET);
