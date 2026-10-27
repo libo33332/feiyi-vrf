@@ -190,7 +190,10 @@ export function flange(parent, at, axis, r, color) {
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 const models = new Map();
+// public/models 里的模型地址（按本模块的位置算，不受页面目录深浅影响）
+export const modelUrl = (name) => new URL(["..", "public", "models", name].join("/"), import.meta.url).href.replace("/public/", "/");
 export function loadModel(url) {
+  if (!url.includes("/")) url = modelUrl(url);
   if (!models.has(url)) models.set(url, loader.loadAsync(url).then((gltf) => gltf.scene));
   return models.get(url).then((scene) => scene.clone(true));
 }

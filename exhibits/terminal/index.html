@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>末端控制 · 飞奕群控数字展馆</title>
+<link rel="stylesheet" href="../../src/fullscreen.css">
+</head>
+<body>
+<div class="stage"></div>
+<header class="fs-top">
+  <a class="fs-back" href="../../index.html?tab=scenes">← 展馆</a>
+  <div class="fs-title"><span class="fs-num">05 / 08</span><h1>末端控制</h1><p>组合式空调箱 + 客房风机盘管：门卡、计费、脏堵检测</p></div>
+  <div class="fs-tools"><span>拖拽旋转 · 滚轮缩放 · 右键平移 · 点设备聚焦</span><button type="button" data-reset>回到默认视角</button></div>
+</header>
+<a class="fs-arrow fs-prev" href="../tower/" aria-label="上一个场景：冷却塔控制"><span>‹</span><small>冷却塔控制</small></a>
+<a class="fs-arrow fs-next" href="../valves/" aria-label="下一个场景：阀门控制"><span>›</span><small>阀门控制</small></a>
+<section class="fs-panel" data-panel>
+  <button type="button" class="fs-fold" data-fold aria-expanded="true">收起</button>
+  <div class="modes" data-modes></div>
+  <div class="rule" data-rule></div>
+  <div class="kit"><span>本方案装上的产品</span><span data-kit></span></div>
+  <div class="controls" data-inputs></div>
+  <dl class="stats" data-stats></dl>
+  <p class="legend" data-legend></p>
+</section>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

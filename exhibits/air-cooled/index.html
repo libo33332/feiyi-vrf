@@ -4,29 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>风冷模块类小机房 · 飞奕群控数字展馆</title>
-<link rel="stylesheet" href="../../src/exhibit.css">
+<link rel="stylesheet" href="../../src/fullscreen.css">
 </head>
 <body>
-<main class="page">
-  <p class="back"><a href="../../index.html">← 返回展馆</a></p>
-  <header class="head">
-    <div><span class="meta">展品 02</span><h1>风冷模块类小机房</h1></div>
-    <p class="hint">拖拽旋转 · 滚轮缩放 · 右键平移 <button type="button" class="ghost" data-reset>回到默认视角</button></p>
-  </header>
-  <div class="stage"></div>
-  <section class="panel">
-    <div class="modes" data-modes></div>
-    <div class="rule" data-rule></div>
-    <div class="kit"><span>本方案装上的产品</span><span data-kit></span></div>
-    <div class="controls">
-      <label class="outdoor">室外温度 <input type="range" min="22" max="36" step="1" value="30" data-outdoor> <b data-outdoor-value>30 ℃</b></label>
-      <div class="rooms" data-rooms></div>
-    </div>
-    <dl class="stats" data-stats></dl>
-    <p class="legend"><i class="sw sw-sup"></i>供水 7 ℃ 左右 <i class="sw sw-ret"></i>回水 <i class="sw sw-air"></i>吊顶送风 <i class="sw sw-drain"></i>冷凝水</p>
-    <p class="caption">风冷模块就是冷水主机：压缩机、蒸发器和风冷冷凝器都装在模块里，所以放在屋面。B1 只有一用一备两台冷冻水泵和控制柜。冷冻水从屋面主机出来，沿管井供水立管送到各层吊顶里的卧式暗装风机盘管，冷风从吊顶条形风口吹出；回水沿回水立管下到 B1，由水泵送回屋面；盘管的冷凝水沿冷凝水立管排到 B1 地漏。飞奕控制器都装在控制柜里，点柜子可以开门查看。五种方案的设备完全一样，区别只在装了哪些飞奕控制器、按什么规则控制。参数为教学示意值：设计供回水 7/12 ℃，出水每升 1 ℃ 主机 COP 约升 2%，水泵功率与转速三次方成正比，变频下限 30 Hz。</p>
-  </section>
-</main>
+<div class="stage"></div>
+<header class="fs-top">
+  <a class="fs-back" href="../../index.html?tab=scenes">← 展馆</a>
+  <div class="fs-title"><span class="fs-num">02 / 08</span><h1>风冷模块类小机房</h1><p>屋面风冷模块 + B1 水泵 + 三层客房</p></div>
+  <div class="fs-tools"><span>拖拽旋转 · 滚轮缩放 · 右键平移 · 点设备聚焦</span><button type="button" data-reset>回到默认视角</button></div>
+</header>
+<a class="fs-arrow fs-prev" href="../new-build/" aria-label="上一个场景：新建项目群控"><span>‹</span><small>新建项目群控</small></a>
+<a class="fs-arrow fs-next" href="../pumps/" aria-label="下一个场景：水泵控制"><span>›</span><small>水泵控制</small></a>
+<section class="fs-panel" data-panel>
+  <button type="button" class="fs-fold" data-fold aria-expanded="true">收起</button>
+  <div class="modes" data-modes></div>
+  <div class="rule" data-rule></div>
+  <div class="kit"><span>本方案装上的产品</span><span data-kit></span></div>
+  <div class="controls" data-inputs></div>
+  <dl class="stats" data-stats></dl>
+  <p class="legend" data-legend></p>
+</section>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

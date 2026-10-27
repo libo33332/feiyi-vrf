@@ -725,7 +725,7 @@ function glb(url, length, { rotY = 0, rotX = 0 } = {}) {
 // id 与矩阵表头的型号写法一致，便于和 data/scenarios.json 对上
 export const PRODUCTS = [
   { id: "W01P", name: "水机控制器", cat: "水机控制", photo: "W01P", build: w01p, source: "photo", ports: ["DC 电源", "Modbus / RS485（接水机）", "4G 天线（SMA）", "蓝牙配置键"], leds: ["电源", "运行", "4G", "故障"] },
-  { id: "F18G", name: "末端温控器", cat: "末端控制", build: glb("../models/thermostat.glb", 86, { rotY: Math.PI / 2 }), source: "model-related", note: "用的是 F16G 外壳模型，矩阵里没有 F18G 照片", ports: ["风机三速输出", "水阀输出", "干接点输入（门卡）", "RS485 / 4G 上云"] },
+  { id: "F18G", name: "末端温控器", cat: "末端控制", build: glb("thermostat.glb", 86, { rotY: Math.PI / 2 }), source: "model-related", note: "用的是 F16G 外壳模型，矩阵里没有 F18G 照片", ports: ["风机三速输出", "水阀输出", "干接点输入（门卡）", "RS485 / 4G 上云"] },
   { id: "FQ24", name: "电机控制器", cat: "电机控制", photo: "FQ24", build: () => fqWide("FQ24"), source: "photo", ports: ["DC24V", "上行 HBS（P1 P2）", "下行（Y X − +）", "LAN", "4 路 × 6 点 IO：互锁开关、常开 / 常闭触点、干接点检测、24V 检测、启停控制、旋钮控制"], leds: ["运行", "蓝牙", "故障", "24 路 IO 指示"] },
   { id: "FQ71", name: "阀门控制器", cat: "阀门控制", build: fq71, source: "sketch", note: "矩阵里没有 FQ71 照片，按 FQ 系列导轨模块外形示意" },
   { id: "E90", name: "电压采集模块", cat: "电表采集", photo: "E90", build: e90, source: "photo", ports: ["电压输入 A B C N（AC380V 三相四线）", "电压信号输出 A B C N", "DC24V 电压输出 V+ V−"], leds: ["电压输入指示 A B C"] },
@@ -742,13 +742,13 @@ export const PRODUCTS = [
   { id: "FQ32", name: "万能通讯模块", cat: "万能通讯模块", photo: "FQ32", build: () => fqNarrow("FQ32-TX", { antennas: 2, bottom: ["485", "A    B"], bottom2: ["HBS", "P1  P2"] }), source: "photo", ports: ["DC24V", "两路天线（SMA）", "网口", "485（A B）", "HBS（P1 P2）"], leds: ["运行", "上行", "下行", "蓝牙键"] },
   { id: "FQ22", name: "IO管理单元", cat: "IO管理单元", photo: "FQ22", build: () => fqNarrow("FQ22-KZ", { rows: ["运行", "蓝牙", "故障"] }), source: "photo", ports: ["DC24V", "网口", "下行 485（A B）", "上行 HBS（P1 P2）"], leds: ["运行", "蓝牙", "故障", "蓝牙键"] },
   { id: "FQ23", name: "IO管理单元", cat: "IO管理单元", photo: "FQ23", build: () => fqWide("FQ23"), source: "photo", ports: ["DC24V", "上行 HBS（P1 P2）", "下行（Y X − +）", "LAN", "4 路 × 6 点 IO"], leds: ["运行", "蓝牙", "故障", "24 路 IO 指示"] },
-  { id: "FQ12", name: "小型边缘终端", cat: "小型边缘终端", build: glb("../models/FQ12.glb", 120, { rotY: Math.PI }), source: "model", note: "用的是 FQ12 钣金外壳模型" },
-  { id: "FQ11", name: "大型边缘终端", cat: "大型边缘终端", photo: "FQ11", build: glb("../models/FQ11.glb", 140, { rotY: Math.PI, rotX: 0 }), source: "model", ports: ["DC 电源端子", "网口 × 2", "USB", "两路天线"], leds: [] },
+  { id: "FQ12", name: "小型边缘终端", cat: "小型边缘终端", build: glb("FQ12.glb", 120, { rotY: Math.PI }), source: "model", note: "用的是 FQ12 钣金外壳模型" },
+  { id: "FQ11", name: "大型边缘终端", cat: "大型边缘终端", photo: "FQ11", build: glb("FQ11.glb", 140, { rotY: Math.PI, rotX: 0 }), source: "model", ports: ["DC 电源端子", "网口 × 2", "USB", "两路天线"], leds: [] },
   // 第三方配套
   { id: "蓝牙温度计", name: "蓝牙温度计", cat: "第三方配套", third: true, iface: "蓝牙", build: btThermometer, source: "sketch" },
   { id: "4G温湿度", name: "4G 温湿度计", cat: "第三方配套", third: true, iface: "API 对接", build: th4g, source: "sketch" },
   { id: "4G开关", name: "4G 空开", cat: "第三方配套", third: true, iface: "Http 对接", build: switch4g, source: "sketch" },
-  { id: "热量表", name: "热量表", cat: "第三方配套", third: true, iface: "485", build: glb("../models/heatmeter.glb", 200), source: "model" },
+  { id: "热量表", name: "热量表", cat: "第三方配套", third: true, iface: "485", build: glb("heatmeter.glb", 200), source: "model" },
   { id: "变频器", name: "变频器", cat: "第三方配套", third: true, iface: "485 / 模拟量", build: vfd, source: "sketch" },
   { id: "电表", name: "电表", cat: "第三方配套", third: true, iface: "645 / Modbus / M-Bus", build: meter, source: "sketch" },
   { id: "温度传感器", name: "温度传感器", cat: "第三方配套", third: true, iface: "485 / 模拟量", build: tempSensor, source: "sketch" },

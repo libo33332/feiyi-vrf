@@ -1,0 +1,361 @@
+// 场景展品的公共框架：舞台、方案面板、产品装卸动画、控制柜（开关门）、点击聚焦、读数、送风流线。
+// 每个展品只写自己的楼体、设备布置和控制模型（model.mjs），其余都交给这里。
+// 产品件（piece）用矩阵里的写法命名（"W01P"、"4G温湿度"、"变频器"……），方案切换时按 mode.products 装上 / 拿走。
+import { THREE, COLORS, mat, createStage, box, block, cyl, label, flow } from "./scene-kit.js";
+import { PRODUCTS } from "./product-models.js";
+import logoUrl from "./assets/feiyi-logo.svg";
+import { SCENES } from "./scenes.js";
+
+export { THREE, COLORS, mat, box, block, cyl, label, flow };
+
+export function createExhibit({ modes, state, solve, view, inputs = [], baseline = null, baselineLabel = "比方案 01", legend = [] }) {
+  const host = document.querySelector(".stage");
+  const stage = createStage(host);
+  const { renderer, labels, scene, camera, controls } = stage;
+  const home = () => (camera.position.set(...view.pos), controls.target.set(...view.target), controls.update());
+  home();
+
+  const world = new THREE.Group();
+  scene.add(world);
+  const pieces = {};
+  const screens = {};
+  const tickers = [];
+  const CABINETS = [];
+  const FOCUS = [];
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+
+  // 标签：里面的 <b data-screen="key"> 会登记成读数位，solve 返回的 screens[key] 自动写进去
+  const tag = (parent, text, at, cls = "tag tag-product") => {
+    const object = label(parent, text, at, cls);
+    object.element.querySelectorAll("[data-screen]").forEach((el) => (screens[el.dataset.screen] = el));
+    return object;
+  };
+
+  const piece = (name, parent = world) => {
+    (pieces[name] ??= []).push(null);
+    const group = new THREE.Group();
+    parent.add(group);
+    pieces[name][pieces[name].length - 1] = group;
+    return group;
+  };
+
+  // 一个产品的 3D 模型（毫米建模），按 scale 倍放大展示
+  const product = (id, scale = 1) => {
+    const p = PRODUCTS.find((item) => item.id === id);
+    const g = p.build();
+    g.scale.setScalar(0.001 * scale);
+    return g;
+  };
+
+  // ---------- 点击聚焦 ----------
+  let flight = null;
+  function focusOn(entry) {
+    const bounds = new THREE.Box3().setFromObject(entry.root);
+    const centre = bounds.getCenter(new THREE.Vector3());
+    centre.y += entry.lift;
+    const size = bounds.getSize(new THREE.Vector3()).length();
+    const dist = entry.dist ?? Math.max(0.6, size * 1.6);
+    flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: centre.clone().add(entry.dir.clone().multiplyScalar(dist)), toTarget: centre };
+    entry.action?.();
+  }
+  function focusable(root, { dir = [0.4, 0.35, 1], dist, lift = 0, action, tag: t } = {}) {
+    const entry = { root, dir: new THREE.Vector3(...dir).normalize(), dist, lift, action };
+    root.userData.focus = entry;
+    FOCUS.push(entry);
+    if (t) {
+      t.element.style.pointerEvents = "auto";
+      t.element.style.cursor = "pointer";
+      t.element.addEventListener("click", () => focusOn(entry));
+    }
+    return entry;
+  }
+  const ray = new THREE.Raycaster();
+  let downAt = null;
+  renderer.domElement.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY]));
+  renderer.domElement.addEventListener("pointerup", (e) => {
+    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+    for (const hit of ray.intersectObjects(FOCUS.map((f) => f.root), true)) {
+      let node = hit.object;
+      let shown = true;
+      while (node && !node.userData.focus) (shown &&= node.visible), (node = node.parent);
+      if (node && shown && node.visible) return focusOn(node.userData.focus);
+    }
+  });
+
+  // ---------- 控制柜（照外滩源项目的群控控制柜） ----------
+  let logoImage = null;
+  const logoWaiting = [];
+  {
+    const image = new Image();
+    image.onload = () => ((logoImage = image), logoWaiting.splice(0).forEach((draw) => draw()));
+    image.src = logoUrl;
+  }
+  function doorDecal(plate) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 860;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    const draw = () => {
+      const g = canvas.getContext("2d");
+      g.clearRect(0, 0, canvas.width, canvas.height);
+      const round = (x, y, w, h, r) => (g.beginPath(), g.roundRect(x, y, w, h, r));
+      g.fillStyle = "#f4f6f8"; round(18, 24, 300, 150, 10); g.fill();
+      g.fillStyle = "#e8762b"; g.fillRect(18, 140, 300, 12);
+      g.fillStyle = "#1f3f93"; g.fillRect(18, 152, 300, 16);
+      g.fillStyle = "#1f3f93"; g.font = 'bold 44px "PingFang SC","Microsoft YaHei",sans-serif'; g.textBaseline = "middle";
+      g.fillText(plate[0], 40, 60); g.fillText(plate[1], 40, 108);
+      g.fillStyle = "#f4f6f8"; round(18, 200, 280, 170, 26); g.fill();
+      if (logoImage) g.drawImage(logoImage, 34, 225, 248, 132);
+      const cx = 300, top = 430, side = 290, h = (side * Math.sqrt(3)) / 2;
+      const tri = (inset, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(cx, top + inset * 1.6); g.lineTo(cx + side / 2 - inset * 1.4, top + h - inset * 0.8); g.lineTo(cx - side / 2 + inset * 1.4, top + h - inset * 0.8); g.closePath(); g.fill(); };
+      tri(0, "#f2d21b"); tri(12, "#1c1c1c"); tri(22, "#f2d21b");
+      g.fillStyle = "#d8261c"; g.beginPath();
+      [[cx - 6, top + 70], [cx + 22, top + 70], [cx + 8, top + 118], [cx + 24, top + 118], [cx - 4, top + 176], [cx - 2, top + 132], [cx - 16, top + 132]].forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+      g.closePath(); g.fill();
+      g.fillStyle = "#1c1c1c"; g.textAlign = "center";
+      g.font = 'bold 40px "PingFang SC","Microsoft YaHei",sans-serif'; g.fillText("有电危险", cx, top + 196);
+      g.font = "bold 15px sans-serif"; g.fillText("DANGER! ELECTRIC", cx, top + 226);
+      g.textAlign = "start";
+      texture.needsUpdate = true;
+    };
+    draw();
+    if (!logoImage) logoWaiting.push(draw);
+    return texture;
+  }
+  const M_STEEL = mat(COLORS.steel, { rough: 0.45, metal: 0.4 });
+  // 柜子局部坐标：宽 x、高 y（底面 0）、深 z（柜门朝 +z）；inside 是安装板，器件装在它上面
+  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [] }) {
+    const g = new THREE.Group();
+    g.position.set(...at);
+    g.rotation.y = rotY;
+    world.add(g);
+    const shell = mat("#c9cdcf", { rough: 0.5, metal: 0.1 });
+    if (stand) for (const x of [-w / 2 + 0.04, w / 2 - 0.04]) for (const z of [-d / 2 + 0.04, d / 2 - 0.04]) box(g, [0.04, stand, 0.04], [x, -stand / 2, z], M_STEEL);
+    block(g, [-w / 2, 0, -d / 2], [w / 2, h, -d / 2 + 0.02], shell);
+    block(g, [-w / 2, 0, -d / 2], [-w / 2 + 0.02, h, d / 2], shell);
+    block(g, [w / 2 - 0.02, 0, -d / 2], [w / 2, h, d / 2], shell);
+    block(g, [-w / 2, 0, -d / 2], [w / 2, 0.02, d / 2], shell);
+    block(g, [-w / 2 - 0.02, h - 0.02, -d / 2 - 0.02], [w / 2 + 0.02, h + 0.02, d / 2 + 0.03], shell);
+    block(g, [-w / 2 + 0.03, 0.03, -d / 2 + 0.02], [w / 2 - 0.03, h - 0.03, -d / 2 + 0.03], mat("#eef0ee"));
+    const inside = new THREE.Group();
+    inside.position.set(0, 0, -d / 2 + 0.03);
+    g.add(inside);
+    for (const y of rails) block(inside, [-w / 2 + 0.06, y, 0], [w / 2 - 0.06, y + 0.03, 0.012], M_STEEL); // 导轨
+    const pivot = new THREE.Group();
+    pivot.position.set(-w / 2, 0, d / 2);
+    g.add(pivot);
+    block(pivot, [0.002, 0.004, 0], [w - 0.002, h - 0.004, 0.02], mat("#d3d6d8", { rough: 0.5, metal: 0.1 }));
+    const decalW = w * 0.62;
+    const decalH = Math.min((decalW * 860) / 512, h * 0.78);
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry((decalH * 512) / 860, decalH), new THREE.MeshStandardMaterial({ map: doorDecal(plate), transparent: true, roughness: 0.6 }));
+    decal.position.set(w * 0.42, h - 0.04 - decalH / 2, 0.0205);
+    pivot.add(decal);
+    block(pivot, [w * 0.92, h * 0.45, 0.02], [w * 0.92 + 0.02, h * 0.45 + 0.07, 0.04], mat("#5a6066", { rough: 0.4 }));
+    for (const px of [w * 0.38, w * 0.65]) cyl(pivot, 0.03, 0.025, [px, h * 0.1, 0.032], mat("#9ea4a8", { rough: 0.4, metal: 0.3 }), { axis: "z", segments: 20 });
+    cyl(pivot, 0.022, 0.02, [w * 0.38, h * 0.1, 0.05], mat(COLORS.green, { emissive: COLORS.green, emissiveIntensity: 1.6 }), { axis: "z", segments: 20 });
+    cyl(pivot, 0.021, 0.02, [w * 0.65, h * 0.1, 0.05], mat("#e0372b", { rough: 0.4 }), { axis: "z", segments: 20 });
+    const t = tag(g, `控制柜<span class="hint-open">点击开门</span>`, [0, h + 0.18, 0], "tag tag-cabinet");
+    const record = { g, inside, pivot, w, h, d, open: false, t: 0, tag: t, products: new Set() };
+    CABINETS.push(record);
+    focusable(g, { dir: [Math.sin(rotY), 0.22, Math.cos(rotY)], dist: Math.max(1.4, Math.max(w, h) * 1.7), action: () => toggle(record), tag: t });
+    return record;
+  }
+  function toggle(record, open = !record.open) {
+    record.open = open;
+    record.tag.element.querySelector(".hint-open").textContent = open ? "点击关门" : "点击开门";
+  }
+  // 柜里装一个产品：放大 scale 倍、挂标签；name 是矩阵写法，也是装卸的件名
+  function din(cab, name, [x, y], { scale = 3, text, labelAt = [0, 0.32, 0.2], id = name } = {}) {
+    const g = piece(name, cab.inside);
+    g.position.set(x, y, 0.012);
+    g.userData.lift = 0.12;
+    g.userData.cabinet = cab;
+    cab.products.add(name);
+    g.add(product(id, scale));
+    g.userData.label = tag(g, text ?? `${name}`, labelAt);
+    return g;
+  }
+
+  // ---------- 送风流线：从风口出来先往下、再向前散开，越远越淡 ----------
+  const airTime = { value: 0 };
+  function airFlow([x, y, z], { width = 0.9, dir = [0, 0, 1], drop = 1.4, count = 9, color = [0.3, 0.58, 0.93] } = {}) {
+    const d = new THREE.Vector3(...dir).normalize();
+    const side = new THREE.Vector3(-d.z, 0, d.x);
+    const lines = [];
+    for (let i = 0; i < count; i++) {
+      const s = i / (count - 1) - 0.5;
+      const spread = 0.25 + Math.random() * 0.15;
+      const dr = drop * (0.9 + Math.random() * 0.3);
+      const at = (k, down, fwd) => new THREE.Vector3(x, y, z).add(side.clone().multiplyScalar(s * width * k)).add(new THREE.Vector3(0, -down, 0)).add(d.clone().multiplyScalar(fwd));
+      const curve = new THREE.CatmullRomCurve3([at(1, 0, 0), at(1.02, dr * 0.35, 0.04), at(1.1, dr * 0.72, 0.35 + spread * 0.5), at(1.25, dr, 1.0 + spread * 1.6)]);
+      const material = new THREE.ShaderMaterial({
+        uniforms: { uTime: airTime, uOn: { value: 0 }, uPhase: { value: Math.random() }, uColor: { value: new THREE.Vector3(...color) } },
+        transparent: true,
+        depthWrite: false,
+        vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader: `uniform float uTime; uniform float uOn; uniform float uPhase; uniform vec3 uColor; varying vec2 vUv;
+          void main(){
+            float u = vUv.x;
+            float head = fract(u * 1.6 - uTime * 0.55 + uPhase);
+            float streak = smoothstep(0.0, 0.55, head) * (1.0 - smoothstep(0.55, 0.62, head));
+            float ends = smoothstep(0.0, 0.04, u) * pow(1.0 - u, 1.6);
+            gl_FragColor = vec4(mix(uColor, vec3(0.85, 0.93, 1.0), streak * 0.6), uOn * ends * (0.18 + 0.8 * streak));
+          }`,
+      });
+      world.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.012, 6, false), material));
+      lines.push(material);
+    }
+    let level = 0;
+    return (dt, on) => {
+      level += ((on ? 1 : 0) - level) * (1 - Math.exp(-dt / 0.5));
+      for (const m of lines) m.uniforms.uOn.value = level;
+    };
+  }
+
+  // ---------- 方案面板 ----------
+  const st = { mode: 1, ...state };
+  // 底部面板会挡住画面下半部分：把画面中心往上挪半个面板高，场景始终落在面板上方
+  const offsetView = () => {
+    const panel = document.querySelector("[data-panel]");
+    const w = host.clientWidth, h = host.clientHeight;
+    const shift = panel ? (panel.getBoundingClientRect().height + 16) / 2 : 0;
+    camera.setViewOffset(w, h, 0, shift, w, h);
+    camera.updateProjectionMatrix();
+  };
+  new ResizeObserver(offsetView).observe(document.querySelector("[data-panel]"));
+  addEventListener("resize", offsetView);
+  const LEGEND = { 供水: "#2f7fe0", 回水: "#ef8a26", 冷却水: "#1fb5a8", 冷却回水: "#7a5af0", 冷媒管: "#b87333", 送风: "#a9cdf5", 冷凝水: "#c9ced2", 通讯线: "#2b2f33" };
+  $("[data-legend]").innerHTML = legend.map((k) => `<i class="sw" style="background:${LEGEND[k] ?? k}"></i>${k}`).join(" ");
+  $("[data-fold]").addEventListener("click", (e) => {
+    const panel = $("[data-panel]");
+    const folded = !panel.hasAttribute("data-folded");
+    panel.toggleAttribute("data-folded", folded);
+    e.currentTarget.textContent = folded ? "展开" : "收起";
+  });
+  const productsOf = (mode) => new Set(modes[mode - 1].products);
+  $("[data-modes]").innerHTML = modes.map((m) => `<button type="button" class="mode" data-mode="${m.id}"><span>${String(m.id).padStart(2, "0")}</span>${m.name}</button>`).join("");
+  const box2 = $("[data-inputs]");
+  for (const input of inputs) {
+    if (input.type === "range") {
+      box2.insertAdjacentHTML("beforeend", `<label class="outdoor">${input.label} <input type="range" min="${input.min}" max="${input.max}" step="${input.step ?? 1}" value="${st[input.key]}" data-key="${input.key}"> <b data-value="${input.key}"></b></label>`);
+      const el = box2.querySelector(`[data-key="${input.key}"]`);
+      el.addEventListener("input", () => (st[input.key] = Number(el.value)));
+    }
+    if (input.type === "toggles") {
+      const html = input.labels.map((t, i) => `<button type="button" class="room" data-toggle="${input.key}" data-i="${i}">${t} <b></b></button>`).join("");
+      box2.insertAdjacentHTML("beforeend", `<div class="rooms">${html}</div>`);
+    }
+    if (input.type === "button") {
+      box2.insertAdjacentHTML("beforeend", `<button type="button" class="room" data-press="${input.key}">${input.label} <b></b></button>`);
+    }
+  }
+  box2.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => {
+    const list = st[b.dataset.toggle];
+    list[Number(b.dataset.i)] = !list[Number(b.dataset.i)];
+    syncPanel();
+  }));
+  box2.querySelectorAll("[data-press]").forEach((b) => b.addEventListener("click", () => {
+    st[b.dataset.press] = !st[b.dataset.press];
+    syncPanel();
+  }));
+  function syncPanel() {
+    const mode = modes[st.mode - 1];
+    $$(".mode").forEach((b) => b.setAttribute("aria-selected", String(Number(b.dataset.mode) === st.mode)));
+    $("[data-rule]").textContent = mode.rule;
+    $("[data-kit]").innerHTML = mode.products.map((name) => `<a class="chip" href="../../products/?id=${encodeURIComponent(name)}">${name}</a>`).join("");
+    for (const input of inputs) {
+      if (input.type === "toggles") box2.querySelectorAll(`[data-toggle="${input.key}"]`).forEach((b) => {
+        const on = st[input.key][Number(b.dataset.i)];
+        b.setAttribute("aria-pressed", String(on));
+        b.querySelector("b").textContent = on ? input.on : input.off;
+      });
+      if (input.type === "button") {
+        const b = box2.querySelector(`[data-press="${input.key}"]`);
+        b.setAttribute("aria-pressed", String(st[input.key]));
+        b.querySelector("b").textContent = st[input.key] ? input.on : input.off;
+      }
+      if (input.only) box2.querySelector(`[data-key="${input.key}"],[data-toggle="${input.key}"],[data-press="${input.key}"]`)?.closest("label,.rooms,button").toggleAttribute("hidden", !input.only.includes(st.mode));
+    }
+  }
+  function setMode(mode) {
+    const before = productsOf(st.mode);
+    const after = productsOf(mode);
+    st.mode = mode;
+    for (const cab of CABINETS) if ([...cab.products].some((name) => before.has(name) !== after.has(name))) toggle(cab, [...cab.products].some((n) => after.has(n)));
+    syncPanel();
+  }
+  $$(".mode").forEach((b) => b.addEventListener("click", () => setMode(Number(b.dataset.mode))));
+  addEventListener("keydown", (e) => {
+    if (/^[1-9]$/.test(e.key) && Number(e.key) <= modes.length && document.activeElement?.tagName !== "INPUT") setMode(Number(e.key));
+  });
+  $("[data-reset]").addEventListener("click", () => (flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...view.pos), toTarget: new THREE.Vector3(...view.target) }));
+
+  // ---------- 每帧 ----------
+  const install = {};
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 20);
+    last = now;
+    const result = solve(st);
+    // 读数
+    for (const input of inputs) if (input.type === "range") $(`[data-value="${input.key}"]`).textContent = `${st[input.key]}${input.unit ?? ""}`;
+    let stats = result.stats ?? [];
+    if (baseline) {
+      const base = baseline(st);
+      const save = base > 0 ? (1 - result.totalKw / base) * 100 : 0;
+      stats = [...stats, [baselineLabel, baselineLabel === "比方案 01" && st.mode === 1 ? "基准" : save >= 0.05 ? `省 ${save.toFixed(0)}%` : "持平"]];
+    }
+    const html = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+    if ($("[data-stats]").innerHTML !== html) $("[data-stats]").innerHTML = html;
+    for (const [key, text] of Object.entries(result.screens ?? {})) if (screens[key] && screens[key].textContent !== text) screens[key].textContent = text;
+    // 产品装卸
+    const wanted = productsOf(st.mode);
+    for (const [name, groups] of Object.entries(pieces)) {
+      install[name] ??= wanted.has(name) ? 1 : 0;
+      install[name] += ((wanted.has(name) ? 1 : 0) - install[name]) * (1 - Math.exp(-dt / 0.18));
+      const s = install[name];
+      for (const g of groups) {
+        g.userData.home ??= g.position.y;
+        g.position.y = g.userData.home + (1 - s) * (g.userData.lift ?? 0.9);
+        g.visible = s > 0.02;
+        g.scale.setScalar(0.6 + 0.4 * s);
+        const shut = g.userData.cabinet && g.userData.cabinet.t < 0.85;
+        g.traverse((o) => o.isCSS2DObject && ((o.visible = s > 0.6 && !shut), (o.element.style.opacity = s > 0.6 && !shut ? 1 : 0)));
+      }
+    }
+    for (const cab of CABINETS) {
+      cab.t += ((cab.open ? 1 : 0) - cab.t) * (1 - Math.exp(-dt / 0.25));
+      cab.pivot.rotation.y = -cab.t * 1.95;
+    }
+    for (const fn of tickers) fn(dt, result, st);
+    airTime.value += dt;
+    flow.speed.value = result.flowSpeed ?? 1;
+    flow.time.value += dt * 0.9 * (result.flowSpeed ?? 1);
+    if (flight) {
+      flight.t = Math.min(1, flight.t + dt / 1.1);
+      const e = flight.t < 0.5 ? 4 * flight.t ** 3 : 1 - (-2 * flight.t + 2) ** 3 / 2;
+      camera.position.lerpVectors(flight.fromPos, flight.toPos, e);
+      controls.target.lerpVectors(flight.fromTarget, flight.toTarget, e);
+      if (flight.t >= 1) flight = null;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+    labels.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  const start = () => {
+    syncPanel();
+    requestAnimationFrame(frame);
+    window.__scene = { scene, camera, controls, state: st, setMode, focusOn, FOCUS };
+  };
+  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), state: st, start, $ };
+}
+
+// 平滑跟随
+export const ease = (current, target, dt, seconds) => current + (target - current) * (1 - Math.exp(-dt / seconds));
+export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
