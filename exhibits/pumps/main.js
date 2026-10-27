@@ -97,15 +97,15 @@ const PUMPS = PZ.map((z, i) => {
 // 吸入集管（沿 z）：回水立管下来 → 集管 → 各泵进口
 const SX = 2.65;
 const inY = PUMPS[0].inlet[1];
-pipe(world, [[SX, inY, PZ[0] - 0.35], [SX, inY, PZ[2] + 0.35], [4.3, inY, PZ[2] + 0.35], [4.3, inY, -1.9], [4.3, FLOORS[1] + 2.68, -1.9]], R, RET);
+pipe(world, [[SX, inY, PZ[0]], [SX, inY, PZ[2] + 0.35], [4.3, inY, PZ[2] + 0.35], [4.3, inY, -1.9], [4.3, FLOORS[1] + 2.68, -1.9]], R, RET);
 PUMPS.forEach((p) => (pipe(world, [[SX, inY, p.inlet[2]], p.inlet], R, RET), tee(world, [SX, inY, p.inlet[2]], RET, R)));
 // 出水集管（高 2.2 m，沿 z）→ 主机蒸发器进口
 const DY = 2.2, DX = PUMPS[0].outlet[0];
 PUMPS.forEach((p) => (pipe(world, [p.outlet, [DX, DY, p.outlet[2]]], R, RET), tee(world, [DX, DY, p.outlet[2]], RET, R)));
 const ei = ch.ports.evapIn, eo = ch.ports.evapOut;
-pipe(world, [[DX, DY, PZ[0] - 0.35], [DX, DY, PZ[2] + 0.5], [-5.4, DY, PZ[2] + 0.5], [-5.4, DY, ei[2]], [-5.4, ei[1], ei[2]], ei], R, RET);
+pipe(world, [[DX, DY, PZ[0]], [DX, DY, PZ[2] + 0.5], [-5.4, DY, PZ[2] + 0.5], [-5.4, DY, ei[2]], [-5.4, ei[1], ei[2]], ei], R, RET);
 // 主机出水 → 供水立管
-pipe(world, [eo, [-5.65, eo[1], eo[2]], [-5.65, 3.4, eo[2]], [-5.65, 3.4, -2.8], [4.3, 3.4, -2.8], [4.3, FLOORS[1] + 2.68, -2.8]], R, SUP);
+pipe(world, [eo, [eo[0] - 0.25, eo[1], eo[2]], [eo[0] - 0.25, 3.4, eo[2]], [eo[0] - 0.25, 3.4, -2.8], [4.3, 3.4, -2.8], [4.3, FLOORS[1] + 2.68, -2.8]], R, SUP);
 label(world, "供水立管", [4.3, 3.0, -2.8], "tag tag-dim");
 label(world, "回水立管", [4.3, 2.4, -1.9], "tag tag-dim");
 
@@ -132,7 +132,7 @@ FLOORS.forEach((y) => {
 });
 
 // ---------- 传感器 ----------
-for (const [at, dir] of [[[-5.65, 2.8, eo[2]], [1, 0, 0]], [[4.3, 1.6, -1.9], [1, 0, 0]]]) {
+for (const [at, dir] of [[[eo[0] - 0.25, 2.8, eo[2]], [0, 0, 1]], [[4.3, 1.6, -1.9], [1, 0, 0]]]) {
   const g = piece("温度传感器");
   g.position.set(...at);
   pipeSensor(g, [0, 0, 0], { dir, r: R });

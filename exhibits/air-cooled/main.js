@@ -22,7 +22,7 @@ const X = createExhibit({
       stats: [
         ["出水 / 回水", `${fmt(r.lwt)} / ${r.flow ? fmt(r.rws) : "—"} ℃`],
         ["冷负荷", `${fmt(r.load, 0)} kW`],
-        ["主机", `${r.modules} / 2 台 · COP ${fmt(r.cop, 2)}`],
+        ["主机", `${r.modules ? "运行" : "停机"} · COP ${fmt(r.cop, 2)}`],
         ["水泵", r.hz ? `${fmt(r.hz, 0)} Hz · ${fmt(r.flow)} L/s` : "停"],
         ["总电功率", `${fmt(r.totalKw)} kW`],
       ],
@@ -67,33 +67,31 @@ FLOORS.forEach((y, i) => {
 }
 
 // ---------- 屋面：两台风冷模块 ----------
-const MODS = [-4.3, -1.3].map((x, i) => {
+const MODS = [-2.8].map((x, i) => {
   const m = airCooledModule(world, [x, ROOF + 0.16, -1.6]);
-  m.tagObj = label(m.g, `${i + 1}# 主机 · 风冷模块`, [0, 2.7, 0], "tag tag-main");
+  m.tagObj = label(m.g, "主机 · 风冷模块", [0, 2.7, 0], "tag tag-main");
   focusable(m.g, { dir: [0.35, 0.45, 1], dist: 5.2, lift: 0.3, tag: m.tagObj });
   return m;
 });
 
 // ---------- 水管 ----------
 const HDR_Z = -0.45;
-const [p1, p2] = MODS.map((m) => m.ports);
+const [p1] = MODS.map((m) => m.ports);
 pipe(world, [p1.sup, [p1.sup[0], p1.sup[1], HDR_Z], [RISER_S[0], p1.sup[1], HDR_Z], [RISER_S[0], p1.sup[1], RISER_S[1]], [RISER_S[0], FLOORS[0] + PIPE_DY, RISER_S[1]], [3.0, FLOORS[0] + PIPE_DY, RISER_S[1]]], R, SUP);
-pipe(world, [p2.sup, [p2.sup[0], p2.sup[1], HDR_Z]], R, SUP);
-tee(world, [p2.sup[0], p2.sup[1], HDR_Z], SUP);
 for (const y of FLOORS.slice(1)) {
   pipe(world, [[RISER_S[0], y + PIPE_DY, RISER_S[1]], [3.0, y + PIPE_DY, RISER_S[1]]], RB, SUP);
   tee(world, [RISER_S[0], y + PIPE_DY, RISER_S[1]], SUP);
 }
-const PUMPS = [pump(world, [1.4, 0, -1.6]), pump(world, [1.4, 0, -0.4])];
-PUMPS.forEach((p, i) => {
-  p.tagObj = label(p.g, i ? "冷冻水泵（备）" : "冷冻水泵（用）", [i ? 0.5 : -0.5, 0.9, 0], "tag tag-dim");
+const PUMPS = [pump(world, [1.4, 0, -1.0])];
+PUMPS.forEach((p) => {
+  p.tagObj = label(p.g, "冷冻水泵", [0, 0.9, 0], "tag tag-dim");
   focusable(p.g, { dir: [0.6, 0.55, 1], dist: 3.2, tag: p.tagObj });
 });
 const VALVES = [];
 FLOORS.forEach((y, i) => {
   const yr = y + PIPE_DY;
   const branch = [[3.0, yr, -2.5], [3.75, yr, -2.5], [3.75, yr, RISER_R[1]], [RISER_R[0], yr, RISER_R[1]]];
-  const inl = PUMPS[1].inlet;
+  const inl = PUMPS[0].inlet;
   if (i === 2) pipe(world, [...branch, [RISER_R[0], inl[1], RISER_R[1]], [3.0, inl[1], RISER_R[1]], [3.0, inl[1], inl[2]], inl], R, RET);
   else (pipe(world, branch, RB, RET), tee(world, [RISER_R[0], yr, RISER_R[1]], RET));
   const top = valveBody(world, [3.75, yr, (-2.5 + RISER_R[1]) / 2]);
@@ -105,15 +103,8 @@ FLOORS.forEach((y, i) => {
   focusable(g, { dir: [1, 0.5, 0.8], dist: 1.2, tag: g.userData.tag });
 });
 {
-  const [inA] = [PUMPS[0].inlet];
-  pipe(world, [[3.0, inA[1], inA[2]], inA], R, RET);
-  tee(world, [3.0, inA[1], inA[2]], RET);
-  const [o0, o1] = PUMPS.map((p) => p.outlet);
+  const o1 = PUMPS[0].outlet;
   pipe(world, [o1, [o1[0], 2.4, o1[2]], [o1[0], 2.4, RISER_P[1]], [RISER_P[0], 2.4, RISER_P[1]], [RISER_P[0], p1.ret[1], RISER_P[1]], [RISER_P[0], p1.ret[1], HDR_Z], [p1.ret[0], p1.ret[1], HDR_Z], p1.ret], R, RET);
-  pipe(world, [o0, [o0[0], 2.4, o0[2]]], R, RET);
-  tee(world, [o0[0], 2.4, o0[2]], RET);
-  pipe(world, [[p2.ret[0], p2.ret[1], HDR_Z], p2.ret], R, RET);
-  tee(world, [p2.ret[0], p2.ret[1], HDR_Z], RET);
 }
 pipe(world, [[RISER_D[0], FLOORS[2] + 2.46, RISER_D[1]], [RISER_D[0], 0.05, RISER_D[1]]], 0.035, DRAIN);
 label(world, "冷凝水立管", [RISER_D[0], FLOORS[0] + 1.6, RISER_D[1]], "tag tag-dim");
@@ -132,7 +123,7 @@ function pieces0(name) {
 const ROOF_CAB = cabinet({ at: [0.75, ROOF + 0.55, -2.55], w: 0.6, h: 0.75, d: 0.25, stand: 0.55, plate: ["屋面群控", "控制柜"] });
 din(ROOF_CAB, "W01P", [0, 0.16], { scale: 3, text: `W01P 水机控制器 <b data-screen="w01">7.0 ℃</b>`, labelAt: [0, 0.4, 0.2] });
 cyl(ROOF_CAB.g, 0.012, 0.3, [0.2, 0.92, 0], MAT.dark, { segments: 8 });
-pipe(world, [[0.75, ROOF + 0.55, -2.55], [0.75, ROOF + 0.03, -2.55], [0.05, ROOF + 0.03, -1.42], [0.05, ROOF + 1.36, -1.42]], 0.012, CABLE);
+pipe(world, [[0.75, ROOF + 0.55, -2.55], [0.75, ROOF + 0.03, -2.55], [-1.59, ROOF + 0.03, -2.55], [-1.59, ROOF + 0.03, -1.42], [-1.59, ROOF + 1.33, -1.42]], 0.012, CABLE);
 
 const CAB = cabinet({ at: [X0 + 0.2, 0.7, -0.7], rotY: Math.PI / 2, w: 1.3, h: 1.45, d: 0.36, rails: [0.42, 0.9] });
 {

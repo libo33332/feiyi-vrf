@@ -86,20 +86,25 @@ FLOORS.forEach((y, i) => {
   focusable(t, { dir: [0.3, 0.5, 1], dist: 1.1, tag: t.userData.tag });
   // 冷媒铜管（气管粗、液管细）：内机 → 管井 → 屋面
   const top = y + 3.3 - 0.33 - 0.15;
-  for (const [dz, r] of [[-0.12, 0.035], [0.02, 0.02]]) pipe(world, [[1.2, top, -2.5 + dz], [4.2 + dz, top, -2.5 + dz], [4.2 + dz, ROOF + 0.3 + i * 0.12, -2.5 + dz]], r, REFRIG);
+  // 每层一对：气管粗、液管细，各走自己的立管（x 错开），到屋面后沿外机背后走到各自外机
+  for (const [k, r] of [[0, 0.035], [1, 0.02]]) {
+    // 低层立管在外侧（x 大），这样高层的水平管不会穿过低层立管；液管比气管低 7 cm，避免和气管交叉
+    const xr = 4.5 - 0.3 * i + 0.12 * k, yr = ROOF + 0.35 + 0.14 * i + 0.07 * k, zr = k ? -2.75 : -2.87, zp = k ? -2.4 : -2.6;
+    const xo = [-3.6, -1.4, 0.8][i] + (k ? 0.15 : -0.15);
+    pipe(world, [[1.2, top, zp], [xr, top, zp], [xr, yr, zp], [xr, yr, zr], [xo, yr, zr], [xo, yr, -2.6]], r, REFRIG);
+  }
   // 内机到 B25LG 的通讯线
-  pipe(world, [[1.2, top + 0.05, -2.75], [2.4, top + 0.05, -2.95], [2.4, y + 1.6, -2.95]], 0.008, CABLE);
+  pipe(world, [[1.2, top + 0.05, -2.75], [2.4, top + 0.05, -2.75], [2.4, top + 0.05, -2.95], [2.4, y + 1.53, -2.95]], 0.008, CABLE);
 });
 // 屋面外机
 const ODU = [-3.6, -1.4, 0.8].map((x, i) => {
-  const o = outdoorUnit(world, [x, ROOF + 0.1, -2.2], { w: 1.0, h: 0.8, d: 0.4 });
+  const o = outdoorUnit(world, [x, ROOF + 0.1, -2.4], { w: 1.0, h: 0.8, d: 0.4 });
   label(o.g, `${i + 1}F 外机`, [0, 1.05, 0], "tag tag-dim");
   // 屋面铜管：立管顶 → 外机侧面
-  for (const [dz, r] of [[-0.12, 0.035], [0.02, 0.02]]) pipe(world, [[4.2 + dz, ROOF + 0.3 + i * 0.12, -2.5 + dz], [4.2 + dz, ROOF + 0.3 + i * 0.12, -2.65 + dz], [x + 0.5, ROOF + 0.3 + i * 0.12, -2.65 + dz]], r, REFRIG);
   return o;
 });
 // 1F 控制柜：FQ12（方案 2）
-const CAB = cabinet({ at: [-5.8, 0.9, 1.0], rotY: Math.PI / 2, w: 0.7, h: 0.8, d: 0.3, plate: ["本地闭环", "控制柜"] });
+const CAB = cabinet({ at: [-5.84, 0.9, 1.0], rotY: Math.PI / 2, w: 0.7, h: 0.8, d: 0.3, plate: ["本地闭环", "控制柜"] });
 din(CAB, "FQ12", [0, 0.2], { scale: 2.6, text: `FQ12 小型边缘终端 <b data-screen="fq12"></b>`, labelAt: [0, 0.4, 0.25] });
 const cloudTag = tag(world, `☁ <b data-screen="cloud"></b>`, [-1.4, ROOF + 3.2, 0], "tag tag-main");
 

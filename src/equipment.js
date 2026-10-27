@@ -157,7 +157,9 @@ export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e" } =
   const W = (length * 27.49) / 60.72;
   loadModel("chiller.glb").then((model) => {
     model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) m.color?.set(color); });
-    g.add(fit(model, length));
+    const holder = fit(model, length);
+    holder.rotation.y = Math.PI / 2; // 模型长边沿 z，转 90° 让长边沿 x、水室（接管端）朝 -x
+    g.add(holder);
   });
   const px = x - 0.47 * length - 0.04;
   const pz = 0.202 * W;
@@ -293,7 +295,7 @@ export function ahu(parent, [x, y, z], { L = 4.2, W = 1.4, H = 1.6 } = {}) {
   g.add(filter);
   // 表冷段接管
   const coilX = x + doors[2].x;
-  return { g, wheel, filter, doors, coil: { sup: [coilX - 0.15, y + 0.6, z + W / 2 + 0.2], ret: [coilX + 0.15, y + 1.2, z + W / 2 + 0.2] }, supplyAir: [x + L / 2, y + 1.1, z], returnAir: [x - L / 2, y + 1.1, z] };
+  return { g, wheel, filter, doors, coil: { sup: [coilX - 0.15, y + 0.6, z + W / 2 + 0.01], ret: [coilX + 0.15, y + 1.2, z + W / 2 + 0.01] }, supplyAir: [x + L / 2, y + 1.1, z], returnAir: [x - L / 2, y + 1.1, z] };
 }
 
 // 方形风管（送风 / 回风）
@@ -442,6 +444,36 @@ export function ductSensor(parent, [x, y, z], color = "#f1f1ee") {
   box(g, [0.12, 0.12, 0.06], [0, 0.06, 0], mat(color, { rough: 0.5 }));
   cyl(g, 0.008, 0.18, [0, -0.09, 0], M.steel, { segments: 8 });
   return g;
+}
+
+// 管道式热量表（heatmeter.glb）：模型里管轴沿 x、表头朝 +y，管中心在模型原点附近。
+// 按管径缩放后把管轴对到管道中心线上；axis 为管道走向 "x" / "z" / "y"
+export function inlineHeatMeter(parent, at, axis, pipeR) {
+  const g = new THREE.Group();
+  g.position.set(...at);
+  parent.add(g);
+  loadModel("heatmeter.glb").then((model) => {
+    // 按包围盒找管中心：法兰半径 = z 向半宽，管中心高 = 底 + 法兰半径
+    const b0 = new THREE.Box3().setFromObject(model);
+    const flangeR = (b0.max.z - b0.min.z) / 2;
+    const k = (pipeR * 1.9) / flangeR;
+    const centre = new THREE.Vector3((b0.min.x + b0.max.x) / 2, b0.min.y + flangeR, (b0.min.z + b0.max.z) / 2);
+    model.scale.multiplyScalar(k);
+    model.position.sub(centre.multiplyScalar(k)).add(new THREE.Vector3(0, 0, 0));
+    model.traverse((o) => o.isMesh && (o.castShadow = true));
+    const holder = new THREE.Group();
+    holder.add(model);
+    if (axis === "z") holder.rotation.y = Math.PI / 2;
+    if (axis === "y") holder.rotation.z = Math.PI / 2;
+    g.add(holder);
+  });
+  return g;
+}
+
+// 冷凝水排水立管 + 地漏：从 top 一直下到 y0
+export function drainRiser(parent, [x, z], top, y0 = 0.05) {
+  pipe(parent, [[x, top, z], [x, y0, z]], 0.035, DRAIN);
+  cyl(parent, 0.09, 0.02, [x, y0 - 0.04, z], M.dark, { segments: 20 });
 }
 
 export { pipe, cyl, box, block, ball, mat, COLORS, THREE, label };

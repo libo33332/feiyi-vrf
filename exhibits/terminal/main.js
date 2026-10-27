@@ -4,7 +4,7 @@
 // 风盘制冷 2.2 kW；时间型 1.2 元 / 小时；能量型 0.6 元 / kWh（冷量）；设定温度每低 1 ℃，冷量约多 10%。
 // 滤网脏堵时风量下降，出风温度升高：风量 = 1 − 0.5 × 脏堵度，出风温度 = 14 ℃ + 6 ℃ × (1 − 风量)/0.5。
 import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, DRAIN, CABLE, building, ahu, duct, ceilingFcu, guestRoom, ductSensor, pipe, block, box, cyl, mat, label } from "../../src/equipment.js";
+import { M as MAT, SUP, RET, DRAIN, CABLE, building, ahu, duct, ceilingFcu, guestRoom, ductSensor, pipe, tee, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "../../src/equipment.js";
 
 const MODES = [
   { id: 1, name: "组空通过回风温度 / CO2 浓度等传感器控制启停", products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], rule: "回风温度高于 26 ℃ 或 CO2 超过 800 ppm 才开组空，人少、温度达标就停" },
@@ -112,8 +112,15 @@ for (const x of [0.2, 1.6]) (block(world, [x, 0, -0.6], [x + 1.0, 0.42, 0.2], MA
 block(world, [0.6, 0, 0.6], [2.2, 0.38, 1.3], MAT.wood);
 block(world, [-0.6, 0, 1.6], [1.4, 1.05, 2.2], MAT.wood);
 // 表冷段供回水（从管井来）
-pipe(world, [A.coil.sup, [A.coil.sup[0], A.coil.sup[1], -0.9], [4.3, A.coil.sup[1], -0.9], [4.3, A.coil.sup[1], -2.8], [4.3, 8.7, -2.8]], 0.07, SUP);
-pipe(world, [A.coil.ret, [A.coil.ret[0], A.coil.ret[1], -1.1], [4.5, A.coil.ret[1], -1.1], [4.5, A.coil.ret[1], -1.9], [4.5, 8.6, -1.9]], 0.07, RET);
+// 管井供回水立管：从地面（接冷源，略）一直上到 3F 支管；组空表冷段和客房风盘都从立管三通接出
+pipe(world, [[4.3, 0, -2.8], [4.3, 6.6 + 2.72, -2.8]], 0.07, SUP);
+pipe(world, [[4.5, 0, -1.9], [4.5, 6.6 + 2.6, -1.9]], 0.07, RET);
+label(world, "供回水立管（接冷源）", [4.4, 1.6, -2.4], "tag tag-dim");
+pipe(world, [A.coil.sup, [A.coil.sup[0], A.coil.sup[1], -0.9], [4.3, A.coil.sup[1], -0.9], [4.3, A.coil.sup[1], -2.8]], 0.07, SUP);
+pipe(world, [A.coil.ret, [A.coil.ret[0], A.coil.ret[1], -1.1], [4.5, A.coil.ret[1], -1.1], [4.5, A.coil.ret[1], -1.9]], 0.07, RET);
+tee(world, [4.3, A.coil.sup[1], -2.8], SUP, 0.07);
+tee(world, [4.5, A.coil.ret[1], -1.9], RET, 0.07);
+drainRiser(world, [4.85, -2.2], 6.6 + 2.48);
 // 回风管上的温度 / CO2 传感器
 {
   const g = piece("温度传感器");
@@ -132,7 +139,7 @@ pipe(world, [A.coil.ret, [A.coil.ret[0], A.coil.ret[1], -1.1], [4.5, A.coil.ret[
 // 大堂 F18G（方案 2：干接点控组空）
 {
   const g = piece("F18G");
-  g.position.set(-0.95, 1.3, 0.8);
+  g.position.set(-1.04, 1.3, -1.0);
   g.rotation.y = Math.PI / 2;
   g.userData.only = [2];
   g.add(X.product("F18G", 1.6));
@@ -154,7 +161,9 @@ const ROOMS = [3.3, 6.6].map((y, i) => {
   f.air = airFlow(f.outlet);
   f.tagObj = tag(f.g, `${i + 2}F 风盘 <b data-screen="r${i}"></b>`, [0, 0.55, 0.4], "tag tag-main");
   focusable(f.g, { dir: [0.3, -0.25, 1], dist: 3, lift: -0.4, tag: f.tagObj });
-  pipe(world, [f.drain, [3.15, y + 2.6, -2.7], [3.15, y + 2.6, -2.2], [4.85, y + 2.56, -2.2]], 0.025, DRAIN);
+  pipe(world, [f.drain, [3.15, y + 2.48, -2.7], [3.15, y + 2.48, -2.2], [4.85, y + 2.48, -2.2]], 0.025, DRAIN);
+  tee(world, [4.3, y + 2.72, -2.8], SUP, 0.07);
+  tee(world, [4.5, y + 2.6, -1.9], RET, 0.07);
   pipe(world, [f.supPort, [f.supPort[0] + 0.25, y + 2.72, f.supPort[2]], [f.supPort[0] + 0.25, y + 2.72, -2.8], [4.3, y + 2.72, -2.8]], 0.05, SUP);
   pipe(world, [f.retPort, [f.retPort[0] + 0.5, y + 2.6, f.retPort[2]], [f.retPort[0] + 0.5, y + 2.6, -1.9], [4.5, y + 2.6, -1.9]], 0.05, RET);
   // F18G 温控器
@@ -170,8 +179,7 @@ const ROOMS = [3.3, 6.6].map((y, i) => {
   tag(world, `门卡 <b data-screen="card${i}"></b>`, [0.9, y + 1.5, -2.95], "tag tag-dim");
   // 热量表（回水支管上，方案 7）
   const hm = piece("热量表");
-  hm.position.set(3.75, y + 2.45, -1.9);
-  hm.add(X.product("热量表", 1.4));
+  hm.add(inlineHeatMeter(world, [3.95, y + 2.6, -1.9], "x", 0.05));
   hm.userData.tag = tag(hm, `热量表 <b data-screen="hm${i}"></b>`, [0, 0.4, 0]);
   focusable(hm, { dir: [1, 0.4, 1], dist: 1.4, tag: hm.userData.tag });
   // 蓝牙温度计贴在送风口（方案 8）

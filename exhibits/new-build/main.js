@@ -1,9 +1,9 @@
-// 场景 01：新建项目群控。一栋楼里把各类空调都接进同一套群控：B1 水冷机房（两台主机、冷冻 / 冷却泵）供 4F 客房风盘；
-// 屋面冷却塔、多联机外机（1F 大堂天花机）、两台分体机外机（2F 办公壁挂机）、一台风管机外机（3F 会议室）。
+// 场景 01：新建项目群控。一栋楼里把各类空调都接进同一套群控：B1 水冷机房（一台主机、一台冷冻泵、一台冷却泵）供 4F 客房风盘；
+// 屋面一台冷却塔、多联机外机（1F 大堂天花机）、两台分体机外机（2F 办公壁挂机）、一台风管机外机（3F 会议室）。
 // 方案 1 全品类接入 + 末端温控 + 能源管理；方案 2 只做状态检测和故障统计（W01P 读主机、IO 单元读设备状态、E51 现场诊断）。
 // 能耗参数为教学示意：主机 COP 5.2（室外 32 ℃），每升 1 ℃ 约降 2%；直膨机 COP 3.2；泵、塔按定频估算。
 import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, outdoorUnit, wallSplit, ductedUnit, cassette, pipeSensor, tee, pipe, block, box, cyl, mat, label } from "../../src/equipment.js";
+import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, outdoorUnit, wallSplit, ductedUnit, cassette, pipeSensor, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "../../src/equipment.js";
 
 const ALL = ["W01P", "F18G", "FQ24", "FQ71", "E90", "S75G", "R7", "FD01G", "FD02G", "A02S/F/EG", "A13FG", "A03L", "B25LG", "FQ31", "FQ32", "FQ22", "FQ23", "FQ11", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器"];
 const MODES = [
@@ -11,12 +11,12 @@ const MODES = [
   { id: 2, name: "空调状态检测 + 故障统计", products: ["W01P", "E51", "FQ22", "FQ23"], rule: "W01P 读主机运行和故障码，IO 单元读各设备运行 / 故障干接点；出现故障自动计数，维修人员带 E51 到现场读冷媒压力、温度定位原因" },
 ];
 const fmt = (v, d = 1) => v.toFixed(d);
-const DEVICES = [["水冷主机", 2], ["冷冻 / 冷却泵", 4], ["冷却塔", 2], ["多联机", 1], ["分体机", 2], ["风管机", 1], ["风机盘管", 2]];
+const DEVICES = [["水冷主机", 1], ["冷冻 / 冷却泵", 2], ["冷却塔", 1], ["多联机", 1], ["分体机", 2], ["风管机", 1], ["风机盘管", 2]];
 
 function solve(st) {
   const k = clamp(0.3 + (0.7 * (st.outdoor - 20)) / 15, 0.2, 1.1);
   const plantQ = 520 * k, cop = 5.2 * (1 - 0.02 * (st.outdoor - 32));
-  const chillerKw = plantQ / cop, auxKw = 2 * 7.5 + 2 * 11 + 2 * 4; // 新建项目水泵、塔风机按变频选型估算
+  const chillerKw = plantQ / cop, auxKw = 7.5 + 11 + 4; // 新建项目水泵、塔风机按变频选型估算
   const dxQ = (2 * 18 + 2 * 3.5 + 9) * k, dxKw = dxQ / (3.2 * (1 - 0.03 * (st.outdoor - 35)));
   const total = chillerKw + auxKw + dxKw;
   const faults = st.fault ? 1 : 0;
@@ -62,42 +62,39 @@ const R = 0.11;
 const AIRS = [];
 
 // ---------- B1 水冷机房 ----------
-const CH = [-1.9, 0.4].map((z, i) => {
-  block(world, [-4.0, 0, z - 0.8], [-0.6, 0.15, z + 0.8], MAT.conc);
-  const c = chiller(world, [-2.3, 0.15, z]);
-  c.tagObj = label(c.g, `${i + 1}# 水冷主机`, [0, 1.9, 0], "tag tag-main");
-  focusable(c.g, { dir: [0.5, 0.4, 1], dist: 5, tag: c.tagObj });
-  return c;
-});
-const PUMPS = [-2.4, -1.4, -0.2, 0.8].map((z, i) => {
+block(world, [-4.0, 0, -1.9], [-0.6, 0.15, -0.3], MAT.conc);
+const CHL = chiller(world, [-2.3, 0.15, -1.1]);
+CHL.tagObj = label(CHL.g, "水冷主机", [0, 1.9, 0], "tag tag-main");
+focusable(CHL.g, { dir: [0.5, 0.4, 1], dist: 5, tag: CHL.tagObj });
+const CH = [CHL];
+const [CHW, CWP] = [[0.6, "冷冻泵"], [-2.4, "冷却泵"]].map(([z, name]) => {
   const p = pump(world, [2.4, 0, z], { length: 1.3 });
-  label(p.g, i < 2 ? `冷冻泵 ${i + 1}#` : `冷却泵 ${i - 1}#`, [0, 0.85, 0], "tag tag-dim");
+  label(p.g, name, [0, 0.85, 0], "tag tag-dim");
   return p;
 });
+const P = CHL.ports;
 // 冷冻水：主机 → 供水立管 → 4F 风盘；回水立管 → 冷冻泵 → 主机
-pipe(world, [CH[0].ports.evapOut, [-4.9, CH[0].ports.evapOut[1], CH[0].ports.evapOut[2]], [-4.9, 3.3, CH[0].ports.evapOut[2]], [-4.9, 3.3, -2.8], [4.3, 3.3, -2.8], [4.3, FLOORS[3] + 2.72, -2.8]], R, SUP);
-pipe(world, [[4.5, FLOORS[3] + 2.6, -1.9], [4.5, PUMPS[0].inlet[1], -1.9], [3.4, PUMPS[0].inlet[1], -1.9], [3.4, PUMPS[0].inlet[1], -2.4], PUMPS[0].inlet], R, RET);
-pipe(world, [PUMPS[0].outlet, [PUMPS[0].outlet[0], 2.2, PUMPS[0].outlet[2]], [-4.55, 2.2, PUMPS[0].outlet[2]], [-4.55, CH[0].ports.evapIn[1], PUMPS[0].outlet[2]], [-4.55, CH[0].ports.evapIn[1], CH[0].ports.evapIn[2]], CH[0].ports.evapIn], R, RET);
-// 冷却水：塔 ↔ 主机
-const TOW = [-4.0, -1.6].map((x, i) => {
-  block(world, [x - 1.1, ROOF, -2.5], [x + 1.1, ROOF + 0.16, -0.3], MAT.conc);
-  const t = coolingTower(world, [x, ROOF + 0.16, -1.4]);
-  label(t.g, `${i + 1}# 冷却塔`, [0, 3.2, 0], "tag tag-dim");
-  return t;
-});
-pipe(world, [TOW[1].outlet, [TOW[1].outlet[0], TOW[1].outlet[1], 0.3], [5.3, TOW[1].outlet[1], 0.3], [5.3, PUMPS[2].inlet[1], 0.3], [3.4, PUMPS[2].inlet[1], 0.3], [3.4, PUMPS[2].inlet[1], -0.2], PUMPS[2].inlet], R, COOL_S);
-pipe(world, [CH[1].ports.condOut, [-5.4, CH[1].ports.condOut[1], CH[1].ports.condOut[2]], [-5.4, ROOF + 2.75, CH[1].ports.condOut[2]], [-5.4, ROOF + 2.75, TOW[0].inlet[2]], TOW[0].inlet], R, COOL_R);
-pipe(world, [PUMPS[2].outlet, [PUMPS[2].outlet[0], 2.6, PUMPS[2].outlet[2]], [-4.2, 2.6, PUMPS[2].outlet[2]], [-4.2, CH[1].ports.condIn[1], PUMPS[2].outlet[2]], [-4.2, CH[1].ports.condIn[1], CH[1].ports.condIn[2]], CH[1].ports.condIn], R, COOL_S);
+pipe(world, [P.evapOut, [-4.9, P.evapOut[1], P.evapOut[2]], [-4.9, 3.3, P.evapOut[2]], [-4.9, 3.3, -2.8], [4.3, 3.3, -2.8], [4.3, FLOORS[3] + 2.72, -2.8]], R, SUP);
+pipe(world, [[4.5, FLOORS[3] + 2.6, -1.9], [4.5, CHW.inlet[1], -1.9], [3.4, CHW.inlet[1], -1.9], [3.4, CHW.inlet[1], CHW.inlet[2]], CHW.inlet], R, RET);
+pipe(world, [CHW.outlet, [CHW.outlet[0], 2.2, CHW.outlet[2]], [-4.55, 2.2, CHW.outlet[2]], [-4.55, P.evapIn[1], CHW.outlet[2]], [-4.55, P.evapIn[1], P.evapIn[2]], P.evapIn], R, RET);
+// 冷却水：塔 → 冷却泵 → 主机冷凝器 → 塔
+block(world, [-3.9, ROOF, -2.5], [-1.7, ROOF + 0.16, -0.3], MAT.conc);
+const TOWER = coolingTower(world, [-2.8, ROOF + 0.16, -1.4]);
+label(TOWER.g, "冷却塔", [0, 3.2, 0], "tag tag-dim");
+const TOW = [TOWER];
+const OY = TOWER.outlet[1];
+pipe(world, [TOWER.outlet, [TOWER.outlet[0], OY, 0.3], [5.3, OY, 0.3], [5.3, OY, -2.4], [5.3, CWP.inlet[1], -2.4], CWP.inlet], R, COOL_S);
+pipe(world, [P.condOut, [-5.4, P.condOut[1], P.condOut[2]], [-5.4, ROOF + 2.75, P.condOut[2]], [-5.4, ROOF + 2.75, TOWER.inlet[2]], [TOWER.inlet[0], ROOF + 2.75, TOWER.inlet[2]], TOWER.inlet], R, COOL_R);
+pipe(world, [CWP.outlet, [CWP.outlet[0], 2.6, CWP.outlet[2]], [-4.2, 2.6, CWP.outlet[2]], [-4.2, P.condIn[1], CWP.outlet[2]], [-4.2, P.condIn[1], P.condIn[2]], P.condIn], R, COOL_S);
 // 管道上的传感器、热量表
-for (const [kind, at, dir] of [["温度传感器", [-4.9, 2.8, CH[0].ports.evapOut[2]], [1, 0, 0]], ["压力传感器", [-4.9, 1.6, CH[0].ports.evapOut[2]], [1, 0, 0]], ["温度传感器", [4.5, 2.0, -1.9], [1, 0, 0]]]) {
+for (const [kind, at, dir] of [["温度传感器", [-4.9, 2.8, P.evapOut[2]], [1, 0, 0]], ["压力传感器", [-4.9, 1.6, P.evapOut[2]], [1, 0, 0]], ["温度传感器", [4.5, 2.0, -1.9], [1, 0, 0]]]) {
   const g = piece(kind);
   g.position.set(...at);
   pipeSensor(g, [0, 0, 0], { kind: kind === "压力传感器" ? "pressure" : "temp", dir, r: R });
 }
 {
   const g = piece("热量表");
-  g.position.set(0.6, 3.3, -2.8);
-  g.add(X.product("热量表", 1.6));
+  g.add(inlineHeatMeter(world, [0.6, 3.3, -2.8], "x", R));
   g.userData.tag = tag(g, `热量表 · 冷量 <b data-screen="hm"></b>`, [0, 0.45, 0]);
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.6, tag: g.userData.tag });
 }
@@ -111,17 +108,22 @@ din(CAB, "FQ24", [0.72, 1.36], { scale: 2.2, text: "FQ24", labelAt: [0, 0.26, 0.
 din(CAB, "FQ71", [0.05, 0.9], { scale: 2.4, text: "FQ71 阀门", labelAt: [0, 0.32, 0.2] });
 din(CAB, "E90", [0.4, 0.88], { scale: 1.8, text: "E90 电压采集", labelAt: [0, 0.27, 0.2] });
 din(CAB, "电表", [0.72, 0.84], { scale: 1.6, text: `电表 · 总功率 <b data-screen="kw"></b>`, labelAt: [0, 0.3, 0.2] });
-[-0.6, -0.25].forEach((x, i) => din(CAB, "变频器", [x, 0.1], { scale: 1.6, text: `${i + 1}# 变频器`, labelAt: [0, 0.48, 0.3] }));
+[-0.6, -0.25].forEach((x, i) => din(CAB, "变频器", [x, 0.1], { scale: 1.6, text: i ? "冷却泵变频器" : "冷冻泵变频器", labelAt: [0, 0.48, 0.3] }));
 pipe(world, [[-5.6, 0.15, 1.7], [-5.6, 0.03, 1.7], [1.5, 0.03, 1.7], [1.5, 0.03, -0.2]], 0.022, CABLE);
 
 // ---------- 1F 大堂：多联机天花机 ----------
-[-2.6, 0.6].forEach((x) => {
+[-2.6, 0.6].forEach((x, ci) => {
   const c = cassette(world, [x, FLOORS[0], -1.2]);
   c.led.material.emissiveIntensity = 2;
   for (const [ox, oy, oz, dir] of c.outlets.slice(0, 2)) AIRS.push(airFlow([ox, oy, oz], { width: 0.55, dir, drop: 1.3, count: 6 }));
-  for (const [dz, r] of [[-0.06, 0.03], [0.06, 0.018]]) pipe(world, [[x, FLOORS[0] + 2.85, -1.2 + dz], [x, FLOORS[0] + 2.85, -2.3 + dz], [3.9 + dz, FLOORS[0] + 2.85, -2.3 + dz]], r, REFRIG);
+  // 气管（粗）在上、液管（细）在下；第二台内机的支管接到第一台的主管上（分歧管）
+  for (const [dz, r, dy] of [[-0.06, 0.03, 2.85], [0.06, 0.018, 2.77]]) {
+    const yy = FLOORS[0] + dy;
+    if (ci === 0) pipe(world, [[x, yy, -1.2 + dz], [x, yy, -2.3 + dz], [3.9 + dz, yy, -2.3 + dz]], r, REFRIG);
+    else (pipe(world, [[x, yy, -1.2 + dz], [x, yy, -2.3 + dz]], r, REFRIG), tee(world, [x, yy, -2.3 + dz], REFRIG, r));
+  }
 });
-for (const [dz, r] of [[-0.06, 0.03], [0.06, 0.018]]) pipe(world, [[3.9 + dz, FLOORS[0] + 2.85, -2.3 + dz], [3.9 + dz, ROOF + 0.45, -2.3 + dz], [2.4, ROOF + 0.45, -2.3 + dz]], r, REFRIG);
+for (const [dz, r, dy] of [[-0.06, 0.03, 2.85], [0.06, 0.018, 2.77]]) pipe(world, [[3.9 + dz, FLOORS[0] + dy, -2.3 + dz], [3.9 + dz, ROOF + 0.45, -2.3 + dz], [2.0, ROOF + 0.45, -2.3 + dz]], r, REFRIG);
 for (const x of [-4.2, -1.0]) (block(world, [x, FLOORS[0], -0.2], [x + 1.2, FLOORS[0] + 0.42, 0.6], MAT.fabric), block(world, [x, FLOORS[0], -0.2], [x + 1.2, FLOORS[0] + 0.8, -0.05], MAT.fabric));
 
 // ---------- 2F 办公：两台分体壁挂机 + FD01G / FD02G + R7 ----------
@@ -137,7 +139,10 @@ const SPLITS = [-3.6, 0.4].map((x, i) => {
   ctl.add(X.product(i ? "FD02G" : "FD01G", 2.2));
   ctl.userData.tag = tag(ctl, i ? "FD02G" : "FD01G", [0, 0.2, 0.05]);
   focusable(ctl, { dir: [0.1, 0.1, 1], dist: 1, tag: ctl.userData.tag });
-  pipe(world, [[x + 0.45, FLOORS[1] + 2.35, -2.9], [x + 0.6, FLOORS[1] + 2.9, -2.9], [3.7, FLOORS[1] + 2.9, -2.9], [3.7, ROOF + 0.3 + i * 0.1, -2.9]], 0.03, REFRIG);
+  // 分体机冷媒管：沿墙上到吊顶，水平到管井，上屋面接各自外机（1 号从外机背面接入，2 号沿外机侧面绕过去）
+  const ry = FLOORS[1] + 2.98 - i * 0.1, rx = i ? 3.75 : 3.6, oy = ROOF + 0.25 + i * 0.08;
+  const tail = i ? [[rx, oy, -1.4], [3.66, oy, -1.4]] : [[rx, oy, -2.75]];
+  pipe(world, [[x + 0.45, FLOORS[1] + 2.35, -2.9], [x + 0.6, FLOORS[1] + 2.35, -2.9], [x + 0.6, ry, -2.9], [rx, ry, -2.9], [rx, oy, -2.9], ...tail], 0.03, REFRIG);
   return s;
 });
 {
@@ -150,7 +155,7 @@ const SPLITS = [-3.6, 0.4].map((x, i) => {
 // E51 掌上医生（方案 2，维修人员手里，放在桌上）
 {
   const g = piece("E51");
-  g.position.set(-3.4, FLOORS[1] + 0.76, -0.4);
+  g.position.set(-4.4, FLOORS[1] + 0.8, -0.3);
   const d = X.product("E51", 2.5);
   d.rotation.x = -Math.PI / 2.6;
   g.add(d);
@@ -171,7 +176,7 @@ label(DU.g, "风管机", [0, 0.5, 0.5], "tag tag-main");
   g.userData.tag = tag(g, "B25LG", [0, 0.36, 0.05]);
   focusable(g, { dir: [0.1, 0.1, 1], dist: 0.9, tag: g.userData.tag });
 }
-for (const [dz, r] of [[-0.12, 0.035], [0.02, 0.02]]) pipe(world, [[1.2, FLOORS[2] + 2.5, -2.5 + dz], [4.0 + dz, FLOORS[2] + 2.5, -2.5 + dz], [4.0 + dz, ROOF + 0.35, -2.5 + dz]], r, REFRIG);
+for (const [z0, xr, z1, r] of [[-2.62, 4.6, -0.6, 0.035], [-2.48, 4.72, -0.4, 0.02]]) pipe(world, [[1.2, FLOORS[2] + 2.78, z0], [xr, FLOORS[2] + 2.78, z0], [xr, ROOF + 0.4, z0], [xr, ROOF + 0.4, z1], [3.66, ROOF + 0.4, z1]], r, REFRIG);
 
 // ---------- 4F 客房：风机盘管 + F18G ----------
 const FCU = ceilingFcu(world, [2.45, FLOORS[3], -2.65]);
@@ -180,7 +185,8 @@ AIRS.push(airFlow(FCU.outlet));
 guestRoom(world, -3.2, FLOORS[3]);
 pipe(world, [FCU.supPort, [FCU.supPort[0] + 0.25, FLOORS[3] + 2.72, FCU.supPort[2]], [FCU.supPort[0] + 0.25, FLOORS[3] + 2.72, -2.8], [4.3, FLOORS[3] + 2.72, -2.8]], 0.05, SUP);
 pipe(world, [FCU.retPort, [FCU.retPort[0] + 0.5, FLOORS[3] + 2.6, FCU.retPort[2]], [FCU.retPort[0] + 0.5, FLOORS[3] + 2.6, -1.9], [4.5, FLOORS[3] + 2.6, -1.9]], 0.05, RET);
-pipe(world, [FCU.drain, [3.15, FLOORS[3] + 2.5, -2.7], [3.15, FLOORS[3] + 2.5, -2.2], [4.85, FLOORS[3] + 2.46, -2.2], [4.85, 0.05, -2.2]], 0.025, DRAIN);
+pipe(world, [FCU.drain, [3.15, FLOORS[3] + 2.5, -2.7], [3.15, FLOORS[3] + 2.5, -2.2], [4.85, FLOORS[3] + 2.5, -2.2]], 0.025, DRAIN);
+drainRiser(world, [4.85, -2.2], FLOORS[3] + 2.5);
 {
   const g = piece("F18G");
   g.position.set(1.5, FLOORS[3] + 1.3, -2.99);

@@ -1,6 +1,6 @@
-// 场景 04：冷却塔控制。屋面三台横流冷却塔，B1 两台水冷主机和两台冷却水泵。
+// 场景 04：冷却塔控制。屋面三台横流冷却塔，B1 一台水冷主机和一台冷却水泵。
 // 冷却水：塔底集水盘 → 下行立管 → 冷却泵 → 主机冷凝器 → 上行立管 → 塔顶布水。
-// 教学示意参数：总冷量 1000 kW（两台 500 kW）；冷却塔逼近度（出塔水温 − 湿球）在满负荷、风机全开时 4 ℃，
+// 教学示意参数：主机冷量 1000 kW；冷却塔逼近度（出塔水温 − 湿球）在满负荷、风机全开时 4 ℃，
 // 风量减少时按 风量^0.6 变大；主机 COP 5.5（冷却水 30 ℃），冷却水每降 1 ℃ COP 约升 2%；单台塔风机 5.5 kW，P ∝ n³。
 // 冷却水设定温度按湿球温度重设：湿球 + 3.5 ℃，不低于 26 ℃（再低主机得不偿失，也有最低冷凝压力要求）。
 import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
@@ -102,7 +102,6 @@ TOWERS.forEach((t, i) => {
 // 出塔（集水盘 → 冷却泵）
 const OY = TOWERS[0].outlet[1], OZ = TOWERS[0].outlet[2] + 0.35;
 TOWERS.forEach((t, i) => (pipe(world, [t.outlet, [t.outlet[0], OY, OZ]], R, COOL_S), i ? tee(world, [t.outlet[0], OY, OZ], COOL_S, R) : null));
-pipe(world, [[TX[0], OY, OZ], [5.3, OY, OZ], [5.3, 0.44, OZ], [3.5, 0.44, OZ], [3.5, 0.44, -2.3]], R, COOL_S);
 label(world, "冷却水下行立管", [5.3, 6, OZ], "tag tag-dim");
 label(world, "冷却水上行立管", [-5.4, 6, -2.6], "tag tag-dim");
 
@@ -120,34 +119,24 @@ label(world, "冷却水上行立管", [-5.4, 6, -2.6], "tag tag-dim");
 // 天气预报卡（方案 2）
 const fcTag = tag(world, `☁ 天气预报 <b data-screen="fc"></b>`, [4.4, ROOF + 2.4, 1.2]);
 
-// ---------- B1：两台水冷主机、两台冷却泵 ----------
-const CH = [-1.9, 0.4].map((z, i) => {
-  block(world, [-4.0, 0, z - 0.8], [-0.6, 0.15, z + 0.8], MAT.conc);
-  const c = chiller(world, [-2.3, 0.15, z]);
-  c.tagObj = label(c.g, `${i + 1}# 水冷主机`, [0, 1.9, 0], "tag tag-main");
-  focusable(c.g, { dir: [0.5, 0.4, 1], dist: 5, tag: c.tagObj });
-  return c;
-});
-const CP = [-2.3, -1.1].map((z, i) => {
-  const p = pump(world, [2.7, 0, z]);
-  label(p.g, `${i + 1}# 冷却泵`, [0, 0.95, 0], "tag tag-dim");
-  return p;
-});
-// 冷却泵吸入集管 → 泵
-CP.forEach((p) => (pipe(world, [[3.5, 0.44, p.inlet[2]], p.inlet], R, COOL_S), tee(world, [3.5, 0.44, p.inlet[2]], COOL_S, R)));
-// 泵出水 → 主机冷凝器进口
-const DX = CP[0].outlet[0];
-CP.forEach((p) => (pipe(world, [p.outlet, [DX, 2.3, p.outlet[2]]], R, COOL_S), tee(world, [DX, 2.3, p.outlet[2]], COOL_S, R)));
-pipe(world, [[DX, 2.3, -2.4], [DX, 2.3, -0.6], [-4.55, 2.3, -0.6], [-4.55, CH[0].ports.condIn[1], -0.6]], R, COOL_S);
-pipe(world, [[-4.55, CH[0].ports.condIn[1], CH[0].ports.condIn[2]], [-4.55, CH[0].ports.condIn[1], CH[1].ports.condIn[2]]], R, COOL_S);
-CH.forEach((c) => (pipe(world, [[-4.55, c.ports.condIn[1], c.ports.condIn[2]], c.ports.condIn], R, COOL_S), tee(world, [-4.55, c.ports.condIn[1], c.ports.condIn[2]], COOL_S, R)));
-// 主机冷凝器出水 → 上行立管
-pipe(world, [[-5.4, CH[0].ports.condOut[1], CH[1].ports.condOut[2]], [-5.4, CH[0].ports.condOut[1], -2.6]], R, COOL_R);
-CH.forEach((c) => (pipe(world, [c.ports.condOut, [-5.4, c.ports.condOut[1], c.ports.condOut[2]]], R, COOL_R), tee(world, [-5.4, c.ports.condOut[1], c.ports.condOut[2]], COOL_R, R)));
+// ---------- B1：一台水冷主机、一台冷却泵 ----------
+block(world, [-4.0, 0, -1.9], [-0.6, 0.15, -0.3], MAT.conc);
+const CHL = chiller(world, [-2.3, 0.15, -1.1]);
+CHL.tagObj = label(CHL.g, "水冷主机", [0, 1.9, 0], "tag tag-main");
+focusable(CHL.g, { dir: [0.5, 0.4, 1], dist: 5, tag: CHL.tagObj });
+const CH = [CHL];
+const CWP = pump(world, [2.7, 0, -1.7]);
+label(CWP.g, "冷却泵", [0, 0.95, 0], "tag tag-dim");
+const P = CHL.ports;
+// 泵出水 → 主机冷凝器进口；冷凝器出水 → 上行立管
+pipe(world, [CWP.outlet, [CWP.outlet[0], 2.3, CWP.outlet[2]], [-4.55, 2.3, CWP.outlet[2]], [-4.55, P.condIn[1], CWP.outlet[2]], [-4.55, P.condIn[1], P.condIn[2]], P.condIn], R, COOL_S);
+pipe(world, [P.condOut, [-5.4, P.condOut[1], P.condOut[2]], [-5.4, P.condOut[1], -2.6]], R, COOL_R);
+// 出塔集水管 → 下行立管 → 冷却泵
+pipe(world, [[TX[0], OY, OZ], [5.3, OY, OZ], [5.3, CWP.inlet[1], OZ], [5.3, CWP.inlet[1], CWP.inlet[2]], CWP.inlet], R, COOL_S);
 // 冷冻水接管（去末端，本场景不展开）
 CH.forEach((c) => {
-  pipe(world, [c.ports.evapOut, [c.ports.evapOut[0] - 0.5, c.ports.evapOut[1], c.ports.evapOut[2]]], 0.08, SUP);
-  pipe(world, [c.ports.evapIn, [c.ports.evapIn[0] - 0.5, c.ports.evapIn[1], c.ports.evapIn[2]]], 0.08, RET);
+  pipe(world, [c.ports.evapOut, [c.ports.evapOut[0] - 0.5, c.ports.evapOut[1], c.ports.evapOut[2]], [c.ports.evapOut[0] - 0.5, FLOORS[0] - 0.25, c.ports.evapOut[2]]], 0.08, SUP);
+  pipe(world, [c.ports.evapIn, [c.ports.evapIn[0] - 0.7, c.ports.evapIn[1], c.ports.evapIn[2]], [c.ports.evapIn[0] - 0.7, FLOORS[0] - 0.25, c.ports.evapIn[2]]], 0.08, RET);
 });
 label(world, "冷冻水（至末端）", [-4.6, 1.2, 0.9], "tag tag-dim");
 // 出塔水温传感器（下行立管底部）

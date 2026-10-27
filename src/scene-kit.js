@@ -148,8 +148,24 @@ export function pipeMaterial(color) {
   return material;
 }
 
+export const PIPES = [];
+// 管子只沿 x / z / y 走：斜着的一段自动拆成先 x、再 z、最后 y 的几段
+function orthogonal(points) {
+  const out = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const a = out[out.length - 1], b = points[i];
+    const moved = [0, 1, 2].filter((k) => Math.abs(b[k] - a[k]) > 0.002);
+    if (moved.length > 1) {
+      const order = [0, 2, 1].filter((k) => moved.includes(k));
+      let at = [...a];
+      for (const k of order.slice(0, -1)) (at = [...at]), (at[k] = b[k]), out.push(at);
+    }
+    out.push(b);
+  }
+  return out;
+}
 export function pipe(parent, points, r, color, { bend = 2.4 } = {}) {
-  const pts = points.map((p) => new THREE.Vector3(...p));
+  const pts = orthogonal(points).map((p) => new THREE.Vector3(...p));
   const path = new THREE.CurvePath();
   let from = pts[0].clone();
   for (let index = 1; index < pts.length; index++) {
@@ -177,6 +193,7 @@ export function pipe(parent, points, r, color, { bend = 2.4 } = {}) {
   const mesh = new THREE.Mesh(geometry, pipeMaterial(color));
   mesh.castShadow = true;
   parent.add(mesh);
+  PIPES.push({ mesh, points: pts, r, color, stack: new Error().stack.split("\n")[2]?.trim() });
   // 两端法兰
   return mesh;
 }
