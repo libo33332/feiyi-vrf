@@ -19,12 +19,13 @@ export const LWT_MAX = 12;
 export const HZ_MIN = 30;
 export const ROOM_SET = 26;
 
+// 产品组合按《飞奕产品解决方案矩阵（群控+氟机）》风冷模块类小机房一行
 export const MODES = [
-  { id: 1, name: "主机 + 水泵", products: ["W01G", "FQ24"], rule: "主机按 7 ℃ 出水，水泵跟主机连锁启停，一直 50 Hz" },
-  { id: 2, name: "主机 + 末端温控器，风水联动", products: ["W01G", "F18G"], rule: "按开着的风机盘管算负荷，主机加减机；末端全关就停主机和水泵" },
-  { id: 3, name: "主机 + 典型末端温度", products: ["W01G", "4G温湿度"], rule: "看代表房间的温度：房间偏凉就把出水温度往上调，最高 12 ℃" },
-  { id: 4, name: "主机 + 天气联动", products: ["W01G"], rule: "按室外温度重设出水温度：35 ℃ 时 7 ℃，每凉 1 ℃ 升 0.4 ℃，最高 12 ℃" },
-  { id: 5, name: "主机 + 电动阀 + 水泵变频", products: ["W01G", "FQ24", "FQ71A", "FQ31", "变频器", "温度传感器"], rule: "房间关了就关电动阀；水泵按供回水温差 5 ℃ 变频，最低 30 Hz" },
+  { id: 1, name: "主机 + 水泵", products: ["W01P", "FQ24", "FQ22", "FQ23"], rule: "主机按 7 ℃ 出水，水泵跟主机连锁启停，一直 50 Hz" },
+  { id: 2, name: "主机 + 末端温控器，精准风水联动", products: ["W01P", "F18G"], rule: "按开着的风机盘管算负荷，主机加减机；末端全关就停主机和水泵" },
+  { id: 3, name: "主机 + 典型末端温度", products: ["W01P", "4G温湿度"], rule: "看代表房间的温度：房间偏凉就把出水温度往上调，最高 12 ℃" },
+  { id: 4, name: "主机 + 天气联动", products: ["W01P"], rule: "按室外温度重设出水温度：35 ℃ 时 7 ℃，每凉 1 ℃ 升 0.4 ℃，最高 12 ℃" },
+  { id: 5, name: "主机 + 电动阀 + 水泵变频", products: ["W01P", "FQ24", "FQ71", "FQ31", "FQ32", "FQ22", "FQ23", "变频器", "温度传感器"], rule: "房间关了就关电动阀；水泵按供回水温差 5 ℃ 变频，最低 30 Hz" },
 ];
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));

@@ -63,13 +63,14 @@ export function createStage(host) {
   sun.shadow.normalBias = 0.02;
   scene.add(sun);
 
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 400);
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.02, 600);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.minDistance = 6;
-  controls.maxDistance = 70;
-  controls.maxPolarAngle = Math.PI * 0.49;
+  controls.minDistance = 0.3;
+  controls.maxDistance = 120;
+  controls.maxPolarAngle = Math.PI * 0.85;
+  controls.zoomSpeed = 1.3;
   controls.screenSpacePanning = true;
 
   const resize = () => {
