@@ -1,10 +1,10 @@
 // 展馆首页：8 个暖通场景各一个展位。数据来自《解决方案矩阵（群控）-1026.xlsx》的「产品」页（data/scenarios.json）
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { ISO_CSS } from "./vendor/kit/iso-kit.mjs";
+const ISO_CSS = `.iso{--anatomy-page:#f3f2ee;--anatomy-card:#fbfaf7;--anatomy-text:#4a4a4f;--anatomy-strong:#1f1f23;--anatomy-muted:#8a8a8f;--anatomy-faint:#e2e1dc;--anatomy-lo:#c9c8c3;--anatomy-mid:#a9a9ad;--anatomy-mono:ui-monospace,"SF Mono",Menlo,monospace}`;
 
 const SCENARIOS = JSON.parse(readFileSync("data/scenarios.json", "utf8"));
 // 已经做好的教具
-const EXHIBITS = { 风冷模块类小机房: { href: "exhibits/air-cooled/index.html", thumb: "assets/air-cooled.png" } };
+const EXHIBITS = { 风冷模块类小机房: { href: "exhibits/air-cooled/", thumb: "assets/air-cooled.png" } };
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 const cards = SCENARIOS.map((scenario, index) => {
@@ -51,6 +51,6 @@ body{margin:0;background:var(--anatomy-page);color:var(--anatomy-text);font:14px
 `;
 
 const done = SCENARIOS.filter((s) => EXHIBITS[s.name]).length;
-const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕群控 · 解决方案数字展馆</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><header class="g-top"><div><div class="g-meta">Feiyi · HVAC group control</div><h1>群控解决方案数字展馆</h1><p>每个暖通场景做成一块微缩教具：设备摆在底板上，切换方案时对应的控制器会装到各自的位置，读数按同一套模型实时计算。</p></div><div class="g-meta">${SCENARIOS.length} 个场景 · ${SCENARIOS.reduce((n, s) => n + s.solutions.length, 0)} 种方案 · 已完成 ${done} 件</div></header><section class="g-grid">${cards}</section><p class="g-foot">数据来源：解决方案矩阵（群控）-1026。教具中的设备参数为教学示意值。</p></main></body></html>`;
+const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕群控 · 解决方案数字展馆</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><header class="g-top"><div><div class="g-meta">Feiyi · HVAC group control</div><h1>群控解决方案数字展馆</h1><p>每个暖通场景做成一栋剖开的微缩楼：可以拖拽旋转查看，切换方案时对应的飞奕控制器会装到各自的位置，读数按同一套模型实时计算。</p></div><div class="g-meta">${SCENARIOS.length} 个场景 · ${SCENARIOS.reduce((n, s) => n + s.solutions.length, 0)} 种方案 · 已完成 ${done} 件</div></header><section class="g-grid">${cards}</section><p class="g-foot">数据来源：解决方案矩阵（群控）-1026。教具中的设备参数为教学示意值。</p></main></body></html>`;
 writeFileSync("index.html", html);
 console.log("wrote index.html");

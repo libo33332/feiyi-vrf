@@ -1,0 +1,11 @@
+Kloofendal 48d Partly Cloudy (Pure Sky), 2K HDR
+Source: https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+Download: https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr
+License: CC0 — https://polyhaven.com/license
+General lighting environment, not a panorama captured at ROCKBUND.
+
+Plaza paving: Cobblestone Floor 08
+Source: https://polyhaven.com/a/cobblestone_floor_08
+License: CC0
+1K diffuse / OpenGL normal / roughness textures in ../materials/.
+Illustrative material, not a site-specific scan.
