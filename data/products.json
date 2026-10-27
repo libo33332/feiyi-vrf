@@ -1,0 +1,198 @@
+[
+ {
+  "id": "W01P",
+  "name": "水机控制器",
+  "cat": "水机控制",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "F18G",
+  "name": "末端温控器",
+  "cat": "末端控制",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "FQ24",
+  "name": "电机控制器",
+  "cat": "电机控制",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "FQ71",
+  "name": "阀门控制器",
+  "cat": "阀门控制",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "E90",
+  "name": "电压采集模块",
+  "cat": "电表采集",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "S75G",
+  "name": "多联机控制器",
+  "cat": "多联机控制",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "R7",
+  "name": "空调换新模块",
+  "cat": "空调换新模块",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "FD01G",
+  "name": "分体空调智能控制器",
+  "cat": "分体机控制",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "FD02G",
+  "name": "分体空调智能控制器",
+  "cat": "分体机控制",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "A02S/F/EG",
+  "name": "多联机网关",
+  "cat": "多联机控制",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "A13FG",
+  "name": "多联机网关",
+  "cat": "多联机控制",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "A03L",
+  "name": "多联机网关",
+  "cat": "多联机控制",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "E51",
+  "name": "空调掌上医生",
+  "cat": "空调掌上医生",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "B25LG",
+  "name": "风管机控制器",
+  "cat": "风管机控制",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "FQ31",
+  "name": "万能通讯模块",
+  "cat": "万能通讯模块",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "FQ32",
+  "name": "万能通讯模块",
+  "cat": "万能通讯模块",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "FQ22",
+  "name": "IO管理单元",
+  "cat": "IO管理单元",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "FQ23",
+  "name": "IO管理单元",
+  "cat": "IO管理单元",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "FQ12",
+  "name": "小型边缘终端",
+  "cat": "小型边缘终端",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "FQ11",
+  "name": "大型边缘终端",
+  "cat": "大型边缘终端",
+  "third": false,
+  "iface": ""
+ },
+ {
+  "id": "蓝牙温度计",
+  "name": "蓝牙温度计",
+  "cat": "第三方配套",
+  "third": true,
+  "iface": "蓝牙"
+ },
+ {
+  "id": "4G温湿度",
+  "name": "4G 温湿度计",
+  "cat": "第三方配套",
+  "third": true,
+  "iface": "API 对接"
+ },
+ {
+  "id": "4G开关",
+  "name": "4G 空开",
+  "cat": "第三方配套",
+  "third": true,
+  "iface": "Http 对接"
+ },
+ {
+  "id": "热量表",
+  "name": "热量表",
+  "cat": "第三方配套",
+  "third": true,
+  "iface": "485"
+ },
+ {
+  "id": "变频器",
+  "name": "变频器",
+  "cat": "第三方配套",
+  "third": true,
+  "iface": "485 / 模拟量"
+ },
+ {
+  "id": "电表",
+  "name": "电表",
+  "cat": "第三方配套",
+  "third": true,
+  "iface": "645 / Modbus / M-Bus"
+ },
+ {
+  "id": "温度传感器",
+  "name": "温度传感器",
+  "cat": "第三方配套",
+  "third": true,
+  "iface": "485 / 模拟量"
+ },
+ {
+  "id": "压力传感器",
+  "name": "压力传感器",
+  "cat": "第三方配套",
+  "third": true,
+  "iface": "485 / 模拟量"
+ }
+]

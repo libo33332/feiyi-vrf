@@ -3,6 +3,7 @@
 import { THREE, COLORS, mat, createStage, box, block, cyl, ball, pipe, flange, flow, loadModel, fit, label, canvasTexture } from "../../src/scene-kit.js";
 import * as M from "./model.mjs";
 import { narrowModule, wideModule } from "../../src/products.js";
+import { PRODUCTS } from "../../src/product-models.js";
 
 const host = document.querySelector(".stage");
 const { renderer, labels, scene, camera, controls } = createStage(host);
@@ -493,12 +494,10 @@ const ROOF_CAB = cabinet("控制柜", { at: [0.75, ROOF + 0.55, -2.55], w: 0.6, 
 {
   const g = cabPiece(ROOF_CAB, "W01P");
   g.position.set(-0.05, 0.38, 0.02);
-  loadModel("../../models/W01p01.glb").then((model) => {
-    const holder = fit(model, 0.3, { center: "middle" });
-    holder.rotation.y = Math.PI;
-    holder.position.z = 0.03;
-    g.add(holder);
-  });
+  const w01p = PRODUCTS.find((p) => p.id === "W01P").build();
+  w01p.scale.setScalar(0.001 * 2.5); // 放大 2.5 倍，柜里看得清
+  w01p.position.set(0, -0.11, 0.01);
+  g.add(w01p);
   cyl(ROOF_CAB.g, 0.012, 0.3, [0.2, ROOF_CAB.h + 0.17, 0], M_DARK, { segments: 8 }); // 4G 天线
   g.userData.label = label(g, `W01P 水机控制器 <b data-screen="w01">7.0 ℃</b>`, [0, 0.3, 0.2], "tag tag-product");
   SCREENS.w01 = g.userData.label.element.querySelector("b");

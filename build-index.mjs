@@ -1,8 +1,11 @@
-// 展馆首页：8 个暖通场景各一个展位。数据来自《解决方案矩阵（群控）-1026.xlsx》的「产品」页（data/scenarios.json）
+// 展馆首页：两个 tab。「产品」是全部飞奕产品和第三方配套（3D 缩略图，点进产品展厅）；「场景」是 8 个暖通场景的教具。
+// 数据来自《飞奕产品解决方案矩阵（群控+氟机）》（data/scenarios.json、data/products.json）
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 const ISO_CSS = `.iso{--anatomy-page:#f3f2ee;--anatomy-card:#fbfaf7;--anatomy-text:#4a4a4f;--anatomy-strong:#1f1f23;--anatomy-muted:#8a8a8f;--anatomy-faint:#e2e1dc;--anatomy-lo:#c9c8c3;--anatomy-mid:#a9a9ad;--anatomy-mono:ui-monospace,"SF Mono",Menlo,monospace}`;
 
 const SCENARIOS = JSON.parse(readFileSync("data/scenarios.json", "utf8"));
+const PRODUCTS = JSON.parse(readFileSync("data/products.json", "utf8"));
+const usesOf = (id) => SCENARIOS.reduce((n, s) => n + s.solutions.filter((x) => x.products.includes(id)).length, 0);
 // 已经做好的教具
 const EXHIBITS = { 风冷模块类小机房: { href: "exhibits/air-cooled/", thumb: "assets/air-cooled.png" } };
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -19,6 +22,15 @@ const cards = SCENARIOS.map((scenario, index) => {
   const head = `<div class="g-head"><span class="g-num">${String(index + 1).padStart(2, "0")}</span><h2>${ready ? `<a href="${exhibit.href}">${esc(scenario.name)}</a>` : esc(scenario.name)}</h2><span class="g-count">${scenario.solutions.length} 种方案</span></div>`;
   return `<article class="g-card${ready ? " is-ready" : ""}">${media}${head}<ol class="g-list">${list}</ol>${ready ? `<a class="g-go" href="${exhibit.href}">进入展品 →</a>` : ""}</article>`;
 }).join("");
+
+const productCards = (list) => list.map((p) => {
+  const href = `products/?id=${encodeURIComponent(p.id)}`;
+  const n = usesOf(p.id);
+  return `<a class="p-card" href="${href}"><span class="p-media"><img src="assets/products/${p.id.replace(/\//g, "_")}.png" alt="${esc(p.id)} 3D 模型" loading="lazy"></span><span class="p-id">${esc(p.third ? p.name : p.id)}</span><span class="p-name">${esc(p.third ? p.iface : p.cat === p.name ? p.cat : `${p.cat} · ${p.name}`)}</span><span class="p-uses">${n ? `用在 ${n} 个方案` : "矩阵暂未勾选"}</span></a>`;
+}).join("");
+const own = PRODUCTS.filter((p) => !p.third);
+const third = PRODUCTS.filter((p) => p.third);
+const productTab = `<h2 class="t-h">自研控制器<span>${own.length} 款 · 产品自带云端平台</span></h2><section class="p-grid">${productCards(own)}</section><h2 class="t-h">第三方配套<span>${third.length} 类</span></h2><section class="p-grid">${productCards(third)}</section>`;
 
 const CSS = `
 *{box-sizing:border-box}
@@ -48,9 +60,33 @@ body{margin:0;background:var(--anatomy-page);color:var(--anatomy-text);font:14px
 .g-chip{font-family:var(--anatomy-mono);font-size:11px;color:var(--anatomy-strong);border:1px solid var(--anatomy-lo);border-radius:3px;padding:0 5px}
 .g-go{margin-top:auto;align-self:flex-start;font-size:13px;color:var(--anatomy-strong);text-decoration:none;border-bottom:1px solid var(--anatomy-mid)}
 .g-foot{margin-top:40px;font-size:12px;color:var(--anatomy-muted)}
+.tabs{display:flex;gap:4px;margin:0 0 24px;border-bottom:1px solid var(--anatomy-faint)}
+.tab{font:inherit;font-size:15px;color:var(--anatomy-muted);background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px;margin-bottom:-1px;cursor:pointer}
+.tab[aria-selected="true"]{color:var(--anatomy-strong);border-bottom-color:#ef8a26;font-weight:600}
+.tab small{font-family:var(--anatomy-mono);font-size:11px;margin-left:6px;color:var(--anatomy-muted);font-weight:400}
+[role="tabpanel"][hidden]{display:none}
+.t-h{font-size:16px;color:var(--anatomy-strong);margin:8px 0 12px;display:flex;align-items:baseline;gap:10px}
+.t-h span{font-size:12px;color:var(--anatomy-muted);font-weight:400}
+.p-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:32px}
+.p-card{display:grid;gap:2px;background:var(--anatomy-card);box-shadow:0 0 0 1px var(--anatomy-faint);padding:10px;text-decoration:none;color:inherit;transition:box-shadow .2s}
+.p-card:hover{box-shadow:0 0 0 1px #ef8a26}
+.p-media{display:block;aspect-ratio:5/4;overflow:hidden;background:#f3f2ee;margin-bottom:6px}
+.p-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}
+.p-card:hover img{transform:scale(1.05)}
+.p-id{font-family:var(--anatomy-mono);font-weight:600;color:var(--anatomy-strong);font-size:14px}
+.p-name{font-size:12px;color:var(--anatomy-text)}
+.p-uses{font-size:11px;color:var(--anatomy-muted)}
 `;
 
 const done = SCENARIOS.filter((s) => EXHIBITS[s.name]).length;
-const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕群控 · 解决方案数字展馆</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><header class="g-top"><div><div class="g-meta">Feiyi · HVAC group control</div><h1>群控解决方案数字展馆</h1><p>每个暖通场景做成一栋剖开的微缩楼：可以拖拽旋转查看，切换方案时对应的飞奕控制器会装到各自的位置，读数按同一套模型实时计算。</p></div><div class="g-meta">${SCENARIOS.length} 个场景 · ${SCENARIOS.reduce((n, s) => n + s.solutions.length, 0)} 种方案 · 已完成 ${done} 件</div></header><section class="g-grid">${cards}</section><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main></body></html>`;
+const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕群控 · 解决方案数字展馆</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><header class="g-top"><div><div class="g-meta">Feiyi · HVAC group control</div><h1>群控解决方案数字展馆</h1><p>两种看法：按产品看，每款控制器都能单独拖拽旋转；按场景看，每个暖通场景做成一栋剖开的微缩楼，切换方案时对应的飞奕控制器装到各自位置，读数实时计算。</p></div><div class="g-meta">${own.length} 款自研 · ${third.length} 类配套 · ${SCENARIOS.length} 个场景 · ${SCENARIOS.reduce((n, s) => n + s.solutions.length, 0)} 种方案</div></header><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true">产品<small>${PRODUCTS.length}</small></button><button class="tab" role="tab" data-tab="scenes" aria-selected="false">场景<small>${SCENARIOS.length}</small></button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden><section class="g-grid">${cards}</section></div><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main><script>
+const show = (tab) => {
+  document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  document.querySelectorAll("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== tab));
+  history.replaceState(null, "", "?tab=" + tab);
+};
+document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab)));
+show(new URLSearchParams(location.search).get("tab") === "scenes" ? "scenes" : "products");
+</script></body></html>`;
 writeFileSync("index.html", html);
 console.log("wrote index.html");
