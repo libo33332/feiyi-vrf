@@ -123,7 +123,7 @@ din(PDB, "电表", [0.25, 0.95], { scale: 2.2, text: `电表 · 机房总功率 
   d.position.set(0, 1.3, 0.05);
   g.add(d);
   g.userData.tag = tag(g, `4G 温湿度 · 室外 <b data-screen="out"></b>`, [0, 1.8, 0]);
-  focusable(g, { dir: [0.3, 0.3, 1], dist: 1.6, tag: g.userData.tag });
+  focusable(g, { dir: [1, 0.3, 0.35], dist: 1.4, lift: 0.55, tag: g.userData.tag });
 }
 // 冷冻水供水总管上的外夹式超声波热量表（方案 2）：两只换能器夹在管外 + 一只积算仪
 {

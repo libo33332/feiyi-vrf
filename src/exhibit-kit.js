@@ -243,7 +243,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   $("[data-modes]").innerHTML = modes.map((m) => `<button type="button" class="mode" data-mode="${m.id}"><span>${String(m.id).padStart(2, "0")}</span>${m.name}</button>`).join("");
   const box2 = $("[data-inputs]");
   for (const input of inputs) {
-    if (input.type === "range") {
+    if (input.type === "range" && false) {
       box2.insertAdjacentHTML("beforeend", `<label class="outdoor">${input.label} <input type="range" min="${input.min}" max="${input.max}" step="${input.step ?? 1}" value="${st[input.key]}" data-key="${input.key}"> <b data-value="${input.key}"></b></label>`);
       const el = box2.querySelector(`[data-key="${input.key}"]`);
       el.addEventListener("input", () => (st[input.key] = Number(el.value)));
@@ -268,8 +268,16 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   function syncPanel() {
     const mode = modes[st.mode - 1];
     $$(".mode").forEach((b) => b.setAttribute("aria-selected", String(Number(b.dataset.mode) === st.mode)));
-    $("[data-rule]").textContent = mode.rule;
-    $("[data-kit]").innerHTML = mode.products.map((name) => `<a class="chip" href="../../products/?id=${encodeURIComponent(name)}">${name}</a>`).join("");
+    // 本方案的产品：缩略图卡片，点一下镜头飞到场景里这件产品（在柜里的会开柜门）；右上角小箭头进产品详情
+    $("[data-kit]").innerHTML = mode.products.map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="../../thumbs/${name.replace(/\//g, "_")}.png" alt=""><span>${name}</span><a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a></button>`).join("");
+    $$(".pcard").forEach((b) => b.addEventListener("click", (e) => {
+      if (e.target.closest("a")) return;
+      const g = (pieces[b.dataset.product] ?? []).find((x) => !x.userData.only || x.userData.only.includes(st.mode));
+      if (!g) return;
+      const cab = g.userData.cabinet;
+      if (cab) (toggle(cab, true), focusOn(cab.g.userData.focus));
+      else focusOn(g.userData.focus ?? { root: g, dir: new THREE.Vector3(0.4, 0.35, 1).normalize(), lift: 0 });
+    }));
     for (const input of inputs) {
       if (input.type === "toggles") box2.querySelectorAll(`[data-toggle="${input.key}"]`).forEach((b) => {
         const on = st[input.key][Number(b.dataset.i)];
@@ -308,15 +316,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     last = now;
     const result = solve(st);
     // 读数
-    for (const input of inputs) if (input.type === "range") $(`[data-value="${input.key}"]`).textContent = `${st[input.key]}${input.unit ?? ""}`;
-    let stats = (result.stats ?? []).slice(0, 3); // 只留最关键的三个读数
-    if (baseline) {
-      const base = baseline(st);
-      const save = base > 0 ? (1 - result.totalKw / base) * 100 : 0;
-      stats = [...stats, [baselineLabel, baselineLabel === "比方案 01" && st.mode === 1 ? "基准" : save >= 0.05 ? `省 ${save.toFixed(0)}%` : "持平"]];
-    }
-    const html = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
-    if ($("[data-stats]").innerHTML !== html) $("[data-stats]").innerHTML = html;
+
+
     for (const [key, text] of Object.entries(result.screens ?? {})) for (const el of screens[key] ?? []) if (el.textContent !== text) el.textContent = text;
     // 产品装卸
     const wanted = productsOf(st.mode);

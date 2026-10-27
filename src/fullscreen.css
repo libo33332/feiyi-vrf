@@ -58,3 +58,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .tag-alarm{background:#fdecea;box-shadow:0 0 0 1px #e0372b;color:#a3231a;font-weight:600}
 @media (max-width:760px){.fs-panel{width:calc(100% - 24px);bottom:8px}.fs-arrow{top:auto;bottom:calc(44vh + 30px);transform:none}.fs-tools span{display:none}}
 .is-thumb .fs-top,.is-thumb .fs-arrow,.is-thumb .fs-panel,.is-thumb .labels{display:none}
+.kit{display:flex;flex-wrap:wrap;gap:8px}
+.pcard{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;width:78px;padding:4px 4px 5px;background:#fff;border:1px solid var(--line);border-radius:6px;cursor:pointer;font:inherit}
+.pcard:hover{border-color:var(--ret)}
+.pcard img{width:68px;height:54px;object-fit:cover;border-radius:3px;background:#f3f2ee}
+.pcard span{font-family:var(--mono);font-size:11px;color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70px}
+.pcard a{position:absolute;top:2px;right:3px;font-size:11px;color:var(--muted);text-decoration:none;opacity:0;transition:opacity .15s}
+.pcard:hover a{opacity:1}
+.controls:empty{display:none}
