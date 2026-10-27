@@ -46,7 +46,7 @@ function solve(st) {
   r.kwh = kwh;
   r.fcuKw = r.rooms.map((on) => (on ? 0.08 : 0));
   const head = st.mode <= 3
-    ? [["大堂人数", `${st.people} 人`], ["CO2", `${fmt(r.co2, 0)} ppm`], ["回风温度", `${fmt(tRet)} ℃`], ["组空", ahuOn ? `运行 · 风机 ${fmt(r.fan * 100, 0)}%` : "停机"]]
+    ? [["CO2", `${fmt(r.co2, 0)} ppm`], ["回风温度", `${fmt(tRet)} ℃`], ["组空", ahuOn ? `运行 · 风机 ${fmt(r.fan * 100, 0)}%` : "停机"]]
     : st.mode === 4
       ? [["时间", `${st.hour}:00`], ["客房风盘电源", open ? "4G 空开合闸" : "4G 空开分闸"], ["本月用电（计量）", `${fmt(hours[0] * 0.08, 0)} kWh / 间`]]
       : st.mode === 5

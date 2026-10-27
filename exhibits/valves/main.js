@@ -78,10 +78,9 @@ const X = createExhibit({
       ...r,
       flowSpeed: r.total / (N * QD),
       stats: [
-        ...r.ratio.map((x, i) => [`${i + 1}F 流量 / 温差`, st.floors[i] ? `${fmt(x * 100)}% · ${r.dt[i].toFixed(1)} ℃` : "阀关"]),
         ["各层流量差", `${fmt(spread * 100)} 个百分点`],
         ["总流量", `${r.total.toFixed(1)} L/s`],
-        ["执行检测", r.alarm ? "3F 阀门卡滞：指令关、压差未变化" : st.mode === 1 ? "正常" : "—"],
+        ["执行检测", r.alarm ? "3F 阀门卡滞" : st.mode === 1 ? "正常" : "—"],
       ],
       screens: {
         ...Object.fromEntries(r.ratio.map((x, i) => [`f${i}`, st.floors[i] || r.actual[i] > 0 ? `${fmt(x * 100)}%` : "关"])),

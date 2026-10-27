@@ -48,7 +48,7 @@ const X = createExhibit({
   ],
   legend: ["供水", "回水", "通讯线"],
   baseline,
-  baselineLabel: "比两台泵定频",
+  baselineLabel: "比定频省",
   solve: (st) => {
     const r = solve(st);
     const name = ["1#", "2#", "3#（备）"];
@@ -56,11 +56,7 @@ const X = createExhibit({
       ...r,
       flowSpeed: r.flow / (2 * PUMP_FLOW),
       stats: [
-        ["末端负荷", `${fmt(r.lr * Q, 0)} kW`],
-        ["系统流量", `${fmt(r.flow)} L/s`],
-        ["供 / 回水", `7.0 / ${fmt(7 + r.dt)} ℃`],
-        ["温差", `${fmt(r.dt)} ℃`],
-        ["供回水压差", `${fmt(r.dp, 0)} kPa`],
+        ["供回水温差", `${fmt(r.dt)} ℃`],
         ["运行水泵", r.run.map((on, i) => (on ? name[i] : null)).filter(Boolean).join("、")],
         ["水泵电功率", `${fmt(r.pumpKw)} kW`],
       ],

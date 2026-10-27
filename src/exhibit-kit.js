@@ -309,7 +309,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     const result = solve(st);
     // 读数
     for (const input of inputs) if (input.type === "range") $(`[data-value="${input.key}"]`).textContent = `${st[input.key]}${input.unit ?? ""}`;
-    let stats = result.stats ?? [];
+    let stats = (result.stats ?? []).slice(0, 3); // 只留最关键的三个读数
     if (baseline) {
       const base = baseline(st);
       const save = base > 0 ? (1 - result.totalKw / base) * 100 : 0;
@@ -333,9 +333,19 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
         g.scale.setScalar(0.6 + 0.4 * s);
         const cab = g.userData.cabinet;
         const shut = cab && (cab.t < 0.85 || camera.position.distanceTo(cab.g.getWorldPosition(tmp)) > 4.5);
-        g.traverse((o) => o.isCSS2DObject && ((o.visible = s > 0.6 && !shut), (o.element.style.opacity = s > 0.6 && !shut ? 1 : 0)));
+        g.traverse((o) => o.isCSS2DObject && (o.userData.pieceVis = s > 0.6 && !shut));
       }
     }
+    // 文字减负：远看只留楼层、主设备和控制柜；产品标签和次要说明拉近了才出现
+    world.traverse((o) => {
+      if (!o.isCSS2DObject) return;
+      const cls = o.element.classList;
+      const far = cls.contains("tag-dim") ? 9 : cls.contains("tag-product") ? 12 : Infinity;
+      const near = far === Infinity || camera.position.distanceTo(o.getWorldPosition(tmp)) < far;
+      const on = (o.userData.pieceVis ?? true) && near && !o.userData.hidden;
+      o.visible = on;
+      o.element.style.opacity = on ? 1 : 0;
+    });
     for (const cab of CABINETS) {
       cab.t += ((cab.open ? 1 : 0) - cab.t) * (1 - Math.exp(-dt / 0.25));
       cab.pivot.rotation.y = -cab.t * 1.95;

@@ -20,10 +20,8 @@ const X = createExhibit({
       ...r,
       flowSpeed: r.hz / 50,
       stats: [
-        ["出水 / 回水", `${fmt(r.lwt)} / ${r.flow ? fmt(r.rws) : "—"} ℃`],
-        ["冷负荷", `${fmt(r.load, 0)} kW`],
-        ["主机", `${r.modules ? "运行" : "停机"} · COP ${fmt(r.cop, 2)}`],
-        ["水泵", r.hz ? `${fmt(r.hz, 0)} Hz · ${fmt(r.flow)} L/s` : "停"],
+        ["出水温度", `${fmt(r.lwt)} ℃`],
+        ["水泵", r.hz ? `${fmt(r.hz, 0)} Hz` : "停"],
         ["总电功率", `${fmt(r.totalKw)} kW`],
       ],
       screens: { w01: `${fmt(r.lwt)} ℃`, vfd: `${r.hz ? fmt(r.hz) : "0.0"} Hz`, ...Object.fromEntries(st.rooms.map((on, i) => [`room${i}`, on ? `${M.ROOM_SET} ℃` : "关"])) },

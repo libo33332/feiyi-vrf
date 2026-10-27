@@ -1,10 +1,10 @@
-// 场景 04：冷却塔控制。屋面三台横流冷却塔，B1 一台水冷主机和一台冷却水泵。
+// 场景 04：冷却塔控制。屋面三台横流冷却塔，B1 一台水冷主机、一台冷却水泵、一台冷冻水泵，冷冻水送 1F、2F 风机盘管。
 // 冷却水：塔底集水盘 → 下行立管 → 冷却泵 → 主机冷凝器 → 上行立管 → 塔顶布水。
 // 教学示意参数：主机冷量 1000 kW；冷却塔逼近度（出塔水温 − 湿球）在满负荷、风机全开时 4 ℃，
 // 风量减少时按 风量^0.6 变大；主机 COP 5.5（冷却水 30 ℃），冷却水每降 1 ℃ COP 约升 2%；单台塔风机 5.5 kW，P ∝ n³。
 // 冷却水设定温度按湿球温度重设：湿球 + 3.5 ℃，不低于 26 ℃（再低主机得不偿失，也有最低冷凝压力要求）。
 import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, COOL_S, COOL_R, CABLE, building, chiller, pump, coolingTower, officeDesk, pipeSensor, tee, pipe, block, cyl, label } from "../../src/equipment.js";
+import { M as MAT, SUP, RET, COOL_S, COOL_R, CABLE, building, chiller, pump, coolingTower, officeDesk, ceilingFcu, pipeSensor, tee, pipe, block, cyl, label } from "../../src/equipment.js";
 
 const Q = 1000, FAN_KW = 5.5, COP0 = 5.5;
 const MODES = [
@@ -48,20 +48,16 @@ const X = createExhibit({
   ],
   legend: ["冷却水", "冷却回水", "供水", "回水", "通讯线"],
   baseline: (st) => solve({ ...st, mode: 0 }).totalKw,
-  baselineLabel: "比风机全开定频",
+  baselineLabel: "比定频省",
   solve: (st) => {
     const r = solve(st);
     return {
       ...r,
       flowSpeed: 0.6 + 0.4 * r.lr,
       stats: [
-        ["湿球 / 设定", `${st.wb} / ${fmt(r.set)} ℃`],
-        ["出塔水温（进主机）", `${fmt(r.tOut)} ℃`],
-        ["回塔水温", `${fmt(r.tIn)} ℃`],
+        ["出塔水温 / 设定", `${fmt(r.tOut)} / ${fmt(r.set)} ℃`],
         ["风机", r.speeds.map((s) => (s > 0 ? `${fmt(50 * s, 0)}Hz` : "停")).join(" · ")],
-        ["风机电功率", `${fmt(r.fanKw)} kW`],
-        ["主机 COP / 电功率", `${fmt(r.cop, 2)} / ${fmt(r.chillerKw, 0)} kW`],
-        ["合计", `${fmt(r.totalKw, 0)} kW`],
+        ["主机 + 风机电功率", `${fmt(r.totalKw, 0)} kW`],
       ],
       screens: {
         tout: `${fmt(r.tOut)} ℃`,
@@ -133,12 +129,21 @@ pipe(world, [CWP.outlet, [CWP.outlet[0], 2.3, CWP.outlet[2]], [-4.55, 2.3, CWP.o
 pipe(world, [P.condOut, [-5.4, P.condOut[1], P.condOut[2]], [-5.4, P.condOut[1], -2.6]], R, COOL_R);
 // 出塔集水管 → 下行立管 → 冷却泵
 pipe(world, [[TX[0], OY, OZ], [5.3, OY, OZ], [5.3, CWP.inlet[1], OZ], [5.3, CWP.inlet[1], CWP.inlet[2]], CWP.inlet], R, COOL_S);
-// 冷冻水接管（去末端，本场景不展开）
-CH.forEach((c) => {
-  pipe(world, [c.ports.evapOut, [c.ports.evapOut[0] - 0.5, c.ports.evapOut[1], c.ports.evapOut[2]], [c.ports.evapOut[0] - 0.5, FLOORS[0] - 0.25, c.ports.evapOut[2]]], 0.08, SUP);
-  pipe(world, [c.ports.evapIn, [c.ports.evapIn[0] - 0.7, c.ports.evapIn[1], c.ports.evapIn[2]], [c.ports.evapIn[0] - 0.7, FLOORS[0] - 0.25, c.ports.evapIn[2]]], 0.08, RET);
+// 冷冻水完整环路：主机蒸发器 → 供水立管 → 1F、2F 风机盘管 → 回水立管 → 冷冻泵 → 主机
+const CHW = pump(world, [2.4, 0, 1.2], { length: 1.3 });
+label(CHW.g, "冷冻泵", [0, 0.85, 0], "tag tag-dim");
+pipe(world, [P.evapOut, [-4.9, P.evapOut[1], P.evapOut[2]], [-4.9, 3.4, P.evapOut[2]], [-4.9, 3.4, 1.6], [4.3, 3.4, 1.6], [4.3, FLOORS[1] + 2.66, 1.6]], R, SUP);
+pipe(world, [[4.6, FLOORS[1] + 2.56, 1.2], [4.6, CHW.inlet[1], 1.2], CHW.inlet], R, RET);
+pipe(world, [CHW.outlet, [CHW.outlet[0], 2.2, CHW.outlet[2]], [-4.55, 2.2, CHW.outlet[2]], [-4.55, P.evapIn[1], CHW.outlet[2]], [-4.55, P.evapIn[1], P.evapIn[2]], P.evapIn], R, RET);
+label(world, "冷冻水供 / 回水立管", [4.45, 2.6, 1.4], "tag tag-dim");
+const FCU_AIR = FLOORS.map((y, i) => {
+  const f = ceilingFcu(world, [2.45, y, 1.0]);
+  f.led.material.emissiveIntensity = 2;
+  pipe(world, [f.supPort, [3.25, f.supPort[1], f.supPort[2]], [3.25, y + 2.66, f.supPort[2]], [3.25, y + 2.66, 1.6], [4.3, y + 2.66, 1.6]], 0.05, SUP);
+  pipe(world, [f.retPort, [3.5, f.retPort[1], f.retPort[2]], [3.5, y + 2.56, f.retPort[2]], [3.5, y + 2.56, 1.2], [4.6, y + 2.56, 1.2]], 0.05, RET);
+  if (i === 0) (tee(world, [4.3, y + 2.66, 1.6], SUP, R), tee(world, [4.6, y + 2.56, 1.2], RET, R));
+  return X.airFlow(f.outlet);
 });
-label(world, "冷冻水（至末端）", [-4.6, 1.2, 0.9], "tag tag-dim");
 // 出塔水温传感器（下行立管底部）
 {
   const g = piece("温度传感器");
@@ -159,7 +164,8 @@ pipe(world, [[4.3, ROOF + 0.5, -2.35], [4.3, ROOF + 0.03, -2.35], [TX[2], ROOF +
 // ---------- 动画 ----------
 const v = TOWERS.map(() => 0);
 onFrame((dt, r, st) => {
+  FCU_AIR.forEach((a) => a(dt, true));
   TOWERS.forEach((t, i) => ((v[i] = ease(v[i], r.speeds[i] * 10, dt, 1.4)), (t.rotor.rotation.y += v[i] * dt)));
-  fcTag.visible = st.mode === 2;
+  fcTag.userData.hidden = st.mode !== 2;
 });
 X.start();

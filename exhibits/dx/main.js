@@ -36,16 +36,15 @@ const X = createExhibit({
   ],
   legend: ["冷媒管", "送风", "通讯线"],
   baseline: (st) => solve({ ...st, mode: 1, cloud: false }).totalKw,
-  baselineLabel: "比断网失控",
+  baselineLabel: "节能",
   solve: (st) => {
     const r = solve(st);
     return {
       ...r,
       flowSpeed: r.run.filter(Boolean).length / 3,
       stats: [
-        ...r.run.map((on, i) => [`${i + 1}F 风管机`, on ? (r.wasted[i] ? "运行（人已走）" : "运行 26 ℃") : "关机"]),
-        ["房间温度波动", `±${fmt(r.swing)} ℃`],
         ["控制在哪儿跑", st.mode === 2 ? "现场 FQ12" : st.cloud ? "云端" : "云端（已断网）"],
+        ["人走没关的空调", `${r.wasted.filter(Boolean).length} 台`],
         ["空调电功率", `${fmt(r.totalKw)} kW`],
       ],
       screens: {

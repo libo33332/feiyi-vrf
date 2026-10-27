@@ -44,13 +44,9 @@ const X = createExhibit({
       ...r,
       flowSpeed: 1,
       stats: [
-        ["冷量", r.measured ? `${fmt(r.q, 0)} kW（热量表实测）` : `≈ ${fmt(r.q * (r.est / r.cop), 0)} kW（主机自报估算）`],
-        ["机房总电功率", `${fmt(r.total, 0)} kW（实测）`],
-        ["系统 COP", `${fmt(r.est, 2)}${r.measured ? "" : "（±15%）"}`],
-        ["目标 COP", `${fmt(TARGET, 1)}`],
+        ["系统 COP", `${fmt(r.est, 2)}${r.measured ? "（实测）" : "（估算 ±15%）"}`],
         ["节能空间", `${fmt(r.space * 100, 0)}%`],
-        ["每月可省", `≈ ${fmt(r.kwh / 10000, 1)} 万 kWh`],
-        ...(r.measured ? [["电耗构成", `主机 ${share(r.chiller)} · 水泵 ${share(r.pumps)} · 冷却塔 ${share(r.towers)}`]] : []),
+        r.measured ? ["电耗构成", `主机 ${share(r.chiller)} · 泵 ${share(r.pumps)} · 塔 ${share(r.towers)}`] : ["每月可省", `≈ ${fmt(r.kwh / 10000, 1)} 万 kWh`],
       ],
       screens: {
         w01: `负载 ${fmt(r.lr * 100, 0)}%`,

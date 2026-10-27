@@ -38,8 +38,8 @@ const X = createExhibit({
       ...r,
       flowSpeed: 0.5 + 0.5 * r.k,
       stats: st.mode === 1
-        ? [["接入设备", `${DEVICES.reduce((n, [, c]) => n + c, 0)} 台 · ${DEVICES.length} 类`], ["机房冷量 / COP", `${fmt(r.plantQ, 0)} kW / ${fmt(r.plantCop, 2)}`], ["机房电功率", `${fmt(r.chillerKw + r.auxKw, 0)} kW`], ["直膨机电功率", `${fmt(r.dxKw)} kW`], ["整栋空调电功率", `${fmt(r.total, 0)} kW`]]
-        : [["在线设备", `${r.online} 台`], ["当前故障", st.fault ? "2F 分体机 · 低压保护（疑似缺氟）" : "无"], ["本月故障", `${2 + r.faults} 次`], ["E51 诊断", st.fault ? "低压 0.38 MPa，偏低：检漏、补氟" : "—"]],
+        ? [["接入设备", `${DEVICES.reduce((n, [, c]) => n + c, 0)} 台 · ${DEVICES.length} 类`], ["机房 COP", fmt(r.plantCop, 2)], ["整栋空调电功率", `${fmt(r.total, 0)} kW`]]
+        : [["当前故障", st.fault ? "2F 分体机 · 缺氟" : "无"], ["本月故障", `${2 + r.faults} 次`], ["E51 诊断", st.fault ? "低压偏低，检漏补氟" : "—"]],
       screens: {
         w01: `${fmt(r.plantQ, 0)} kW · COP ${fmt(r.cop, 2)}`,
         hm: `${fmt(r.plantQ, 0)} kW`,
