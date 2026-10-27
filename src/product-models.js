@@ -705,6 +705,28 @@ function pressureSensor() {
   return g;
 }
 
+// 按产品渲染图重建的模型（tools/recon.py 生成，单位毫米、底面 y = 0、正视面朝 +z）；
+// 用原始毫米尺寸，不再缩放；rotY 把真正朝外的那一面转到 +z
+function recon(id, { rotY = 0 } = {}) {
+  return () => {
+    const g = new THREE.Group();
+    loadModel(`recon/${id}.glb`).then((model) => {
+      model.rotation.y = rotY;
+      model.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        o.material.roughness = 0.55;
+        o.material.color.setScalar(0.82); // 贴图本身已带光影，压一点亮度免得被场景灯光洗白
+        o.material.map.colorSpace = THREE.SRGBColorSpace;
+        o.material.map.anisotropy = 8;
+      });
+      g.add(model);
+      g.dispatchEvent({ type: "loaded" });
+    });
+    return g;
+  };
+}
+
 // GLB 模型：放到底面，长边缩到 length 毫米；rot 是绕 y 的转角
 function glb(url, length, { rotY = 0, rotX = 0 } = {}) {
   return () => {
@@ -724,24 +746,24 @@ function glb(url, length, { rotY = 0, rotX = 0 } = {}) {
 // ---------- 目录 ----------
 // id 与矩阵表头的型号写法一致，便于和 data/scenarios.json 对上
 export const PRODUCTS = [
-  { id: "W01P", name: "水机控制器", cat: "水机控制", photo: "W01P", build: w01p, source: "photo", ports: ["DC 电源", "Modbus / RS485（接水机）", "4G 天线（SMA）", "蓝牙配置键"], leds: ["电源", "运行", "4G", "故障"] },
+  { id: "W01P", name: "水机控制器", cat: "水机控制", photo: "W01P", build: recon("W01P", { rotY: -Math.PI / 2 }), source: "render", ports: ["DC 电源", "Modbus / RS485（接水机）", "4G 天线（SMA）", "蓝牙配置键"], leds: ["电源", "运行", "4G", "故障"] },
   { id: "F18G", name: "末端温控器", cat: "末端控制", build: glb("thermostat.glb", 86, { rotY: Math.PI / 2 }), source: "model-related", note: "用的是 F16G 外壳模型，矩阵里没有 F18G 照片", ports: ["风机三速输出", "水阀输出", "干接点输入（门卡）", "RS485 / 4G 上云"] },
   { id: "FQ24", name: "电机控制器", cat: "电机控制", photo: "FQ24", build: () => fqWide("FQ24"), source: "photo", ports: ["DC24V", "上行 HBS（P1 P2）", "下行（Y X − +）", "LAN", "4 路 × 6 点 IO：互锁开关、常开 / 常闭触点、干接点检测、24V 检测、启停控制、旋钮控制"], leds: ["运行", "蓝牙", "故障", "24 路 IO 指示"] },
   { id: "FQ71", name: "阀门控制器", cat: "阀门控制", build: fq71, source: "sketch", note: "矩阵里没有 FQ71 照片，按 FQ 系列导轨模块外形示意" },
-  { id: "E90", name: "电压采集模块", cat: "电表采集", photo: "E90", build: e90, source: "photo", ports: ["电压输入 A B C N（AC380V 三相四线）", "电压信号输出 A B C N", "DC24V 电压输出 V+ V−"], leds: ["电压输入指示 A B C"] },
+  { id: "E90", name: "电压采集模块", cat: "电表采集", photo: "E90", build: recon("E90"), source: "render", ports: ["电压输入 A B C N（AC380V 三相四线）", "电压信号输出 A B C N", "DC24V 电压输出 V+ V−"], leds: ["电压输入指示 A B C"] },
   { id: "S75G", name: "多联机控制器", cat: "多联机控制", build: s75, source: "sketch", note: "矩阵里没有 S75G 照片，按同类多联机网关外形示意" },
-  { id: "R7", name: "空调换新模块", cat: "空调换新模块", photo: "R7", build: r7, source: "photo", ports: ["电源 + −", "外机 X1 Y1", "RS485 A B", "内机 X2 Y2", "4G 天线（SMA）"], leds: ["网络", "蓝牙", "内机", "外机"] },
-  { id: "FD01G", name: "分体空调智能控制器", cat: "分体机控制", photo: "FD01G", build: () => fd("FD01G"), source: "photo", ports: ["温度探头", "DC5V IR（红外发射）", "RTU", "电量"], leds: ["PWR", "RST 复位键"] },
+  { id: "R7", name: "空调换新模块", cat: "空调换新模块", photo: "R7", build: recon("R7"), source: "render", ports: ["电源 + −", "外机 X1 Y1", "RS485 A B", "内机 X2 Y2", "4G 天线（SMA）"], leds: ["网络", "蓝牙", "内机", "外机"] },
+  { id: "FD01G", name: "分体空调智能控制器", cat: "分体机控制", photo: "FD01G", build: recon("FD01G"), source: "render", ports: ["温度探头", "DC5V IR（红外发射）", "RTU", "电量"], leds: ["PWR", "RST 复位键"] },
   { id: "FD02G", name: "分体空调智能控制器", cat: "分体机控制", build: () => fd("FD02G"), source: "sketch", note: "矩阵里没有 FD02G 照片，按 FD01G 外形示意" },
   { id: "A02S/F/EG", name: "多联机网关", cat: "多联机控制", photo: "A02S_F_EG", build: a02, source: "photo", ports: ["USB", "RTU A B", "电表 A1 B1～A3 B3", "WAN / LAN", "电源 DC12~24V", "空调 1～8（X Y）", "4G 天线"], leds: ["PWR", "RUN", "NET", "ERR", "DEV", "LCD + 5 键"] },
-  { id: "A13FG", name: "多联机网关", cat: "多联机控制", photo: "A13FG", build: () => aSlim("A13FG", mat("#4a4e53", { rough: 0.5 })), source: "photo", ports: ["DC12V", "LAN", "TypeC", "集控 A1 B1", "设备 A2 B2", "电表 A3 B3", "空调 X1 Y1～X4 Y4", "4G 天线"], leds: ["运行", "网络", "蓝牙", "上行", "空调 1～4"] },
-  { id: "A03L", name: "多联机网关", cat: "多联机控制", photo: "A03L", build: () => aSlim("A03L", M.black()), source: "photo", ports: ["DC12V", "LAN", "TypeC", "集控 A1 B1", "设备 A2 B2", "电表 A3 B3", "空调 X1 Y1～X4 Y4", "4G 天线"], leds: ["运行", "网络", "蓝牙", "上行", "空调 1～4"] },
+  { id: "A13FG", name: "多联机网关", cat: "多联机控制", photo: "A13FG", build: recon("A13FG", { rotY: -Math.PI / 2 }), source: "render", ports: ["DC12V", "LAN", "TypeC", "集控 A1 B1", "设备 A2 B2", "电表 A3 B3", "空调 X1 Y1～X4 Y4", "4G 天线"], leds: ["运行", "网络", "蓝牙", "上行", "空调 1～4"] },
+  { id: "A03L", name: "多联机网关", cat: "多联机控制", photo: "A03L", build: recon("A03L", { rotY: -Math.PI / 2 }), source: "render", ports: ["DC12V", "LAN", "TypeC", "集控 A1 B1", "设备 A2 B2", "电表 A3 B3", "空调 X1 Y1～X4 Y4", "4G 天线"], leds: ["运行", "网络", "蓝牙", "上行", "空调 1～4"] },
   { id: "E51", name: "空调掌上医生", cat: "空调掌上医生", build: e51, source: "sketch", note: "矩阵里没有 E51 照片，按手持诊断仪示意；屏幕读数为示意" },
-  { id: "B25LG", name: "风管机控制器", cat: "风管机控制", photo: "B25LG", build: b25, source: "photo", ports: ["上排 6 位接线孔", "下排 11 位接线孔", "SET 配置键"], leds: ["STA", "RUN"] },
+  { id: "B25LG", name: "风管机控制器", cat: "风管机控制", photo: "B25LG", build: recon("B25LG"), source: "render", ports: ["上排 6 位接线孔", "下排 11 位接线孔", "SET 配置键"], leds: ["STA", "RUN"] },
   { id: "FQ31", name: "万能通讯模块", cat: "万能通讯模块", photo: "FQ31", build: () => fqNarrow("FQ31-TX"), source: "photo", ports: ["DC24V", "网口", "下行 485（A B）", "上行 HBS（P1 P2）"], leds: ["运行", "上行", "下行", "蓝牙键"] },
-  { id: "FQ32", name: "万能通讯模块", cat: "万能通讯模块", photo: "FQ32", build: () => fqNarrow("FQ32-TX", { antennas: 2, bottom: ["485", "A    B"], bottom2: ["HBS", "P1  P2"] }), source: "photo", ports: ["DC24V", "两路天线（SMA）", "网口", "485（A B）", "HBS（P1 P2）"], leds: ["运行", "上行", "下行", "蓝牙键"] },
+  { id: "FQ32", name: "万能通讯模块", cat: "万能通讯模块", photo: "FQ32", build: recon("FQ32"), source: "render", ports: ["DC24V", "两路天线（SMA）", "网口", "485（A B）", "HBS（P1 P2）"], leds: ["运行", "上行", "下行", "蓝牙键"] },
   { id: "FQ22", name: "IO管理单元", cat: "IO管理单元", photo: "FQ22", build: () => fqNarrow("FQ22-KZ", { rows: ["运行", "蓝牙", "故障"] }), source: "photo", ports: ["DC24V", "网口", "下行 485（A B）", "上行 HBS（P1 P2）"], leds: ["运行", "蓝牙", "故障", "蓝牙键"] },
-  { id: "FQ23", name: "IO管理单元", cat: "IO管理单元", photo: "FQ23", build: () => fqWide("FQ23"), source: "photo", ports: ["DC24V", "上行 HBS（P1 P2）", "下行（Y X − +）", "LAN", "4 路 × 6 点 IO"], leds: ["运行", "蓝牙", "故障", "24 路 IO 指示"] },
+  { id: "FQ23", name: "IO管理单元", cat: "IO管理单元", photo: "FQ23", build: recon("FQ23"), source: "render", ports: ["DC24V", "上行 HBS（P1 P2）", "下行（Y X − +）", "LAN", "4 路 × 6 点 IO"], leds: ["运行", "蓝牙", "故障", "24 路 IO 指示"] },
   { id: "FQ12", name: "小型边缘终端", cat: "小型边缘终端", build: glb("FQ12.glb", 120, { rotY: Math.PI }), source: "model", note: "用的是 FQ12 钣金外壳模型" },
   { id: "FQ11", name: "大型边缘终端", cat: "大型边缘终端", photo: "FQ11", build: glb("FQ11.glb", 140, { rotY: Math.PI, rotX: 0 }), source: "model", ports: ["DC 电源端子", "网口 × 2", "USB", "两路天线"], leds: [] },
   // 第三方配套
@@ -755,4 +777,4 @@ export const PRODUCTS = [
   { id: "压力传感器", name: "压力传感器", cat: "第三方配套", third: true, iface: "485 / 模拟量", build: pressureSensor, source: "sketch" },
 ];
 
-export const SOURCE_TEXT = { photo: "按产品照片重建", model: "产品 3D 模型", "model-related": "相近产品的 3D 模型", sketch: "示意造型（暂无照片）" };
+export const SOURCE_TEXT = { render: "按产品渲染图重建（多视图）", photo: "按产品照片重建", model: "产品 3D 模型", "model-related": "相近产品的 3D 模型", sketch: "示意造型（暂无照片）" };

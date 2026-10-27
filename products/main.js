@@ -93,7 +93,7 @@ function show(i) {
   model.scale.setScalar(0.001);
   holder.add(model);
   current = model;
-  const glb = p.source === "model" || p.source === "model-related";
+  const glb = p.source === "model" || p.source === "model-related" || p.source === "render";
   $("[data-loading]").style.opacity = glb ? 1 : 0;
   model.addEventListener("loaded", () => {
     if (current !== model) return;
@@ -110,7 +110,7 @@ function renderInfo(p) {
   for (const u of uses) byScenario.set(u.scenario, [...(byScenario.get(u.scenario) ?? []), u.solution]);
   const list = (title, items) => (items?.length ? `<div><h3>${title}</h3><ul>${items.map((t) => `<li>${t}</li>`).join("")}</ul></div>` : "");
   $("[data-info]").innerHTML = `
-    <div><span class="pv-badge" data-src="${p.source === "model-related" ? "model" : p.source}">${SOURCE_TEXT[p.source]}</span>${p.note ? `<p class="pv-note">${p.note}</p>` : ""}</div>
+    <div><span class="pv-badge" data-src="${p.source === "model-related" || p.source === "render" ? "model" : p.source}">${SOURCE_TEXT[p.source]}</span>${p.note ? `<p class="pv-note">${p.note}</p>` : ""}</div>
     ${p.third ? `<div><h3>对接方式</h3><p style="margin:0">${p.iface}</p></div>` : ""}
     ${list("接口（读自产品照片）", p.photo ? p.ports : null)}
     ${list("接口", p.photo ? null : p.ports)}
