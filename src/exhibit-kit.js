@@ -220,8 +220,10 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   // ---------- 方案面板 ----------
   const st = { mode: 1, ...state };
   // 底部面板会挡住画面下半部分：把画面中心往上挪半个面板高，场景始终落在面板上方
+  const thumb = new URLSearchParams(location.search).has("thumb");
+  if (thumb) document.body.classList.add("is-thumb");
   const offsetView = () => {
-    const panel = document.querySelector("[data-panel]");
+    const panel = thumb ? null : document.querySelector("[data-panel]");
     const w = host.clientWidth, h = host.clientHeight;
     const shift = panel ? (panel.getBoundingClientRect().height + 16) / 2 : 0;
     camera.setViewOffset(w, h, 0, shift, w, h);

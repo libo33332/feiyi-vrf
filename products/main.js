@@ -3,7 +3,8 @@ import { THREE, createStage, mat } from "../src/scene-kit.js";
 import { PRODUCTS, SOURCE_TEXT } from "../src/product-models.js";
 import SCENARIOS from "../data/scenarios.json";
 
-const EXHIBITS = { 风冷模块类小机房: "../exhibits/air-cooled/" };
+import { SCENES } from "../src/scenes.js";
+const EXHIBITS = Object.fromEntries(SCENES.map((s) => [s.name, `../exhibits/${s.slug}/`]));
 const host = document.querySelector(".pv-stage");
 const { renderer, labels, scene, camera, controls, sun } = createStage(host);
 labels.domElement.style.display = "none";

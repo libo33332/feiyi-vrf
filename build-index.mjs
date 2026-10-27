@@ -7,7 +7,8 @@ const SCENARIOS = JSON.parse(readFileSync("data/scenarios.json", "utf8"));
 const PRODUCTS = JSON.parse(readFileSync("data/products.json", "utf8"));
 const usesOf = (id) => SCENARIOS.reduce((n, s) => n + s.solutions.filter((x) => x.products.includes(id)).length, 0);
 // 已经做好的教具
-const EXHIBITS = { 风冷模块类小机房: { href: "exhibits/air-cooled/", thumb: "assets/air-cooled.png" } };
+import { SCENES } from "./src/scenes.js";
+const EXHIBITS = Object.fromEntries(SCENES.map((s) => [s.name, { href: `exhibits/${s.slug}/`, thumb: `assets/scenes/${s.slug}.png` }]));
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 const cards = SCENARIOS.map((scenario, index) => {
@@ -15,7 +16,7 @@ const cards = SCENARIOS.map((scenario, index) => {
   const ready = exhibit && existsSync(exhibit.thumb);
   const media = ready
     ? `<a class="g-media" href="${exhibit.href}"><img src="${exhibit.thumb}" alt="${esc(scenario.name)}教具缩略图" loading="lazy"></a>`
-    : `<div class="g-media g-empty"><span>教具制作中</span></div>`;
+    : `<div class="g-media g-empty"><span>制作中</span></div>`;
   const list = scenario.solutions
     .map((solution) => `<li><span class="g-sol">${esc(solution.name)}</span><span class="g-chips">${solution.products.map((p) => `<span class="g-chip">${esc(p)}</span>`).join("")}</span></li>`)
     .join("");

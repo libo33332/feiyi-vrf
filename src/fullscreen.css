@@ -57,3 +57,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .hint-open{font-weight:400;color:var(--ret);margin-left:6px}
 .tag-alarm{background:#fdecea;box-shadow:0 0 0 1px #e0372b;color:#a3231a;font-weight:600}
 @media (max-width:760px){.fs-panel{width:calc(100% - 24px);bottom:8px}.fs-arrow{top:auto;bottom:calc(44vh + 30px);transform:none}.fs-tools span{display:none}}
+.is-thumb .fs-top,.is-thumb .fs-arrow,.is-thumb .fs-panel,.is-thumb .labels{display:none}
