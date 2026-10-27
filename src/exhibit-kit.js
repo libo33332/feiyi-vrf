@@ -28,7 +28,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   // 标签：里面的 <b data-screen="key"> 会登记成读数位，solve 返回的 screens[key] 自动写进去
   const tag = (parent, text, at, cls = "tag tag-product") => {
     const object = label(parent, text, at, cls);
-    object.element.querySelectorAll("[data-screen]").forEach((el) => (screens[el.dataset.screen] = el));
+    object.element.querySelectorAll("[data-screen]").forEach((el) => (screens[el.dataset.screen] ??= []).push(el));
     return object;
   };
 
@@ -279,7 +279,10 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
         b.setAttribute("aria-pressed", String(st[input.key]));
         b.querySelector("b").textContent = st[input.key] ? input.on : input.off;
       }
-      if (input.only) box2.querySelector(`[data-key="${input.key}"],[data-toggle="${input.key}"],[data-press="${input.key}"]`)?.closest("label,.rooms,button").toggleAttribute("hidden", !input.only.includes(st.mode));
+      if (input.only) {
+        const el = box2.querySelector(`[data-key="${input.key}"],[data-toggle="${input.key}"],[data-press="${input.key}"]`);
+        (el?.closest(".rooms") ?? el?.closest("label") ?? el)?.toggleAttribute("hidden", !input.only.includes(st.mode));
+      }
     }
   }
   function setMode(mode) {
@@ -296,7 +299,6 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   $("[data-reset]").addEventListener("click", () => (flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...view.pos), toTarget: new THREE.Vector3(...view.target) }));
 
   // ---------- 每帧 ----------
-  const install = {};
   const tmp = new THREE.Vector3();
   let last = performance.now();
   function frame(now) {
@@ -313,14 +315,16 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     }
     const html = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
     if ($("[data-stats]").innerHTML !== html) $("[data-stats]").innerHTML = html;
-    for (const [key, text] of Object.entries(result.screens ?? {})) if (screens[key] && screens[key].textContent !== text) screens[key].textContent = text;
+    for (const [key, text] of Object.entries(result.screens ?? {})) for (const el of screens[key] ?? []) if (el.textContent !== text) el.textContent = text;
     // 产品装卸
     const wanted = productsOf(st.mode);
     for (const [name, groups] of Object.entries(pieces)) {
-      install[name] ??= wanted.has(name) ? 1 : 0;
-      install[name] += ((wanted.has(name) ? 1 : 0) - install[name]) * (1 - Math.exp(-dt / 0.18));
-      const s = install[name];
       for (const g of groups) {
+        // userData.only：这一件只在列出的方案里出现（同型号产品在不同位置各管各的方案）
+        const goal = wanted.has(name) && (!g.userData.only || g.userData.only.includes(st.mode)) ? 1 : 0;
+        g.userData.s ??= goal;
+        g.userData.s += (goal - g.userData.s) * (1 - Math.exp(-dt / 0.18));
+        const s = g.userData.s;
         g.userData.home ??= g.position.y;
         g.position.y = g.userData.home + (1 - s) * (g.userData.lift ?? 0.9);
         g.visible = s > 0.02;
