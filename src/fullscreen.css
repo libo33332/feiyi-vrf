@@ -66,3 +66,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .pcard a{position:absolute;top:2px;right:3px;font-size:11px;color:var(--muted);text-decoration:none;opacity:0;transition:opacity .15s}
 .pcard:hover a{opacity:1}
 .controls:empty{display:none}
+.tag-callout{white-space:normal;max-width:240px;font-size:12px;line-height:1.45;padding:7px 22px 7px 9px;background:#fff;box-shadow:0 0 0 1.5px var(--ret),0 6px 18px rgba(0,0,0,.12);color:var(--text);transform:translateY(-8px)}
+.tag-callout b{color:var(--strong);font-family:var(--mono)}
+.tag-callout::after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;background:#fff;box-shadow:1.5px 1.5px 0 var(--ret);transform:translateX(-50%) rotate(45deg)}
+.co-x{position:absolute;top:2px;right:4px;border:0;background:none;color:var(--muted);font-size:14px;cursor:pointer;padding:0 2px}

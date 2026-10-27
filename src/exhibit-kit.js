@@ -5,6 +5,7 @@ import { THREE, COLORS, mat, createStage, box, block, cyl, label, flow, PIPES } 
 import { PRODUCTS } from "./product-models.js";
 import logoUrl from "./assets/feiyi-logo.svg";
 import { SCENES } from "./scenes.js";
+import { ROLES } from "./product-roles.js";
 
 export { THREE, COLORS, mat, box, block, cyl, label, flow };
 
@@ -217,6 +218,51 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     };
   }
 
+  // ---------- 点产品卡片：镜头转过去但保持总览距离，产品闪两下，弹出作用说明 ----------
+  let pulse = null;
+  let callout = null;
+  function spotlight(name, g) {
+    const cab = g.userData.cabinet;
+    if (cab) toggle(cab, true);
+    const bounds = new THREE.Box3().setFromObject(g);
+    const centre = bounds.getCenter(new THREE.Vector3());
+    // 方向：柜里的产品从柜门正面看，其余沿用当前视角方向；距离基本保持当前（至少 12 米），整栋楼仍在画面里，只是把产品挪到画面中心
+    let dir = camera.position.clone().sub(controls.target).normalize();
+    if (cab) {
+      const face = new THREE.Vector3(0, 0, 1).applyQuaternion(cab.g.getWorldQuaternion(new THREE.Quaternion()));
+      dir = face.multiplyScalar(0.8).add(dir.multiplyScalar(0.2)).setY(0.35).normalize();
+    }
+    flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: centre.clone().add(dir.multiplyScalar(Math.max(12, camera.position.distanceTo(controls.target) * 0.75))), toTarget: centre, done: () => startPulse(name, g) };
+  }
+  function startPulse(name, g) {
+    if (pulse) scene.remove(pulse.mesh);
+    const bounds = new THREE.Box3().setFromObject(g);
+    const size = bounds.getSize(new THREE.Vector3()).multiplyScalar(1.25).max(new THREE.Vector3(0.6, 0.6, 0.6));
+    const mesh = new THREE.Group();
+    mesh.position.copy(bounds.getCenter(new THREE.Vector3()));
+    const fill = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), new THREE.MeshBasicMaterial({ color: "#ff8a1f", transparent: true, opacity: 0, depthTest: false }));
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(fill.geometry), new THREE.LineBasicMaterial({ color: "#ff7a00", transparent: true, opacity: 0, depthTest: false }));
+    fill.renderOrder = edges.renderOrder = 10;
+    mesh.add(fill, edges);
+    scene.add(mesh);
+    pulse = { mesh, fill, edges, t: 0 };
+    closeCallout();
+    // 说明标签盖住了柜子的“控制柜”标签，先把它藏起来
+    const cab = g.userData.cabinet;
+    if (cab) cab.tag.userData.hidden = true;
+    const p = PRODUCTS.find((x) => x.id === name);
+    callout = label(scene, `<button type="button" class="co-x" aria-label="关闭">×</button><b>${p?.third ? p.name : name}</b>${p && !p.third ? ` · ${p.name}` : ""}<br>${ROLES[name] ?? ""}`, [mesh.position.x, bounds.max.y + 0.12, mesh.position.z], "tag tag-callout");
+    callout.element.style.pointerEvents = "auto";
+    callout.userData.cab = cab;
+    callout.element.querySelector(".co-x").addEventListener("click", closeCallout);
+  }
+  function closeCallout() {
+    if (!callout) return;
+    if (callout.userData.cab) callout.userData.cab.tag.userData.hidden = false;
+    callout.removeFromParent();
+    callout = null;
+  }
+
   // ---------- 方案面板 ----------
   const st = { mode: 1, ...state };
   // 底部面板会挡住画面下半部分：把画面中心往上挪半个面板高，场景始终落在面板上方
@@ -273,15 +319,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     $$(".pcard").forEach((b) => b.addEventListener("click", (e) => {
       if (e.target.closest("a")) return;
       const g = (pieces[b.dataset.product] ?? []).find((x) => !x.userData.only || x.userData.only.includes(st.mode));
-      if (!g) return;
-      const cab = g.userData.cabinet;
-      if (cab) {
-        // 柜里的产品：先关着门飞到柜前对准这件产品，到了再开门
-        const face = new THREE.Vector3(0, 0, 1).applyQuaternion(cab.g.getWorldQuaternion(new THREE.Quaternion()));
-        face.y = 0.18;
-        focusOn({ root: g, dir: face.normalize(), dist: Math.max(0.9, cab.w * 1.1), lift: 0 }, { done: () => toggle(cab, true) });
-      }
-      else focusOn(g.userData.focus ?? { root: g, dir: new THREE.Vector3(0.4, 0.35, 1).normalize(), lift: 0 });
+      if (g) spotlight(b.dataset.product, g);
     }));
     for (const input of inputs) {
       if (input.type === "toggles") box2.querySelectorAll(`[data-toggle="${input.key}"]`).forEach((b) => {
@@ -355,6 +393,13 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     for (const cab of CABINETS) {
       cab.t += ((cab.open ? 1 : 0) - cab.t) * (1 - Math.exp(-dt / 0.25));
       cab.pivot.rotation.y = -cab.t * 1.95;
+    }
+    if (pulse) {
+      pulse.t += dt;
+      const a = pulse.t < 1.6 ? Math.max(0, Math.sin((pulse.t / 0.8) * Math.PI)) : 0; // 闪两下
+      pulse.fill.material.opacity = a * 0.35;
+      pulse.edges.material.opacity = a;
+      if (pulse.t > 1.6) (scene.remove(pulse.mesh), (pulse = null));
     }
     for (const fn of tickers) fn(dt, result, st);
     airTime.value += dt;
