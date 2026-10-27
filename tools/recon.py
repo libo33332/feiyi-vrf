@@ -21,7 +21,7 @@ PRODUCTS = {
     "FQ23": dict(dir="FQ23-KZ", front="FQ23-KZ正 (1).png", back="FQ23-KZ后.png", right="FQ23-KZ右.png", left="FQ23-KZ左.png", top="FQ23-KZ顶.png", bottom="FQ23-KZ底.png", size=("H", 104)),
     "E90": dict(dir="e90-a", front="11.png", back="4.png", right="8.png", left="10.png", top="5.png", bottom="3.png", size=("H", 100)),
     "R7": dict(dir="R7-2026", front="前视图.png", back="后视图.png", top="顶视图.png", bottom="底视图.png", size=("H", 185)),
-    "FD01G": dict(dir="FD01G", front="FD01G正.png", back="FD01G后.png", top="FD01G顶.png", bottom="FD01G底.png", size=("W", 168)),
+    "FD01G": dict(dir="FD01G", front="FD01G正.png", back="FD01G后.png", right="FD01G右.png", left="FD01G左.png", top="FD01G顶.png", bottom="FD01G底.png", size=("W", 168)),
     "B25LG": dict(dir="B25LG-2026", front="2-1.png", right="4-1.png", top="3-1.png", bottom="5-1.png", size=("W", 86)),
 }
 
@@ -62,15 +62,45 @@ def build(pid, spec):
     kind, val = spec["size"]
     s = val / (f.height if kind == "H" else f.width)  # 毫米 / 像素（正视）
     W, H = f.width * s, f.height * s
-    side = views.get("right") or (views["left"].transpose(Image.FLIP_LEFT_RIGHT) if "left" in views else None)
-    if side is not None:
-        D = side.width * (H / side.height)
-    else:
-        t = views["top"]
-        D = t.height * (W / t.width)
-    print(f"{pid}: W {W:.0f} × H {H:.0f} × D {D:.0f} mm")
+    A = lambda im: np.asarray(im.getchannel("A")) > 100
 
-    N = 150
+    def rs(m, w, h):
+        return np.asarray(Image.fromarray(m.astype(np.uint8) * 255).resize((w, h), Image.NEAREST)) > 127
+
+    def iou(a, b):
+        return (a & b).sum() / max((a | b).sum(), 1)
+
+    def best_flip(im, ref, w, h, cands):
+        # 在几种翻转里挑和参考轮廓最吻合的（参考已缩放到同一尺寸）
+        scores = []
+        for fl in cands:
+            t = im
+            if "x" in fl: t = t.transpose(Image.FLIP_LEFT_RIGHT)
+            if "y" in fl: t = t.transpose(Image.FLIP_TOP_BOTTOM)
+            scores.append((iou(rs(A(t), w, h), ref), fl, t))
+        scores.sort(key=lambda x: -x[0])
+        return scores[0]
+
+    # 1. 后视 ↔ 正视（应左右镜像）；左 ↔ 右；底 ↔ 顶：逐对自动校正翻转
+    fm = A(f)
+    if "back" in views:
+        sc, fl, views["back"] = best_flip(views["back"], fm, f.width, f.height, ["", "x"])
+        print(f"  后视 与正视吻合 {sc:.2f}（{'已翻转' if fl else '未翻转'}）")
+    sides = [k for k in ("right", "left") if k in views]
+    if len(sides) == 2:
+        r = views["right"]
+        sc, fl, views["left"] = best_flip(views["left"], rs(A(r), r.width, r.height) if False else A(r), r.width, r.height, ["", "x"])
+        print(f"  左视 与右视吻合 {sc:.2f}")
+    # 2. 深度：侧视按高度换算，顶 / 底视按宽度换算，取平均
+    Ds = []
+    for k in sides:
+        Ds.append(views[k].width * (H / views[k].height))
+    for k in ("top", "bottom"):
+        if k in views: Ds.append(views[k].height * (W / views[k].width))
+    D = float(np.median(Ds))
+    print(f"{pid}: W {W:.0f} × H {H:.0f} × D {D:.0f} mm（深度来自 {len(Ds)} 张视图：{', '.join(f'{x:.0f}' for x in Ds)}）")
+
+    N = 380
     v = max(W, H, D) / N
     nx, ny, nz = int(np.ceil(W / v)), int(np.ceil(H / v)), int(np.ceil(D / v))
     xs = (np.arange(nx) + 0.5) * v  # 0..W
@@ -78,20 +108,42 @@ def build(pid, spec):
     zs = (np.arange(nz) + 0.5) * v - D / 2  # 前面在 +z
 
     def mask(im, u, w):  # u、w ∈ [0,1]，w 从图像上方量起
-        a = np.asarray(im.getchannel("A")) > 100
+        a = A(im)
         iu = np.clip((u * im.width).astype(int), 0, im.width - 1)
         iw = np.clip((w * im.height).astype(int), 0, im.height - 1)
-        return a[iw[:, None], iu[None, :]] if False else a[np.ix_(iw, iu)]
+        return a[np.ix_(iw, iu)]
 
+    # 3. 顶 / 底视和正视的列轮廓、侧视的深度轮廓比对，决定它们的翻转
+    colF = fm.any(0)
+    colF = rs(colF[None, :], nx, 1)[0]
+    def topCands(im, bottom):
+        best = None
+        for fl in ["", "x", "y", "xy"]:
+            t = im
+            if "x" in fl: t = t.transpose(Image.FLIP_LEFT_RIGHT)
+            if "y" in fl: t = t.transpose(Image.FLIP_TOP_BOTTOM)
+            T = mask(t, xs / W, ((D / 2 - zs) / D) if bottom else ((zs + D / 2) / D))  # [z, x]
+            sc = iou(T.any(0), colF)
+            if sides:
+                S = mask(views[sides[0]] if sides[0] == "right" else views[sides[0]].transpose(Image.FLIP_LEFT_RIGHT), (D / 2 - zs) / D, 1 - ys / H)  # [y, z]
+                sc += iou(T.any(1), S.any(0))
+            if best is None or sc > best[0]: best = (sc, fl, t)
+        return best
+    for k in ("top", "bottom"):
+        if k in views:
+            sc, fl, views[k] = topCands(views[k], k == "bottom")
+            print(f"  {k} 视图翻转 '{fl or '无'}'，轮廓吻合 {sc:.2f}")
+
+    # 4. 所有视图的轮廓都参与求交（visual hull）
     occ = np.ones((nx, ny, nz), bool)
-    F = mask(f, xs / W, 1 - ys / H)  # [y, x]
-    occ &= F.T[:, :, None]
-    if side is not None:
-        S = mask(side, (D / 2 - zs) / D, 1 - ys / H)  # [y, z]
-        occ &= S[None, :, :]
-    if "top" in views and spec.get("carveTop", side is None):
-        T = mask(views["top"], xs / W, (zs + D / 2) / D)  # [z, x]
-        occ &= T.T[:, None, :]
+    occ &= mask(f, xs / W, 1 - ys / H).T[:, :, None]
+    if "back" in views: occ &= mask(views["back"], 1 - xs / W, 1 - ys / H).T[:, :, None]
+    if "right" in views: occ &= mask(views["right"], (D / 2 - zs) / D, 1 - ys / H)[None, :, :]
+    if "left" in views: occ &= mask(views["left"], (zs + D / 2) / D, 1 - ys / H)[None, :, :]
+    if "top" in views: occ &= mask(views["top"], xs / W, (zs + D / 2) / D).T[:, None, :]
+    if "bottom" in views: occ &= mask(views["bottom"], xs / W, (D / 2 - zs) / D).T[:, None, :]
+    side = views.get("right")
+    print(f"  参与建模的视图：{', '.join(k for k in ('front','back','left','right','top','bottom') if k in views)}")
 
     # 贴图集：把各视图排进一张图
     names = [k for k in ("front", "back", "left", "right", "top", "bottom") if k in views]
@@ -131,27 +183,19 @@ def build(pid, spec):
     # 每个三角形按面法线选最贴近的视图投影贴图（按面复制顶点，接缝处不串色）
     from scipy.ndimage import gaussian_filter
     from skimage.measure import marching_cubes
-    field = gaussian_filter(np.pad(occ, 2).astype(np.float32), 0.9)
+    field = gaussian_filter(np.pad(occ, 2).astype(np.float32), 0.6)
     verts, faces, _, _ = marching_cubes(field, 0.5)
     verts = (verts - 2) * v  # 体素坐标 → 毫米（体素中心在 (i+0.5)v，这里整体偏 0.5 体素，对外形无影响）
-    # 顶点聚类减面：按约 2.2 体素的格子合并顶点（取平均位置），去掉退化三角形
-    cell = v * 2.2
-    keys = np.floor(verts / cell).astype(np.int64)
-    _, inv = np.unique(keys, axis=0, return_inverse=True)
-    inv = inv.reshape(-1)
-    nv = inv.max() + 1
-    merged = np.zeros((nv, 3)); cnt = np.zeros(nv)
-    np.add.at(merged, inv, verts); np.add.at(cnt, inv, 1)
-    verts = merged / cnt[:, None]
-    faces = inv[faces]
-    faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
     # Taubin 平滑：再磨掉等值面上残留的细台阶，体积基本不缩
     import trimesh
     tm = trimesh.Trimesh(verts, faces, process=True)
     tm.update_faces(tm.nondegenerate_faces())
     tm.remove_unreferenced_vertices()
-    trimesh.smoothing.filter_taubin(tm, lamb=0.5, nu=-0.53, iterations=12)
+    trimesh.smoothing.filter_taubin(tm, lamb=0.5, nu=-0.53, iterations=3)
     verts, faces = np.asarray(tm.vertices), np.asarray(tm.faces)
+    import fast_simplification
+    target = 1 - min(1, 40000 / len(faces))
+    verts, faces = fast_simplification.simplify(verts.astype(np.float32), faces.astype(np.int32), target_reduction=target)
     tri = verts[faces]  # [n, 3, 3]
     fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-9)

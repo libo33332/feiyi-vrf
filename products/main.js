@@ -59,7 +59,7 @@ let current = null;
   PRODUCTS.forEach((p, i) => {
     const g = p.third ? "第三方配套" : p.cat;
     if (g !== group) (html += `<div class="pv-group">${g}</div>`), (group = g);
-    html += `<button type="button" class="pv-item" data-i="${i}"><b>${p.third ? p.name : p.id}</b><span>${p.third ? p.iface : p.name}</span></button>`;
+    html += `<button type="button" class="pv-item" data-i="${i}"><img src="../thumbs/${p.id.replace(/\//g, "_")}.png" alt="" loading="lazy"><span class="pv-tx"><b>${p.third ? p.name : p.id}</b><span>${p.third ? p.iface : p.name}</span></span></button>`;
   });
   $("[data-list]").innerHTML = html;
   document.querySelectorAll(".pv-item").forEach((b) => b.addEventListener("click", () => show(Number(b.dataset.i))));
