@@ -297,6 +297,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
 
   // ---------- 每帧 ----------
   const install = {};
+  const tmp = new THREE.Vector3();
   let last = performance.now();
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 1 / 20);
@@ -324,7 +325,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
         g.position.y = g.userData.home + (1 - s) * (g.userData.lift ?? 0.9);
         g.visible = s > 0.02;
         g.scale.setScalar(0.6 + 0.4 * s);
-        const shut = g.userData.cabinet && g.userData.cabinet.t < 0.85;
+        const cab = g.userData.cabinet;
+        const shut = cab && (cab.t < 0.85 || camera.position.distanceTo(cab.g.getWorldPosition(tmp)) > 4.5);
         g.traverse((o) => o.isCSS2DObject && ((o.visible = s > 0.6 && !shut), (o.element.style.opacity = s > 0.6 && !shut ? 1 : 0)));
       }
     }
