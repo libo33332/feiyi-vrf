@@ -61,7 +61,7 @@ function face(w, h, draw, { s = 14, bg = null } = {}) {
 
 // 贴在某个面上的贴图平面（略微浮起，避免闪烁）
 function decal(parent, w, h, texture, [x, y, z], { rotY = 0, rotX = 0, transparent = true } = {}) {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: texture, transparent, roughness: 0.5 }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: texture, transparent, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   mesh.position.set(x, y, z);
   mesh.rotation.set(rotX, rotY, 0);
   parent.add(mesh);
@@ -712,6 +712,9 @@ function recon(id, { rotY = 0 } = {}) {
     const g = new THREE.Group();
     loadModel(`recon/${id}.glb`).then((model) => {
       model.rotation.y = rotY;
+      // 重建模型的原点在厚度中间；和其余产品一样让背面落在 z = 0，装进柜里贴着导轨而不是半截埋进背板
+      model.updateMatrixWorld(true);
+      model.position.z -= new THREE.Box3().setFromObject(model).min.z;
       model.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = o.receiveShadow = true;

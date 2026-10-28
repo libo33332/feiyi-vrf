@@ -131,9 +131,9 @@ export function airCooledModule(parent, [cx, y, cz], { L = 2.2, W = 1.1, H = 2.0
   for (const yy of [mid, H - 0.05]) for (const z of [-W / 2 + 0.03, W / 2 - 0.03]) box(g, [L, 0.06, 0.06], [0, yy, z], M.white);
   box(g, [L, 0.06, W], [0, H - 0.03, 0], M.white);
   box(g, [L, 0.06, W], [0, 0.03, 0], M.white);
-  box(g, [0.02, coilH, W - 0.08], [L / 2 - 0.01, mid + coilH / 2, 0], M.panel);
+  box(g, [0.02, coilH, W - 0.08], [L / 2 - 0.02, mid + coilH / 2, 0], M.panel);
   box(g, [0.22, 0.6, 0.5], [L / 2 + 0.11, mid + coilH * 0.55, 0.18], M.white);
-  const warn = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshBasicMaterial({ map: warnTex }));
+  const warn = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshBasicMaterial({ map: warnTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   warn.position.set(L / 2 + 0.222, mid + coilH * 0.6, 0.18);
   warn.rotation.y = Math.PI / 2;
   g.add(warn);
@@ -231,7 +231,7 @@ export function ceilingFcu(parent, [x, yFloor, z], { ceil = 2.55, slabUnder = 2.
   parent.add(g);
   box(g, [1.1, 0.28, 0.6], [0, 0.14, 0], M.white);
   box(g, [0.9, 0.04, 0.5], [0, -0.02, 0], mat("#d5d8d8"), { cast: false });
-  for (const dx of [-0.5, 0.5]) for (const dz of [-0.25, 0.25]) cyl(g, 0.01, 0.36, [dx, 0.18, dz], M.steel, { segments: 6 });
+  for (const dx of [-0.5, 0.5]) for (const dz of [-0.25, 0.25]) cyl(g, 0.01, 0.26, [dx, 0.23, dz], M.steel, { segments: 6 });
   block(parent, [x - 0.5, yFloor + ceil, z + 0.3], [x + 0.5, top - 0.1, z + 0.7], M.white);
   block(parent, [x - 0.5, yFloor + ceil - 0.015, z + 0.33], [x + 0.5, yFloor + ceil, z + 0.67], M.dark, { cast: false });
   block(parent, [x - 0.5, yFloor + ceil - 0.015, z - 0.3], [x + 0.5, yFloor + ceil, z + 0.05], mat("#c8ccce"), { cast: false });
@@ -375,7 +375,7 @@ export function ductedUnit(parent, [x, yFloor, z], { ceil = 2.55, slabUnder = 2.
   g.position.set(x, top - 0.32, z);
   parent.add(g);
   box(g, [1.2, 0.26, 0.7], [0, 0.13, 0], mat("#f0f1ef", { rough: 0.5 }));
-  box(g, [1.0, 0.18, 0.02], [0, 0.13, 0.36], mat("#cfd3d5"));
+  box(g, [0.98, 0.18, 0.02], [0, 0.13, 0.36], mat("#cfd3d5"));
   for (const dx of [-0.55, 0.55]) for (const dz of [-0.3, 0.3]) cyl(g, 0.01, 0.36, [dx, 0.2, dz], M.steel, { segments: 6 });
   block(parent, [x - 0.5, yFloor + ceil, z + 0.36], [x + 0.5, top - 0.16, z + 0.8], M.white);
   block(parent, [x - 0.5, yFloor + ceil - 0.015, z + 0.4], [x + 0.5, yFloor + ceil, z + 0.76], M.dark, { cast: false });
@@ -446,7 +446,7 @@ export function ductSensor(parent, [x, y, z], color = "#f1f1ee") {
   g.position.set(x, y, z);
   parent.add(g);
   box(g, [0.12, 0.12, 0.06], [0, 0.06, 0], mat(color, { rough: 0.5 }));
-  cyl(g, 0.008, 0.18, [0, -0.09, 0], M.steel, { segments: 8 });
+  cyl(g, 0.008, 0.18, [0, -0.095, 0], M.steel, { segments: 8 });
   return g;
 }
 

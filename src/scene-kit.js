@@ -63,7 +63,7 @@ export function createStage(host) {
   sun.shadow.normalBias = 0.02;
   scene.add(sun);
 
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.02, 600);
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 300);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
@@ -223,7 +223,7 @@ const models = new Map();
 export const modelUrl = (name) => new URL(["..", "public", "models", name].join("/"), import.meta.url).href.replace("/public/", "/");
 export function loadModel(url) {
   if (!/^(\.|\/|https?:)/.test(url)) url = modelUrl(url);
-  if (!models.has(url)) models.set(url, loader.loadAsync(url).then((gltf) => gltf.scene));
+  if (!models.has(url)) models.set(url, loader.loadAsync(url).then((gltf) => Object.assign(gltf.scene, { userData: { glb: url } })));
   return models.get(url).then((scene) => scene.clone(true));
 }
 

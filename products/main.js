@@ -97,6 +97,10 @@ function show(i) {
   $("[data-loading]").style.opacity = glb ? 1 : 0;
   model.addEventListener("loaded", () => {
     if (current !== model) return;
+    // 场景里产品以背面贴柜；转台上要绕自身中心转
+    const c = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
+    model.position.x -= c.x;
+    model.position.z -= c.z;
     $("[data-loading]").style.opacity = 0;
     frame(holder);
   });

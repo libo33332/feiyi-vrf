@@ -159,7 +159,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     block(pivot, [0.002, 0.004, 0], [w - 0.002, h - 0.004, 0.02], mat("#d3d6d8", { rough: 0.5, metal: 0.1 }));
     const decalW = w * 0.62;
     const decalH = Math.min((decalW * 860) / 512, h * 0.78);
-    const decal = new THREE.Mesh(new THREE.PlaneGeometry((decalH * 512) / 860, decalH), new THREE.MeshStandardMaterial({ map: doorDecal(plate), transparent: true, roughness: 0.6 }));
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry((decalH * 512) / 860, decalH), new THREE.MeshStandardMaterial({ map: doorDecal(plate), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     decal.position.set(w * 0.42, h - 0.04 - decalH / 2, 0.0205);
     pivot.add(decal);
     block(pivot, [w * 0.92, h * 0.45, 0.02], [w * 0.92 + 0.02, h * 0.45 + 0.07, 0.04], mat("#5a6066", { rough: 0.4 }));
@@ -445,7 +445,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   const start = () => {
     syncPanel();
     requestAnimationFrame(frame);
-    window.__scene = { scene, camera, controls, state: st, setMode, focusOn, FOCUS, pieces, world, modes, PIPES };
+    window.__scene = { THREE, scene, camera, controls, state: st, setMode, focusOn, FOCUS, pieces, world, modes, PIPES };
   };
   return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, state: st, start, $ };
 }
