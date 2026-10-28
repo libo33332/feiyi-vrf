@@ -239,24 +239,35 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     }
     flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: centre.clone().add(dir.multiplyScalar(cab ? Math.max(1.6, cab.h * 1.6) : Math.max(2.6, bounds.getSize(new THREE.Vector3()).length() * 6))), toTarget: centre, done: () => startPulse(name, g) };
   }
+  function endPulse() {
+    for (const { o, orig, copy } of pulse.swaps) (o.material = orig), copy.forEach((m) => m.dispose());
+    pulse = null;
+  }
   function startPulse(name, g) {
-    if (pulse) scene.remove(pulse.mesh);
+    if (pulse) endPulse();
     const bounds = new THREE.Box3().setFromObject(g);
-    const size = bounds.getSize(new THREE.Vector3()).multiplyScalar(1.25).max(new THREE.Vector3(0.6, 0.6, 0.6));
-    const mesh = new THREE.Group();
-    mesh.position.copy(bounds.getCenter(new THREE.Vector3()));
-    const fill = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), new THREE.MeshBasicMaterial({ color: "#ff8a1f", transparent: true, opacity: 0, depthTest: false }));
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(fill.geometry), new THREE.LineBasicMaterial({ color: "#ff7a00", transparent: true, opacity: 0, depthTest: false }));
-    fill.renderOrder = edges.renderOrder = 10;
-    mesh.add(fill, edges);
-    scene.add(mesh);
-    pulse = { mesh, fill, edges, t: 0 };
+    // 只让产品自己的网格发光：把它用到的材质换成可调自发光的副本，闪完再换回去
+    const swaps = [];
+    g.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const orig = o.material;
+      const copy = [].concat(orig).map((m) => {
+        const c = m.clone();
+        if (!c.emissive) c.emissive = new THREE.Color();
+        c.emissive.set("#ff8a1f");
+        c.emissiveIntensity = 0;
+        return c;
+      });
+      o.material = Array.isArray(orig) ? copy : copy[0];
+      swaps.push({ o, orig, copy });
+    });
+    pulse = { swaps, t: 0 };
     closeCallout();
     // 说明标签盖住了柜子的“控制柜”标签，先把它藏起来
     const cab = g.userData.cabinet;
     if (cab) cab.tag.userData.hidden = true;
     const p = PRODUCTS.find((x) => x.id === name);
-    callout = label(scene, `<button type="button" class="co-x" aria-label="关闭">×</button><b>${p?.third ? p.name : name}</b>${p && !p.third ? ` · ${p.name}` : ""}<br>${ROLES[name] ?? ""}`, [mesh.position.x, bounds.max.y + 0.12, mesh.position.z], "tag tag-callout");
+    callout = label(scene, `<button type="button" class="co-x" aria-label="关闭">×</button><b>${p?.third ? p.name : name}</b>${p && !p.third ? ` · ${p.name}` : ""}<br>${ROLES[name] ?? ""}`, [(bounds.min.x + bounds.max.x) / 2, bounds.max.y + 0.12, (bounds.min.z + bounds.max.z) / 2], "tag tag-callout");
     callout.element.style.pointerEvents = "auto";
     callout.userData.cab = cab;
     callout.element.querySelector(".co-x").addEventListener("click", closeCallout);
@@ -403,9 +414,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     if (pulse) {
       pulse.t += dt;
       const a = pulse.t < 1.6 ? Math.max(0, Math.sin((pulse.t / 0.8) * Math.PI)) : 0; // 闪两下
-      pulse.fill.material.opacity = a * 0.35;
-      pulse.edges.material.opacity = a;
-      if (pulse.t > 1.6) (scene.remove(pulse.mesh), (pulse = null));
+      for (const { copy } of pulse.swaps) for (const m of copy) m.emissiveIntensity = a * 0.9;
+      if (pulse.t > 1.6) endPulse();
     }
     for (const fn of tickers) fn(dt, result, st);
     airTime.value += dt;
