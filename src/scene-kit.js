@@ -141,6 +141,13 @@ export function pipeMaterial(color, name = "main") {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSpeed;\nuniform float uOn;\nvarying float vAlong;")
       .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        // 不流动（支路停了，或整个系统水泵停了）的管子变灰
+        float moving = uOn * step(0.01, uSpeed);
+        diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * 0.75), diffuseColor.rgb, moving);`,
+      )
+      .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
         float phase = fract((vAlong - uTime) / 0.9);
