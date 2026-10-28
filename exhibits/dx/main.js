@@ -90,7 +90,7 @@ FLOORS.forEach((y, i) => {
     // 低层立管在外侧（x 大），这样高层的水平管不会穿过低层立管；液管比气管低 7 cm，避免和气管交叉
     const xr = 4.5 - 0.3 * i + 0.12 * k, yr = ROOF + 0.35 + 0.14 * i + 0.07 * k, zr = k ? -2.75 : -2.87, zp = k ? -2.4 : -2.6;
     const xo = [-3.6, -1.4, 0.8][i] + (k ? 0.15 : -0.15);
-    pipe(world, [[1.2, top, zp], [xr, top, zp], [xr, yr, zp], [xr, yr, zr], [xo, yr, zr], [xo, yr, -2.6]], r, REFRIG);
+    pipe(world, [[1.2, top, zp], [xr, top, zp], [xr, yr, zp], [xr, yr, zr], [xo, yr, zr], [xo, yr, -2.6]], r, REFRIG, { circuit: `u${i}` });
   }
   // 内机到 B25LG 的通讯线
   pipe(world, [[1.2, top + 0.05, -2.75], [2.4, top + 0.05, -2.75], [2.4, top + 0.05, -2.95], [2.4, y + 1.53, -2.95]], 0.008, CABLE);
@@ -117,5 +117,9 @@ onFrame((dt, r, st) => {
   });
   cloudTag.element.classList.toggle("tag-alarm", !st.cloud);
 });
+// 运行时彩色、停止时灰黑；关机楼层的冷媒管不流动
+FLOORS.forEach((_, i) => X.flowing(`u${i}`, (r) => r.run[i]));
+ODU.forEach((o, i) => X.running(o.g, (r) => r.run[i]));
+UNITS.forEach((u, i) => X.running(u.g, (r) => r.run[i]));
 X.start();
 

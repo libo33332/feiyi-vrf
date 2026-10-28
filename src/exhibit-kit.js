@@ -1,7 +1,7 @@
 // 场景展品的公共框架：舞台、方案面板、产品装卸动画、控制柜（开关门）、点击聚焦、读数、送风流线。
 // 每个展品只写自己的楼体、设备布置和控制模型（model.mjs），其余都交给这里。
 // 产品件（piece）用矩阵里的写法命名（"W01P"、"4G温湿度"、"变频器"……），方案切换时按 mode.products 装上 / 拿走。
-import { THREE, COLORS, mat, createStage, box, block, cyl, label, flow, PIPES } from "./scene-kit.js";
+import { THREE, COLORS, mat, createStage, box, block, cyl, label, flow, PIPES, runLook, circuit } from "./scene-kit.js";
 import { PRODUCTS } from "./product-models.js";
 import logoUrl from "./assets/feiyi-logo.svg";
 import { SCENES } from "./scenes.js";
@@ -21,6 +21,12 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   const pieces = {};
   const screens = {};
   const tickers = [];
+  const LOOKS = [];
+  const FLOWS = [];
+  // 支路水流：flowing(支路名, (result, state) => 是否有水流)
+  const flowing = (name, fn) => FLOWS.push([circuit(name), fn]);
+  // 设备运行状态外观：running(设备组, (result, state) => 是否运行, { on: 运行色 })
+  const running = (g, fn, opts) => LOOKS.push([runLook(g, opts), fn]);
   const CABINETS = [];
   const FOCUS = [];
   const $ = (s) => document.querySelector(s);
@@ -418,6 +424,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       if (pulse.t > 1.6) endPulse();
     }
     for (const fn of tickers) fn(dt, result, st);
+    for (const [set, fn] of LOOKS) set(fn(result, st), dt);
+    for (const [c, fn] of FLOWS) c.value += ((fn(result, st) ? 1 : 0) - c.value) * (1 - Math.exp(-dt / 0.4));
     airTime.value += dt;
     flow.speed.value = result.flowSpeed ?? 1;
     flow.time.value += dt * 0.9 * (result.flowSpeed ?? 1);
@@ -442,7 +450,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     requestAnimationFrame(frame);
     window.__scene = { scene, camera, controls, state: st, setMode, focusOn, FOCUS, pieces, world, modes, PIPES };
   };
-  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), state: st, start, $ };
+  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, state: st, start, $ };
 }
 
 // 平滑跟随

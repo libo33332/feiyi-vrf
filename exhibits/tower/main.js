@@ -92,12 +92,12 @@ const HR = ROOF + 2.75;
 const inZ = TOWERS[0].inlet[2];
 pipe(world, [[-5.4, 0.77, -2.6], [-5.4, HR, -2.6], [-5.4, HR, inZ + 0.4], [TX[2] - 0.8, HR, inZ + 0.4]], R, COOL_R);
 TOWERS.forEach((t, i) => {
-  pipe(world, [[t.inlet[0], HR, inZ + 0.4], [t.inlet[0], HR, t.inlet[2]], t.inlet], 0.08, COOL_R);
+  pipe(world, [[t.inlet[0], HR, inZ + 0.4], [t.inlet[0], HR, t.inlet[2]], t.inlet], 0.08, COOL_R, { circuit: `t${i}` });
   if (i < 2) tee(world, [t.inlet[0], HR, inZ + 0.4], COOL_R, R);
 });
 // 出塔（集水盘 → 冷却泵）
 const OY = TOWERS[0].outlet[1], OZ = TOWERS[0].outlet[2] + 0.35;
-TOWERS.forEach((t, i) => (pipe(world, [t.outlet, [t.outlet[0], OY, OZ]], R, COOL_S), i ? tee(world, [t.outlet[0], OY, OZ], COOL_S, R) : null));
+TOWERS.forEach((t, i) => (pipe(world, [t.outlet, [t.outlet[0], OY, OZ]], R, COOL_S, { circuit: `t${i}` }), i ? tee(world, [t.outlet[0], OY, OZ], COOL_S, R) : null));
 label(world, "冷却水下行立管", [5.3, 6, OZ], "tag tag-dim");
 label(world, "冷却水上行立管", [-5.4, 6, -2.6], "tag tag-dim");
 
@@ -168,4 +168,9 @@ onFrame((dt, r, st) => {
   TOWERS.forEach((t, i) => ((v[i] = ease(v[i], r.speeds[i] * 10, dt, 1.4)), (t.rotor.rotation.y += v[i] * dt)));
   fcTag.userData.hidden = st.mode !== 2;
 });
+// 运行时彩色、停止时灰黑；停用的冷却塔进水电动阀关闭，进出塔支管没有水流
+TOWERS.forEach((_, i) => X.flowing(`t${i}`, (r) => r.speeds[i] > 0));
+TOWERS.forEach((t, i) => X.running(t.g, (r) => r.speeds[i] > 0));
+X.running(CHL.g, () => true, { on: "#35b56e" });
+[CWP, CHW].forEach((p) => X.running(p.g, () => true, { on: "#2f6fd8" }));
 X.start();

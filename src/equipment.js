@@ -142,8 +142,8 @@ export function airCooledModule(parent, [cx, y, cz], { L = 2.2, W = 1.1, H = 2.0
   // 接管在前面（+z）下部，供水在上；返回接口端面坐标
   const ports = { sup: [cx + 0.75, y + 0.62, cz + W / 2 + 0.18], ret: [cx + 0.75, y + 0.3, cz + W / 2 + 0.18] };
   for (const [key, color] of [["sup", SUP], ["ret", RET]]) {
-    cyl(g, 0.09, 0.12, [0.75, ports[key][1] - y, W / 2 + 0.06], mat(color, { rough: 0.4 }), { axis: "z", segments: 20 });
-    flange(g, [0.75, ports[key][1] - y, W / 2 + 0.12], "z", 0.09, color);
+    cyl(g, 0.09, 0.12, [0.75, ports[key][1] - y, W / 2 + 0.06], mat(color, { rough: 0.4 }), { axis: "z", segments: 20 }).userData.keep = true;
+    flange(g, [0.75, ports[key][1] - y, W / 2 + 0.12], "z", 0.09, color).userData.keep = true;
   }
   return { g, rotors, ports };
 }

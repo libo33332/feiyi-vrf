@@ -123,28 +123,33 @@ export function ball(parent, r, at, material) {
 
 // ---------- 水管：折线在拐角处倒圆，外表随水流滚动亮带 ----------
 export const flow = { time: { value: 0 }, speed: { value: 1 } };
+// 支路：每段管子可以挂在一个支路上，支路停了（对应设备停机 / 阀门关），这段管子的水流亮带就停
+const circuits = new Map();
+export const circuit = (name) => (circuits.has(name) || circuits.set(name, { value: 1 }), circuits.get(name));
 const pipeMaterials = new Map();
-export function pipeMaterial(color) {
-  if (pipeMaterials.has(color)) return pipeMaterials.get(color);
+export function pipeMaterial(color, name = "main") {
+  const key = `${color}|${name}`;
+  if (pipeMaterials.has(key)) return pipeMaterials.get(key);
   const material = new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness: 0.15 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = flow.time;
     shader.uniforms.uSpeed = flow.speed;
+    shader.uniforms.uOn = circuit(name);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float along;\nvarying float vAlong;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvAlong = along;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSpeed;\nvarying float vAlong;")
+      .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSpeed;\nuniform float uOn;\nvarying float vAlong;")
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
         float phase = fract((vAlong - uTime) / 0.9);
         float dash = smoothstep(0.0, 0.25, phase) * (1.0 - smoothstep(0.25, 0.42, phase));
-        totalEmissiveRadiance += diffuseColor.rgb * dash * 0.55 * step(0.01, uSpeed);`,
+        totalEmissiveRadiance += diffuseColor.rgb * dash * 0.55 * step(0.01, uSpeed) * uOn;`,
       );
   };
-  material.customProgramCacheKey = () => `pipe-${color}`;
-  pipeMaterials.set(color, material);
+  material.customProgramCacheKey = () => "pipe-flow";
+  pipeMaterials.set(key, material);
   return material;
 }
 
@@ -164,7 +169,7 @@ function orthogonal(points) {
   }
   return out;
 }
-export function pipe(parent, points, r, color, { bend = 2.4 } = {}) {
+export function pipe(parent, points, r, color, { bend = 2.4, circuit: line = "main" } = {}) {
   const pts = orthogonal(points).map((p) => new THREE.Vector3(...p));
   const path = new THREE.CurvePath();
   let from = pts[0].clone();
@@ -190,7 +195,7 @@ export function pipe(parent, points, r, color, { bend = 2.4 } = {}) {
   const along = new Float32Array(geometry.attributes.position.count);
   for (let index = 0; index < along.length; index++) along[index] = geometry.attributes.uv.getX(index) * length;
   geometry.setAttribute("along", new THREE.BufferAttribute(along, 1));
-  const mesh = new THREE.Mesh(geometry, pipeMaterial(color));
+  const mesh = new THREE.Mesh(geometry, pipeMaterial(color, line));
   mesh.castShadow = true;
   parent.add(mesh);
   PIPES.push({ mesh, points: pts, r, color, stack: new Error().stack.split("\n")[2]?.trim() });
@@ -255,4 +260,32 @@ export function canvasTexture(width, height, draw) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   return texture;
+}
+
+// 运行 / 停止外观：运行时彩色（on 给定颜色，否则用设备原色），停止时变成灰黑。
+// 返回 set(running, dt)，每帧调用；模型异步加载进来的网格会自动纳入。userData.keep 的网格不变色（接管、法兰等）
+export function runLook(group, { on = null, off = "#555b61" } = {}) {
+  const items = new Map();
+  const offC = new THREE.Color(off);
+  let cur = 1, shown = -1;
+  const collect = () =>
+    group.traverse((o) => {
+      if (!o.isMesh || items.has(o) || o.userData.keep || !o.material || o.material.isShaderMaterial || o.material.isMeshBasicMaterial) return;
+      const mats = [].concat(o.material).map((m) => m.clone());
+      o.material = Array.isArray(o.material) ? mats : mats[0];
+      items.set(o, mats.map((m) => {
+        const base = on ? new THREE.Color(on) : m.color.clone();
+        const l = base.r * 0.3 + base.g * 0.59 + base.b * 0.11;
+        const grey = on ? offC : new THREE.Color(l * 0.62, l * 0.62, l * 0.64);
+        return { m, base, grey };
+      }));
+      shown = -1;
+    });
+  return (running, dt = 1) => {
+    collect();
+    cur += ((running ? 1 : 0) - cur) * (1 - Math.exp(-dt / 0.35));
+    if (Math.abs(cur - shown) < 0.004) return;
+    shown = cur;
+    for (const list of items.values()) for (const { m, base, grey } of list) m.color.copy(grey).lerp(base, cur);
+  };
 }

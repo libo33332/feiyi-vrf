@@ -75,11 +75,12 @@ const MODS = [-2.8].map((x, i) => {
 // ---------- 水管 ----------
 const HDR_Z = -0.45;
 const [p1] = MODS.map((m) => m.ports);
-pipe(world, [p1.sup, [p1.sup[0], p1.sup[1], HDR_Z], [RISER_S[0], p1.sup[1], HDR_Z], [RISER_S[0], p1.sup[1], RISER_S[1]], [RISER_S[0], FLOORS[0] + PIPE_DY, RISER_S[1]], [3.0, FLOORS[0] + PIPE_DY, RISER_S[1]]], R, SUP);
-for (const y of FLOORS.slice(1)) {
-  pipe(world, [[RISER_S[0], y + PIPE_DY, RISER_S[1]], [3.0, y + PIPE_DY, RISER_S[1]]], RB, SUP);
+pipe(world, [p1.sup, [p1.sup[0], p1.sup[1], HDR_Z], [RISER_S[0], p1.sup[1], HDR_Z], [RISER_S[0], p1.sup[1], RISER_S[1]], [RISER_S[0], FLOORS[0] + PIPE_DY, RISER_S[1]]], R, SUP);
+FLOORS.forEach((y, i) => {
+  pipe(world, [[RISER_S[0], y + PIPE_DY, RISER_S[1]], [3.0, y + PIPE_DY, RISER_S[1]]], RB, SUP, { circuit: `room${i}` });
+  if (!i) return;
   tee(world, [RISER_S[0], y + PIPE_DY, RISER_S[1]], SUP);
-}
+});
 const PUMPS = [pump(world, [1.4, 0, -1.0])];
 PUMPS.forEach((p) => {
   p.tagObj = label(p.g, "冷冻水泵", [0, 0.9, 0], "tag tag-dim");
@@ -90,8 +91,9 @@ FLOORS.forEach((y, i) => {
   const yr = y + PIPE_DY;
   const branch = [[3.0, yr, -2.5], [3.75, yr, -2.5], [3.75, yr, RISER_R[1]], [RISER_R[0], yr, RISER_R[1]]];
   const inl = PUMPS[0].inlet;
-  if (i === 2) pipe(world, [...branch, [RISER_R[0], inl[1], RISER_R[1]], [3.0, inl[1], RISER_R[1]], [3.0, inl[1], inl[2]], inl], R, RET);
-  else (pipe(world, branch, RB, RET), tee(world, [RISER_R[0], yr, RISER_R[1]], RET));
+  pipe(world, branch, RB, RET, { circuit: `room${i}` });
+  if (i === 2) pipe(world, [[RISER_R[0], yr, RISER_R[1]], [RISER_R[0], inl[1], RISER_R[1]], [3.0, inl[1], RISER_R[1]], [3.0, inl[1], inl[2]], inl], R, RET);
+  else tee(world, [RISER_R[0], yr, RISER_R[1]], RET);
   const top = valveBody(world, [3.75, yr, (-2.5 + RISER_R[1]) / 2]);
   const g = piece("FQ71");
   g.position.set(...top);
@@ -152,5 +154,10 @@ onFrame((dt, r, st) => {
     f.air(dt, on);
   });
 });
+// 运行时彩色、停止时灰黑；风盘支路：水泵在转且该层阀门开着才有水流
+FLOORS.forEach((_, i) => X.flowing(`room${i}`, (r) => r.pumpOn && r.valves[i]));
+X.running(PUMPS[0].g, (r) => r.hz > 0, { on: "#2f6fd8" });
+MODS.forEach((m) => X.running(m.g, (r) => r.modules > 0));
+FCUS.forEach((f, i) => X.running(f.g, (r, st) => st.rooms[i] && r.pumpOn));
 X.start();
 void THREE;

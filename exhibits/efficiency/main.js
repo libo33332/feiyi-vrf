@@ -152,4 +152,8 @@ onFrame((dt) => {
   AIR.forEach((a) => a(dt, true));
   TOW.forEach((t) => (t.rotor.rotation.y += 10 * dt));
 });
+// 运行时彩色、停止时灰黑
+X.running(CHL.g, () => true, { on: "#35b56e" });
+[CHW, CWP].forEach((p) => X.running(p.g, () => true, { on: "#2f6fd8" }));
+X.running(TOWER.g, () => true);
 X.start();

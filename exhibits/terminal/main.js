@@ -116,8 +116,8 @@ block(world, [-0.6, 0, 1.6], [1.4, 1.05, 2.2], MAT.wood);
 pipe(world, [[4.3, 0, -2.8], [4.3, 6.6 + 2.72, -2.8]], 0.07, SUP);
 pipe(world, [[4.5, 0, -1.9], [4.5, 6.6 + 2.6, -1.9]], 0.07, RET);
 label(world, "供回水立管（接冷源）", [4.4, 1.6, -2.4], "tag tag-dim");
-pipe(world, [A.coil.sup, [A.coil.sup[0], A.coil.sup[1], -0.9], [4.3, A.coil.sup[1], -0.9], [4.3, A.coil.sup[1], -2.8]], 0.07, SUP);
-pipe(world, [A.coil.ret, [A.coil.ret[0], A.coil.ret[1], -1.1], [4.5, A.coil.ret[1], -1.1], [4.5, A.coil.ret[1], -1.9]], 0.07, RET);
+pipe(world, [A.coil.sup, [A.coil.sup[0], A.coil.sup[1], -0.9], [4.3, A.coil.sup[1], -0.9], [4.3, A.coil.sup[1], -2.8]], 0.07, SUP, { circuit: "ahu" });
+pipe(world, [A.coil.ret, [A.coil.ret[0], A.coil.ret[1], -1.1], [4.5, A.coil.ret[1], -1.1], [4.5, A.coil.ret[1], -1.9]], 0.07, RET, { circuit: "ahu" });
 tee(world, [4.3, A.coil.sup[1], -2.8], SUP, 0.07);
 tee(world, [4.5, A.coil.ret[1], -1.9], RET, 0.07);
 drainRiser(world, [4.85, -2.2], 6.6 + 2.48);
@@ -164,8 +164,8 @@ const ROOMS = [3.3, 6.6].map((y, i) => {
   pipe(world, [f.drain, [3.15, y + 2.48, -2.7], [3.15, y + 2.48, -2.2], [4.85, y + 2.48, -2.2]], 0.025, DRAIN);
   tee(world, [4.3, y + 2.72, -2.8], SUP, 0.07);
   tee(world, [4.5, y + 2.6, -1.9], RET, 0.07);
-  pipe(world, [f.supPort, [f.supPort[0] + 0.25, y + 2.72, f.supPort[2]], [f.supPort[0] + 0.25, y + 2.72, -2.8], [4.3, y + 2.72, -2.8]], 0.05, SUP);
-  pipe(world, [f.retPort, [f.retPort[0] + 0.5, y + 2.6, f.retPort[2]], [f.retPort[0] + 0.5, y + 2.6, -1.9], [4.5, y + 2.6, -1.9]], 0.05, RET);
+  pipe(world, [f.supPort, [f.supPort[0] + 0.25, y + 2.72, f.supPort[2]], [f.supPort[0] + 0.25, y + 2.72, -2.8], [4.3, y + 2.72, -2.8]], 0.05, SUP, { circuit: `r${i}` });
+  pipe(world, [f.retPort, [f.retPort[0] + 0.5, y + 2.6, f.retPort[2]], [f.retPort[0] + 0.5, y + 2.6, -1.9], [4.5, y + 2.6, -1.9]], 0.05, RET, { circuit: `r${i}` });
   // F18G 温控器
   const t = piece("F18G");
   t.position.set(1.5, y + 1.3, -2.99);
@@ -213,4 +213,9 @@ onFrame((dt, r, st) => {
     card.visible = st.cards[i];
   });
 });
+// 运行时彩色、停止时灰黑；停机的组空 / 风盘支路（电动阀关）没有水流
+X.flowing("ahu", (r) => r.ahuOn);
+[0, 1].forEach((i) => X.flowing(`r${i}`, (r) => r.rooms[i]));
+X.running(A.g, (r) => r.ahuOn);
+ROOMS.forEach(({ f }, i) => X.running(f.g, (r) => r.rooms[i]));
 X.start();

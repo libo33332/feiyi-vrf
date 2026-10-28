@@ -120,11 +120,11 @@ FLOORS.forEach((y, i) => {
   FCUS.push(fcus);
   const ys = y + 2.72, yr = y + 2.6;
   fcus.forEach((f) => {
-    pipe(world, [f.supPort, [f.supPort[0] + 0.18, ys, f.supPort[2]], [f.supPort[0] + 0.18, ys, RS[1]]], 0.05, SUP);
-    pipe(world, [f.retPort, [f.retPort[0] + 0.3, yr, f.retPort[2]], [f.retPort[0] + 0.3, yr, RR[1]]], 0.05, RET);
+    pipe(world, [f.supPort, [f.supPort[0] + 0.18, ys, f.supPort[2]], [f.supPort[0] + 0.18, ys, RS[1]]], 0.05, SUP, { circuit: `f${i}` });
+    pipe(world, [f.retPort, [f.retPort[0] + 0.3, yr, f.retPort[2]], [f.retPort[0] + 0.3, yr, RR[1]]], 0.05, RET, { circuit: `f${i}` });
   });
-  pipe(world, [[-0.6 + 0.73, ys, RS[1]], [RS[0], ys, RS[1]]], RB, SUP);
-  pipe(world, [[-0.6 + 0.85, yr, RR[1]], [RR[0], yr, RR[1]]], RB, RET);
+  pipe(world, [[-0.6 + 0.73, ys, RS[1]], [RS[0], ys, RS[1]]], RB, SUP, { circuit: `f${i}` });
+  pipe(world, [[-0.6 + 0.85, yr, RR[1]], [RR[0], yr, RR[1]]], RB, RET, { circuit: `f${i}` });
   tee(world, [RS[0], ys, RS[1]], SUP, R);
   tee(world, [RR[0], yr, RR[1]], RET, R);
   // 回水支管上的电动阀 + FQ71 执行器
@@ -170,4 +170,8 @@ onFrame((dt, r, st) => {
     el.classList.toggle("tag-alarm", (st.floors[i] && (r.ratio[i] < 0.8 || r.ratio[i] > 1.2)) || (r.alarm && i === 2));
   });
 });
+// 运行时彩色、停止时灰黑；阀门关到底的楼层支路没有水流（卡滞的阀门关不上，水照流）
+FLOORS.forEach((_, i) => X.flowing(`f${i}`, (r) => r.actual[i] > 0.01));
+X.running(P.g, () => true, { on: "#2f6fd8" });
+FCUS.forEach((fcus, i) => fcus.forEach((f) => X.running(f.g, (r, st) => st.floors[i])));
 X.start();

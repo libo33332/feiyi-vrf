@@ -94,10 +94,10 @@ const PUMPS = PZ.map((z, i) => {
 const SX = 2.65;
 const inY = PUMPS[0].inlet[1];
 pipe(world, [[SX, inY, PZ[0]], [SX, inY, PZ[2] + 0.35], [4.3, inY, PZ[2] + 0.35], [4.3, inY, -1.9], [4.3, FLOORS[1] + 2.68, -1.9]], R, RET);
-PUMPS.forEach((p) => (pipe(world, [[SX, inY, p.inlet[2]], p.inlet], R, RET), tee(world, [SX, inY, p.inlet[2]], RET, R)));
+PUMPS.forEach((p, i) => (pipe(world, [[SX, inY, p.inlet[2]], p.inlet], R, RET, { circuit: `p${i}` }), tee(world, [SX, inY, p.inlet[2]], RET, R)));
 // 出水集管（高 2.2 m，沿 z）→ 主机蒸发器进口
 const DY = 2.2, DX = PUMPS[0].outlet[0];
-PUMPS.forEach((p) => (pipe(world, [p.outlet, [DX, DY, p.outlet[2]]], R, RET), tee(world, [DX, DY, p.outlet[2]], RET, R)));
+PUMPS.forEach((p, i) => (pipe(world, [p.outlet, [DX, DY, p.outlet[2]]], R, RET, { circuit: `p${i}` }), tee(world, [DX, DY, p.outlet[2]], RET, R)));
 const ei = ch.ports.evapIn, eo = ch.ports.evapOut;
 pipe(world, [[DX, DY, PZ[0]], [DX, DY, PZ[2] + 0.5], [-5.4, DY, PZ[2] + 0.5], [-5.4, DY, ei[2]], [-5.4, ei[1], ei[2]], ei], R, RET);
 // 主机出水 → 供水立管
@@ -164,4 +164,8 @@ onFrame((dt, r, st) => {
   VALVES.forEach((v, i) => ((open[i] = ease(open[i], r.lr, dt, 0.8)), (v.rotation.y = (1 - open[i]) * (Math.PI / 2))));
   FCUS.forEach((f) => (f.air(dt, true), (f.led.material.emissiveIntensity = 2)));
 });
+// 运行时彩色、停止时灰黑；停着的泵进出口短管没有水流
+PUMPS.forEach((_, i) => X.flowing(`p${i}`, (r) => r.run[i]));
+PUMPS.forEach((p, i) => X.running(p.g, (r) => r.run[i], { on: "#2f6fd8" }));
+X.running(ch.g, () => true, { on: "#35b56e" });
 X.start();

@@ -144,7 +144,7 @@ const SPLITS = [-3.6, 0.4].map((x, i) => {
   // 分体机冷媒管：沿墙上到吊顶，水平到管井，上屋面接各自外机（1 号从外机背面接入，2 号沿外机侧面绕过去）
   const ry = FLOORS[1] + 2.98 - i * 0.1, rx = i ? 3.75 : 3.6, oy = ROOF + 0.25 + i * 0.08;
   const tail = i ? [[rx, oy, -1.4], [3.66, oy, -1.4]] : [[rx, oy, -2.75]];
-  pipe(world, [[x + 0.45, FLOORS[1] + 2.35, -2.9], [x + 0.6, FLOORS[1] + 2.35, -2.9], [x + 0.6, ry, -2.9], [rx, ry, -2.9], [rx, oy, -2.9], ...tail], 0.03, REFRIG);
+  pipe(world, [[x + 0.45, FLOORS[1] + 2.35, -2.9], [x + 0.6, FLOORS[1] + 2.35, -2.9], [x + 0.6, ry, -2.9], [rx, ry, -2.9], [rx, oy, -2.9], ...tail], 0.03, REFRIG, { circuit: `split${i}` });
   return s;
 });
 {
@@ -233,5 +233,13 @@ onFrame((dt, r, st) => {
     s.tagObj.element.classList.toggle("tag-alarm", bad);
   });
 });
+// 运行时彩色、停止时灰黑；故障停机的分体机冷媒管不流动
+[0, 1].forEach((i) => X.flowing(`split${i}`, (r, st) => !(st.mode === 2 && st.fault && i === 0)));
+X.running(CHL.g, () => true, { on: "#35b56e" });
+[CHW, CWP].forEach((p) => X.running(p.g, () => true, { on: "#2f6fd8" }));
+X.running(TOWER.g, () => true);
+X.running(VRF.g, () => true);
+ODUS.forEach((o, i) => X.running(o.g, (r, st) => !(st.mode === 2 && st.fault && i === 0)));
+SPLITS.forEach((s, i) => X.running(s.g, (r, st) => !(st.mode === 2 && st.fault && i === 0)));
 X.start();
 
