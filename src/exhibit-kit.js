@@ -361,10 +361,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     }
   }
   function setMode(mode) {
-    const before = productsOf(st.mode);
-    const after = productsOf(mode);
     st.mode = mode;
-    for (const cab of CABINETS) if ([...cab.products].some((name) => before.has(name) !== after.has(name))) toggle(cab, [...cab.products].some((n) => after.has(n)));
     syncPanel();
   }
   $$(".mode").forEach((b) => b.addEventListener("click", () => setMode(Number(b.dataset.mode))));
