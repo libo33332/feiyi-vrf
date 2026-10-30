@@ -735,6 +735,10 @@ function glb(url, length, { rotY = 0, rotX = 0 } = {}) {
   return () => {
     const g = new THREE.Group();
     loadModel(url).then((model) => {
+      // 有些 SolidWorks 导出的材质全标成 BLEND，实际不透明：按不透明画，否则排序错乱、外壳看着是透的
+      model.traverse((o) => {
+        for (const m of [].concat(o.material ?? [])) if (m.transparent && m.opacity >= 0.99) Object.assign(m, { transparent: false, depthWrite: true, alphaTest: m.map ? 0.5 : 0 });
+      });
       const holder = fit(model, length);
       holder.rotation.set(rotX, rotY, 0);
       const box = new THREE.Box3().setFromObject(holder);
@@ -760,7 +764,7 @@ export const PRODUCTS = [
   { id: "FD02G", name: "分体空调智能控制器", cat: "分体机控制", build: () => fd("FD02G"), source: "sketch", note: "矩阵里没有 FD02G 照片，按 FD01G 外形示意" },
   { id: "A02S/F/EG", name: "多联机网关", cat: "多联机控制", photo: "A02S_F_EG", build: a02, source: "photo", ports: ["USB", "RTU A B", "电表 A1 B1～A3 B3", "WAN / LAN", "电源 DC12~24V", "空调 1～8（X Y）", "4G 天线"], leds: ["PWR", "RUN", "NET", "ERR", "DEV", "LCD + 5 键"] },
   { id: "A13FG", name: "多联机网关", cat: "多联机控制", photo: "A13FG", build: recon("A13FG", { rotY: -Math.PI / 2 }), source: "render", ports: ["DC12V", "LAN", "TypeC", "集控 A1 B1", "设备 A2 B2", "电表 A3 B3", "空调 X1 Y1～X4 Y4", "4G 天线"], leds: ["运行", "网络", "蓝牙", "上行", "空调 1～4"] },
-  { id: "A03L", name: "多联机网关", cat: "多联机控制", photo: "A03L", build: recon("A03L", { rotY: -Math.PI / 2 }), source: "render", ports: ["DC12V", "LAN", "TypeC", "集控 A1 B1", "设备 A2 B2", "电表 A3 B3", "空调 X1 Y1～X4 Y4", "4G 天线"], leds: ["运行", "网络", "蓝牙", "上行", "空调 1～4"] },
+  { id: "A03L", name: "多联机网关", cat: "多联机控制", photo: "A03L", build: glb("A03FG.glb", 130, { rotY: Math.PI / 2 }), source: "model", ports: ["DC12V", "LAN", "TypeC", "集控 A1 B1", "设备 A2 B2", "电表 A3 B3", "空调 X1 Y1～X4 Y4", "4G 天线"], leds: ["运行", "网络", "蓝牙", "上行", "空调 1～4"] },
     { id: "E51", name: "空调掌上医生", cat: "空调掌上医生", build: glb("E51.glb", 140, { rotX: -Math.PI / 2 }), source: "model", note: "尺寸按长边 140 mm 估算" },
   { id: "B25LG", name: "风管机控制器", cat: "风管机控制", photo: "B25LG", build: recon("B25LG"), source: "render", ports: ["上排 6 位接线孔", "下排 11 位接线孔", "SET 配置键"], leds: ["STA", "RUN"] },
   { id: "FQ31", name: "万能通讯模块", cat: "万能通讯模块", photo: "FQ31", build: () => fqNarrow("FQ31-TX"), source: "photo", ports: ["DC24V", "网口", "下行 485（A B）", "上行 HBS（P1 P2）"], leds: ["运行", "上行", "下行", "蓝牙键"] },
