@@ -2,6 +2,7 @@
 import { THREE, createStage, mat } from "../src/scene-kit.js";
 import { PRODUCTS, SOURCE_TEXT } from "../src/product-models.js";
 import SCENARIOS from "../data/scenarios.json";
+import BUYERS from "../data/buyers.json";
 
 import { SCENES } from "../src/scenes.js";
 const EXHIBITS = Object.fromEntries(SCENES.map((s) => [s.name, `../exhibits/${s.slug}/`]));
@@ -44,7 +45,9 @@ turntable.add(holder);
 
 // 产品在哪些方案里用到
 const usesOf = (id) =>
-  SCENARIOS.flatMap((scenario) => scenario.solutions.filter((s) => s.products.includes(id)).map((s) => ({ scenario: scenario.name, solution: s.name })));
+  SCENARIOS.flatMap((scenario) =>
+    scenario.solutions.filter((s) => s.products.includes(id)).map((s) => ({ scenario: scenario.name, solution: s.name, targets: s.targets || [] }))
+  );
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -111,17 +114,25 @@ function show(i) {
 function renderInfo(p) {
   const uses = usesOf(p.id);
   const byScenario = new Map();
-  for (const u of uses) byScenario.set(u.scenario, [...(byScenario.get(u.scenario) ?? []), u.solution]);
+  for (const u of uses) {
+    if (!byScenario.has(u.scenario)) byScenario.set(u.scenario, []);
+    byScenario.get(u.scenario).push({ name: u.solution, targets: u.targets });
+  }
   const list = (title, items) => (items?.length ? `<div><h3>${title}</h3><ul>${items.map((t) => `<li>${t}</li>`).join("")}</ul></div>` : "");
+  const targetTags = (targets) =>
+    targets?.length ? `<span class="pv-targets">${targets.map((t) => `<span class="pv-target" title="${BUYERS[t]}">卖给${t}</span>`).join("")}</span>` : "";
+  const descLines = (desc) =>
+    desc ? `<div><h3>产品特点</h3><ul class="pv-desc">${desc.split("\n").filter((l) => l.trim()).map((l) => `<li>${l.replace(/^[1-9]、/, "")}</li>`).join("")}</ul></div>` : "";
   $("[data-info]").innerHTML = `
     <div><span class="pv-badge" data-src="${p.source === "model-related" || p.source === "render" ? "model" : p.source}">${SOURCE_TEXT[p.source]}</span>${p.note ? `<p class="pv-note">${p.note}</p>` : ""}</div>
+    ${descLines(p.desc)}
     ${p.third ? `<div><h3>对接方式</h3><p style="margin:0">${p.iface}</p></div>` : ""}
     ${list("接口（读自产品照片）", p.photo ? p.ports : null)}
     ${list("接口", p.photo ? null : p.ports)}
     ${list("指示灯 / 按键", p.leds)}
     ${p.photo ? `<div><h3>参考照片</h3><div class="pv-photo"><img src="../photos/${p.photo}.png" alt="${p.id} 产品照片"></div></div>` : ""}
     <div><h3>用在 ${uses.length} 个方案里</h3><div class="pv-uses">${
-      [...byScenario].map(([scenario, solutions]) => `<div class="pv-use"><b>${scenario}</b>${EXHIBITS[scenario] ? `<a href="${EXHIBITS[scenario]}">看场景 →</a>` : ""}<ul>${solutions.map((s) => `<li>${s}</li>`).join("")}</ul></div>`).join("") || '<p style="margin:0;color:var(--muted)">矩阵里暂未勾选</p>'
+      [...byScenario].map(([scenario, solutions]) => `<div class="pv-use"><b>${scenario}</b>${EXHIBITS[scenario] ? `<a href="${EXHIBITS[scenario]}">看场景 →</a>` : ""}<ul>${solutions.map((s) => `<li>${s.name}${targetTags(s.targets)}</li>`).join("")}</ul></div>`).join("") || '<p style="margin:0;color:var(--muted)">矩阵里暂未勾选</p>'
     }</div></div>`;
 }
 

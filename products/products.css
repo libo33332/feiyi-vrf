@@ -31,3 +31,7 @@
 .pv-tx{display:grid;gap:1px;min-width:0}
 .pv-tx span{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pv-grid{grid-template-columns:240px minmax(0,1fr) 300px}
+.pv-desc{margin:0;padding-left:16px;display:grid;gap:3px}
+.pv-targets{display:inline-flex;flex-wrap:wrap;gap:3px;margin-left:6px;vertical-align:middle}
+.pv-target{font-size:10px;font-weight:600;padding:1px 5px;border-radius:3px;background:var(--card);border:1px solid var(--line);color:var(--muted);cursor:default;white-space:nowrap}
+.pv-target:hover{background:var(--sup);color:#1d5fb3;border-color:#1d5fb3}
