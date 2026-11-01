@@ -3,6 +3,7 @@
 // 产品件（piece）用矩阵里的写法命名（"W01P"、"4G温湿度"、"变频器"……），方案切换时按 mode.products 装上 / 拿走。
 import { THREE, COLORS, mat, createStage, box, block, cyl, label, flow, PIPES, runLook, circuit } from "./scene-kit.js";
 import { PRODUCTS } from "./product-models.js";
+import BUYERS from "../data/buyers.json";
 import logoUrl from "./assets/feiyi-logo.svg";
 import { SCENES } from "./scenes.js";
 import { ROLES } from "./product-roles.js";
@@ -308,7 +309,9 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     e.currentTarget.textContent = folded ? "展开" : "收起";
   });
   const productsOf = (mode) => new Set(modes[mode - 1].products);
-  $("[data-modes]").innerHTML = modes.map((m) => `<button type="button" class="mode" data-mode="${m.id}"><span>${String(m.id).padStart(2, "0")}</span>${m.name}</button>`).join("");
+  const buyerTags = (targets) =>
+    targets?.length ? `<span class="mode-targets">${targets.map((t) => `<span class="mode-target" title="${BUYERS[t]}">卖给${t}</span>`).join("")}</span>` : "";
+  $("[data-modes]").innerHTML = modes.map((m) => `<button type="button" class="mode" data-mode="${m.id}"><span>${String(m.id).padStart(2, "0")}</span>${m.name}${buyerTags(m.targets)}</button>`).join("");
   const box2 = $("[data-inputs]");
   for (const input of inputs) {
     if (input.type === "range" && false) {

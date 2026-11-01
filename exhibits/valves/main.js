@@ -7,9 +7,9 @@ import { M as MAT, SUP, RET, CABLE, building, pump, ceilingFcu, officeDesk, valv
 
 const H = 230, C = 0.9, QD = 3, RB0 = 60 / 9, N = 4;
 const MODES = [
-  { id: 1, name: "开关控制，自带执行检测，AI 预警分析", products: ["FQ71", "FQ31", "FQ32", "FQ22", "FQ23", "压力传感器"], rule: "按楼层有没有人开关电动阀；每次动作后看支管压差有没有跟着变，没变就判定阀门卡滞并报警" },
-  { id: 2, name: "压差平衡", products: ["FQ71", "FQ31", "FQ32", "FQ22", "FQ23", "压力传感器"], rule: "每层阀门实时调开度，把本层支管供回水压差稳在 60 kPa；别的楼层开关也不影响本层流量" },
-  { id: 3, name: "水力平衡调节", products: ["FQ71", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], rule: "按各层回水温度调阀门开度，近端关小、远端开大，直到各层回水温差一致；调好后固定开度" },
+  { id: 1, name: "开关控制，自带执行检测，AI 预警分析", targets: ["B","E"], products: ["FQ71", "FQ31", "FQ32", "FQ22", "FQ23", "压力传感器"], rule: "按楼层有没有人开关电动阀；每次动作后看支管压差有没有跟着变，没变就判定阀门卡滞并报警" },
+  { id: 2, name: "压差平衡", targets: ["B","D","F"], products: ["FQ71", "FQ31", "FQ32", "FQ22", "FQ23", "压力传感器"], rule: "每层阀门实时调开度，把本层支管供回水压差稳在 60 kPa；别的楼层开关也不影响本层流量" },
+  { id: 3, name: "水力平衡调节", targets: ["B","D","F"], products: ["FQ71", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], rule: "按各层回水温度调阀门开度，近端关小、远端开大，直到各层回水温差一致；调好后固定开度" },
 ];
 const fmt = (v, d = 0) => v.toFixed(d);
 

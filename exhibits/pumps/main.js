@@ -7,9 +7,9 @@ import { M as MAT, SUP, RET, CABLE, building, chiller, pump, ceilingFcu, officeD
 
 const Q = 300, PUMP_FLOW = 7.2, PUMP_KW = 7.5, DP_SET = 150, DP_PIPE = 100;
 const MODES = [
-  { id: 1, name: "根据温差自动变频调节", products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "变频器", "温度传感器"], rule: "测供回水温差，温差小于 5 ℃ 就降频、大于 5 ℃ 就升频，最低 30 Hz" },
-  { id: 2, name: "根据压差自动变频调节", products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "变频器", "压力传感器"], rule: "末端阀门关小时管网压差升高，水泵降频把供回水压差稳在 150 kPa" },
-  { id: 3, name: "台数控制、故障切换", products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], rule: "负荷低于 55% 只开一台泵；运行泵故障时自动停掉它、启动备用泵并报警" },
+  { id: 1, name: "根据温差自动变频调节", targets: ["C","F"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "变频器", "温度传感器"], rule: "测供回水温差，温差小于 5 ℃ 就降频、大于 5 ℃ 就升频，最低 30 Hz" },
+  { id: 2, name: "根据压差自动变频调节", targets: ["C","F"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "变频器", "压力传感器"], rule: "末端阀门关小时管网压差升高，水泵降频把供回水压差稳在 150 kPa" },
+  { id: 3, name: "台数控制、故障切换", targets: ["C","F"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], rule: "负荷低于 55% 只开一台泵；运行泵故障时自动停掉它、启动备用泵并报警" },
 ];
 const fmt = (v, d = 1) => v.toFixed(d);
 

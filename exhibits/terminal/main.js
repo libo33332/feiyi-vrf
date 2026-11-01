@@ -7,14 +7,14 @@ import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
 import { M as MAT, SUP, RET, DRAIN, CABLE, building, ahu, duct, ceilingFcu, guestRoom, ductSensor, pipe, tee, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "../../src/equipment.js";
 
 const MODES = [
-  { id: 1, name: "组空通过回风温度 / CO2 浓度等传感器控制启停", products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], rule: "回风温度高于 26 ℃ 或 CO2 超过 800 ppm 才开组空，人少、温度达标就停" },
-  { id: 2, name: "组空简单通过温度干接点输出启停", products: ["F18G", "FQ22", "FQ23"], rule: "大堂墙上的 F18G 按温度输出一路干接点，直接控制组空启停；只看温度，不看人多人少" },
-  { id: 3, name: "组空本地闭环控制 + 云端", products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "FQ12", "温度传感器", "压力传感器"], rule: "FQ12 在现场按送风静压调风机转速、按送风温度调水阀；云端只下发设定值，断网照常运行" },
-  { id: 4, name: "4G 空开 + 电量计量 + 云端定时", products: ["4G开关"], rule: "客房风盘的电源接 4G 空开：云端按时间表 8:00～23:00 送电，其余时间断电，同时计量用电" },
-  { id: 5, name: "门卡控制功能（干接点输入）", products: ["F18G", "FQ22", "FQ23"], rule: "门口取电开关接 F18G 的干接点输入：拔卡 30 秒后风盘关闭，插卡恢复到上次设定" },
-  { id: 6, name: "计费功能（时间型）", products: ["F18G", "E90"], rule: "按风盘运行时间计费，1.2 元 / 小时；设定温度高低不影响费用" },
-  { id: 7, name: "计费功能（能量型）", products: ["F18G", "E90", "FQ31", "FQ32", "热量表"], rule: "每间客房回水支管上的热量表计冷量，0.6 元 / kWh；温度设得低、用冷多，费用就高" },
-  { id: 8, name: "风盘脏堵检测", products: ["F18G", "蓝牙温度计"], rule: "蓝牙温度计贴在风口测出风温度；风盘开着、出风温度却超过 17 ℃，就提示清洗滤网" },
+  { id: 1, name: "组空通过回风温度 / CO2 浓度等传感器控制启停", targets: ["B"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], rule: "回风温度高于 26 ℃ 或 CO2 超过 800 ppm 才开组空，人少、温度达标就停" },
+  { id: 2, name: "组空简单通过温度干接点输出启停", targets: ["F"], products: ["F18G", "FQ22", "FQ23"], rule: "大堂墙上的 F18G 按温度输出一路干接点，直接控制组空启停；只看温度，不看人多人少" },
+  { id: 3, name: "组空本地闭环控制 + 云端", targets: ["B","D"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "FQ12", "温度传感器", "压力传感器"], rule: "FQ12 在现场按送风静压调风机转速、按送风温度调水阀；云端只下发设定值，断网照常运行" },
+  { id: 4, name: "4G 空开 + 电量计量 + 云端定时", targets: ["B","F"], products: ["4G开关"], rule: "客房风盘的电源接 4G 空开：云端按时间表 8:00～23:00 送电，其余时间断电，同时计量用电" },
+  { id: 5, name: "门卡控制功能（干接点输入）", targets: ["B","C","F"], products: ["F18G", "FQ22", "FQ23"], rule: "门口取电开关接 F18G 的干接点输入：拔卡 30 秒后风盘关闭，插卡恢复到上次设定" },
+  { id: 6, name: "计费功能（时间型）", targets: ["B","C"], products: ["F18G", "E90"], rule: "按风盘运行时间计费，1.2 元 / 小时；设定温度高低不影响费用" },
+  { id: 7, name: "计费功能（能量型）", targets: ["B","C"], products: ["F18G", "E90", "FQ31", "FQ32", "热量表"], rule: "每间客房回水支管上的热量表计冷量，0.6 元 / kWh；温度设得低、用冷多，费用就高" },
+  { id: 8, name: "风盘脏堵检测", targets: ["B","F"], products: ["F18G", "蓝牙温度计"], rule: "蓝牙温度计贴在风口测出风温度；风盘开着、出风温度却超过 17 ℃，就提示清洗滤网" },
 ];
 const fmt = (v, d = 1) => v.toFixed(d);
 const SETS = [24, 27]; // 两间客房的设定温度
