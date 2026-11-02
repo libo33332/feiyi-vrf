@@ -138,7 +138,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   }
   const M_STEEL = mat(COLORS.steel, { rough: 0.45, metal: 0.4 });
   // 柜子局部坐标：宽 x、高 y（底面 0）、深 z（柜门朝 +z）；inside 是安装板，器件装在它上面
-  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0 }) {
+  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false }) {
     const g = new THREE.Group();
     g.position.set(...at);
     g.rotation.y = rotY;
@@ -171,12 +171,13 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     const t = tag(g, `${name}<span class="hint-open">点击开门</span>`, [0, h + 0.18 + tagY, 0], near ? "tag tag-cabinet tag-near" : "tag tag-cabinet"); // near：拉近了才显示（柜子多的场景）
     const record = { g, inside, pivot, w, h, d, open: false, t: 0, tag: t, products: new Set() };
     CABINETS.push(record);
-    // 点柜子（柜门、柜体或标签）直接开 / 关门，镜头不动
-    const entry = focusable(g, { dir: [Math.sin(rotY), 0.22, Math.cos(rotY)], dist: Math.max(1.4, Math.max(w, h) * 1.7), action: () => toggle(record) });
+    // 点柜子（柜门、柜体或标签）直接开 / 关门；fly：开门时镜头拉到柜门正前方，否则镜头不动
+    const open = () => (toggle(record), fly && record.open && focusOn(entry, { skipAction: true }));
+    const entry = focusable(g, { dir: [Math.sin(rotY), 0.22, Math.cos(rotY)], dist: Math.max(1.4, Math.max(w, h) * 1.7), action: open });
     entry.toggleOnly = true;
     t.element.style.pointerEvents = "auto";
     t.element.style.cursor = "pointer";
-    t.element.addEventListener("click", () => toggle(record));
+    t.element.addEventListener("click", open);
     return record;
   }
   function toggle(record, open = !record.open) {

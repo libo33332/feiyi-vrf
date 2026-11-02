@@ -267,7 +267,7 @@ PUMPS.forEach((P) => {
 // ---------- 后墙东段：一期 1#～3# 智能模块控制柜（挂墙，1000×600×200，柜内按一期制冷图纸 1～3） ----------
 const CTRL_X = [-5.0, -5.85, -6.7];
 CTRL_X.forEach((x, i) => {
-  const cab = cabinet({ at: [x, 1.0, -3 + 0.13], w: 0.78, h: 1.3, d: 0.26, name: `${i + 1}# 智能模块控制柜`, near: true, tagY: i * 0.24 });
+  const cab = cabinet({ fly: true, at: [x, 1.0, -3 + 0.13], w: 0.78, h: 1.3, d: 0.26, name: `${i + 1}# 智能模块控制柜`, near: true, tagY: i * 0.24 });
   fillCabinet(X, cab, `P1C-${i + 1}`, i ? {} : { screens: { w01p: `W01P 水机控制器 <b data-screen="w01"></b>`, fq12: `FQ12 边缘终端 <b data-screen="fq11"></b>` } });
   wire([[x, 2.32, -2.85], [x, YT, -2.85]]);
 });
@@ -300,7 +300,7 @@ const DUTY_Z = [4.0, 3.03, 2.06, 1.09, 0.12];
 DUTY_Z.forEach((z, i) => {
   const n = i + 1;
   if (n === 4) {
-    const cab = cabinet({ at: [AX0 + 0.325, 0, z], rotY: Math.PI / 2, w: 0.95, h: 2.2, d: 0.65, plate: ["一期配电室", "4# 柜"], name: "配电室 4# 柜", near: true });
+    const cab = cabinet({ fly: true, at: [AX0 + 0.325, 0, z], rotY: Math.PI / 2, w: 0.95, h: 2.2, d: 0.65, plate: ["一期配电室", "4# 柜"], name: "配电室 4# 柜", near: true });
     fillCabinet(X, cab, "DUTY-4");
     doorMeters(X, cab, 3, { y: 2.2 * 0.42, text: `电表 · 两栋楼总功率 <b data-screen="kw"></b>` });
   } else {
@@ -331,7 +331,7 @@ cyl(world, 0.03, 0.22, [-2.5, 0.12, 3.7], SENSOR, { segments: 14 });
 label(world, "集水井", [-2.9, 0.5, 3.7], "tag tag-dim");
 label(world, "集水井 液位", [-2.5, 0.75, 3.55], "tag tag-dim");
 {
-  const cab = cabinet({ at: [-2.1, 1.0, 3.7], rotY: -Math.PI / 2, w: 0.4, h: 0.5, d: 0.2, plate: ["液位", "4G 模块"], name: "集水井 4G 模块箱", near: true });
+  const cab = cabinet({ fly: true, at: [-2.1, 1.0, 3.7], rotY: -Math.PI / 2, w: 0.4, h: 0.5, d: 0.2, plate: ["液位", "4G 模块"], name: "集水井 4G 模块箱", near: true });
   fillCabinet(X, cab, "SUMP");
   cyl(world, 0.008, 0.18, [-2.1, 1.59, 3.82], MAT.dark, { segments: 8 }); // 4G 天线
   wire([[-2.5, 0.23, 3.7], [-2.5, 0.8, 3.7], [-2.1, 0.8, 3.7], [-2.1, 1.0, 3.7]]);
@@ -394,7 +394,7 @@ label(world, "冷却塔出水总管", [-3.6, ROOF + 0.75, ZOUT], "tag tag-dim");
 block(world, [-17.5, ROOF, ROOF_TRAY_Z - 0.1], [TOWERS[0].tx + 0.1, ROOF + 0.012 + 0.1, ROOF_TRAY_Z + 0.1], TRAY);
 label(world, "冷却塔线缆桥架", [-15.6, ROOF + 0.4, ROOF_TRAY_Z], "tag tag-dim");
 [-16.4, -17.3].forEach((x, i) => {
-  const cab = cabinet({ at: [x, ROOF + 0.45, -2.4], w: 0.78, h: 1.04, d: 0.33, stand: 0.45, plate: ["冷却塔", "控制柜"], name: `冷却塔 ${i + 1}# 控制柜`, near: true, tagY: i * 0.24 });
+  const cab = cabinet({ fly: true, at: [x, ROOF + 0.45, -2.4], w: 0.78, h: 1.04, d: 0.33, stand: 0.45, plate: ["冷却塔", "控制柜"], name: `冷却塔 ${i + 1}# 控制柜`, near: true, tagY: i * 0.24 });
   fillCabinet(X, cab, `P1T-${i + 1}`);
   wire([[x, ROOF + 0.45, -2.4], [x, YR, -2.4], [x, YR, ROOF_TRAY_Z]]);
 });
@@ -405,7 +405,7 @@ for (const [[x, z], name] of [[RS, "最不利末端供水温度"], [RR, "最不�
   label(world, name, [x, ROOF + 0.85, z], "tag tag-dim");
 }
 {
-  const cab = cabinet({ at: [-4.6, ROOF + 0.45, -2.5], w: 0.78, h: 1.04, d: 0.33, stand: 0.45, plate: ["最不利末端", "温度采集柜"], name: "最不利末端温度采集柜", near: true });
+  const cab = cabinet({ fly: true, at: [-4.6, ROOF + 0.45, -2.5], w: 0.78, h: 1.04, d: 0.33, stand: 0.45, plate: ["最不利末端", "温度采集柜"], name: "最不利末端温度采集柜", near: true });
   fillCabinet(X, cab, "WT");
   wire([[RS[0] - R - 0.01, ROOF + 0.3, RS[1]], [-4.6, ROOF + 0.3, RS[1]], [-4.6, ROOF + 0.3, -2.5], [-4.6, ROOF + 0.45, -2.5]]);
   wire([[RR[0] - R - 0.01, ROOF + 0.3, RR[1]], [-4.5, ROOF + 0.3, RR[1]], [-4.5, ROOF + 0.3, -2.5], [-4.5, ROOF + 0.45, -2.5]]);
@@ -584,7 +584,7 @@ floorRefrig(3, [[8.4, YH, -2.4], [8.4, YH, -2.75], [2.4, YH, -2.75], [2.4, FLOOR
 label(world, "冷媒立管", [2.25, ROOF + 0.7, -2.9], "tag tag-dim");
 
 // ---------- 屋面智能控制柜：上排电源（空开、防雷、24V 电源、插座）+ A03FG，往下两台 A02、两排 8 块电表，最下面接线端子排 ----------
-const CABB = cabinet({ at: [11.6, ROOF + 0.35, 1.7], w: 0.8, h: 1.6, d: 0.35, stand: 0.35, plate: ["多联机", "智能控制柜"], rails: [0.13, 0.36, 0.66, 0.98, 1.26] });
+const CABB = cabinet({ fly: true, at: [11.6, ROOF + 0.35, 1.7], w: 0.8, h: 1.6, d: 0.35, stand: 0.35, plate: ["多联机", "智能控制柜"], rails: [0.13, 0.36, 0.66, 0.98, 1.26] });
 {
   const I = CABB.inside;
   const W = mat("#eef0ee", { rough: 0.5 });
