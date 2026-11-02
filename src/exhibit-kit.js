@@ -1,7 +1,7 @@
 // 场景展品的公共框架：舞台、方案面板、产品装卸动画、控制柜（开关门）、点击聚焦、读数、送风流线。
 // 每个展品只写自己的楼体、设备布置和控制模型（model.mjs），其余都交给这里。
 // 产品件（piece）用矩阵里的写法命名（"W01G"、"4G温湿度"、"变频器"……），方案切换时按 mode.products 装上 / 拿走。
-// 用法和约定见 docs/场景开发规范.md。
+// 用法和约定见 CLAUDE.md「写场景速查」。
 import { THREE, COLORS, mat, createStage, box, block, cyl, label, flow, PIPES, runLook, circuit } from "./scene-kit.js";
 import { PRODUCTS, ROLES } from "./product-models.js";
 import BUYERS from "../data/buyers.json";

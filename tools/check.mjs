@@ -1,5 +1,5 @@
 // 一键检查：npm run check
-// 查的是「五个人各改各的以后最容易对不上」的地方。❌ 必须修（退出码 1）；⚠️ 提醒，按负责人认领。
+// 查的是「多人各改各的以后最容易对不上」的地方。❌ 必须修（退出码 1）；⚠️ 提醒，按场景编号分组，各自认领。
 // 只读，不改任何文件。
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -39,7 +39,6 @@ for (const s of SCENES) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.slug)) fail(`场景目录名要用小写英文和 -：${s.slug}`);
   if (!byName.has(s.name)) fail(`src/scenes.js 的「${s.name}」在 data/scenarios.json 里找不到同名场景`);
   if (!has(`exhibits/${s.slug}/main.js`)) fail(`缺 exhibits/${s.slug}/main.js`);
-  if (!s.owner) warn("公共", `src/scenes.js 的「${s.name}」没写 owner（负责人）`);
 }
 for (const s of SCENARIOS) if (!SCENES.some((x) => x.name === s.name)) warn("公共", `矩阵里的「${s.name}」还没有场景（src/scenes.js 没登记）`);
 const order = SCENARIOS.map((s) => s.name).filter((n) => SCENES.some((x) => x.name === n));
@@ -76,16 +75,31 @@ for (const s of SCENES) {
   if (!has(path)) continue;
   const code = read(path) + (has(`exhibits/${s.slug}/model.mjs`) ? read(`exhibits/${s.slug}/model.mjs`) : "");
   if (/\bconst MODES\s*=\s*\[/.test(code) && /targets:\s*\[/.test(code)) warn(s.name, `${path} 还在手写方案清单（MODES），请改用 modesOf("${s.name}")，方案名、卖给谁、产品统一读 data/scenarios.json`);
-  if (!has(`assets/scenes/${s.slug}.png`)) warn(s.name, `缺首页缩略图 assets/scenes/${s.slug}.png（首页显示「预览 →」占位），做法见 docs/场景开发规范.md`);
-  const legend = code.match(/legend:\s*\[([^\]]*)\]/)?.[1] ?? "";
-  for (const m of legend.matchAll(/"([^"]+)"/g)) if (!LEGEND.has(m[1]) && !legend.includes(`["${m[1]}"`)) warn(s.name, `图例「${m[1]}」在公共颜色表里没有，色块会是空的：写成 ["${m[1]}", "#颜色"]，或在 src/exhibit-kit.js 的 LEGEND 里补`);
-  for (const m of code.matchAll(/(?:piece|din\([^,]+,)\s*\(?"([^"]+)"/g)) if (!ids.has(m[1]) && !/^[a-z]/.test(m[1])) warn(s.name, `场景里放了件 "${m[1]}"，产品库没有这个型号，方案切换时它永远不会出现`);
+  if (!has(`assets/scenes/${s.slug}.png`)) warn(s.name, `缺首页缩略图 assets/scenes/${s.slug}.png（首页显示「预览 →」占位），做法见 CLAUDE.md「写场景速查」`);
+  // 图例：括号配平取出整个数组；["名称", "#颜色"] 是自带颜色的写法，只检查单独写的名字
+  const at = code.search(/legend:\s*\[/);
+  let legend = "";
+  if (at >= 0) {
+    let i = code.indexOf("[", at), depth = 0;
+    for (const start = i; i < code.length; i++) {
+      if (code[i] === "[") depth++;
+      else if (code[i] === "]" && --depth === 0) { legend = code.slice(start + 1, i); break; }
+    }
+  }
+  const named = legend.replace(/\[\s*"[^"]*"\s*,\s*"[^"]*"\s*\]/g, "");
+  for (const m of named.matchAll(/"([^"]+)"/g)) if (!LEGEND.has(m[1])) warn(s.name, `图例「${m[1]}」在公共颜色表里没有，色块会是空的：改用表里的名字，或写成 ["${m[1]}", "#颜色"]`);
+  for (const m of code.matchAll(/X\.product\(\s*"([^"]+)"|din\([^,]+,\s*"([^"]+)"/g)) {
+    const id = m[1] ?? m[2];
+    if (!ids.has(id)) fail(`${path}：X.product / din 用了型号 "${id}"，产品库 data/products.json 里没有，这个场景页会直接报错打不开`);
+  }
+  for (const m of code.matchAll(/piece\(\s*"([^"]+)"/g)) if (!ids.has(m[1])) warn(s.name, `piece("${m[1]}")：产品库没有这个型号，它永远不会出现`);
 }
 
 // ---------- 输出 ----------
-const owner = Object.fromEntries(SCENES.map((s) => [s.name, s.owner]));
-for (const [who, list] of warns) {
-  console.log(`\n⚠️  ${who}${owner[who] ? `（${owner[who]}）` : ""}`);
+const number = Object.fromEntries(SCENES.map((s, i) => [s.name, `${String(i + 1).padStart(2, "0")} `]));
+const rank = ["公共", ...SCENES.map((s) => s.name)];
+for (const [who, list] of [...warns].sort((a, b) => rank.indexOf(a[0]) - rank.indexOf(b[0]))) {
+  console.log(`\n⚠️  ${number[who] ?? ""}${who}`);
   for (const t of [...new Set(list)]) console.log(`   - ${t}`);
 }
 if (errors.length) {
