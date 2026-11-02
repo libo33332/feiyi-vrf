@@ -4,6 +4,7 @@
 import { THREE, COLORS, mat, createStage, box, block, cyl, label, flow, PIPES, runLook, circuit } from "./scene-kit.js";
 import { PRODUCTS } from "./product-models.js";
 import BUYERS from "../data/buyers.json";
+const BUYER_LABELS = { A: "工程总包", B: "节能分包", C: "渠道商", D: "机电厂家", E: "售后服务", F: "终端客户" };
 import logoUrl from "./assets/feiyi-logo.svg";
 import { SCENES } from "./scenes.js";
 import { ROLES } from "./product-roles.js";
@@ -310,7 +311,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   });
   const productsOf = (mode) => new Set(modes[mode - 1].products);
   const buyerTags = (targets) =>
-    targets?.length ? `<span class="mode-targets">${targets.map((t) => `<span class="mode-target" title="${BUYERS[t]}">卖给${t}</span>`).join("")}</span>` : "";
+    targets?.length ? `<span class="mode-targets">${targets.map((t) => `<span class="mode-target" data-buyer="${t}" title="${BUYERS[t]}">${BUYER_LABELS[t]}</span>`).join("")}</span>` : "";
   $("[data-modes]").innerHTML = modes.map((m) => `<button type="button" class="mode" data-mode="${m.id}"><span>${String(m.id).padStart(2, "0")}</span>${m.name}${buyerTags(m.targets)}</button>`).join("");
   const box2 = $("[data-inputs]");
   for (const input of inputs) {
@@ -367,7 +368,12 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     st.mode = mode;
     syncPanel();
   }
-  $$(".mode").forEach((b) => b.addEventListener("click", () => setMode(Number(b.dataset.mode))));
+  $$(".mode").forEach((b) => b.addEventListener("click", () => {
+    setMode(Number(b.dataset.mode));
+  }));
+  // URL ?mode=N 直接跳到对应方案（从首页方案列表点击进入时使用）
+  const urlMode = Number(new URLSearchParams(location.search).get("mode"));
+  if (urlMode >= 1 && urlMode <= modes.length) setMode(urlMode);
   addEventListener("keydown", (e) => {
     if (/^[1-9]$/.test(e.key) && Number(e.key) <= modes.length && document.activeElement?.tagName !== "INPUT") setMode(Number(e.key));
   });

@@ -753,17 +753,18 @@ function glb(url, length, { rotY = 0, rotX = 0 } = {}) {
 // ---------- 目录 ----------
 // id 与矩阵表头的型号写法一致，便于和 data/scenarios.json 对上
 export const PRODUCTS = [
-  { id: "W01G", name: "水机控制器", cat: "水机控制", photo: "W01G", build: recon("W01G", { rotY: -Math.PI / 2 }), desc: "1、全品牌兼容\n2、极简快速现场调试，远程配合调试\n3、监听模式（已有集控），只监不控模式（诊断使用，不控制下发）", source: "render", ports: ["DC 电源", "Modbus / RS485（接水机）", "4G 天线（SMA）", "蓝牙配置键"], leds: ["电源", "运行", "4G", "故障"] },
+  { id: "W01P", name: "水机控制器", cat: "水机控制", photo: "W01G", build: recon("W01G", { rotY: -Math.PI / 2 }), desc: "1、全品牌兼容\n2、极简快速现场调试，远程配合调试\n3、监听模式（已有集控），只监不控模式（诊断使用，不控制下发）", source: "render", ports: ["DC 电源", "Modbus / RS485（接水机）", "4G 天线（SMA）", "蓝牙配置键"], leds: ["电源", "运行", "4G", "故障"] },
   { id: "F18G", name: "末端温控器", cat: "末端控制", build: glb("thermostat.glb", 86, { rotY: Math.PI / 2 }), desc: "1、4G温控器\n2、干接点功能\n3、可接直流风盘", source: "model-related", note: "用的是 F16G 外壳模型，矩阵里没有 F18G 照片", ports: ["风机三速输出", "水阀输出", "干接点输入（门卡）", "RS485 / 4G 上云"] },
   { id: "FQ24", name: "电机控制器", cat: "电机控制", photo: "FQ24", build: () => fqWide("FQ24"), desc: "1、内置主流变频器参数，可快速配置，轻松上云控制\n2、标配本地远程切换（逻辑自动匹配更改变频控制源），适合现场快速改造\n3、适合作为水泵、变频器等快速上云配套方案", source: "photo", ports: ["DC24V", "上行 HBS（P1 P2）", "下行（Y X − +）", "LAN", "4 路 × 6 点 IO：互锁开关、常开 / 常闭触点、干接点检测、24V 检测、启停控制、旋钮控制"], leds: ["运行", "蓝牙", "故障", "24 路 IO 指示"] },
-  { id: "FQ71A", name: "阀门控制器", cat: "阀门控制", photo: "FQ71A", build: fq71, desc: "1、开关型阀门用\n2、兼容各种电源形式\n3、可检测启动电流曲线，实现阀门寿命检测", source: "sketch", note: "矩阵里没有 FQ71A 照片，按 FQ 系列导轨模块外形示意" },
-  { id: "E90A", name: "电压采集模块", cat: "电表采集", photo: "E90A", build: recon("E90A"), desc: "1、内置4G，可直接上云\n2、只需采集一路电压，最多支持多个E90b模块", source: "render", ports: ["电压输入 A B C N（AC380V 三相四线）", "电压信号输出 A B C N", "DC24V 电压输出 V+ V−"], leds: ["电压输入指示 A B C"] },
+  { id: "FQ71", name: "阀门控制器", cat: "阀门控制", photo: "FQ71A", build: fq71, desc: "1、开关型阀门用\n2、兼容各种电源形式\n3、可检测启动电流曲线，实现阀门寿命检测", source: "sketch", note: "矩阵里没有 FQ71A 照片，按 FQ 系列导轨模块外形示意" },
+  { id: "E90", name: "电压采集模块", cat: "电表采集", photo: "E90A", build: recon("E90A"), desc: "1、内置4G，可直接上云\n2、只需采集一路电压，最多支持多个E90b模块", source: "render", ports: ["电压输入 A B C N（AC380V 三相四线）", "电压信号输出 A B C N", "DC24V 电压输出 V+ V−"], leds: ["电压输入指示 A B C"] },
   { id: "S75G", name: "多联机控制器", cat: "多联机控制", build: s75, desc: "1、单路多联机直接上云控制\n2、可直接安装在多联机外机内施工方便", source: "sketch", note: "矩阵里没有 S75G 照片，按同类多联机网关外形示意" },
   { id: "R7", name: "空调换新模块", cat: "空调换新模块", photo: "R7", build: recon("R7"), desc: "1、可实现A品牌多联外机适配B品牌多联内机\n2、支持外机详细参数", source: "render", ports: ["电源 + −", "外机 X1 Y1", "RS485 A B", "内机 X2 Y2", "4G 天线（SMA）"], leds: ["网络", "蓝牙", "内机", "外机"] },
   { id: "FD01G", name: "分体空调智能控制器", cat: "分体机控制", photo: "FD01G", build: recon("FD01G"), source: "render", ports: ["温度探头", "DC5V IR（红外发射）", "RTU", "电量"], leds: ["PWR", "RST 复位键"] },
   { id: "FD02G", name: "分体空调智能控制器", cat: "分体机控制", build: () => fd("FD02G"), desc: "1、套插形式，快速安装\n2、成本低、适合批量安装工程", source: "sketch", note: "矩阵里没有 FD02G 照片，按 FD01G 外形示意" },
   { id: "A02S/F/EG", name: "多联机网关", cat: "多联机控制", photo: "A02S_F_EG", build: a02, source: "photo", ports: ["USB", "RTU A B", "电表 A1 B1～A3 B3", "WAN / LAN", "电源 DC12~24V", "空调 1～8（X Y）", "4G 天线"], leds: ["PWR", "RUN", "NET", "ERR", "DEV", "LCD + 5 键"] },
   { id: "A13FG", name: "多联机网关", cat: "多联机控制", photo: "A13FG", build: recon("A13FG", { rotY: -Math.PI / 2 }), source: "render", ports: ["DC12V", "LAN", "TypeC", "集控 A1 B1", "设备 A2 B2", "电表 A3 B3", "空调 X1 Y1～X4 Y4", "4G 天线"], leds: ["运行", "网络", "蓝牙", "上行", "空调 1～4"] },
+  { id: "A03L", name: "多联机网关", cat: "多联机控制", build: recon("A03L", { rotY: -Math.PI / 2 }), desc: "多联机网关：接集控、设备、电表三路总线，最多 4 路空调", source: "render" },
   { id: "A03FG", name: "多联机网关", cat: "多联机控制", photo: "A03FG", build: glb("A03FG.glb", 130, { rotY: Math.PI / 2 }), desc: "1、支持4路不同品牌多联机控制\n2、适合集中摆放的多联机\n3、支持外机参数、故障诊断预警", source: "model", ports: ["DC12V", "LAN", "TypeC", "集控 A1 B1", "设备 A2 B2", "电表 A3 B3", "空调 X1 Y1～X4 Y4", "4G 天线"], leds: ["运行", "网络", "蓝牙", "上行", "空调 1～4"] },
     { id: "E51", name: "空调掌上医生", cat: "空调掌上医生", build: glb("E51.glb", 140, { rotX: -Math.PI / 2 }), source: "model", note: "尺寸按长边 140 mm 估算" },
   { id: "B25LG", name: "风管机控制器", cat: "风管机控制", photo: "B25LG", build: recon("B25LG"), desc: "1、已匹配大部分风管机，可直接上云台控制\n2、可远程配合快速匹配新机型", source: "render", ports: ["上排 6 位接线孔", "下排 11 位接线孔", "SET 配置键"], leds: ["STA", "RUN"] },
