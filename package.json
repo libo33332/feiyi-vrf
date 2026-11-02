@@ -2,9 +2,15 @@
   "name": "feiyi-baibaoxiang",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5188",
+    "gen": "node build-scenes.mjs && node build-index.mjs",
+    "check": "node tools/check.mjs",
     "build": "vite build",
+    "verify": "npm run check && npm run build",
     "preview": "vite preview --host 127.0.0.1 --port 5188"
   },
   "dependencies": {

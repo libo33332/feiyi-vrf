@@ -2,3 +2,8 @@ node_modules/
 dist/
 shots/
 .DS_Store
+launch.json
+# 本机工具和个人设置
+.gstack/
+.claude/settings.local.json
+*.log
