@@ -138,11 +138,11 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   }
   const M_STEEL = mat(COLORS.steel, { rough: 0.45, metal: 0.4 });
   // 柜子局部坐标：宽 x、高 y（底面 0）、深 z（柜门朝 +z）；inside 是安装板，器件装在它上面
-  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [] }) {
+  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0 }) {
     const g = new THREE.Group();
     g.position.set(...at);
     g.rotation.y = rotY;
-    world.add(g);
+    parent.add(g);
     const shell = mat("#c9cdcf", { rough: 0.5, metal: 0.1 });
     if (stand) for (const x of [-w / 2 + 0.04, w / 2 - 0.04]) for (const z of [-d / 2 + 0.04, d / 2 - 0.04]) box(g, [0.04, stand, 0.04], [x, -stand / 2, z], M_STEEL);
     block(g, [-w / 2, 0, -d / 2], [w / 2, h, -d / 2 + 0.02], shell);
@@ -168,7 +168,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     for (const px of [w * 0.38, w * 0.65]) cyl(pivot, 0.03, 0.025, [px, h * 0.1, 0.032], mat("#9ea4a8", { rough: 0.4, metal: 0.3 }), { axis: "z", segments: 20 });
     cyl(pivot, 0.022, 0.02, [w * 0.38, h * 0.1, 0.05], mat(COLORS.green, { emissive: COLORS.green, emissiveIntensity: 1.6 }), { axis: "z", segments: 20 });
     cyl(pivot, 0.021, 0.02, [w * 0.65, h * 0.1, 0.05], mat("#e0372b", { rough: 0.4 }), { axis: "z", segments: 20 });
-    const t = tag(g, `控制柜<span class="hint-open">点击开门</span>`, [0, h + 0.18, 0], "tag tag-cabinet");
+    const t = tag(g, `${name}<span class="hint-open">点击开门</span>`, [0, h + 0.18 + tagY, 0], near ? "tag tag-cabinet tag-near" : "tag tag-cabinet"); // near：拉近了才显示（柜子多的场景）
     const record = { g, inside, pivot, w, h, d, open: false, t: 0, tag: t, products: new Set() };
     CABINETS.push(record);
     // 点柜子（柜门、柜体或标签）直接开 / 关门，镜头不动
@@ -303,6 +303,13 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   addEventListener("resize", offsetView);
   const LEGEND = { 供水: "#2f7fe0", 回水: "#ef8a26", 冷却水: "#1fb5a8", 冷却回水: "#7a5af0", 冷媒管: "#b87333", 送风: "#a9cdf5", 冷凝水: "#c9ced2", 通讯线: "#2b2f33" };
   $("[data-legend]").innerHTML = legend.map((k) => `<i class="sw" style="background:${LEGEND[k] ?? k}"></i>${k}`).join(" ");
+  // 标注开关：页面上有 [data-labels] 按钮时，点它显示 / 隐藏场景里的全部标签
+  let labelsOn = true;
+  $("[data-labels]")?.addEventListener("click", (e) => {
+    labelsOn = !labelsOn;
+    e.currentTarget.setAttribute("aria-pressed", String(labelsOn));
+    e.currentTarget.textContent = labelsOn ? "标注：开" : "标注：关";
+  });
   $("[data-fold]").addEventListener("click", (e) => {
     const panel = $("[data-panel]");
     const folded = !panel.hasAttribute("data-folded");
@@ -412,10 +419,10 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     world.traverse((o) => {
       if (!o.isCSS2DObject) return;
       const cls = o.element.classList;
-      const far = cls.contains("tag-dim") ? 9 : cls.contains("tag-product") ? 12 : Infinity;
+      const far = cls.contains("tag-dim") ? 9 : cls.contains("tag-product") || cls.contains("tag-near") ? 12 : Infinity;
       const near = far === Infinity || camera.position.distanceTo(o.getWorldPosition(tmp)) < far;
       // 说明标签打开时，其余产品小标签都收起，画面只留说明
-      const on = (o.userData.pieceVis ?? true) && near && !o.userData.hidden && !(callout && cls.contains("tag-product"));
+      const on = labelsOn && (o.userData.pieceVis ?? true) && near && !o.userData.hidden && !(callout && cls.contains("tag-product"));
       o.visible = on;
       o.element.style.opacity = on ? 1 : 0;
     });

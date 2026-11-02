@@ -236,6 +236,9 @@ function fqNarrow(model, { rows = ["运行", "上行", "下行"], antennas = 0, 
   return g;
 }
 
+// FQ22 IO 管理单元的扩展子模块（NO / NC / YY / II / IO），外形同 FQ22-KZ
+export const fqSub = (label) => fqNarrow(`FQ22-${label}`, { rows: ["运行", "蓝牙", "故障"] });
+
 // W01P 水机控制器：窄导轨模块，正面上部浅灰标识牌、中部深色指示灯窗、下部二维码牌；顶部黑色插头，底部绿色端子和 4G 天线
 function w01p() {
   const g = new THREE.Group();
