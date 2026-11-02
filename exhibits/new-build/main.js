@@ -1,14 +1,14 @@
 // 场景 01：新建项目群控。一栋楼里把各类空调都接进同一套群控：B1 水冷机房（一台主机、一台冷冻泵、一台冷却泵）供 4F 客房风盘；
 // 屋面一台冷却塔、多联机外机（1F 大堂天花机）、两台分体机外机（2F 办公壁挂机）、一台风管机外机（3F 会议室）。
-// 方案 1 全品类接入 + 末端温控 + 能源管理；方案 2 只做状态检测和故障统计（W01P 读主机、IO 单元读设备状态、E51 现场诊断）。
+// 方案 1 全品类接入 + 末端温控 + 能源管理；方案 2 只做状态检测和故障统计（W01G 读主机、IO 单元读设备状态、E51 现场诊断）。
 // 能耗参数为教学示意：主机 COP 5.2（室外 32 ℃），每升 1 ℃ 约降 2%；直膨机 COP 3.2；泵、塔按定频估算。
 import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
 import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, outdoorUnit, wallSplit, ductedUnit, cassette, pipeSensor, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "../../src/equipment.js";
 
-const ALL = ["W01P", "F18G", "FQ24", "FQ71", "E90", "S75G", "R7", "FD01G", "FD02G", "A02S/F/EG", "A13FG", "A03L", "B25LG", "FQ31", "FQ32", "FQ22", "FQ23", "FQ11", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器"];
+const ALL = ["W01G", "F18G", "FQ24", "FQ71A", "E90A", "S75G", "R7", "FD01G", "FD02G", "A02S/F/EG", "A13FG", "A03L", "B25LG", "FQ31", "FQ32", "FQ22", "FQ23", "FQ11", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器"];
 const MODES = [
-  { id: 1, name: "全品类空调主机采集 + 末端温控 + 能源管理", targets: ["A","B","C","D"], products: ALL, rule: "水冷主机、多联机、分体机、风管机、风盘全部接进一个平台；FQ11 做现场总控，电表、E90、热量表算出整栋楼的用能和机房 COP" },
-  { id: 2, name: "空调状态检测 + 故障统计", targets: ["B","E"], products: ["W01P", "E51", "FQ22", "FQ23"], rule: "W01P 读主机运行和故障码，IO 单元读各设备运行 / 故障干接点；出现故障自动计数，维修人员带 E51 到现场读冷媒压力、温度定位原因" },
+  { id: 1, name: "全品类空调主机采集 + 末端温控 + 能源管理", targets: ["A","B","C","D"], products: ALL, rule: "水冷主机、多联机、分体机、风管机、风盘全部接进一个平台；FQ11 做现场总控，电表、E90A、热量表算出整栋楼的用能和机房 COP" },
+  { id: 2, name: "空调状态检测 + 故障统计", targets: ["B","E"], products: ["W01G", "E51", "FQ22", "FQ23"], rule: "W01G 读主机运行和故障码，IO 单元读各设备运行 / 故障干接点；出现故障自动计数，维修人员带 E51 到现场读冷媒压力、温度定位原因" },
 ];
 const fmt = (v, d = 1) => v.toFixed(d);
 const DEVICES = [["水冷主机", 1], ["冷冻 / 冷却泵", 2], ["冷却塔", 1], ["多联机", 1], ["分体机", 2], ["风管机", 1], ["风机盘管", 2]];
@@ -101,16 +101,16 @@ for (const [kind, at, dir] of [["温度传感器", [-4.9, 2.8, P.evapOut[2]], [1
 // 群控柜（B1 左墙）
 const CAB = cabinet({ at: [-5.75, 0.15, 1.7], rotY: Math.PI / 2, w: 1.8, h: 1.9, d: 0.45, plate: ["机房群控", "系统控制柜"], rails: [1.55, 1.1, 0.62] });
 din(CAB, "FQ11", [-0.55, 1.15], { scale: 2.2, text: `FQ11 大型边缘终端 <b data-screen="fq11"></b>`, labelAt: [0, 0.42, 0.3] });
-din(CAB, "W01P", [-0.15, 1.36], { scale: 2.6, text: `W01P 水机 <b data-screen="w01"></b>`, labelAt: [0, 0.34, 0.2] });
+din(CAB, "W01G", [-0.15, 1.36], { scale: 2.6, text: `W01G 水机 <b data-screen="w01"></b>`, labelAt: [0, 0.34, 0.2] });
 [["FQ31", 0.05], ["FQ32", 0.17], ["FQ22", 0.29]].forEach(([n, x]) => din(CAB, n, [x, 1.36], { scale: 2.4, text: n, labelAt: [0, 0.32, 0.2] }));
 din(CAB, "FQ23", [0.5, 1.36], { scale: 2.2, text: "FQ23", labelAt: [0, 0.26, 0.2] });
 din(CAB, "FQ24", [0.72, 1.36], { scale: 2.2, text: "FQ24", labelAt: [0, 0.26, 0.2] });
-din(CAB, "FQ71", [0.05, 0.9], { scale: 2.4, text: "FQ71 阀门", labelAt: [0, 0.32, 0.2] });
-din(CAB, "E90", [0.4, 0.88], { scale: 1.8, text: "E90 电压采集", labelAt: [0, 0.27, 0.2] });
+din(CAB, "FQ71A", [0.05, 0.9], { scale: 2.4, text: "FQ71A 阀门", labelAt: [0, 0.32, 0.2] });
+din(CAB, "E90A", [0.4, 0.88], { scale: 1.8, text: "E90A 电压采集", labelAt: [0, 0.27, 0.2] });
 din(CAB, "电表", [0.72, 0.84], { scale: 1.6, text: `电表 · 总功率 <b data-screen="kw"></b>`, labelAt: [0, 0.3, 0.2] });
 [-0.6, -0.25].forEach((x, i) => din(CAB, "变频器", [x, 0.1], { scale: 1.6, text: i ? "冷却泵变频器" : "冷冻泵变频器", labelAt: [0, 0.48, 0.3] }));
 pipe(world, [[-5.6, 0.15, 1.7], [-5.6, 0.03, 1.7], [1.5, 0.03, 1.7], [1.5, 0.03, -0.2]], 0.022, CABLE);
-// 群控柜 → 主机顶部电控箱（W01P 走 Modbus）：柜顶出线，贴着 1.95 m 高走到电控箱正上方，往下接入箱顶
+// 群控柜 → 主机顶部电控箱（W01G 走 Modbus）：柜顶出线，贴着 1.95 m 高走到电控箱正上方，往下接入箱顶
 CHL.ready.then(({ boxTop: [bx, by, bz] }) => pipe(world, [[-5.75, 2.05, 1.7], [-5.75, 2.4, 1.7], [-5.75, 2.4, bz], [bx, 2.4, bz], [bx, by, bz]], 0.015, CABLE));
 
 // ---------- 1F 大堂：多联机天花机 ----------

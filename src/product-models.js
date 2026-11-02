@@ -4,6 +4,7 @@
 import { THREE, mat, canvasTexture, loadModel, fit } from "./scene-kit.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import logoUrl from "./assets/feiyi-logo.svg";
+import PRODUCT_DATA from "../data/products.json";
 
 // ---------- 材质 ----------
 const M = {
@@ -236,7 +237,7 @@ function fqNarrow(model, { rows = ["运行", "上行", "下行"], antennas = 0, 
   return g;
 }
 
-// W01P 水机控制器：窄导轨模块，正面上部浅灰标识牌、中部深色指示灯窗、下部二维码牌；顶部黑色插头，底部绿色端子和 4G 天线
+// W01G 水机控制器：窄导轨模块，正面上部浅灰标识牌、中部深色指示灯窗、下部二维码牌；顶部黑色插头，底部绿色端子和 4G 天线
 function w01p() {
   const g = new THREE.Group();
   const W = 22;
@@ -322,7 +323,7 @@ function fqWide(model) {
   return g;
 }
 
-// 白色多模数导轨模块（E90）
+// 白色多模数导轨模块（E90A）
 function e90() {
   const g = new THREE.Group();
   const W = 106;
@@ -566,8 +567,8 @@ function b25() {
   return g;
 }
 
-// FQ71 阀门控制器（矩阵里没有照片）：按 FQ 系列窄导轨模块示意
-const fq71 = () => fqNarrow("FQ71", { rows: ["运行", "开到位", "关到位"], bottom: ["阀门输出", "开  关"] });
+// FQ71A 阀门控制器（矩阵里没有照片）：按 FQ 系列窄导轨模块示意
+const fq71 = () => fqNarrow("FQ71A", { rows: ["运行", "开到位", "关到位"], bottom: ["阀门输出", "开  关"] });
 
 // S75G 多联机控制（没有照片）：按同类多联机网关 A13FG 的外形示意
 const s75 = () => aSlim("S75G", mat("#3c4045", { rough: 0.5 }), { lit: ["运行", "网络", "4G", "上行", "下行", "故障"] });
@@ -751,38 +752,61 @@ function glb(url, length, { rotY = 0, rotX = 0 } = {}) {
 }
 
 // ---------- 目录 ----------
-// id 与矩阵表头的型号写法一致，便于和 data/scenarios.json 对上
-export const PRODUCTS = [
-  { id: "W01P", name: "水机控制器", cat: "水机控制", photo: "W01G", build: recon("W01G", { rotY: -Math.PI / 2 }), desc: "1、全品牌兼容\n2、极简快速现场调试，远程配合调试\n3、监听模式（已有集控），只监不控模式（诊断使用，不控制下发）", source: "render", ports: ["DC 电源", "Modbus / RS485（接水机）", "4G 天线（SMA）", "蓝牙配置键"], leds: ["电源", "运行", "4G", "故障"] },
-  { id: "F18G", name: "末端温控器", cat: "末端控制", build: glb("thermostat.glb", 86, { rotY: Math.PI / 2 }), desc: "1、4G温控器\n2、干接点功能\n3、可接直流风盘", source: "model-related", note: "用的是 F16G 外壳模型，矩阵里没有 F18G 照片", ports: ["风机三速输出", "水阀输出", "干接点输入（门卡）", "RS485 / 4G 上云"] },
-  { id: "FQ24", name: "电机控制器", cat: "电机控制", photo: "FQ24", build: () => fqWide("FQ24"), desc: "1、内置主流变频器参数，可快速配置，轻松上云控制\n2、标配本地远程切换（逻辑自动匹配更改变频控制源），适合现场快速改造\n3、适合作为水泵、变频器等快速上云配套方案", source: "photo", ports: ["DC24V", "上行 HBS（P1 P2）", "下行（Y X − +）", "LAN", "4 路 × 6 点 IO：互锁开关、常开 / 常闭触点、干接点检测、24V 检测、启停控制、旋钮控制"], leds: ["运行", "蓝牙", "故障", "24 路 IO 指示"] },
-  { id: "FQ71", name: "阀门控制器", cat: "阀门控制", photo: "FQ71A", build: fq71, desc: "1、开关型阀门用\n2、兼容各种电源形式\n3、可检测启动电流曲线，实现阀门寿命检测", source: "sketch", note: "矩阵里没有 FQ71A 照片，按 FQ 系列导轨模块外形示意" },
-  { id: "E90", name: "电压采集模块", cat: "电表采集", photo: "E90A", build: recon("E90A"), desc: "1、内置4G，可直接上云\n2、只需采集一路电压，最多支持多个E90b模块", source: "render", ports: ["电压输入 A B C N（AC380V 三相四线）", "电压信号输出 A B C N", "DC24V 电压输出 V+ V−"], leds: ["电压输入指示 A B C"] },
-  { id: "S75G", name: "多联机控制器", cat: "多联机控制", build: s75, desc: "1、单路多联机直接上云控制\n2、可直接安装在多联机外机内施工方便", source: "sketch", note: "矩阵里没有 S75G 照片，按同类多联机网关外形示意" },
-  { id: "R7", name: "空调换新模块", cat: "空调换新模块", photo: "R7", build: recon("R7"), desc: "1、可实现A品牌多联外机适配B品牌多联内机\n2、支持外机详细参数", source: "render", ports: ["电源 + −", "外机 X1 Y1", "RS485 A B", "内机 X2 Y2", "4G 天线（SMA）"], leds: ["网络", "蓝牙", "内机", "外机"] },
-  { id: "FD01G", name: "分体空调智能控制器", cat: "分体机控制", photo: "FD01G", build: recon("FD01G"), source: "render", ports: ["温度探头", "DC5V IR（红外发射）", "RTU", "电量"], leds: ["PWR", "RST 复位键"] },
-  { id: "FD02G", name: "分体空调智能控制器", cat: "分体机控制", build: () => fd("FD02G"), desc: "1、套插形式，快速安装\n2、成本低、适合批量安装工程", source: "sketch", note: "矩阵里没有 FD02G 照片，按 FD01G 外形示意" },
-  { id: "A02S/F/EG", name: "多联机网关", cat: "多联机控制", photo: "A02S_F_EG", build: a02, source: "photo", ports: ["USB", "RTU A B", "电表 A1 B1～A3 B3", "WAN / LAN", "电源 DC12~24V", "空调 1～8（X Y）", "4G 天线"], leds: ["PWR", "RUN", "NET", "ERR", "DEV", "LCD + 5 键"] },
-  { id: "A13FG", name: "多联机网关", cat: "多联机控制", photo: "A13FG", build: recon("A13FG", { rotY: -Math.PI / 2 }), source: "render", ports: ["DC12V", "LAN", "TypeC", "集控 A1 B1", "设备 A2 B2", "电表 A3 B3", "空调 X1 Y1～X4 Y4", "4G 天线"], leds: ["运行", "网络", "蓝牙", "上行", "空调 1～4"] },
-  { id: "A03L", name: "多联机网关", cat: "多联机控制", build: recon("A03L", { rotY: -Math.PI / 2 }), desc: "多联机网关：接集控、设备、电表三路总线，最多 4 路空调", source: "render" },
-  { id: "A03FG", name: "多联机网关", cat: "多联机控制", photo: "A03FG", build: glb("A03FG.glb", 130, { rotY: Math.PI / 2 }), desc: "1、支持4路不同品牌多联机控制\n2、适合集中摆放的多联机\n3、支持外机参数、故障诊断预警", source: "model", ports: ["DC12V", "LAN", "TypeC", "集控 A1 B1", "设备 A2 B2", "电表 A3 B3", "空调 X1 Y1～X4 Y4", "4G 天线"], leds: ["运行", "网络", "蓝牙", "上行", "空调 1～4"] },
-    { id: "E51", name: "空调掌上医生", cat: "空调掌上医生", build: glb("E51.glb", 140, { rotX: -Math.PI / 2 }), source: "model", note: "尺寸按长边 140 mm 估算" },
-  { id: "B25LG", name: "风管机控制器", cat: "风管机控制", photo: "B25LG", build: recon("B25LG"), desc: "1、已匹配大部分风管机，可直接上云台控制\n2、可远程配合快速匹配新机型", source: "render", ports: ["上排 6 位接线孔", "下排 11 位接线孔", "SET 配置键"], leds: ["STA", "RUN"] },
-  { id: "FQ31", name: "万能通讯模块", cat: "万能通讯模块", photo: "FQ31", build: () => fqNarrow("FQ31-TX"), desc: "1、设备通过通讯点表的形式接入上云\n2、可将各种协议（HBS,Modbus RTU,645）转换成需要的网口形式或4G模式", source: "photo", ports: ["DC24V", "网口", "下行 485（A B）", "上行 HBS（P1 P2）"], leds: ["运行", "上行", "下行", "蓝牙键"] },
-  { id: "FQ32", name: "万能通讯模块", cat: "万能通讯模块", photo: "FQ32", build: recon("FQ32"), desc: "1、支持WIFI\n2、支持BACNET\n3、FQ31所有功能", source: "render", ports: ["DC24V", "两路天线（SMA）", "网口", "485（A B）", "HBS（P1 P2）"], leds: ["运行", "上行", "下行", "蓝牙键"] },
-  { id: "FQ22", name: "IO管理单元", cat: "IO管理单元", photo: "FQ22", build: () => fqNarrow("FQ22-KZ", { rows: ["运行", "蓝牙", "故障"] }), source: "photo", ports: ["DC24V", "网口", "下行 485（A B）", "上行 HBS（P1 P2）"], leds: ["运行", "蓝牙", "故障", "蓝牙键"] },
-  { id: "FQ23", name: "IO管理单元", cat: "IO管理单元", photo: "FQ23", build: recon("FQ23"), desc: "I/O快速接入", source: "render", ports: ["DC24V", "上行 HBS（P1 P2）", "下行（Y X − +）", "LAN", "4 路 × 6 点 IO"], leds: ["运行", "蓝牙", "故障", "24 路 IO 指示"] },
-  { id: "FQ12", name: "小型边缘终端", cat: "小型边缘终端", build: glb("FQ12.glb", 120, { rotY: Math.PI }), desc: "1、本地大脑，可搭配飞奕其他产品，整合好一起上云\n2、灵活链接本地设备和4G设备\n3、支持复杂脚本逻辑开发，离线正常执行逻辑\n4、建议200个点以内", source: "model", note: "用的是 FQ12 钣金外壳模型" },
-  { id: "FQ11", name: "大型边缘终端", cat: "大型边缘终端", photo: "FQ11", build: glb("FQ11.glb", 140, { rotY: Math.PI, rotX: 0 }), desc: "1、支持定期快照冷备、双机热备，满足苛刻可靠性需求\n2、大型项目可下挂多个设备，实现多点位任意扩展\n3、FQ12所有功能", source: "model", ports: ["DC 电源端子", "网口 × 2", "USB", "两路天线"], leds: [] },
-  // 第三方配套
-  { id: "蓝牙温度计", name: "蓝牙温度计", cat: "第三方配套", third: true, iface: "蓝牙", build: btThermometer, desc: "低功耗、自带电池，可通过蓝牙与4G温控器通讯，快速实现多区域温度采集", source: "sketch" },
-  { id: "4G温湿度", name: "4G 温湿度计", cat: "第三方配套", third: true, iface: "API 对接", build: th4g, desc: "4G温湿度室外直接安装，免布线", source: "sketch" },
-  { id: "4G开关", name: "4G 空开", cat: "第三方配套", third: true, iface: "Http 对接", build: switch4g, desc: "1、可远程通断对应电流范围内设备\n2、可计量电量", source: "sketch" },
-  { id: "热量表", name: "热量表", cat: "第三方配套", third: true, iface: "485", build: glb("heatmeter.glb", 200), desc: "热量表的采集、计量", source: "model" },
-  { id: "变频器", name: "变频器", cat: "第三方配套", third: true, iface: "485 / 模拟量", build: vfd, desc: "支持变频器的485控制或者模拟量控制", source: "sketch" },
-  { id: "电表", name: "电表", cat: "第三方配套", third: true, iface: "645 / Modbus / M-Bus", build: meter, desc: "支持4G直接上云对接，支持对接客户现有能管平台API，支持本地485/645对接", source: "sketch" },
-  { id: "温度传感器", name: "温度传感器", cat: "第三方配套", third: true, iface: "485 / 模拟量", build: tempSensor, desc: "传感器的采集、计量", source: "sketch" },
-  { id: "压力传感器", name: "压力传感器", cat: "第三方配套", third: true, iface: "485 / 模拟量", build: pressureSensor, desc: "传感器的采集、计量", source: "sketch" },
-];
+// 产品资料（名称、分类、作用说明、矩阵说明、接口、指示灯、照片、模型来源）只在 data/products.json 里维护，首页和产品展厅读的是同一份。
+// 这里只管每个型号长什么样：键是 data/products.json 的 id（与矩阵表头的型号写法一致）。
+// 新增产品：先在 data/products.json 加一条，再在下面加造型；还没做造型的产品显示成灰色占位块，不会让页面报错。
+const BUILDERS = {
+  "W01G": recon("W01G", { rotY: -Math.PI / 2 }),
+  "F18G": glb("thermostat.glb", 86, { rotY: Math.PI / 2 }),
+  "FQ24": () => fqWide("FQ24"),
+  "FQ71A": fq71,
+  "E90A": recon("E90A"),
+  "S75G": s75,
+  "R7": recon("R7"),
+  "FD01G": recon("FD01G"),
+  "FD02G": () => fd("FD02G"),
+  "A02S/F/EG": a02,
+  "A13FG": recon("A13FG", { rotY: -Math.PI / 2 }),
+  "A03L": recon("A03L", { rotY: -Math.PI / 2 }),
+  "A03FG": glb("A03FG.glb", 130, { rotY: Math.PI / 2 }),
+  "E51": glb("E51.glb", 140, { rotX: -Math.PI / 2 }),
+  "B25LG": recon("B25LG"),
+  "FQ31": () => fqNarrow("FQ31-TX"),
+  "FQ32": recon("FQ32"),
+  "FQ22": () => fqNarrow("FQ22-KZ", { rows: ["运行", "蓝牙", "故障"] }),
+  "FQ23": recon("FQ23"),
+  "FQ12": glb("FQ12.glb", 120, { rotY: Math.PI }),
+  "FQ11": glb("FQ11.glb", 140, { rotY: Math.PI, rotX: 0 }),
+  "蓝牙温度计": btThermometer,
+  "4G温湿度": th4g,
+  "4G开关": switch4g,
+  "热量表": glb("heatmeter.glb", 200),
+  "变频器": vfd,
+  "电表": meter,
+  "温度传感器": tempSensor,
+  "压力传感器": pressureSensor,
+};
 
-export const SOURCE_TEXT = { render: "按产品渲染图重建（多视图）", photo: "按产品照片重建", model: "产品 3D 模型", "model-related": "相近产品的 3D 模型", sketch: "示意造型（暂无照片）" };
+// 占位造型：一个灰色圆角盒，正面印型号
+function placeholder(id) {
+  return () => {
+    const g = new THREE.Group();
+    rbox(g, [70, 100, 40], [0, 50, 0], mat("#c4c7ca", { rough: 0.6 }), 4);
+    const tex = face(70, 30, (c) => {
+      c.fillStyle = "#4a4f55";
+      c.font = `bold 11px ${FONT}`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(id, 35, 11);
+      c.font = `7px ${FONT}`;
+      c.fillText("造型待做", 35, 23);
+    });
+    decal(g, 70, 30, tex, [0, 60, 20.2]);
+    return g;
+  };
+}
+
+export const PRODUCTS = PRODUCT_DATA.map((p) => (BUILDERS[p.id] ? { ...p, build: BUILDERS[p.id] } : { ...p, build: placeholder(p.id), source: "placeholder" }));
+// 点产品卡片时的作用说明
+export const ROLES = Object.fromEntries(PRODUCT_DATA.map((p) => [p.id, p.role ?? ""]));
+export const SOURCE_TEXT = { render: "按产品渲染图重建（多视图）", photo: "按产品照片重建", model: "产品 3D 模型", "model-related": "相近产品的 3D 模型", sketch: "示意造型（暂无照片）", placeholder: "造型待做（占位）" };

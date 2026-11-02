@@ -121,11 +121,11 @@ FLOORS.forEach((y, i) => {
   pipe(world, branch, RB, RET, { circuit: `room${i}` });
   tee(world, [RISER_R[0], yr, RISER_R[1]], RET);
   const top = valveBody(world, [3.75, yr, (-2.5 + RISER_R[1]) / 2]);
-  const g = piece("FQ71");
+  const g = piece("FQ71A");
   g.position.set(...top);
   const a = actuator(g, [0, 0, 0]);
   VALVES.push(a.pointer);
-  if (i === 1) g.userData.tag = tag(g, "FQ71 阀门控制器", [0, 0.35, 0]);
+  if (i === 1) g.userData.tag = tag(g, "FQ71A 阀门控制器", [0, 0.35, 0]);
   focusable(g, { dir: [1, 0.5, 0.8], dist: 1.2, tag: g.userData.tag });
 });
 // 回水立管 → 屋面 → 模块回水口
@@ -154,7 +154,7 @@ function pieces0(name) {
 
 // ---------- 屋面控制柜 ----------
 const ROOF_CAB = cabinet({ at: [0.75, ROOF + 0.55, -2.5], w: 0.6, h: 0.75, d: 0.4, stand: 0.55, plate: ["屋面群控", "控制柜"] });
-din(ROOF_CAB, "W01P", [0, 0.16], { scale: 3, text: `W01P 水机控制器 <b data-screen="w01">7.0 ℃</b>`, labelAt: [0, 0.4, 0.2] });
+din(ROOF_CAB, "W01G", [0, 0.16], { scale: 3, text: `W01G 水机控制器 <b data-screen="w01">7.0 ℃</b>`, labelAt: [0, 0.4, 0.2] });
 cyl(ROOF_CAB.g, 0.012, 0.3, [0.2, 0.92, 0], MAT.dark, { segments: 8 });
 pipe(world, [[0.75, ROOF + 0.55, -2.55], [0.75, ROOF + 0.03, -2.55], [-1.59, ROOF + 0.03, -2.55], [-1.59, ROOF + 0.03, -1.42], [-1.59, ROOF + 1.33, -1.42]], 0.012, CABLE);
 

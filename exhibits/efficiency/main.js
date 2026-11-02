@@ -1,16 +1,16 @@
 // 场景 08：能效检测。一个在用的老机房（B1 一台水冷主机、一台冷冻泵、一台冷却泵，屋面一台冷却塔），
-// 不停机、不破管地加装采集设备：W01P 走 Modbus 读主机，E90 电压采集 + 电表（开口互感器）在配电柜里采电量，屋面 4G 温湿度计测室外；
+// 不停机、不破管地加装采集设备：W01G 走 Modbus 读主机，E90A 电压采集 + 电表（开口互感器）在配电柜里采电量，屋面 4G 温湿度计测室外；
 // 方案 2 再在冷冻水总管上夹一台外夹式超声波热量表，直接测出冷量。
 // 教学示意参数（典型“粗放运行”机房）：主机常开、泵和塔风机定频；冷冻泵 15 kW，冷却泵 18.5 kW，塔风机 7.5 kW；
 // 主机 COP 在 60% 负荷、室外 32 ℃ 时约 4.6，室外每升 1 ℃ 约降 2%。高效机房常用的系统 COP 目标取 5.0。
-import { createExhibit, clamp } from "../../src/exhibit-kit.js";
+import { createExhibit, modesOf, clamp } from "../../src/exhibit-kit.js";
 import { M as MAT, SUP, RET, COOL_S, COOL_R, CABLE, building, chiller, pump, coolingTower, pipe, block, box, cyl, mat, label, ceilingFcu, tee } from "../../src/equipment.js";
 
 const Q = 700, TARGET = 5.0;
-const MODES = [
-  { id: 1, name: "非侵入式安装，快速上云，出节能空间检测结果", targets: ["A","B","D"], products: ["W01P", "E90", "4G温湿度", "电表"], rule: "电量实测；冷量用主机自报的负载率估算（±15%）。一周数据就能出机房系统 COP 和节能空间的初步结论" },
-  { id: 2, name: "非侵入式安装，增加热量采集，出能效评估和节能空间检测结果", targets: ["A","B","E"], products: ["W01P", "E90", "4G温湿度", "热量表", "电表"], rule: "冷冻水总管上加外夹式热量表，冷量也是实测（±5%）；能拆出主机、水泵、冷却塔各占多少电，评估结果可以直接做改造依据" },
-];
+// 方案名、卖给谁、产品读 data/scenarios.json（矩阵）。各方案在这个场景里的控制规则：
+//   方案 1：电量实测；冷量用主机自报的负载率估算（±15%）。一周数据就能出机房系统 COP 和节能空间的初步结论
+//   方案 2：冷冻水总管上加外夹式热量表，冷量也是实测（±5%）；能拆出主机、水泵、冷却塔各占多少电，评估结果可以直接做改造依据
+const MODES = modesOf("能效检测");
 const fmt = (v, d = 1) => v.toFixed(d);
 
 function solve(st) {
@@ -103,17 +103,17 @@ const AIR = FLOORS.map((y) => {
 });
 
 // ---------- 加装的采集设备 ----------
-// 主机旁 4G 采集箱：W01P 走 Modbus 读 1#、2# 主机
+// 主机旁 4G 采集箱：W01G 走 Modbus 读 1#、2# 主机
 const BOX = cabinet({ at: [-0.3, 0.9, -2.75], w: 0.6, h: 0.7, d: 0.4, plate: ["能效检测", "采集箱"] });
-din(BOX, "W01P", [0, 0.12], { scale: 3, text: `W01P 读主机 <b data-screen="w01"></b>`, labelAt: [0, 0.42, 0.2] });
+din(BOX, "W01G", [0, 0.12], { scale: 3, text: `W01G 读主机 <b data-screen="w01"></b>`, labelAt: [0, 0.42, 0.2] });
 cyl(BOX.g, 0.012, 0.3, [0.2, 0.86, 0], MAT.dark, { segments: 8 });
 // 采集箱 → 主机顶部电控箱：从柜顶出线，沿墙上到 1.95 m，再水平走到电控箱正上方，往下接入箱顶
 CHL.ready.then(({ boxTop: [bx, by, bz] }) => pipe(world, [[-0.3, 1.6, -2.82], [-0.3, 1.95, -2.82], [bx, 1.95, -2.82], [bx, 1.95, bz], [bx, by, bz]], 0.015, CABLE));
-// 配电柜：E90 电压采集、电表（开口互感器套在出线上）
+// 配电柜：E90A 电压采集、电表（开口互感器套在出线上）
 const PDB = cabinet({ at: [-5.74, 0.15, 1.6], rotY: Math.PI / 2, w: 0.9, h: 1.9, d: 0.5, plate: ["机房配电", "动力柜"], rails: [1.45, 1.0] });
 for (let i = 0; i < 6; i++) cyl(PDB.inside, 0.02, 0.9, [-0.3 + i * 0.12, 0.5, 0.06], mat("#2b2f33"), { segments: 10 }); // 出线电缆
 for (let i = 0; i < 6; i++) cyl(PDB.inside, 0.045, 0.05, [-0.3 + i * 0.12, 0.7, 0.06], mat("#f2f2ef"), { segments: 16 }); // 开口互感器
-din(PDB, "E90", [-0.15, 1.42], { scale: 2.4, text: `E90 电压采集 <b data-screen="v"></b>`, labelAt: [0, 0.36, 0.2] });
+din(PDB, "E90A", [-0.15, 1.42], { scale: 2.4, text: `E90A 电压采集 <b data-screen="v"></b>`, labelAt: [0, 0.36, 0.2] });
 din(PDB, "电表", [0.25, 0.95], { scale: 2.2, text: `电表 · 机房总功率 <b data-screen="kw"></b>`, labelAt: [0, 0.4, 0.2] });
 // 屋面 4G 温湿度
 {
