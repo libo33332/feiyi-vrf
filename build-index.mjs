@@ -1,4 +1,5 @@
-// 展馆首页：两个 tab。「产品」是全部飞奕产品和第三方配套（3D 缩略图，点进产品展厅）；「场景」是 8 个暖通场景的教具。
+// 展馆首页 index.html 的生成脚本：两个 tab。「产品」是全部飞奕产品和第三方配套（3D 缩略图，点进产品展厅）；「场景」是矩阵里的全部暖通场景。
+// 生成出来的 index.html 不要手改，改这里再跑 npm run gen。
 // 数据来自《飞奕产品解决方案矩阵（群控+氟机）》（data/scenarios.json、data/products.json）
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 const ISO_CSS = `.iso{--anatomy-page:#f4f4f5;--anatomy-card:#fafafa;--anatomy-text:#52525b;--anatomy-strong:#18181b;--anatomy-muted:#71717a;--anatomy-faint:#e4e4e7;--anatomy-lo:#d4d4d8;--anatomy-mid:#a1a1aa;--anatomy-mono:ui-monospace,"SF Mono",Menlo,monospace}`;
@@ -193,5 +194,10 @@ show(initTab);
 const initBuyer = initParams.get("buyer");
 if (initBuyer && BUYER_LABELS[initBuyer]) applyBuyer(initBuyer);
 </script></body></html>`;
-writeFileSync("index.html", html);
-console.log("wrote index.html");
+// node build-index.mjs --check：只比较不写（npm run check 用）
+if (process.argv.includes("--check")) {
+  if (!existsSync("index.html") || readFileSync("index.html", "utf8") !== html) (console.log("index.html"), process.exit(1));
+} else {
+  writeFileSync("index.html", html);
+  console.log("wrote index.html");
+}

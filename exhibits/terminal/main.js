@@ -12,8 +12,8 @@ const MODES = [
   { id: 3, name: "组空本地闭环控制 + 云端", targets: ["B","D"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "FQ12", "温度传感器", "压力传感器"], rule: "FQ12 在现场按送风静压调风机转速、按送风温度调水阀；云端只下发设定值，断网照常运行" },
   { id: 4, name: "4G 空开 + 电量计量 + 云端定时", targets: ["B","F"], products: ["4G开关"], rule: "客房风盘的电源接 4G 空开：云端按时间表 8:00～23:00 送电，其余时间断电，同时计量用电" },
   { id: 5, name: "门卡控制功能（干接点输入）", targets: ["B","C","F"], products: ["F18G", "FQ22", "FQ23"], rule: "门口取电开关接 F18G 的干接点输入：拔卡 30 秒后风盘关闭，插卡恢复到上次设定" },
-  { id: 6, name: "计费功能（时间型）", targets: ["B","C"], products: ["F18G", "E90"], rule: "按风盘运行时间计费，1.2 元 / 小时；设定温度高低不影响费用" },
-  { id: 7, name: "计费功能（能量型）", targets: ["B","C"], products: ["F18G", "E90", "FQ31", "FQ32", "热量表"], rule: "每间客房回水支管上的热量表计冷量，0.6 元 / kWh；温度设得低、用冷多，费用就高" },
+  { id: 6, name: "计费功能（时间型）", targets: ["B","C"], products: ["F18G", "E90A"], rule: "按风盘运行时间计费，1.2 元 / 小时；设定温度高低不影响费用" },
+  { id: 7, name: "计费功能（能量型）", targets: ["B","C"], products: ["F18G", "E90A", "FQ31", "FQ32", "热量表"], rule: "每间客房回水支管上的热量表计冷量，0.6 元 / kWh；温度设得低、用冷多，费用就高" },
   { id: 8, name: "风盘脏堵检测", targets: ["B","F"], products: ["F18G", "蓝牙温度计"], rule: "蓝牙温度计贴在风口测出风温度；风盘开着、出风温度却超过 17 ℃，就提示清洗滤网" },
 ];
 const fmt = (v, d = 1) => v.toFixed(d);
@@ -192,10 +192,10 @@ const ROOMS = [3.3, 6.6].map((y, i) => {
   focusable(bt, { dir: [0.2, -0.5, 1], dist: 1.2, tag: bt.userData.tag });
   return { f, card };
 });
-// 楼层配电箱：4G 空开（方案 4）、E90（方案 6、7）
+// 楼层配电箱：4G 空开（方案 4）、E90A（方案 6、7）
 const BOXC = cabinet({ at: [3.2, 3.3 + 1.0, -2.82], w: 0.7, h: 0.8, d: 0.25, plate: ["客房配电", "计量箱"], rails: [0.45] });
 din(BOXC, "4G开关", [-0.18, 0.08], { scale: 2.6, text: `4G 空开 <b data-screen="sw"></b>`, labelAt: [0, 0.4, 0.25] });
-din(BOXC, "E90", [0.12, 0.42], { scale: 1.8, text: `E90 运行时长 <b data-screen="e90"></b>`, labelAt: [0, -0.05, 0.25] });
+din(BOXC, "E90A", [0.12, 0.42], { scale: 1.8, text: `E90A 运行时长 <b data-screen="e90"></b>`, labelAt: [0, -0.05, 0.25] });
 pipe(world, [[3.2, 4.3, -2.66], [3.2, 3.33, -2.66], [2.0, 3.33, -2.66]], 0.012, CABLE);
 
 // ---------- 动画 ----------

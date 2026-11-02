@@ -2,13 +2,13 @@
 // 每层墙上一台 B25LG 风管机控制器，桌上一只 4G 温湿度计；方案 2 在 1F 控制柜里加 FQ12 小型边缘终端做本地闭环。
 // 教学示意参数：每层冷负荷 8 kW（室外 35 ℃），室外 20 ℃ 时约 30%；机组 COP 3.2（室外 35 ℃），每凉 1 ℃ 约升 3%。
 // 云端轮询 5 分钟一次，房间温度波动约 ±1.5 ℃；本地闭环 30 秒一次，约 ±0.5 ℃。
-import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
+import { createExhibit, modesOf, ease, clamp } from "../../src/exhibit-kit.js";
 import { M as MAT, REFRIG, CABLE, building, outdoorUnit, ductedUnit, officeDesk, pipe, block, cyl, label } from "../../src/equipment.js";
 
-const MODES = [
-  { id: 1, name: "主机搭配末端 4G 温度", targets: ["A","B","F"], products: ["B25LG", "4G温湿度"], rule: "4G 温湿度计把房间温度传到云端，云端按温度和人员给 B25LG 下开关机、设定温度指令" },
-  { id: 2, name: "本地闭环控制策略", targets: ["B","C","F"], products: ["B25LG", "FQ12", "4G温湿度"], rule: "FQ12 在现场跑控制策略：人走关机、按房间温度调设定值；断网也照常运行，联网后再同步到云端" },
-];
+// 方案名、卖给谁、产品读 data/scenarios.json（矩阵）。各方案在这个场景里的控制规则：
+//   方案 1：4G 温湿度计把房间温度传到云端，云端按温度和人员给 B25LG 下开关机、设定温度指令
+//   方案 2：FQ12 在现场跑控制策略：人走关机、按房间温度调设定值；断网也照常运行，联网后再同步到云端
+const MODES = modesOf("直膨机控制");
 const fmt = (v, d = 1) => v.toFixed(d);
 const loadOf = (out) => 8 * clamp(0.3 + (0.7 * (out - 20)) / 15, 0.15, 1.1);
 const copOf = (out) => 3.2 * (1 + 0.03 * (35 - out));

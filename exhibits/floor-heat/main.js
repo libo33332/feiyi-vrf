@@ -1,4 +1,4 @@
-// 场景 16：地暖系统。两层住宅，每层一组分集水器，每路一个电动温控阀，W01P 代 W03G 做控制网关，
+// 场景 16：地暖系统。两层住宅，每层一组分集水器，每路一个电动温控阀，W01G 代 W03G 做控制网关，
 // FQ23 代 FQ23S 做室内温度采集，4G 开关做远程开关控制，4G 温湿度计测室外温度。
 import { createExhibit, clamp } from "../../src/exhibit-kit.js";
 import { M as MAT, SUP, RET, CABLE, block, cyl, pipe, label, building } from "../../src/equipment.js";
@@ -54,7 +54,7 @@ FLOORS.forEach((y, fi) => {
   const zones = [0, 1, 2].map((j) => fi * 3 + j);
 
   // 分集水器本体（墙边）
-  const mani = piece("W01P");
+  const mani = piece("W01G");
   mani.position.set(-4.5, y + 0.85, -2.6);
   block(mani, [0, 0, 0], [0.9, 0.12, 0.12], MAT.steel);  // 供水分集水器
   block(mani, [0, -0.18, 0], [0.9, 0.12, 0.12], MAT.steel);  // 回水分集水器
@@ -85,9 +85,9 @@ FLOORS.forEach((y, fi) => {
   pipe(world, [[-4.5, y + 0.73, -2.6], [-4.5, y + 3.0, -2.66]], 0.04, RET);
 });
 
-// 控制柜（W01P 代 W03G，FQ23 代 FQ23S）
+// 控制柜（W01G 代 W03G，FQ23 代 FQ23S）
 const CAB = cabinet({ at: [3.0, 0.7, 0.5], w: 1.0, h: 1.2, d: 0.3, plate: ["地暖", "控制柜"] });
-din(CAB, "W01P", [-0.2, 0.5], { scale: 2.6, text: `W03G 地暖网关 <b data-screen="gw"></b>`, labelAt: [0, 0.35, 0.25] });
+din(CAB, "W01G", [-0.2, 0.5], { scale: 2.6, text: `W03G 地暖网关 <b data-screen="gw"></b>`, labelAt: [0, 0.35, 0.25] });
 din(CAB, "FQ23", [0.18, 0.5], { scale: 2.8, text: "FQ23S 温度采集" });
 
 // 室外温度计

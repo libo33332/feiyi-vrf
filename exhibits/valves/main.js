@@ -1,4 +1,4 @@
-// 场景 06：阀门控制。B1 一台定速冷冻水泵，管井供回水立管送到 1F～4F；每层回水支管上一台电动阀（FQ71 执行器），
+// 场景 06：阀门控制。B1 一台定速冷冻水泵，管井供回水立管送到 1F～4F；每层回水支管上一台电动阀（FQ71A 执行器），
 // 支管供回水各一只压力传感器、回水一只温度传感器。
 // 管网模型（教学示意）：泵扬程 230 kPa；立管每段阻力 0.9 kPa/(L/s)²；每层支管（末端 + 管件）在设计流量 3 L/s 时阻力 60 kPa，
 // 阀门开度为 x 时阻力按 1/x² 增大。逐层求出可用压差和流量，迭代到收敛。末端冷量按 (流量比)^0.35 估算（风盘的典型特性）。
@@ -7,9 +7,9 @@ import { M as MAT, SUP, RET, CABLE, building, pump, ceilingFcu, officeDesk, valv
 
 const H = 230, C = 0.9, QD = 3, RB0 = 60 / 9, N = 4;
 const MODES = [
-  { id: 1, name: "开关控制，自带执行检测，AI 预警分析", targets: ["B","E"], products: ["FQ71", "FQ31", "FQ32", "FQ22", "FQ23", "压力传感器"], rule: "按楼层有没有人开关电动阀；每次动作后看支管压差有没有跟着变，没变就判定阀门卡滞并报警" },
-  { id: 2, name: "压差平衡", targets: ["B","D","F"], products: ["FQ71", "FQ31", "FQ32", "FQ22", "FQ23", "压力传感器"], rule: "每层阀门实时调开度，把本层支管供回水压差稳在 60 kPa；别的楼层开关也不影响本层流量" },
-  { id: 3, name: "水力平衡调节", targets: ["B","D","F"], products: ["FQ71", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], rule: "按各层回水温度调阀门开度，近端关小、远端开大，直到各层回水温差一致；调好后固定开度" },
+  { id: 1, name: "开关控制，自带执行检测，AI 预警分析", targets: ["B","E"], products: ["FQ71A", "FQ31", "FQ32", "FQ22", "FQ23", "压力传感器"], rule: "按楼层有没有人开关电动阀；每次动作后看支管压差有没有跟着变，没变就判定阀门卡滞并报警" },
+  { id: 2, name: "压差平衡", targets: ["B","D","F"], products: ["FQ71A", "FQ31", "FQ32", "FQ22", "FQ23", "压力传感器"], rule: "每层阀门实时调开度，把本层支管供回水压差稳在 60 kPa；别的楼层开关也不影响本层流量" },
+  { id: 3, name: "水力平衡调节", targets: ["B","D","F"], products: ["FQ71A", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], rule: "按各层回水温度调阀门开度，近端关小、远端开大，直到各层回水温差一致；调好后固定开度" },
 ];
 const fmt = (v, d = 0) => v.toFixed(d);
 
@@ -127,13 +127,13 @@ FLOORS.forEach((y, i) => {
   pipe(world, [[-0.6 + 0.85, yr, RR[1]], [RR[0], yr, RR[1]]], RB, RET, { circuit: `f${i}` });
   tee(world, [RS[0], ys, RS[1]], SUP, R);
   tee(world, [RR[0], yr, RR[1]], RET, R);
-  // 回水支管上的电动阀 + FQ71 执行器
+  // 回水支管上的电动阀 + FQ71A 执行器
   const top = valveBody(world, [3.4, yr, RR[1]], { along: "x" });
-  const g = piece("FQ71");
+  const g = piece("FQ71A");
   g.position.set(...top);
   const a = actuator(g, [0, 0, 0]);
   VALVES.push(a.pointer);
-  g.userData.tag = tag(g, `FQ71 <b data-screen="v${i}"></b>`, [0, 0.36, 0]);
+  g.userData.tag = tag(g, `FQ71A <b data-screen="v${i}"></b>`, [0, 0.36, 0]);
   focusable(g, { dir: [1, 0.5, 0.9], dist: 1.4, tag: g.userData.tag });
   // 楼层流量牌
   const ft = tag(world, `${i + 1}F 流量 <b data-screen="f${i}"></b> · 回水温差 <b data-screen="dt${i}"></b>`, [1.8, y + 1.6, -1.0], "tag tag-main");
