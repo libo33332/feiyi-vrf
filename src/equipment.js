@@ -208,8 +208,8 @@ export function coolingTower(parent, [x, y, z], { w = 2.0, d = 2.0, h = 2.4 } = 
 
 // ---------- 立式端吸泵（水泵.glb，外滩源项目模型）：进口在 +x 端、出口在泵壳顶部 ----------
 // 返回 { g, inlet, outlet }（出口为竖直短管顶）
-export function pump(parent, [x, y, z], { rotY = Math.PI / 2, length = 1.5, color = "#7d8994" } = {}) {
-  block(parent, [x - 1.0, y, z - 0.4], [x + 0.9, y + 0.12, z + 0.4], M.conc);
+export function pump(parent, [x, y, z], { rotY = Math.PI / 2, length = 1.5, color = "#7d8994", plinth = true } = {}) {
+  if (plinth) block(parent, [x - 1.0, y, z - 0.4], [x + 0.9, y + 0.12, z + 0.4], M.conc);
   const g = new THREE.Group();
   g.position.set(x, y + 0.12, z);
   parent.add(g);
