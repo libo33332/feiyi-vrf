@@ -5,11 +5,21 @@
 
 ## 开工先做
 
-1. 确认这次改**几号场景**（编号见下表）。用户没说就问，不要猜。
-2. `git status`：有没提交的改动就先问用户（提交到当前分支，还是先 `git stash`），不要丢掉。
-3. 同步并开分支：`git switch main && git pull`，再 `git switch -c scene/<文件夹>-<简述>`（例：`scene/efficiency-heat-meter`）。已经在这件事的分支上就接着做。
-4. 第一次在这台电脑上：`npm ci`（要求 Node 20.19+）。预览：`npm run dev`，打开 `http://127.0.0.1:5188/exhibits/<文件夹>/`。
-5. 先读本场景现有的 `main.js`，在它基础上改；用户没要求就不要整个重写。
+下面都由你自动做，不用问用户、也不用让用户敲命令。
+
+1. 确认这次改**几号场景**（编号见下表）。用户没说就问，不要猜。用户一次提了几个编号：一个一个做，按第 2 步切换。
+2. 准备分支：
+   - `git fetch origin`。
+   - `git status`：
+     - 有别的编号没提交的改动：先在那个编号的分支上本地保存一下（`git add exhibits/<那个文件夹>/ && git commit -m "<编号> <场景名>: 本地暂存"`，不推送），再切换。
+     - 有不在任何场景文件夹里的改动：告诉用户，不要提交也不要丢掉。
+   - 当前编号上次的改动还没提交 PR（有没提交的改动，或者 `git status` 显示领先 `origin`）：提醒用户一句，可以说「提交PR」。
+   - 切到这个编号的分支 `scene/<两位编号>`：本地或 GitHub 上已有就 `git switch scene/<编号>`，GitHub 上也有就再 `git pull --no-rebase`；都没有就 `git switch -c scene/<编号> origin/main`。
+   - 合入最新 main：`git merge origin/main`。冲突按「PR 和合并」处理。
+3. 第一次在这台电脑上：`npm ci`（要求 Node 20.19+）。没在跑就 `npm run dev`，把 `http://127.0.0.1:5188/exhibits/<文件夹>/` 告诉用户。
+4. 先读本场景现有的 `main.js`，在它基础上改；用户没要求就不要整个重写。
+5. 用户说「接着做上次的事」：看 `git log -3 --oneline` 和 `git diff --stat`，先向用户复述做到哪了再继续。
+6. 用户说「改乱了，恢复到上次提交」：先列出会丢掉哪些没提交的改动，用户确认后只还原本场景文件夹：`git restore --staged --worktree -- exhibits/<文件夹>/`。
 
 ## 场景编号
 
@@ -29,22 +39,41 @@
 
 ## 硬性限制
 
+`npm run guard`（本机）和 GitHub 上每个 PR 的自动检查会按下面这些规定拦截，不通过 PR 就是红叉 ✗，主理人不会合并。
+
+**分支和 PR：**
+
+- 每个编号固定一个分支，名字就是 `scene/<两位编号>`，例：`scene/08`。一直用这一个，不另开分支，也不删。
+- 一个分支只改它自己那个编号。
+- 每个编号同时只开一个 PR，标题固定为「`<两位编号> <场景名>`」，例：`08 能效检测`。
+- 公共分支是 `common/<英文简述>`，只在主理人同意后用。
+
 **场景分支只能改这些：**
 
-- `exhibits/<文件夹>/` 里的文件：`main.js`（入口，必须有）、`model.mjs`（可选，放计算）、`assets/`（本场景专用的模型、贴图，见「素材」）。
+- `exhibits/<文件夹>/` 里的文件：`main.js`（入口，必须有）、`model.mjs`（可选，放计算）。
 - `assets/scenes/<文件夹>.png`（首页缩略图），以及换缩略图后 `npm run gen` 重新生成的 `index.html`。
 
 **不能做：**
 
 - 改其他编号的文件夹，或者 import 别的场景的文件。
-- 改公共文件（见下一节）、`package.json` 和依赖、`vite.config.js`、`build-*.mjs`、`tools/`、`CLAUDE.md`、`README.md`。为了清掉 `npm run check` 的提醒去改 `tools/` 也不行。
+- 改公共文件（见下一节）、`package.json` 和依赖、`vite.config.js`、`build-*.mjs`、`tools/`、`.claude/`、`.github/`、`CLAUDE.md`、`README.md`。为了清掉 `npm run check` 的提醒去改 `tools/` 也不行。
 - 手改生成的页面：`index.html`、`exhibits/*/index.html`。
 - 改场景文件夹名、改场景名（场景名必须和矩阵一字不差）。
 - 改公共对象：往 `COLORS`、`M`、公共函数上赋值；修改 `mat()` 返回的材质（它是全场景共用的缓存，改一个会连带别的零件）。要特殊材质就 `new THREE.MeshStandardMaterial(...)` 自己建。
 - 加全局样式、往 `window` 上挂变量。
-- 推 `main`、`--force` 推送、合并 PR、部署或上传线上；用 `git reset --hard`、`git clean` 这类会丢改动的命令。
+- 推 `main`（仓库管理员见下方例外）、`--force` 推送、合并或关闭 PR、删除分支、部署或上传线上；用 `git reset --hard`、`git clean` 这类会丢改动的命令。
 
 **需要改公共部分时**（面板样式、公共零件、产品资料、矩阵数据、生成脚本……）：不要改。写一段说明给用户：改哪个文件的什么、为什么、会影响哪些编号，由用户转给主理人决定。只有用户明确说主理人已同意、让你来做时，才另开 `common/<简述>` 分支单独提 PR，不和场景改动混在一个分支里。
+
+**仓库管理员例外**：`gh api repos/Hvac-Digital-Twin/feiyi-baibaoxiang --jq .permissions.admin` 返回 `true` 的用户是仓库管理员（主理人和框架维护人）。管理员改公共文件、根目录文件、素材（模型、缩略图、照片）时，可以直接在 `main` 上改、直接推送，不开分支、不走 PR：
+
+1. `git switch main && git pull`。
+2. 改完跑 `npm run check`（没有 ❌）和 `npm run build`（通过）。`npm run guard` 在 main 上会报错，管理员不用跑。
+3. `git commit -m "公共: 做了什么"`，`git push origin main`。
+4. 推送后 GitHub 会自动再跑一次检查和打包，`gh run list --branch main --limit 1` 看结果，红叉 ✗ 就马上修。
+5. 改到了场景会用的东西（公共零件、产品资料、矩阵数据、面板），告诉用户会影响哪些编号，让用户通知大家。
+
+管理员改某个编号的场景代码，仍然按场景流程走（`scene/<编号>` 分支 + PR），避免和负责这个编号的人冲突。不是管理员的用户，以上一律不适用。
 
 ## 公共部分在哪
 
@@ -145,21 +174,7 @@ X.start(); // 最后一行
   - 照片：`public/photos/`。
 - 产品造型目前都是草图，模型师会统一提供正式模型。不要花时间精修产品外形。
 
-**本场景专用的东西**（建筑构件、家具、非飞奕设备、贴图）放 `exhibits/<文件夹>/assets/`，必须用 `new URL(..., import.meta.url)` 写法引用，打包时才会带上：
-
-```js
-import { loadModel, fit } from "../../src/scene-kit.js";
-const url = new URL("./assets/冷水机组.glb", import.meta.url).href;
-loadModel(url).then((m) => {
-  const h = fit(m, 3.2);   // 最长边缩到 3.2 米，底面中心对齐原点
-  h.position.set(-2, 0, 1); // 再自己放到位置
-  world.add(h);
-});
-const tex = new THREE.TextureLoader().load(new URL("./assets/格栅.png", import.meta.url).href);
-tex.colorSpace = THREE.SRGBColorSpace;
-```
-
-优先用 GLB。单个文件超过 10 MB 先告诉用户，不要自己装压缩工具。
+**素材统一提供**：不要自己从网上找、下载模型或贴图加进仓库。需要的素材还没有，就告诉用户。
 
 ## 内容规矩
 
@@ -169,34 +184,21 @@ tex.colorSpace = THREE.SRGBColorSpace;
 - **数字是教学示意值**：在文件头注释里写依据；画面上的节能比例、COP 只能当示意，不写成承诺或实测。
 - 界面文字、注释、提交信息用中文。不往仓库放密钥、账号、客户名单、价格、合同。
 
-## 交付前必须做
+## 提交 PR
 
-用户说「提交」时，下面 1–5 和「提交和 PR」整套一次做完，最后给 PR 链接。
+- **平时只改代码，不提交。** 用户说「提交PR」「提交」「交给主理人」时，按 `.claude/skills/submit-pr/SKILL.md` 一次做完：同步 main、检查、逐方案自测、提交、推送、开或更新 PR、等 GitHub 检查结果。
+- 用户不太会记得提交，所以要提醒，但不要每次回复都提：
+  - 用户说「今天先到这」「先这样」「下班了」，而且有没提交的改动：问一句「要提交PR吗？」。
+  - 用户要的一个完整功能做完了：回复末尾提一句「这部分做完了，可以说『提交PR』」。
+- 每次改完代码，用一两句话告诉用户改了什么、怎么在页面上看到；没跑过的不说「已验证」。
 
-1. `npm run check`：没有 ❌。把本编号下的 ⚠️ 告诉用户，能在本场景文件夹里清掉的清掉。
-2. `npm run build` 通过。场景里有语法错误会让整站打包失败，所以这一步不能跳。
-3. 核对改动范围：`git status --short` 和 `git diff --name-only $(git merge-base origin/main HEAD)` 里只能出现本编号的文件夹、本编号的缩略图、`index.html`。出现别的文件，就告诉用户是哪些；经用户同意后用 `git restore --source=$(git merge-base origin/main HEAD) -- <文件>` 还原。
-4. 打开本场景，**每个方案切一遍**：该出现的产品出现，不该出现的不出现，控制台没有报错。能用有界面的浏览器工具就截图给用户看（无头浏览器开不了 WebGL，三维会是空白，要把窗口切到前台）；用不了就让用户自己打开页面逐个看。
-5. 告诉用户：改了哪些文件、检查结果、实际测了什么、没测什么。没跑过的不说「已验证」。
+## PR 和合并
 
-## 提交和 PR
-
-1. 提交信息：`<编号> <场景名>: 做了什么`，例如 `08 能效检测: 热量表改成外夹式`。公共改动写 `公共: 做了什么`。
-2. 推送：`git push -u origin <分支名>`。
-3. 开 PR：`gh pr create --base main --title "<同提交信息>" --body "<正文>"`。正文格式：
-
-   ```
-   ## 编号
-   08 能效检测
-   ## 做了什么
-   - ……
-   ## 自测
-   - npm run check：无 ❌（本编号还剩 N 条提醒：……）
-   - npm run build：通过
-   - 方案 1–N 逐个切换：正常
-   ```
-
-   把 PR 链接给用户，提醒用户把截图拖进 PR 页面。`gh` 没登录时，让用户运行 `! gh auth login`。
-4. PR 由主理人合并。合并前 main 有更新：`git fetch origin && git merge origin/main`。
-   - 冲突只出在 `index.html` 或 `exhibits/*/index.html` 上：`git checkout --theirs -- <这些文件>`，`npm run gen`，`git add` 这些文件，`git commit` 完成合并，再推送。
-   - 冲突出在别的文件上：`git merge --abort` 还原，告诉用户哪些文件冲突，不要自己改别人的代码来解决。
+- 开工时，这个编号有开着的 PR，就用 `gh pr checks` 看一下上次 GitHub 检查的结果。红叉 ✗：`gh run list --branch scene/<编号> --limit 1` 查到运行编号，`gh run view <运行编号> --log-failed` 看原因，告诉用户，修好后再提交 PR。
+- 主理人在 PR 里留了意见（`gh pr view --comments`）：照着改，改完提交 PR。
+- PR 由主理人合并，场景没做完也可以合：每个场景互不影响，检查又保证了能打包。合并后分支保留，下次提交 PR 会自动开新的。
+- 仓库只允许普通合并（Create a merge commit），Squash 和 Rebase 已在设置里关掉，否则同一个分支接着做时会和 main 冲突。不要去改这个设置。
+- 合入最新 main（`git merge origin/main`）时遇到冲突：
+  - 冲突只出在 `index.html` 或 `exhibits/*/index.html` 上：`git checkout --theirs -- <这些文件>`，`npm run gen`，`git add` 这些文件，`git commit` 完成合并，再推送。
+  - 冲突出在别的文件上：`git merge --abort` 还原，告诉用户是哪些文件冲突，让用户转给主理人。不要自己改别人的代码来解决。
+- `gh` 没登录或没有权限：让用户运行 `! gh auth login`；还不行就告诉用户找主理人开仓库权限。
