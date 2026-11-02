@@ -213,14 +213,14 @@ export function pump(parent, [x, y, z], { rotY = Math.PI / 2, length = 1.5, colo
   const g = new THREE.Group();
   g.position.set(x, y + 0.12, z);
   parent.add(g);
-  loadModel("pump.glb").then((model) => {
+  const ready = loadModel("pump.glb").then((model) => {
     const holder = fit(model, length);
     holder.rotation.y = rotY;
     model.traverse((o) => o.isMesh && (o.material = mat(color, { rough: 0.45, metal: 0.35 })));
     g.add(holder);
   });
   const k = length / 1.5;
-  return { g, inlet: [x + 0.75 * k, y + 0.44 * k, z], outlet: [x + 0.19 * k, y + 0.7 * k, z - 0.048 * k] };
+  return { g, ready, inlet: [x + 0.75 * k, y + 0.44 * k, z], outlet: [x + 0.19 * k, y + 0.7 * k, z - 0.048 * k] };
 }
 
 // ---------- 卧式暗装风机盘管（吊顶内）+ 送风口 / 回风口 + 冷凝水管；返回机身与 LED ----------

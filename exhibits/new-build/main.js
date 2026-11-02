@@ -6,10 +6,11 @@
 // 屋面一台控制柜：电源（空开、防雷、24V 电源、插座）+ 两台 A02 + 一台 A03FG + 8 块电表 + 底部接线端子排。
 // 能耗参数为教学示意：主机 COP 5.2（室外 32 ℃），每升 1 ℃ 约降 2%；多联机 COP 3.2；泵、塔、组空风机按定频估算。
 import { createExhibit, ease, clamp, THREE } from "../../src/exhibit-kit.js";
-import { fillCabinet, doorMeters } from "./p1-cabinets.js";
-import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, chiller, pump, coolingTower, valveBody, actuator, ceilingFcu, guestRoom, officeDesk, ahu, duct, cassette, fanStack, pipeSensor, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "../../src/equipment.js";
+import { markProducts } from "./p1-cabinets.js";
+import { sensorModel, meterRow, valveModel } from "../../src/waitanyuan-parts.js";
+import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, ahu, duct, cassette, fanStack, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "../../src/equipment.js";
 
-const ALL = ["W01P", "FQ12", "FQ31", "FQ22", "F18G", "S75G", "A02S/F/EG", "A03FG", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器"];
+const ALL = ["W01P", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "S75G", "A02S/F/EG", "A03FG", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器"];
 const MODES = [
   { id: 1, name: "全品类空调主机采集 + 末端温控 + 能源管理", targets: ["A","B","C","D"], products: ALL, rule: "A 楼水冷主机、组合式空调箱、风盘，B 楼 10 台多联机外机全部接进一个平台；每台外机里的 S75G 直接上云，屋面控制柜里 A02 / A03FG 汇总外机和内机，8 块电表计屋面外机用电；A 楼机房照外滩源一期：3 台智能模块控制柜（FQ12 + W01P + FQ31 / FQ22 模块）做机房群控，冷却塔 2 台控制柜" },
   { id: 2, name: "空调状态检测 + 故障统计", targets: ["B","E"], products: ["W01P", "E51", "FQ22"], rule: "W01P 读主机运行和故障码，FQ22 IO 单元（KZ + NO / NC / YY 子模块）读各设备运行 / 故障干接点；出现故障自动计数，维修人员带 E51 到现场读冷媒压力、温度定位原因" },
@@ -73,10 +74,11 @@ const BG = new THREE.Group();
 BG.position.y = GRADE;
 world.add(BG);
 building(BG, { x0: 1.6, x1: 13.6, floors: FLOORS.map((y) => ({ y: y - GRADE })), roof: ROOF - GRADE, b1: false });
-block(world, [-2, -0.55, -5.8], [15, GRADE - 0.55, 3.81], MAT.soil);
-block(world, [-2, -0.55, 3.8], [15, GRADE - 0.1, AZ1 + 0.8], MAT.soil); // A 楼比 B 楼往前出来的那一截：土层 + 草地
-block(world, [-2, GRADE - 0.1, 3.8], [15, GRADE, AZ1 + 0.8], MAT.grass);
-block(world, [-2.2, GRADE - 0.55, -3.2], [-2, FLOORS[0] - 0.25, AZ1], MAT.conc); // A 楼东侧地坪到 1F 楼板之间的外墙
+block(world, [-2, -0.54, -5.79], [15, GRADE - 0.55, 3.81], MAT.soil); // 底面、背面比 A 楼底座退 1 厘米，免得面重合闪烁
+// A 楼比 B 楼往前出来的那一截：土层 + 草地。前沿比 A 楼底座退 1 厘米、底面抬 1 厘米，免得和底座的面重合闪烁
+block(world, [-2, -0.54, 3.8], [15, GRADE - 0.1, AZ1 + 0.79], MAT.soil);
+block(world, [-2, GRADE - 0.1, 3.8], [15, GRADE, AZ1 + 0.79], MAT.grass);
+block(world, [-2.2, GRADE - 0.55, -3.0], [-2, FLOORS[0] - 0.25, AZ1], MAT.conc); // A 楼东侧地坪到 1F 楼板之间的外墙（从后墙内皮起，不和后墙的面重合）
 block(BG, [1.6, 0, -3], [13.6, 0.2, 3], MAT.conc); // B 楼 1F 楼板下的基础 // B 楼底下的土层，同时封上 A 楼地下室东侧剖面
 label(world, "A 楼 · 水机系统", [-11, ROOF + 4.4, 1.5], "tag tag-main");
 label(world, "B 楼 · 多联机", [7.6, ROOF + 2.9, 1.5], "tag tag-main");
@@ -89,7 +91,7 @@ label(world, "B 楼 · 多联机", [7.6, ROOF + 2.9, 1.5], "tag tag-main");
 // 六根总管在两者之间沿 x 走（标高 2.9 m），从后往前：冷冻水供水总管 → 冷却塔出水管 → 冷却回水管 → 冷却泵出水管 → 冷冻泵进水管 → 冷冻水回水总管（冷冻泵出口正上方）。
 // 西头隔出配电室（8 台柜，4# 柜里两台变频器），后墙东段 3 台智能模块控制柜，1# 冷机西侧冷机配电柜 + 电表柜，东北角集水井；传感器信号线沿顶上的线缆桥架回控制柜。
 const HY = 2.9, RC = 0.075, YT = 3.76; // 总管标高、支管半径、桥架里信号线的标高
-const SENSOR = mat("#e9ebec", { rough: 0.45 }), CABLE_R = 0.01;
+const CABLE_R = 0.01;
 const ROT = ([x, y, z], [gx, gz]) => [gx + z, y, gz - x]; // 绕 y 转 90°：局部 +x → 世界 -z
 function turned(gx, gz, y = 0) {
   const g = new THREE.Group();
@@ -99,7 +101,30 @@ function turned(gx, gz, y = 0) {
   return g;
 }
 const wire = (pts) => pipe(world, pts, CABLE_R, CABLE);
-block(world, [AX0, 0, AZ1 - 0.2], [-2, 1.0, AZ1], MAT.wall); // 前墙剖到 1 米高（同一期东墙剖切）
+// 会自动落下的墙（同外滩源机房）：墙面朝向镜头时降成 1 米矮墙，免得挡住里面；背对镜头时升回整面墙。
+// pieces 为各块墙的 [min, max]，facing(镜头位置) 判断墙面是否朝着镜头
+const DROP_WALLS = [];
+function dropWall(pieces, facing, material = MAT.wall, low = 1.0) {
+  const meshes = pieces.map(([a, b]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
+    m.castShadow = m.receiveShadow = true;
+    world.add(m);
+    return { m, a, b };
+  });
+  const rec = { meshes, facing, low, h: 4.0, top: Math.max(...pieces.map(([, b]) => b[1])) };
+  DROP_WALLS.push(rec);
+  layoutDropWall(rec);
+  return rec;
+}
+function layoutDropWall(rec) {
+  for (const { m, a, b } of rec.meshes) {
+    const top = Math.min(b[1], rec.h);
+    m.visible = top > a[1] + 0.005;
+    m.scale.set(b[0] - a[0], Math.max(top - a[1], 0.001), b[2] - a[2]);
+    m.position.set((a[0] + b[0]) / 2, (a[1] + top) / 2, (a[2] + b[2]) / 2);
+  }
+}
+dropWall([[[AX0, 0, AZ1 - 0.2], [-2, 4.0, AZ1]]], (cam) => cam.z > AZ1); // 机房前墙（水泵噪声传感器挂在 0.6 米高，落下后仍在矮墙上）
 const CHL_Z = -1.3;
 const CHLS = [[-9.0, "1#"], [-15.0, "2#（备用）"]].map(([gx, n], i) => {
   block(world, [gx - 0.85, 0, CHL_Z - 1.7], [gx + 0.85, 0.15, CHL_Z + 1.45], MAT.conc);
@@ -117,7 +142,7 @@ const PUMPS = [[-4.6, "冷冻水泵 1#"], [-6.2, "冷冻水泵 2#"], [-7.8, "冷
   const p = pump(grp, [0, 0, 0], { plinth: false });
   const tagObj = label(world, name, [gx, 1.45, PZ + 0.2], "tag tag-dim");
   focusable(grp, { dir: [0.4, 0.5, 1], dist: 3.2, tag: tagObj });
-  return { g: grp, gx, name: name.replace(/（.*/, ""), inlet: ROT(p.inlet, [gx, PZ]), outlet: ROT(p.outlet, [gx, PZ]) };
+  return { g: grp, ready: p.ready, gx, name: name.replace(/（.*/, ""), inlet: ROT(p.inlet, [gx, PZ]), outlet: ROT(p.outlet, [gx, PZ]) };
 });
 const CHWP = PUMPS.slice(0, 3), CWP = PUMPS.slice(3);
 const Z = { CS: 0.55, TW: 0.91, CW: 1.27, CD: 1.63, CR: 1.99, EV: CHWP[0].outlet[2] };
@@ -152,27 +177,27 @@ for (const P of CWP.slice(0, 2)) (pipe(world, [[P.gx, HY, Z.TW], [P.gx, P.inlet[
 pipe(world, [C1.condOut, [K1, hi, Z.CW], [K1, HY, Z.CW]], RC, COOL_R);
 tee(world, [K1, HY, Z.CW], COOL_R, R);
 // 阀门：机组冷冻阀、冷却阀装在下行竖管上（执行器朝前），旁通阀、冷冻出水总管电动阀装在横管上
-function valve(at, axis, name, r = 0.1) {
-  let top;
-  if (axis !== "y") top = valveBody(world, at, { r, along: axis });
-  else {
-    const g = new THREE.Group();
-    g.position.set(...at);
-    g.rotation.x = Math.PI / 2; // 阀颈朝 +z
-    world.add(g);
-    actuator(g, valveBody(g, [0, 0, 0], { r, along: "z" }));
-    label(world, name, [at[0], at[1] + 0.35, at[2] + 0.3], "tag tag-dim");
-    return;
+// 阀门模型照搬外滩源：axis 为管道走向；竖管上的阀执行器朝前（+z）。切换阀（冷机冷冻 / 冷却阀、旁通阀）带开关指示，关着的指示灯灭、手柄转 90°
+function valve(at, axis, name, { pipeR = RC, open = true, indicator = true } = {}) {
+  const g = valveModel(pipeR, indicator);
+  g.position.set(...at);
+  const X3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  const [ax, ay] = { x: [X3(1, 0, 0), X3(0, 1, 0)], z: [X3(0, 0, 1), X3(0, 1, 0)], y: [X3(0, 1, 0), X3(0, 0, 1)] }[axis];
+  g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, ay, ax.clone().cross(ay)));
+  world.add(g);
+  if (g.userData.indicator && !open) {
+    g.userData.indicator.group.rotation.y = Math.PI / 2;
+    Object.assign(g.userData.indicator.material, { emissiveIntensity: 0 }).color.set("#6b7279");
   }
-  actuator(world, top);
-  label(world, name, [at[0], at[1] + 0.55, at[2]], "tag tag-dim");
+  const tagObj = tag(g, name, [0, 0.75, 0], "tag tag-near");
+  focusable(g, { dir: [0.3, 0.3, 1], dist: 1.6, tag: tagObj });
 }
 CHLS.forEach((c, i) => {
-  valve([[E1, E2][i], 1.45, ZA], "y", `冷机 ${c.n}# 冷冻阀`);
-  valve([[K1, K2][i], 1.45, Z.CD], "y", `冷机 ${c.n}# 冷却阀`);
+  valve([[E1, E2][i], 1.45, ZA], "y", `冷机 ${c.n}# 冷冻阀${i ? "（关）" : ""}`, { pipeR: i ? R : RC, open: !i });
+  valve([[K1, K2][i], 1.45, Z.CD], "y", `冷机 ${c.n}# 冷却阀${i ? "（关）" : ""}`, { pipeR: R, open: !i });
 });
-valve([XB, 3.35, 1.73], "z", "冷机旁通阀", 0.12);
-valve([-4.4, HY, Z.CS], "x", "冷冻出水总管电动阀", 0.13);
+valve([XB, 3.35, 1.73], "z", "冷机旁通阀（单供时关）", { open: false });
+valve([-4.4, HY, Z.CS], "x", "冷冻出水总管电动阀", { pipeR: R, indicator: false });
 [["冷冻水供水总管", -12.0, "CS"], ["冷却塔出水管", -12.6, "TW"], ["冷却回水管", -10.8, "CW"], ["冷却泵出水管", -11.4, "CD"], ["冷冻泵进水管", -7.0, "CR"], ["冷冻水回水总管", -9.6, "EV"]].forEach(([t, x, k]) => label(world, t, [x, 3.2, Z[k]], "tag tag-dim"));
 
 // ---------- 线缆桥架：后墙一路（控制柜、冷机）、配电室一路、总管上方一路（总管传感器、流量计） ----------
@@ -193,82 +218,86 @@ function tray([x0, z0], [x1, z1], y = 3.72) {
 }
 const TZ_BACK = -2.8, TZ_MID = 2.55, TX_DUTY = -19.6;
 tray([TX_DUTY, TZ_BACK], [-4.6, TZ_BACK]);
-tray([TX_DUTY, TZ_BACK - 0.1], [TX_DUTY, 4.3]);
+tray([TX_DUTY, TZ_BACK - 0.1], [TX_DUTY, 4.3], 3.722); // 和另外两路交叉处错开 2 毫米，免得底板闪烁
 tray([TX_DUTY, TZ_MID], [-3.2, TZ_MID]);
 label(world, "控制线缆桥架", [-12.3, 3.95, TZ_MID], "tag tag-dim");
 const toTray = (x, z, from, zt) => wire([from, [x, YT, z], [x, YT, zt]]);
 
-// ---------- 机房里的传感器 ----------
-// 插在总管上的温度 / 压力传感器（产品件）、外夹式超声波流量计（两个探头 + 挂墙表头）、冷机和水泵的振动 / 噪声传感器、集水井液位
-function pipeSensorAt(kind, name, [x, y, z]) {
-  const g = piece(kind);
-  g.position.set(x, y, z);
-  pipeSensor(g, [0, 0, 0], { kind: kind === "压力传感器" ? "pressure" : "temp", r: R });
-  g.userData.tag = tag(g, name, [0, 0.62, 0]);
+// ---------- 机房里的传感器（模型照搬外滩源：按实物照片建的程序模型） ----------
+// 插在总管上的温度 / 压力传感器（产品件）、插入式超声波流量计（两支探头 + 挂墙表头）、冷机机壳侧面的振动 / 噪声传感器、
+// 水泵底座上的振动传感器和正对墙上的噪声传感器、集水井液位
+// sensor(种类, 外滩源数据, 位置, 旋转, 标签)：返回 { g, exit }，exit 为信号线出线口的世界坐标
+function sensor(kind, device, at, rot, name, piece_ = null) {
+  const { g: model, exit } = sensorModel({ sensorKind: kind, ...device });
+  const g = piece_ ? piece(piece_) : new THREE.Group();
+  if (!piece_) world.add(g);
+  g.position.set(...at);
+  if (rot) g.quaternion.copy(rot);
+  g.add(model);
+  if (piece_) g.userData.lift = 0;
+  g.userData.tag = tag(g, name, [0, 0.62, 0], piece_ ? "tag tag-product" : "tag tag-near");
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.4, tag: g.userData.tag });
-  return g;
+  g.updateMatrixWorld(true);
+  return { g, exit: g.localToWorld(new THREE.Vector3(...exit)).toArray() };
 }
-for (const [k, x, kind, name] of [["CS", -5.0, "温度传感器", "冷冻供水 温度"], ["CS", -5.35, "压力传感器", "冷冻供水 压力"], ["EV", -5.1, "温度传感器", "冷冻回水 温度"], ["EV", -5.6, "压力传感器", "冷冻回水 压力"], ["TW", -3.2, "温度传感器", "冷却供水 温度"], ["TW", -3.9, "压力传感器", "冷却供水 压力"], ["CW", -3.32, "温度传感器", "冷却回水 温度"], ["CW", -4.02, "压力传感器", "冷却回水 压力"]]) {
-  pipeSensorAt(kind, name, [x, HY, Z[k]]);
-  toTray(x, Z[k], [x, HY + R + (kind === "压力传感器" ? 0.33 : 0.22), Z[k]], TZ_MID);
+const Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+// 局部 y、z 两根轴指到给定方向（贴装件：y 顺着设备长边、z 朝外）
+const basis = (y, z) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...y).cross(new THREE.Vector3(...z)), new THREE.Vector3(...y), new THREE.Vector3(...z)));
+for (const [k, x, kind, name] of [["CS", -5.0, "temperature", "冷冻供水 温度"], ["CS", -5.4, "pressure", "冷冻供水 压力"], ["EV", -5.1, "temperature", "冷冻回水 温度"], ["EV", -5.6, "pressure", "冷冻回水 压力"], ["TW", -3.2, "temperature", "冷却供水 温度"], ["TW", -3.9, "pressure", "冷却供水 压力"], ["CW", -3.32, "temperature", "冷却回水 温度"], ["CW", -4.02, "pressure", "冷却回水 压力"]]) {
+  const { exit } = sensor(kind, {}, [x, HY + R, Z[k]], null, name, kind === "pressure" ? "压力传感器" : "温度传感器");
+  toTray(x, Z[k], exit, TZ_MID);
 }
-// 流量计：两个探头一左一右夹在总管上，表头挂在东墙（土层剖面）上
-[["CS", -5.9, "冷冻供水 流量", 1.9], ["TW", -4.6, "冷却供水 流量", 2.35]].forEach(([k, x, name, hz], i) => {
-  for (const s of [-1, 1]) block(world, [x - 0.05, HY - 0.03, Z[k] + s * (R + 0.005) - 0.025], [x + 0.05, HY + 0.03, Z[k] + s * (R + 0.005) + 0.025], SENSOR);
-  label(world, `${name}计（外夹式探头）`, [x, HY + 0.4, Z[k]], "tag tag-dim");
-  toTray(x, Z[k], [x, HY + R, Z[k]], TZ_MID);
-  block(world, [-2.12, 1.4, hz - 0.15], [-2.0, 1.78, hz + 0.15], SENSOR);
-  block(world, [-2.125, 1.58, hz - 0.1], [-2.12, 1.72, hz + 0.1], mat("#1b3a2a", { emissive: "#3cff7c", emissiveIntensity: 0.3 }));
-  label(world, `${name}计表头`, [-2.2, 2.0, hz], "tag tag-dim");
-  const wx = -2.06 - i * 0.04;
-  wire([[wx, 1.78, hz], [wx, YT, hz], [wx, YT, TZ_MID - i * 0.04], [-3.2, YT, TZ_MID - i * 0.04]]);
+// 流量计：冷冻供水装在供水总管去立管的那段（沿 z 走），冷却供水装在冷却塔出水立管上；表头挂在东墙（土层剖面）上
+[["冷冻供水 流量", [RS[0], HY, -0.3], Q(0, Math.PI / 2, 0), 1.9], ["冷却供水 流量", [-2.75, 2.2, Z.TW], Q(0, 0, Math.PI / 2), 2.35]].forEach(([name, at, rot, hz], i) => {
+  const { exit } = sensor("flow", { flowStyle: "ultrasonic", pipeRadius: R }, at, rot, `${name}计（超声波探头）`);
+  const head = sensor("flowHead", {}, [-2.0, 1.6, hz], Q(0, -Math.PI / 2, 0), `${name}计表头`);
+  const wx = -2.06 - i * 0.04, wz = i ? 1.09 : exit[2]; // 冷却供水那根先往前让到冷却塔出水管和冷却回水管之间，再往上走
+  wire([exit, [exit[0], exit[1], wz], [exit[0], YT - 0.04, wz], [wx, YT - 0.04, wz]]);
+  wire([head.exit, [wx, head.exit[1], head.exit[2]], [wx, YT, head.exit[2]], [wx, YT, TZ_MID - i * 0.04], [-3.2, YT, TZ_MID - i * 0.04]]);
 });
-// 振动传感器（小圆柱 + 接头）、噪声传感器（白色小盒 + 拾音头）
-function vibration([x, y, z], name, side = 0) {
-  if (side) { // 贴在侧面：探头朝外水平装
-    cyl(world, 0.025, 0.06, [x + side * 0.03, y, z], MAT.steel, { axis: "x", segments: 14 });
-    cyl(world, 0.012, 0.03, [x + side * 0.075, y, z], MAT.dark, { axis: "x", segments: 10 });
-  } else {
-    cyl(world, 0.025, 0.06, [x, y + 0.03, z], MAT.steel, { segments: 14 });
-    cyl(world, 0.012, 0.03, [x, y + 0.075, z], MAT.dark, { segments: 10 });
-  }
-  label(world, name, [x, y + 0.3, z], "tag tag-dim");
-}
-function noise([x, y, z], normal, name) {
-  const [nx, nz] = normal;
-  block(world, [x - (nz ? 0.05 : 0.03), y - 0.09, z - (nx ? 0.05 : 0.03)], [x + (nz ? 0.05 : 0.03), y + 0.09, z + (nx ? 0.05 : 0.03)], SENSOR);
-  cyl(world, 0.012, 0.05, [x, y - 0.115, z], MAT.dark, { segments: 10 });
-  label(world, name, [x, y + 0.3, z], "tag tag-dim");
-}
-const SIDE = 0.74; // 冷机机壳侧面离中心
+// 冷机：振动传感器贴在 +x 侧机壳、噪声传感器贴在 -x 侧机壳（躺平、顺着机组长边），模型加载后水平求交找到机壳表面
+const ray = new THREE.Raycaster();
 CHLS.forEach((c) => {
   const z = CHL_Z - 0.4;
-  vibration([c.gx + SIDE, 0.85, z], `冷机 ${c.n}# 振动`, 1);
-  noise([c.gx - SIDE - 0.03, 0.95, z], [1, 0], `冷机 ${c.n}# 噪声`);
-  toTray(c.gx + SIDE + 0.09, z, [c.gx + SIDE + 0.09, 0.85, z], TZ_BACK);
-  toTray(c.gx - SIDE - 0.03, z, [c.gx - SIDE - 0.03, 1.04, z], TZ_BACK);
-  // 冷机通讯接线盒出线：盒顶引出，上桥架接 1# 智能模块控制柜
   c.ready.then(({ boxTop: [, by] }) => {
+    c.g.updateMatrixWorld(true);
+    for (const [side, kind, name] of [[1, "vibration", "振动"], [-1, "noise", "噪声"]]) {
+      ray.set(new THREE.Vector3(c.gx + side * 2, 0.75, z), new THREE.Vector3(-side, 0, 0));
+      const hit = ray.intersectObject(c.g, true)[0];
+      const at = hit ? hit.point.toArray() : [c.gx + side * 0.7, 0.75, z];
+      const { exit } = sensor(kind, { mount: "side" }, at, basis([0, 0, 1], [side, 0, 0]), `冷机 ${c.n}# ${name}`);
+      const out = [exit[0] + side * 0.05, exit[1], exit[2]];
+      wire([exit, out, [out[0], YT, out[2]], [out[0], YT, TZ_BACK]]);
+    }
+    // 冷机通讯接线盒出线：盒顶引出，上桥架接 1# 智能模块控制柜
     const bz = CHL_Z - 0.06 * 3.2;
     block(world, [c.gx - 0.035, by, bz - 0.035], [c.gx + 0.035, by + 0.05, bz + 0.035], MAT.dark);
     toTray(c.gx, bz, [c.gx, by + 0.05, bz], TZ_BACK);
   });
 });
-// 水泵：振动传感器在底座上，噪声传感器在正对的前矮墙上；线都落到前墙脚的电缆沟，往西进配电室
+// 水泵：振动传感器在底座一侧（泵和电机旁边的混凝土基础上），噪声传感器挂在正对的前墙上；线都落到前墙脚的电缆沟，往西进配电室
 const TRENCH_Z = 4.5;
 PUMPS.forEach((P) => {
-  vibration([P.gx - 0.3, 0.12, PZ + 0.7], `${P.name} 振动`);
-  noise([P.gx + 0.25, 0.75, AZ1 - 0.23], [0, 1], `${P.name} 噪声`);
-  wire([[P.gx - 0.3, 0.14, PZ + 0.74], [P.gx - 0.3, 0.14, PZ + 0.95], [P.gx - 0.3, 0.03, PZ + 0.95], [P.gx - 0.3, 0.03, TRENCH_Z]]);
-  wire([[P.gx + 0.25, 0.6, AZ1 - 0.23], [P.gx + 0.25, 0.03, AZ1 - 0.23], [P.gx + 0.25, 0.03, TRENCH_Z]]);
+  // 振动传感器落在泵座表面（模型加载后自上而下求交），线从泵座边上下到地面
+  P.ready.then(() => {
+    P.g.updateMatrixWorld(true);
+    const x = P.gx + 0.3, z = PZ + 0.7;
+    ray.set(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
+    const hit = ray.intersectObject(P.g, true)[0];
+    const v = sensor("vibration", {}, [x, hit ? hit.point.y : 0.12, z], null, `${P.name} 振动`);
+    const [ex, ey] = v.exit, edge = PZ + 0.97;
+    wire([v.exit, [ex, ey + 0.05, z], [ex, ey + 0.05, edge], [ex, 0.03, edge], [ex, 0.03, TRENCH_Z]]);
+  });
+  const n = sensor("noise", { mount: "wall" }, [P.gx + 0.25, 0.6, AZ1 - 0.2], Q(0, Math.PI, 0), `${P.name} 噪声`);
+  wire([n.exit, [n.exit[0], n.exit[1] + 0.06, n.exit[2]], [n.exit[0] + 0.12, n.exit[1] + 0.06, n.exit[2]], [n.exit[0] + 0.12, 0.03, n.exit[2]], [n.exit[0] + 0.12, 0.03, TRENCH_Z]]);
   pipe(world, [[P.gx, 0.03, TRENCH_Z], [P.gx, 0.03, PZ + 1.0], [P.gx, 0.45, PZ + 1.0], [P.gx, 0.45, PZ + 0.78]], 0.018, CABLE); // 电机电源线（变频器在配电室 4# 柜）
 });
 
 // ---------- 后墙东段：一期 1#～3# 智能模块控制柜（挂墙，1000×600×200，柜内按一期制冷图纸 1～3） ----------
 const CTRL_X = [-5.0, -5.85, -6.7];
 CTRL_X.forEach((x, i) => {
-  const cab = cabinet({ fly: true, at: [x, 1.0, -3 + 0.13], w: 0.78, h: 1.3, d: 0.26, name: `${i + 1}# 智能模块控制柜`, near: true, tagY: i * 0.24 });
-  fillCabinet(X, cab, `P1C-${i + 1}`, i ? {} : { screens: { w01p: `W01P 水机控制器 <b data-screen="w01"></b>`, fq12: `FQ12 边缘终端 <b data-screen="fq11"></b>` } });
+  const cab = cabinet({ fly: true, at: [x, 1.0, -3 + 0.13], w: 0.78, h: 1.3, d: 0.26, name: `${i + 1}# 智能模块控制柜`, near: true, tagY: i * 0.24, interior: `P1C-${i + 1}` });
+  markProducts(X, cab, `P1C-${i + 1}`, i ? {} : { W01P: `W01P 水机控制器 × 2 <b data-screen="w01"></b>`, FQ12: `FQ12 边缘终端 <b data-screen="fq11"></b>` });
   wire([[x, 2.32, -2.85], [x, YT, -2.85]]);
 });
 // 1# 冷机西侧：冷机配电柜 + 冷机电表柜（门上一块电表）
@@ -284,33 +313,36 @@ shellCabinet([-11.1, -3], [-10.3, -2.3], 2.0, "z", "冷机电表柜", [-10.7, 2.
 {
   const g = piece("电表");
   g.position.set(-10.7, 1.15, -2.285);
-  g.add(X.product("电表", 1.6));
+  g.add(meterRow(1));
   g.userData.tag = tag(g, "冷机电表", [0, 0.28, 0.05]);
   wire([[-10.7, 1.31, -2.27], [-10.7, 2.0, -2.27], [-10.7, YT, -2.27], [-10.7, YT, TZ_BACK]]);
 }
 
 // ---------- 西头配电室（同一期配电室）：隔墙开门；靠西墙一排柜，1#～5# 落地大柜、6# 半高柜、7# / 8# 挂墙箱，4# 柜里两台变频器、门上 3 块电表，5# 门上 3 块电表 ----------
 const XP = -17.6; // 隔墙
-block(world, [XP - 0.1, 0, -3], [XP + 0.1, 4.0, -2.65], MAT.wall);
-block(world, [XP - 0.1, 0, -1.75], [XP + 0.1, 4.0, AZ1 - 0.2], MAT.wall);
-block(world, [XP - 0.1, 2.1, -2.65], [XP + 0.1, 4.0, -1.75], MAT.wall);
-block(world, [XP - 0.1 - 0.86, 0.01, -2.65], [XP - 0.1, 2.08, -2.6], mat("#9aa3a8", { rough: 0.45, metal: 0.3 })); // 门扇（开着，贴在配电室一侧）
+dropWall([[[XP - 0.1, 0, -3], [XP + 0.1, 4.0, -2.65]], [[XP - 0.1, 0, -1.75], [XP + 0.1, 4.0, AZ1 - 0.2]], [[XP - 0.1, 2.1, -2.65], [XP + 0.1, 4.0, -1.75]]], (cam) => cam.x > XP, MAT.wall, 0.3); // 配电室隔墙：从机房这边看过去时落成 0.3 米的墙根（配电室窄，镜头拉到柜前时隔墙在镜头和柜子之间，留 1 米会挡住柜子下半截）
+dropWall([[[XP - 0.1 - 0.86, 0.01, -2.65], [XP - 0.1, 2.08, -2.6]]], (cam) => cam.x > XP, mat("#9aa3a8", { rough: 0.45, metal: 0.3 }), 0.3); // 门扇（开着，贴在配电室一侧，随隔墙一起落下）
 label(world, "配电室", [-18.8, 2.9, 3.6], "tag tag-dim");
 const DUTY_Z = [4.0, 3.03, 2.06, 1.09, 0.12];
 DUTY_Z.forEach((z, i) => {
   const n = i + 1;
   if (n === 4) {
-    const cab = cabinet({ fly: true, at: [AX0 + 0.325, 0, z], rotY: Math.PI / 2, w: 0.95, h: 2.2, d: 0.65, plate: ["一期配电室", "4# 柜"], name: "配电室 4# 柜", near: true });
-    fillCabinet(X, cab, "DUTY-4");
-    doorMeters(X, cab, 3, { y: 2.2 * 0.42, text: `电表 · 两栋楼总功率 <b data-screen="kw"></b>` });
+    const cab = cabinet({ fly: true, at: [AX0 + 0.325, 0, z], rotY: Math.PI / 2, w: 0.95, h: 2.2, d: 0.65, plate: ["一期配电室", "4# 柜"], name: "配电室 4# 柜", near: true, interior: "DUTY-4" });
+    markProducts(X, cab, "DUTY-4", { 变频器: "变频器 × 2 · 冷冻泵 / 冷却泵" });
+    const g = piece("电表", cab.pivot); // 柜门外 3 块电表（随门开合）
+    g.position.set(0.95 / 2, 2.2 * 0.42, 0.02);
+    g.userData.lift = 0;
+    g.add(meterRow(3));
+    g.userData.tag = tag(g, `电表 · 两栋楼总功率 <b data-screen="kw"></b>`, [0, 0.22, 0.05]);
   } else {
     shellCabinet([AX0, z - 0.475], [AX0 + 0.65, z + 0.475], 2.2, "x", `配电室 ${n}# 柜`, [AX0 + 0.35, 2.45, z]);
-    if (n === 5) [-0.19, 0, 0.19].forEach((dz) => {
+    if (n === 5) {
       const g = piece("电表");
-      g.position.set(AX0 + 0.67, 2.2 * 0.42, z + dz);
+      g.position.set(AX0 + 0.665, 2.2 * 0.42, z);
       g.rotation.y = Math.PI / 2;
-      g.add(X.product("电表", 1.6));
-    });
+      g.userData.lift = 0;
+      g.add(meterRow(3));
+    }
   }
   wire([[AX0 + 0.33, 2.2, z], [AX0 + 0.33, YT, z], [TX_DUTY, YT, z]]);
 });
@@ -325,23 +357,22 @@ label(world, "8# 箱", [AX0 + 0.1, 2.25, -2.26], "tag tag-dim");
 pipe(world, [[AX0 + 0.66, 0.03, DUTY_Z[3]], [-19.0, 0.03, DUTY_Z[3]], [-19.0, 0.03, TRENCH_Z], [CHWP[0].gx, 0.03, TRENCH_Z]], 0.03, CABLE);
 
 // ---------- 东北角集水井：井内吊投入式液位传感器，信号线接东墙上的 4G 模块箱 ----------
-block(world, [-3.65, 0, 2.95], [-2.15, 0.03, 4.45], MAT.steel);
-block(world, [-3.58, 0.03, 3.02], [-2.22, 0.034, 4.38], mat("#2c4a55", { rough: 0.15 }));
-cyl(world, 0.03, 0.22, [-2.5, 0.12, 3.7], SENSOR, { segments: 14 });
-label(world, "集水井", [-2.9, 0.5, 3.7], "tag tag-dim");
-label(world, "集水井 液位", [-2.5, 0.75, 3.55], "tag tag-dim");
+// 井口一圈 0.35 m 高的混凝土井沿（展示用，代替地面以下的井身），井里是半透明的水面，液位传感器挂在东侧井沿上、吊进水里
+const PIT = [-3.65, 2.95, -2.15, 4.45], CURB = 0.35;
+for (const [x0, z0, x1, z1] of [[PIT[0], PIT[1], PIT[2], PIT[1] + 0.08], [PIT[0], PIT[3] - 0.08, PIT[2], PIT[3]], [PIT[0], PIT[1], PIT[0] + 0.08, PIT[3]], [PIT[2] - 0.08, PIT[1], PIT[2], PIT[3]]]) block(world, [x0, 0, z0], [x1, CURB, z1], MAT.conc);
+block(world, [PIT[0] + 0.08, 0, PIT[1] + 0.08], [PIT[2] - 0.08, 0.2, PIT[3] - 0.08], new THREE.MeshStandardMaterial({ color: "#3d7f95", transparent: true, opacity: 0.45, roughness: 0.1, depthWrite: false }));
+label(world, "集水井", [-2.9, 0.6, 3.7], "tag tag-dim");
+const LEVEL = sensor("level", { drop: 0.15 }, [PIT[2] - 0.04, CURB, 3.7], null, "集水井 液位");
 {
-  const cab = cabinet({ fly: true, at: [-2.1, 1.0, 3.7], rotY: -Math.PI / 2, w: 0.4, h: 0.5, d: 0.2, plate: ["液位", "4G 模块"], name: "集水井 4G 模块箱", near: true });
-  fillCabinet(X, cab, "SUMP");
+  const cab = cabinet({ fly: true, at: [-2.1, 1.0, 3.7], rotY: -Math.PI / 2, w: 0.4, h: 0.5, d: 0.2, plate: ["液位", "4G 模块"], name: "集水井 4G 模块箱", near: true, interior: "SUMP-4G" });
+  markProducts(X, cab, "SUMP-4G");
   cyl(world, 0.008, 0.18, [-2.1, 1.59, 3.82], MAT.dark, { segments: 8 }); // 4G 天线
-  wire([[-2.5, 0.23, 3.7], [-2.5, 0.8, 3.7], [-2.1, 0.8, 3.7], [-2.1, 1.0, 3.7]]);
+  wire([LEVEL.exit, [-2.08, LEVEL.exit[1], 3.7], [-2.08, 0.8, 3.7], [-2.08, 0.8, 3.82], [-2.08, 1.0, 3.82]]);
 }
 // 补水：自来水从东墙穿进来贴地走，补水表装在水平段上，再上到冷冻泵进水管
 pipe(world, [[-2.0, 0.3, 2.65], [-3.9, 0.3, 2.65], [-3.9, 0.3, Z.CR], [-3.9, HY, Z.CR]], 0.035, "#58b7e6");
 tee(world, [-3.9, HY, Z.CR], RET, R);
-cyl(world, 0.06, 0.16, [-3.0, 0.3, 2.65], mat("#2f6fd8", { rough: 0.4 }), { axis: "x", segments: 20 });
-cyl(world, 0.045, 0.03, [-3.0, 0.37, 2.65], MAT.white, { segments: 20 });
-label(world, "补水表", [-3.0, 0.7, 2.65], "tag tag-dim");
+sensor("waterMeter", { pipeBelow: 0.2, pipeAbove: 0.2 }, [-3.0, 0.3, 2.65], Q(0, 0, -Math.PI / 2), "补水表");
 {
   const g = piece("热量表");
   g.position.set(RS[0], HY, -1.0); // 供水总管去供水立管的那段（两边没有别的总管）
@@ -368,7 +399,7 @@ const TOWERS = [-5.4, -8.0, -10.6, -13.2].map((tx, i) => {
   pipe(world, [[rx, YTOP, TGZ + bz], [rx, drop, TGZ + bz]], RT, COOL_R);
   tee(world, [rx, YIN, ZIN], COOL_R, R);
   tee(world, [rx, YTOP, TGZ + bz], COOL_R, RT);
-  valve([rx, ROOF + 1.2, ZIN], "y", `冷却塔 ${i + 1}# 进水阀`);
+  valve([rx, ROOF + 1.2, ZIN], "y", `冷却塔 ${i + 1}# 进水阀`, { pipeR: RT, indicator: false });
   const ox = tx + TWID / 2 + 0.22;
   pipe(world, [[tx + TWID / 2 + 0.05, YOUT, TGZ], [ox, YOUT, TGZ], [ox, YOUT, ZOUT]], RT, COOL_S);
   tee(world, [ox, YOUT, ZOUT], COOL_S, R);
@@ -378,12 +409,8 @@ const TOWERS = [-5.4, -8.0, -10.6, -13.2].map((tx, i) => {
 });
 [[1, "1#2# 冷却塔集水盘温度"], [3, "3#4# 冷却塔集水盘温度"]].forEach(([i, name]) => {
   const x = TOWERS[i].ox, z = TGZ - 0.5;
-  const g = piece("温度传感器");
-  g.position.set(x, YOUT, z);
-  pipeSensor(g, [0, 0, 0], { kind: "temp", r: RT });
-  g.userData.tag = tag(g, name, [0, 0.55, 0]);
-  focusable(g, { dir: [0.3, 0.4, 1], dist: 1.4, tag: g.userData.tag });
-  wire([[x, YOUT + RT + 0.22, z], [x, ROOF + 0.7, z], [x, ROOF + 0.7, ROOF_TRAY_Z], [x, YR, ROOF_TRAY_Z]]);
+  const { exit } = sensor("temperature", {}, [x, YOUT + RT, z], Q(0, Math.PI / 2, 0), name, "温度传感器");
+  wire([exit, [x, ROOF + 0.7, z], [x, ROOF + 0.7, ROOF_TRAY_Z], [x, YR, ROOF_TRAY_Z]]);
 });
 const XIN = TOWERS[3].tx + 0.72, XOUT = TOWERS[3].ox;
 pipe(world, [C2.condOut, [K2, hi, Z.CW], [K2, HY, Z.CW], [-2.45, HY, Z.CW], [-2.45, YIN, Z.CW], [-2.45, YIN, ZIN], [XIN, YIN, ZIN]], R, COOL_R);
@@ -394,19 +421,18 @@ label(world, "冷却塔出水总管", [-3.6, ROOF + 0.75, ZOUT], "tag tag-dim");
 block(world, [-17.5, ROOF, ROOF_TRAY_Z - 0.1], [TOWERS[0].tx + 0.1, ROOF + 0.012 + 0.1, ROOF_TRAY_Z + 0.1], TRAY);
 label(world, "冷却塔线缆桥架", [-15.6, ROOF + 0.4, ROOF_TRAY_Z], "tag tag-dim");
 [-16.4, -17.3].forEach((x, i) => {
-  const cab = cabinet({ fly: true, at: [x, ROOF + 0.45, -2.4], w: 0.78, h: 1.04, d: 0.33, stand: 0.45, plate: ["冷却塔", "控制柜"], name: `冷却塔 ${i + 1}# 控制柜`, near: true, tagY: i * 0.24 });
-  fillCabinet(X, cab, `P1T-${i + 1}`);
+  const cab = cabinet({ fly: true, at: [x, ROOF + 0.45, -2.4], w: 0.78, h: 1.04, d: 0.33, stand: 0.45, plate: ["冷却塔", "控制柜"], name: `冷却塔 ${i + 1}# 控制柜`, near: true, tagY: i * 0.24, interior: `P1T-${i + 1}` });
+  markProducts(X, cab, `P1T-${i + 1}`);
   wire([[x, ROOF + 0.45, -2.4], [x, YR, -2.4], [x, YR, ROOF_TRAY_Z]]);
 });
 // 最不利末端：供回水立管在屋面收头（管帽），管头外壁贴片式温度传感器，旁边一台采集柜（24V 电源 + FQ31 + 温度采集模块）
 for (const [[x, z], name] of [[RS, "最不利末端供水温度"], [RR, "最不利末端回水温度"]]) {
   cyl(world, R * 1.25, 0.08, [x, RISER_TOP + 0.04, z], MAT.steel, { segments: 20 });
-  cyl(world, R + 0.012, 0.05, [x, ROOF + 0.3, z], SENSOR, { segments: 20 });
-  label(world, name, [x, ROOF + 0.85, z], "tag tag-dim");
+  sensor("surface", { pipeRadius: R }, [x, ROOF + 0.3, z], Q(0, -Math.PI / 2, 0), name);
 }
 {
-  const cab = cabinet({ fly: true, at: [-4.6, ROOF + 0.45, -2.5], w: 0.78, h: 1.04, d: 0.33, stand: 0.45, plate: ["最不利末端", "温度采集柜"], name: "最不利末端温度采集柜", near: true });
-  fillCabinet(X, cab, "WT");
+  const cab = cabinet({ fly: true, at: [-4.6, ROOF + 0.45, -2.5], w: 0.78, h: 1.04, d: 0.33, stand: 0.45, plate: ["最不利末端", "温度采集柜"], name: "最不利末端温度采集柜", near: true, interior: "WT-1" });
+  markProducts(X, cab, "WT-1");
   wire([[RS[0] - R - 0.01, ROOF + 0.3, RS[1]], [-4.6, ROOF + 0.3, RS[1]], [-4.6, ROOF + 0.3, -2.5], [-4.6, ROOF + 0.45, -2.5]]);
   wire([[RR[0] - R - 0.01, ROOF + 0.3, RR[1]], [-4.5, ROOF + 0.3, RR[1]], [-4.5, ROOF + 0.3, -2.5], [-4.5, ROOF + 0.45, -2.5]]);
 }
@@ -628,6 +654,10 @@ FAULTY.tagObj.element.innerHTML = `2 号 <b data-screen="odu"></b>`;
 
 // ---------- 动画 ----------
 onFrame((dt, r, st) => {
+  for (const w of DROP_WALLS) {
+    const goal = w.facing(X.camera.position) ? w.low : w.top;
+    if (Math.abs(w.h - goal) > 0.002) (w.h = ease(w.h, goal, dt, 0.25)), layoutDropWall(w);
+  }
   TOWERS.forEach((t) => (t.rotor.rotation.y += 9 * dt));
   AHUS.forEach((A) => (A.wheel.rotation.z += 10 * dt));
   AIRS.forEach((air) => air(dt, true));

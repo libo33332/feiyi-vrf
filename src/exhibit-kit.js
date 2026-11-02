@@ -2,6 +2,7 @@
 // 每个展品只写自己的楼体、设备布置和控制模型（model.mjs），其余都交给这里。
 // 产品件（piece）用矩阵里的写法命名（"W01P"、"4G温湿度"、"变频器"……），方案切换时按 mode.products 装上 / 拿走。
 import { THREE, COLORS, mat, createStage, box, block, cyl, label, flow, PIPES, runLook, circuit } from "./scene-kit.js";
+import { buildCabinetInterior, cabinetLights } from "./cabinet-interior.js";
 import { PRODUCTS } from "./product-models.js";
 import BUYERS from "../data/buyers.json";
 const BUYER_LABELS = { A: "工程总包", B: "节能分包", C: "渠道商", D: "机电厂家", E: "售后服务", F: "终端客户" };
@@ -138,7 +139,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   }
   const M_STEEL = mat(COLORS.steel, { rough: 0.45, metal: 0.4 });
   // 柜子局部坐标：宽 x、高 y（底面 0）、深 z（柜门朝 +z）；inside 是安装板，器件装在它上面
-  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false }) {
+  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false, interior = null }) {
     const g = new THREE.Group();
     g.position.set(...at);
     g.rotation.y = rotY;
@@ -150,7 +151,12 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     block(g, [w / 2 - 0.02, 0, -d / 2], [w / 2, h, d / 2], shell);
     block(g, [-w / 2, 0, -d / 2], [w / 2, 0.02, d / 2], shell);
     block(g, [-w / 2 - 0.02, h - 0.02, -d / 2 - 0.02], [w / 2 + 0.02, h + 0.02, d / 2 + 0.03], shell);
-    block(g, [-w / 2 + 0.03, 0.03, -d / 2 + 0.02], [w / 2 - 0.03, h - 0.03, -d / 2 + 0.03], mat("#eef0ee"));
+    // interior：外滩源柜内布置的键名（安装板、导轨、线槽、器件、接线都由 cabinet-interior.js 生成），否则画一块空安装板
+    if (interior) {
+      const inner = buildCabinetInterior([w, h, d], interior);
+      inner.position.y = h / 2;
+      g.add(inner);
+    } else block(g, [-w / 2 + 0.03, 0.03, -d / 2 + 0.02], [w / 2 - 0.03, h - 0.03, -d / 2 + 0.03], mat("#eef0ee"));
     const inside = new THREE.Group();
     inside.position.set(0, 0, -d / 2 + 0.03);
     g.add(inside);
@@ -172,7 +178,15 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     const record = { g, inside, pivot, w, h, d, open: false, t: 0, tag: t, products: new Set() };
     CABINETS.push(record);
     // 点柜子（柜门、柜体或标签）直接开 / 关门；fly：开门时镜头拉到柜门正前方，否则镜头不动
-    const open = () => (toggle(record), fly && record.open && focusOn(entry, { skipAction: true }));
+    // 镜头取景照外滩源（按两边镜头视角之比折算距离）：柜门向左开，镜头对着柜内略偏右，整柜（含开着的门）入画；小箱子拉近些
+    const framing = () => {
+      g.updateMatrixWorld(true);
+      const small = w < 0.6;
+      const toTarget = g.localToWorld(new THREE.Vector3(small ? 0.05 : 0.12, h / 2, 0));
+      const toPos = g.localToWorld(new THREE.Vector3(small ? 0.12 : 0.3, h / 2 + h * 0.1, d / 2 + Math.max(small ? 0.95 : 2.1, h * 1.45) * Math.tan(THREE.MathUtils.degToRad(20)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
+      flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos, toTarget };
+    };
+    const open = () => (toggle(record), fly && record.open && framing());
     const entry = focusable(g, { dir: [Math.sin(rotY), 0.22, Math.cos(rotY)], dist: Math.max(1.4, Math.max(w, h) * 1.7), action: open });
     entry.toggleOnly = true;
     t.element.style.pointerEvents = "auto";
@@ -427,6 +441,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       o.visible = on;
       o.element.style.opacity = on ? 1 : 0;
     });
+    cabinetLights.uTime.value = now / 1000;
     for (const cab of CABINETS) {
       cab.t += ((cab.open ? 1 : 0) - cab.t) * (1 - Math.exp(-dt / 0.25));
       cab.pivot.rotation.y = -cab.t * 1.95;
