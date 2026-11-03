@@ -455,17 +455,18 @@ export const CABINET_LAYOUTS = {
       { kind: 'ground', x: 100, y: -362, w: 100, h: 18 },
     ],
   },
-  // 风冷机房电动阀柜（按现场照片）：上排 6 个 IO 模块（KZ + NO / NC / YY）+ 2 台 FQ71A 阀门控制器；
+  // 风冷机房电动阀柜（按现场照片）：上排 FQ31 / FQ22 模块 + 2 台模拟量输入模块；
   // 中排漏保、电源滤波、24V 电源、端子排；下排进线端子和接地排
   'AC-VALVE': {
     width: 650, height: 700,
     rails: [[220, -270, 270], [0, -270, 270], [-215, -270, 120]],
     ducts: [315, 110, -110, -300],
     items: [
-      ...modules(-240, 32, 220, ['KZ', 'NO', 'NO', 'NC', 'NC', 'YY']),
-      { kind: 'module', x: -20, y: 220, w: 62, h: 90, label: 'FQ71A' },
-      { kind: 'module', x: 50, y: 220, w: 62, h: 90, label: 'FQ71A' },
-      { kind: 'relay', x: 110, y: 220, w: 21, h: 56 }, { kind: 'relay', x: 131, y: 220, w: 21, h: 56 },
+      // 上排（照现场照片，从左到右）：FQ31-TX、FQ22-KZ、FQ22-GN-II(2) × 2（4~20mA 输入）、FQ22-GN-IO(2) × 2（4~20mA 输出）、FQ31-TX，
+      // 右边两台中盛 6 路模拟量输入模块
+      ...modules(-255, 32, 220, ['FQ31', 'KZ', 'II', 'II', 'IO', 'IO', 'FQ31']),
+      { kind: 'aiz', x: 75, y: 220, w: 80, h: 112 },
+      { kind: 'aiz', x: 165, y: 220, w: 80, h: 112 },
       { kind: 'rcd', x: -235, y: 0, w: 63, h: 94 },
       { kind: 'filter', x: -168, y: 0, w: 55, h: 72 },
       { kind: 'psu', x: -112, y: 0, w: 40, h: 126 },
@@ -489,7 +490,7 @@ export const CABINET_LAYOUTS = {
 };
 
 // 柜内器件的进深（图纸毫米，从安装板正面算起）
-const DEPTH = { psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
+const DEPTH = { psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, aiz: 60, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
 const MODELS = { module: 'FQ2301', fq11: 'FQ11', w01: 'W01p01', fq12: 'FQ12', w01p: 'W01P' };
 // 模型摆正：FQ2301 正面朝 +x，FQ11 / W01P 正面朝 -z、长边竖直；后两者在图上横放，转 90° 变成横向
 // FQ12 / W01P 钣金外壳（由 STEP 转换）本身就是横放、正面朝 -z，只需转 180° 让正面朝外
@@ -825,6 +826,33 @@ export function buildCabinetInterior(size, key, environmentMap) {
         for (let index = 0; index < 6; index++) led(x - w * 0.25 + index * w * 0.1, y + h * 0.22, back + d + 0.4, 1.5, '#52f07a', index < 4 ? 1 : 3);
         label('6路模拟量输入', x, y - 2, back + d + 0.2, w * 0.66, 10, '#24292d');
         leads(spread(6, x - w * 0.4, w * 0.1), y, h * 0.46, back + d * 0.7 + 3);
+        break;
+      }
+      case 'aiz': {
+        // 中盛科技模拟量输入模块（按现场照片）：米白色导轨壳，四角挂耳带安装孔；正面黑色铭牌（金色圆标、「模拟量输入模块」、
+        // 量程勾选格、上下 AI± 端子标注）；上下各一排 9 位绿色插拔端子，下沿透出绿色电源灯
+        const ivory = '#e4e0d2';
+        box(x, y, back, w * 0.82, h * 0.7, d, ivory);
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+          box(x + sx * w * 0.41, y + sy * h * 0.3, back, w * 0.18, h * 0.12, d * 0.55, ivory);
+          disc(x + sx * w * 0.43, y + sy * h * 0.3, back + d * 0.55 + 0.2, 3.2, 1, '#2b2f33');
+        }
+        box(x, y + h * 0.02, back + d, w * 0.62, h * 0.5, 0.6, '#1e2124');
+        disc(x, y + h * 0.13, back + d + 0.7, 7, 0.5, '#c9962e');
+        disc(x, y + h * 0.13, back + d + 0.9, 4.5, 0.5, '#1e2124');
+        label('中盛科技', x, y + h * 0.04, back + d + 0.8, w * 0.42, 7, '#d6a43c');
+        label('模拟量输入模块', x, y - h * 0.02, back + d + 0.8, w * 0.5, 6, '#e7e9ea');
+        for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) box(x - w * 0.22 + col * w * 0.2, y - h * 0.09 - row * 5, back + d + 0.6, 2.5, 2.5, 0.4, row === 1 && col === 2 ? '#d98a52' : '#d9dcde');
+        for (const side of [-1, 1]) {
+          for (let index = 0; index < 4; index++) box(x - w * 0.22 + index * w * 0.145, y + side * h * 0.2, back + d + 0.6, w * 0.12, 4, 0.4, '#5d6166');
+          box(x, y + side * h * 0.43, back, w * 0.74, h * 0.15, d * 0.8, '#3fa24c');
+          for (let index = 0; index < 9; index++) {
+            disc(x - w * 0.32 + index * w * 0.08, y + side * h * 0.43, back + d * 0.8 + 0.3, 2.4, 1, '#c9a13b');
+            box(x - w * 0.32 + index * w * 0.08, y + side * h * 0.43 - side * 5.5, back + d * 0.8, 3, 1.6, 0.6, '#2c7a36');
+          }
+        }
+        led(x - w * 0.28, y - h * 0.33, back + d * 0.82, 2.2, '#52f07a', 0);
+        leads(spread(9, x - w * 0.32, w * 0.08), y, h * 0.5, back + d * 0.8 - 2);
         break;
       }
       case 'jci': {

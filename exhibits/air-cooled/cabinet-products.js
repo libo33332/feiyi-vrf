@@ -4,8 +4,8 @@ import { THREE } from "./kit/exhibit-kit.js";
 import { CABINET_LAYOUTS } from "./kit/cabinet-interior.js";
 
 const PRODUCT = { w01p: "W01G", fq12: "FQ12", fq11: "FQ11", vfd: "变频器" };
-const MODULE = { FQ71A: "FQ71A", FQ31: "FQ31", FQ24: "FQ24", KZ: "FQ22", FQ22: "FQ22", NO: "FQ22", NC: "FQ22", YY: "FQ22", II: "FQ22", IO: "FQ22" };
-const NAMES = { FQ71A: "FQ71A 阀门控制器", FQ31: "FQ31 万能通讯模块", FQ22: "FQ22 IO 管理单元（KZ + NO / NC / YY / II / IO）", FQ24: "FQ24 电机控制器", FQ11: "FQ11 大型边缘终端", W01G: "W01G 水机控制器", FQ12: "FQ12 小型边缘终端", 变频器: "变频器" };
+const MODULE = { FQ31: "FQ31", FQ24: "FQ24", KZ: "FQ22", FQ22: "FQ22", NO: "FQ22", NC: "FQ22", YY: "FQ22", II: "FQ22", IO: "FQ22" };
+const NAMES = { FQ31: "FQ31 万能通讯模块", FQ22: "FQ22 IO 管理单元（KZ + NO / NC / YY / II / IO）", FQ24: "FQ24 电机控制器", FQ11: "FQ11 大型边缘终端", W01G: "W01G 水机控制器", FQ12: "FQ12 小型边缘终端", 变频器: "变频器" };
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
 
 // texts：{ 产品: 标签 html } 覆盖默认标签文字
