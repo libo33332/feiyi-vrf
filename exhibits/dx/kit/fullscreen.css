@@ -84,3 +84,25 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .fs-top{padding-top:64px!important}
 .fs-top .fs-tools{position:fixed;top:16px;right:22px}
 .toptabs a,.tabs .tab{line-height:1.6;font-size:15px}
+
+/* 09 直膨机控制：右上角看板 */
+.eff-board{position:fixed;top:60px;right:16px;width:310px;z-index:40;background:rgba(255,255,255,.94);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.1);padding:12px 14px;font-size:12px;color:var(--text)}
+.is-thumb .eff-board{display:none}
+.eb-h{font-weight:600;color:var(--strong);margin-bottom:6px}
+.eb-row{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+.eb-row span{color:var(--muted);white-space:nowrap}
+.eb-row b{font-weight:600;color:var(--strong);text-align:right}
+.eb-find{margin-top:8px;padding:6px 8px;background:#f4f6f8;border-radius:6px;font-size:11px;line-height:1.5}
+.eb-find b{display:block;color:var(--strong)}
+.eb-note{margin-top:6px;font-size:10px;color:var(--muted);text-align:right}
+.dx-table{width:100%;border-collapse:collapse;margin:2px 0 8px;font-size:12px}
+.dx-table th{font-weight:400;color:var(--muted);text-align:left;padding:2px 0}
+.dx-table td{padding:3px 0;border-top:1px solid #eceef0}
+.dx-table td b{font-family:var(--mono);color:var(--strong)}
+.dx-table tr.bad td{color:#d33a2c}
+/* 编号徽标 */
+.id-badge{display:none;font-family:var(--mono);font-size:10px;font-weight:700;color:#fff;background:#e8762b;border-radius:3px;padding:0 3px;margin-right:4px}
+.show-ids .id-badge{display:inline-block}
+/* 产品高亮标签：蓝底白字，远看也显示 */
+.tag-hl{background:#1f65ff;color:#fff;box-shadow:0 1px 4px rgba(31,101,255,.35)}
+.tag-hl b{color:#d6e4ff}
