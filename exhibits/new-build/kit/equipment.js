@@ -222,7 +222,7 @@ export function pump(parent, [x, y, z], { rotY = Math.PI / 2, length = 1.5, colo
     g.add(holder);
   });
   const k = length / 1.5;
-  return { g, ready, inlet: [x + 0.75 * k, y + 0.44 * k, z], outlet: [x + 0.19 * k, y + 0.7 * k, z - 0.048 * k] };
+  return { g, ready, inlet: [x + 0.75 * k, y + 0.44 * k, z], outlet: [x + 0.19 * k, y + 0.707 * k, z - 0.005 * k] }; // 出口按 pump.glb 顶部法兰实测（之前横向偏了 4 厘米）
 }
 
 // ---------- 卧式暗装风机盘管（吊顶内）+ 送风口 / 回风口 + 冷凝水管；返回机身与 LED ----------
