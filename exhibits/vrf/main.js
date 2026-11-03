@@ -2,14 +2,14 @@
 // 多联机原厂自带通讯总线；飞奕网关接入总线，读取内机状态，上传云端。
 // 方案 1：A02S/F/EG 网关 + A13FG 室内机模块 + A03L 楼控接口（接第三方 BA 系统）
 // 方案 2：A02S/F/EG 网关 + E51 群控策略（人员、时间表）
-// 方案 3：A02S/F/EG 网关 + E90 电量采集（评估多联机能耗）
+// 方案 3：A02S/F/EG 网关 + E90A 电量采集（评估多联机能耗）
 import { createExhibit, ease } from "../../src/exhibit-kit.js";
 import { M as MAT, REFRIG, CABLE, building, cassette, outdoorUnit, officeDesk, pipe, label } from "../../src/equipment.js";
 
 const MODES = [
   { id: 1, name: "网关接入 + 楼控集成", targets: ["A","B","C","F"], products: ["A02S/F/EG", "A13FG", "A03L"], rule: "A02S/F/EG 读多联机总线，A13FG 对接各内机，A03L 向第三方 BAS 输出 Modbus 信号；一台网关管整栋" },
   { id: 2, name: "网关接入 + E51 群控策略", targets: ["B","C","E","F"], products: ["A02S/F/EG", "E51"], rule: "E51 在本地跑策略：上班前 30 分钟预冷，人走停机；策略参数可在云端调整" },
-  { id: 3, name: "网关接入 + 电量采集", targets: ["B","C"], products: ["A02S/F/EG", "E90"], rule: "E90 非侵入式采集多联机总电量；与云端运行数据对比，算出实际 COP，评估更换必要性" },
+  { id: 3, name: "网关接入 + 电量采集", targets: ["B","C"], products: ["A02S/F/EG", "E90A"], rule: "E90A 非侵入式采集多联机总电量；与云端运行数据对比，算出实际 COP，评估更换必要性" },
 ];
 
 const fmt = (v, d = 1) => v.toFixed(d);

@@ -1,5 +1,5 @@
 // 场景 14：生活热水系统。空气源热泵热水机组 + 储热水箱 + 两台循环泵。
-// W01P 在场景中代替 W03G（热水专用型号），FQ31 代替 FQ51（热水泵变频），FQ23 做温度采集。
+// W01G 在场景中代替 W03G（热水专用型号），FQ31 代替 FQ51（热水泵变频），FQ23 做温度采集。
 import { createExhibit, clamp } from "../../src/exhibit-kit.js";
 import { M as MAT, SUP, RET, CABLE, block, cyl, pump, pipe, label } from "../../src/equipment.js";
 
@@ -53,7 +53,7 @@ block(world, [-6, -0.06, -3.5], [6, 0.08, 3.5], MAT.conc);
 label(world, "热水机房", [-4.8, 0.15, 2.8], "tag tag-floor");
 
 // 热泵热水机组（左侧）
-const heater = piece("W01P");
+const heater = piece("W01G");
 heater.position.set(-3.5, 0, -1.0);
 block(heater, [0, 0.9, 0], [1.5, 1.8, 0.8], MAT.steel);
 block(heater, [0.1, 1.72, 0.35], [1.4, 1.86, 0.5], MAT.panel);
@@ -84,9 +84,9 @@ pipe(world, [[5.0, 1.2, -0.45], [3.6, 1.2, -0.45], [0.8, 1.2, -1.0], [-2.75, 1.2
 X.flowing("hw", () => true);
 X.flowing("hwr", () => true);
 
-// 控制柜（W01P 代 W03G，FQ31 代 FQ51，FQ23 代 FQ23S）
+// 控制柜（W01G 代 W03G，FQ31 代 FQ51，FQ23 代 FQ23S）
 const CAB = cabinet({ at: [2.0, 0.7, 1.8], w: 1.1, h: 1.3, d: 0.3, plate: ["热水机房", "控制柜"] });
-din(CAB, "W01P", [-0.22, 0.55], { scale: 2.6, text: `W03G 热水网关 <b data-screen="gw"></b>`, labelAt: [0, 0.35, 0.25] });
+din(CAB, "W01G", [-0.22, 0.55], { scale: 2.6, text: `W03G 热水网关 <b data-screen="gw"></b>`, labelAt: [0, 0.35, 0.25] });
 din(CAB, "FQ31", [0.18, 0.55], { scale: 2.8, text: `FQ51 变频泵 <b data-screen="hz"></b>` });
 din(CAB, "FQ23", [-0.22, 0.1], { scale: 2.8, text: `FQ23S 温度 <b data-screen="ret"></b>` });
 

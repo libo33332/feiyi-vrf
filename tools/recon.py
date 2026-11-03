@@ -14,12 +14,12 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "public", "models", "recon")
 # 每个产品：视图文件；size 给一个已知尺寸（毫米，H 为正视整体高度，W 为正视整体宽度）；
 # carve 是参与求交的视图；flip 可把某张图左右 / 上下翻转以对齐朝向
 PRODUCTS = {
-    "W01P": dict(dir="W01P", front="W01P正.png", back="W01P后.png", right="W01P右.png", left="W01P左.png", top="W01P顶.png", bottom="底.png", size=("H", 135)),
+    "W01G": dict(dir="W01P", front="W01P正.png", back="W01P后.png", right="W01P右.png", left="W01P左.png", top="W01P顶.png", bottom="底.png", size=("H", 135)),
     "A13FG": dict(dir="A13FG", front="A13FG正.png", back="A13FG后.png", right="A13FG右.png", left="A13FG左.png", top="A13FG顶.png", bottom="A13FG底.png", size=("H", 130)),
     "A03L": dict(dir="A03FG", front="A03FG正.png", back="A03FG正后.png", right="A03FG右.png", left="A03FG左.png", top="A03FG顶.png", bottom="底.png", size=("H", 130)),
     "FQ32": dict(dir="FQ32-TX_ALL", front="正.png", back="后.png", right="右.png", left="左.png", top="顶.png", bottom="底.png", size=("H", 128)),
     "FQ23": dict(dir="FQ23-KZ", front="FQ23-KZ正 (1).png", back="FQ23-KZ后.png", right="FQ23-KZ右.png", left="FQ23-KZ左.png", top="FQ23-KZ顶.png", bottom="FQ23-KZ底.png", size=("H", 104)),
-    "E90": dict(dir="e90-a", front="11.png", back="4.png", right="8.png", left="10.png", top="5.png", bottom="3.png", size=("H", 100)),
+    "E90A": dict(dir="e90-a", front="11.png", back="4.png", right="8.png", left="10.png", top="5.png", bottom="3.png", size=("H", 100)),
     "R7": dict(dir="R7-2026", front="前视图.png", back="后视图.png", top="顶视图.png", bottom="底视图.png", size=("H", 185),
                protrude=dict(top=(-0.5, -0.42), below=(-0.15, 0.4), rod=0.15)),  # 透视图：挂耳是贴背面的薄片，端子和天线在下方偏前
     "FD01G": dict(dir="FD01G", front="FD01G正.png", back="FD01G后.png", right="FD01G右.png", left="FD01G左.png", top="FD01G顶.png", bottom="FD01G底.png", size=("W", 168)),

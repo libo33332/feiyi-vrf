@@ -1,14 +1,43 @@
 // 场景展品的公共框架：舞台、方案面板、产品装卸动画、控制柜（开关门）、点击聚焦、读数、送风流线。
 // 每个展品只写自己的楼体、设备布置和控制模型（model.mjs），其余都交给这里。
-// 产品件（piece）用矩阵里的写法命名（"W01P"、"4G温湿度"、"变频器"……），方案切换时按 mode.products 装上 / 拿走。
+// 产品件（piece）用矩阵里的写法命名（"W01G"、"4G温湿度"、"变频器"……），方案切换时按 mode.products 装上 / 拿走。
+// 用法和约定见 CLAUDE.md「写场景速查」。
 import { THREE, COLORS, mat, createStage, box, block, cyl, label, flow, PIPES, runLook, circuit } from "./scene-kit.js";
 import { buildCabinetInterior, cabinetLights } from "./cabinet-interior.js";
-import { PRODUCTS } from "./product-models.js";
+import { PRODUCTS, ROLES } from "./product-models.js";
 import BUYERS from "../data/buyers.json";
+import SCENARIOS from "../data/scenarios.json";
 const BUYER_LABELS = { A: "工程总包", B: "节能分包", C: "渠道商", D: "机电厂家", E: "售后服务", F: "终端客户" };
+
+// 方案清单统一从矩阵数据（data/scenarios.json）读：方案名、卖给谁、用到的产品。场景里不要再手写一份，
+// 否则首页和场景页会各说各的。方案的控制规则写在场景 main.js 的注释或 solve() 里。
+export function modesOf(sceneName) {
+  const scenario = SCENARIOS.find((s) => s.name === sceneName);
+  if (!scenario) throw new Error(`data/scenarios.json 里没有场景「${sceneName}」，名字要和矩阵一字不差`);
+  return scenario.solutions.map((s, i) => ({ id: i + 1, name: s.name, targets: [...(s.targets ?? [])], products: [...s.products] }));
+}
+
+// 图例颜色：管线颜色和这里一致（见 src/equipment.js 的 SUP / RET / COOL_S / COOL_R / REFRIG / CABLE）。
+// 场景特有的图例不用改这里，直接在 legend 里写 ["名称", "#颜色"]。
+const LEGEND = {
+  供水: "#2f7fe0",
+  回水: "#ef8a26",
+  冷冻水供水: "#2f7fe0",
+  冷冻水回水: "#ef8a26",
+  热水供水: "#2f7fe0",
+  热水回水: "#ef8a26",
+  地暖供水: "#2f7fe0",
+  地暖回水: "#ef8a26",
+  冷却水: "#1fb5a8",
+  冷却回水: "#7a5af0",
+  冷媒管: "#b87333",
+  送风: "#a9cdf5",
+  冷凝水: "#c9ced2",
+  排水管: "#aeb4b8",
+  通讯线: "#2b2f33",
+};
 import logoUrl from "./assets/feiyi-logo.svg";
 import { SCENES } from "./scenes.js";
-import { ROLES } from "./product-roles.js";
 
 export { THREE, COLORS, mat, box, block, cyl, label, flow };
 
@@ -316,8 +345,13 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   };
   new ResizeObserver(offsetView).observe(document.querySelector("[data-panel]"));
   addEventListener("resize", offsetView);
-  const LEGEND = { 供水: "#2f7fe0", 回水: "#ef8a26", 冷却水: "#1fb5a8", 冷却回水: "#7a5af0", 冷媒管: "#b87333", 送风: "#a9cdf5", 冷凝水: "#c9ced2", 通讯线: "#2b2f33" };
-  $("[data-legend]").innerHTML = legend.map((k) => `<i class="sw" style="background:${LEGEND[k] ?? k}"></i>${k}`).join(" ");
+  $("[data-legend]").innerHTML = legend
+    .map((item) => {
+      const [name, color] = Array.isArray(item) ? item : [item, LEGEND[item]];
+      if (!color) console.warn(`图例「${name}」没有颜色：在 legend 里写成 ["${name}", "#颜色"]，或在 src/exhibit-kit.js 的 LEGEND 里补`);
+      return `<i class="sw" style="background:${color ?? "transparent"}"></i>${name}`;
+    })
+    .join(" ");
   // 标注开关：页面上有 [data-labels] 按钮时，点它显示 / 隐藏场景里的全部标签
   let labelsOn = true;
   $("[data-labels]")?.addEventListener("click", (e) => {

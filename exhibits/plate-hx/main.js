@@ -1,5 +1,5 @@
 // 场景 15：板式换热器。一次侧市政供热 / 锅炉，二次侧末端供暖，板换做热量转换和隔离。
-// W01P 代 W03G 网关，FQ23 代 FQ23S 做温度压力采集，4G 温湿度计做室外温度补偿。
+// W01G 代 W03G 网关，FQ23 代 FQ23S 做温度压力采集，4G 温湿度计做室外温度补偿。
 import { createExhibit, clamp } from "../../src/exhibit-kit.js";
 import { M as MAT, SUP, RET, CABLE, block, cyl, pump, pipe, label } from "../../src/equipment.js";
 
@@ -53,7 +53,7 @@ block(world, [-5.5, -0.06, -3.25], [5.5, 0.08, 3.25], MAT.conc);
 label(world, "换热站机房", [-4.5, 0.15, 2.5], "tag tag-floor");
 
 // 板式换热器本体（中央）
-const hx = piece("W01P");
+const hx = piece("W01G");
 hx.position.set(0, 0, -0.5);
 block(hx, [0, 1.05, 0], [0.25, 2.1, 0.7], MAT.steel);  // 板片主体（扁薄高）
 block(hx, [-0.13, 1.05, 0], [0.1, 2.1, 0.7], MAT.panel);
@@ -98,7 +98,7 @@ X.flowing("s2", () => true);
 
 // 控制柜
 const CAB = cabinet({ at: [1.5, 0.7, 1.8], w: 1.0, h: 1.2, d: 0.3, plate: ["换热站", "控制柜"] });
-din(CAB, "W01P", [-0.2, 0.5], { scale: 2.6, text: `W03G 换热网关 <b data-screen="gw"></b>`, labelAt: [0, 0.35, 0.25] });
+din(CAB, "W01G", [-0.2, 0.5], { scale: 2.6, text: `W03G 换热网关 <b data-screen="gw"></b>`, labelAt: [0, 0.35, 0.25] });
 din(CAB, "FQ31", [0.18, 0.5], { scale: 2.8, text: "FQ51 泵变频" });
 din(CAB, "FQ23", [-0.2, 0.05], { scale: 2.8, text: "FQ23S 温度采集" });
 

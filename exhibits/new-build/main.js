@@ -10,10 +10,10 @@ import { markProducts } from "./p1-cabinets.js";
 import { sensorModel, meterRow, valveModel } from "../../src/waitanyuan-parts.js";
 import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, ahu, duct, cassette, fanStack, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "../../src/equipment.js";
 
-const ALL = ["W01P", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "S75G", "A02S/F/EG", "A03FG", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器"];
+const ALL = ["W01G", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "S75G", "A02S/F/EG", "A03FG", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器"];
 const MODES = [
-  { id: 1, name: "全品类空调主机采集 + 末端温控 + 能源管理", targets: ["A","B","C","D"], products: ALL, rule: "A 楼水冷主机、组合式空调箱、风盘，B 楼 10 台多联机外机全部接进一个平台；每台外机里的 S75G 直接上云，屋面控制柜里 A02 / A03FG 汇总外机和内机，8 块电表计屋面外机用电；A 楼机房照外滩源一期：3 台智能模块控制柜（FQ12 + W01P + FQ31 / FQ22 模块）做机房群控，冷却塔 2 台控制柜" },
-  { id: 2, name: "空调状态检测 + 故障统计", targets: ["B","E"], products: ["W01P", "E51", "FQ22"], rule: "W01P 读主机运行和故障码，FQ22 IO 单元（KZ + NO / NC / YY 子模块）读各设备运行 / 故障干接点；出现故障自动计数，维修人员带 E51 到现场读冷媒压力、温度定位原因" },
+  { id: 1, name: "全品类空调主机采集 + 末端温控 + 能源管理", targets: ["A","B","C","D"], products: ALL, rule: "A 楼水冷主机、组合式空调箱、风盘，B 楼 10 台多联机外机全部接进一个平台；每台外机里的 S75G 直接上云，屋面控制柜里 A02 / A03FG 汇总外机和内机，8 块电表计屋面外机用电；A 楼机房照外滩源一期：3 台智能模块控制柜（FQ12 + W01G + FQ31 / FQ22 模块）做机房群控，冷却塔 2 台控制柜" },
+  { id: 2, name: "空调状态检测 + 故障统计", targets: ["B","E"], products: ["W01G", "E51", "FQ22"], rule: "W01G 读主机运行和故障码，FQ22 IO 单元（KZ + NO / NC / YY 子模块）读各设备运行 / 故障干接点；出现故障自动计数，维修人员带 E51 到现场读冷媒压力、温度定位原因" },
 ];
 const fmt = (v, d = 1) => v.toFixed(d);
 const DEVICES = [["水冷主机", 2], ["冷冻水泵", 3], ["冷却水泵", 3], ["冷却塔", 4], ["组合式空调箱", 2], ["风机盘管", 2], ["多联机外机", 10], ["多联机内机", 8]];
@@ -344,7 +344,7 @@ PUMPS.forEach((P) => {
 const CTRL_X = [-5.0, -5.85, -6.7];
 CTRL_X.forEach((x, i) => {
   const cab = cabinet({ fly: true, at: [x, 1.0, -3 + 0.13], w: 0.78, h: 1.3, d: 0.26, name: `${i + 1}# 智能模块控制柜`, near: true, tagY: i * 0.24, interior: `P1C-${i + 1}` });
-  markProducts(X, cab, `P1C-${i + 1}`, i ? {} : { W01P: `W01P 水机控制器 × 2 <b data-screen="w01"></b>`, FQ12: `FQ12 边缘终端 <b data-screen="fq11"></b>` });
+  markProducts(X, cab, `P1C-${i + 1}`, i ? {} : { W01G: `W01G 水机控制器 × 2 <b data-screen="w01"></b>`, FQ12: `FQ12 边缘终端 <b data-screen="fq11"></b>` });
   wire([[x, 2.32, -2.85], [x, YT, -2.85]]);
 });
 // 1# 冷机西侧：冷机配电柜 + 冷机电表柜（门上一块电表）

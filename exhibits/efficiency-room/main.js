@@ -1,10 +1,10 @@
 // 场景 09：高效机房改造/搭建。B1 水冷机房：一台主机、两台变频冷冻泵、两台变频冷却泵、两台冷却塔。
-// E51 做群控策略（加减机、变频优化、冷却塔联控），W01P 读主机 Modbus，FQ11 做精密控制，FQ31 变频泵，电表和温压传感器采集。
+// E51 做群控策略（加减机、变频优化、冷却塔联控），W01G 读主机 Modbus，FQ11 做精密控制，FQ31 变频泵，电表和温压传感器采集。
 import { createExhibit, clamp } from "../../src/exhibit-kit.js";
 import { M as MAT, SUP, RET, COOL_S, COOL_R, CABLE, building, chiller, pump, coolingTower, pipe, block, cyl, box, label, tee } from "../../src/equipment.js";
 
 const MODES = [
-  { id: 1, name: "E51 群控 + W01P 读主机 + FQ11 精密控制", targets: ["A","B","D"], products: ["W01G", "E51", "FQ11", "FQ31", "电表", "温度传感器", "压力传感器"], rule: "E51 统筹主机、水泵、冷却塔联动策略：负荷低时降频或切机，冷却塔风机随冷却水温自动调速；W01P 读主机参数做保护连锁" },
+  { id: 1, name: "E51 群控 + W01G 读主机 + FQ11 精密控制", targets: ["A","B","D"], products: ["W01G", "E51", "FQ11", "FQ31", "电表", "温度传感器", "压力传感器"], rule: "E51 统筹主机、水泵、冷却塔联动策略：负荷低时降频或切机，冷却塔风机随冷却水温自动调速；W01G 读主机参数做保护连锁" },
 ];
 
 const fmt = (v, d = 1) => v.toFixed(d);
@@ -109,8 +109,8 @@ e51.position.set(-9.0, B1 + 0.85, -2.2);
 e51.add(X.product("E51", 2.8));
 const e51Tag = tag(e51, `E51 群控策略 <b data-screen="e51"></b>`, [0, 0.42, 0.22]);
 focusable(e51, { dir: [0.1, 0.2, 1], dist: 1.4, tag: e51Tag });
-// W01P（主机网关）
-din(CAB, "W01P", [-0.35, 1.1], { scale: 2.5, text: `W01G 主机网关 <b data-screen="w01"></b>`, labelAt: [0, 0.32, 0.25] });
+// W01G（主机网关）
+din(CAB, "W01G", [-0.35, 1.1], { scale: 2.5, text: `W01G 主机网关 <b data-screen="w01"></b>`, labelAt: [0, 0.32, 0.25] });
 // FQ11 精密控制
 din(CAB, "FQ11", [0.05, 1.1], { scale: 2.4, text: "FQ11 精密控制" });
 // FQ31 变频泵
