@@ -2,8 +2,8 @@
 // 支管供回水各一只压力传感器、回水一只温度传感器。
 // 管网模型（教学示意）：泵扬程 230 kPa；立管每段阻力 0.9 kPa/(L/s)²；每层支管（末端 + 管件）在设计流量 3 L/s 时阻力 60 kPa，
 // 阀门开度为 x 时阻力按 1/x² 增大。逐层求出可用压差和流量，迭代到收敛。末端冷量按 (流量比)^0.35 估算（风盘的典型特性）。
-import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, CABLE, building, pump, ceilingFcu, officeDesk, valveBody, actuator, pipeSensor, tee, pipe, label } from "../../src/equipment.js";
+import { createExhibit, ease, clamp } from "./kit/exhibit-kit.js";
+import { M as MAT, SUP, RET, CABLE, building, pump, ceilingFcu, officeDesk, valveBody, actuator, pipeSensor, tee, pipe, label } from "./kit/equipment.js";
 
 const H = 230, C = 0.9, QD = 3, RB0 = 60 / 9, N = 4;
 const MODES = [

@@ -1,7 +1,7 @@
 // 场景 15：板式换热器。一次侧市政供热 / 锅炉，二次侧末端供暖，板换做热量转换和隔离。
 // W01G 代 W03G 网关，FQ23 代 FQ23S 做温度压力采集，4G 温湿度计做室外温度补偿。
-import { createExhibit, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, CABLE, block, cyl, pump, pipe, label } from "../../src/equipment.js";
+import { createExhibit, clamp } from "./kit/exhibit-kit.js";
+import { M as MAT, SUP, RET, CABLE, block, cyl, pump, pipe, label } from "./kit/equipment.js";
 
 const MODES = [
   { id: 1, name: "供热量监测 + 换热效率分析", targets: ["B","C"], products: ["W03G", "FQ51", "4G温湿度"], rule: "W03G 读调节阀、泵频；FQ51 控制二次侧泵变频，按室外温度曲线调节供水温度" },

@@ -5,10 +5,10 @@
 // 3F、4F 由屋面 8 台外机供（前排 1～4 号组合供 3F、后排 5～8 号组合供 4F）；每台外机电控舱里装 S75G（舱门可开）；
 // 屋面一台控制柜：电源（空开、防雷、24V 电源、插座）+ 两台 A02 + 一台 A03FG + 8 块电表 + 底部接线端子排。
 // 能耗参数为教学示意：主机 COP 5.2（室外 32 ℃），每升 1 ℃ 约降 2%；多联机 COP 3.2；泵、塔、组空风机按定频估算。
-import { createExhibit, ease, clamp, THREE } from "../../src/exhibit-kit.js";
+import { createExhibit, ease, clamp, THREE } from "./kit/exhibit-kit.js";
 import { markProducts } from "./p1-cabinets.js";
-import { sensorModel, meterRow, valveModel } from "../../src/waitanyuan-parts.js";
-import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, ahu, duct, cassette, fanStack, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "../../src/equipment.js";
+import { sensorModel, meterRow, valveModel } from "./waitanyuan-parts.js";
+import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, ahu, duct, cassette, fanStack, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "./kit/equipment.js";
 
 const ALL = ["W01G", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "S75G", "A02S/F/EG", "A03FG", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器"];
 const MODES = [

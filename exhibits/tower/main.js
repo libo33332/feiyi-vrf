@@ -3,8 +3,8 @@
 // 教学示意参数：主机冷量 1000 kW；冷却塔逼近度（出塔水温 − 湿球）在满负荷、风机全开时 4 ℃，
 // 风量减少时按 风量^0.6 变大；主机 COP 5.5（冷却水 30 ℃），冷却水每降 1 ℃ COP 约升 2%；单台塔风机 5.5 kW，P ∝ n³。
 // 冷却水设定温度按湿球温度重设：湿球 + 3.5 ℃，不低于 26 ℃（再低主机得不偿失，也有最低冷凝压力要求）。
-import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, COOL_S, COOL_R, CABLE, building, chiller, pump, coolingTower, officeDesk, ceilingFcu, pipeSensor, tee, pipe, block, cyl, label } from "../../src/equipment.js";
+import { createExhibit, ease, clamp } from "./kit/exhibit-kit.js";
+import { M as MAT, SUP, RET, COOL_S, COOL_R, CABLE, building, chiller, pump, coolingTower, officeDesk, ceilingFcu, pipeSensor, tee, pipe, block, cyl, label } from "./kit/equipment.js";
 
 const Q = 1000, FAN_KW = 5.5, COP0 = 5.5;
 const MODES = [

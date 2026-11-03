@@ -2,8 +2,8 @@
 // 三种方案：按温差变频、按压差变频、台数控制与故障切换（定频）。
 // 教学示意参数：设计冷量 300 kW、供回水 7/12 ℃；单泵 50 Hz 时 7.2 L/s、7.5 kW；
 // 压差控制设定 150 kPa，设计流量下管网阻力 100 kPa；水泵 H ∝ n²、P ∝ n³（相似定律），变频下限 30 Hz。
-import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, CABLE, building, chiller, pump, ceilingFcu, officeDesk, valveBody, actuator, pipeSensor, tee, pipe, block, label } from "../../src/equipment.js";
+import { createExhibit, ease, clamp } from "./kit/exhibit-kit.js";
+import { M as MAT, SUP, RET, CABLE, building, chiller, pump, ceilingFcu, officeDesk, valveBody, actuator, pipeSensor, tee, pipe, block, label } from "./kit/equipment.js";
 
 const Q = 300, PUMP_FLOW = 7.2, PUMP_KW = 7.5, DP_SET = 150, DP_PIPE = 100;
 const MODES = [

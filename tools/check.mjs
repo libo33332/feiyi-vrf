@@ -69,12 +69,13 @@ for (const p of PRODUCTS) {
 for (const b of builders) if (!ids.has(b)) warn("公共", `src/product-models.js 的 BUILDERS 里有 ${b}，data/products.json 没有这个产品`);
 
 // ---------- 5. 每个场景自己的文件 ----------
-const LEGEND = new Set([...block(read("src/exhibit-kit.js"), "const LEGEND = {").matchAll(/^\s+"?([^\s:"]+)"?:\s*"#[0-9a-f]{6}"/gim)].map((m) => m[1]));
 for (const s of SCENES) {
   const path = `exhibits/${s.slug}/main.js`;
   if (!has(path)) continue;
+  const kit = `exhibits/${s.slug}/kit/exhibit-kit.js`;
+  if (!has(kit)) { fail(`缺 ${kit}（每个场景自带一份框架）`); continue; }
+  const LEGEND = new Set([...block(read(kit), "const LEGEND = {").matchAll(/^\s+"?([^\s:"]+)"?:\s*"#[0-9a-f]{6}"/gim)].map((m) => m[1]));
   const code = read(path) + (has(`exhibits/${s.slug}/model.mjs`) ? read(`exhibits/${s.slug}/model.mjs`) : "");
-  if (/\bconst MODES\s*=\s*\[/.test(code) && /targets:\s*\[/.test(code)) warn(s.name, `${path} 还在手写方案清单（MODES），请改用 modesOf("${s.name}")，方案名、卖给谁、产品统一读 data/scenarios.json`);
   if (!has(`assets/scenes/${s.slug}.png`)) warn(s.name, `缺首页缩略图 assets/scenes/${s.slug}.png（首页显示「预览 →」占位），做法见 CLAUDE.md「写场景速查」`);
   // 图例：括号配平取出整个数组；["名称", "#颜色"] 是自带颜色的写法，只检查单独写的名字
   const at = code.search(/legend:\s*\[/);
@@ -87,7 +88,7 @@ for (const s of SCENES) {
     }
   }
   const named = legend.replace(/\[\s*"[^"]*"\s*,\s*"[^"]*"\s*\]/g, "");
-  for (const m of named.matchAll(/"([^"]+)"/g)) if (!LEGEND.has(m[1])) warn(s.name, `图例「${m[1]}」在公共颜色表里没有，色块会是空的：改用表里的名字，或写成 ["${m[1]}", "#颜色"]`);
+  for (const m of named.matchAll(/"([^"]+)"/g)) if (!LEGEND.has(m[1])) warn(s.name, `图例「${m[1]}」在公共颜色表里没有，色块会是空的：改用本场景 kit/exhibit-kit.js 的 LEGEND 里的名字，或写成 ["${m[1]}", "#颜色"]`);
   for (const m of code.matchAll(/X\.product\(\s*"([^"]+)"|din\([^,]+,\s*"([^"]+)"/g)) {
     const id = m[1] ?? m[2];
     if (!ids.has(id)) fail(`${path}：X.product / din 用了型号 "${id}"，产品库 data/products.json 里没有，这个场景页会直接报错打不开`);

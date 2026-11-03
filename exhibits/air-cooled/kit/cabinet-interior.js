@@ -1,8 +1,9 @@
+// 本场景自己的一份控制柜柜内布置，可以随意改，不影响其他场景。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { modelUrl } from './scene-kit.js';
+import { modelUrl } from '../../../src/scene-kit.js';
 
 // 照搬自外滩源项目（waitanyuan-realistic/src/cabinet-interior.js），只改了模型路径和集水井箱的模块（FQ24）
 

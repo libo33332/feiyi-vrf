@@ -1,6 +1,6 @@
 // 场景 02：风冷模块类小机房。剖开的小楼：1F～3F 各一间客房，屋面两台风冷模块 + 水泵 + 控制柜。
-import { createExhibit, THREE, ease } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, DRAIN, CABLE, building, airCooledModule, pump, ceilingFcu, guestRoom, valveBody, actuator, pipeSensor, tee, pipe, block, cyl, label } from "../../src/equipment.js";
+import { createExhibit, THREE, ease } from "./kit/exhibit-kit.js";
+import { M as MAT, SUP, RET, DRAIN, CABLE, building, airCooledModule, pump, ceilingFcu, guestRoom, valveBody, actuator, pipeSensor, tee, pipe, block, cyl, label } from "./kit/equipment.js";
 import * as M from "./model.mjs";
 
 const fmt = (v, d = 1) => v.toFixed(d);

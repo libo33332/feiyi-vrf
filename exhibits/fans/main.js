@@ -1,7 +1,7 @@
 // 场景 13：风机控制。地下室一组送风机 + 排风机，FQ24 变频控制，4G 开关做远程遥控/报警。
 // 典型场景：地库通风、机房排风、楼道加压送风。
-import { createExhibit } from "../../src/exhibit-kit.js";
-import { M as MAT, CABLE, block, cyl, pipe, label, fanStack } from "../../src/equipment.js";
+import { createExhibit } from "./kit/exhibit-kit.js";
+import { M as MAT, CABLE, block, cyl, pipe, label, fanStack } from "./kit/equipment.js";
 
 const MODES = [
   { id: 1, name: "变频调速控制", targets: ["B","C"], products: ["FQ24"], rule: "FQ24 按 CO₂ / 时间表控制风机转速；高峰期满速运行，低谷时降至 30% 额定频率" },

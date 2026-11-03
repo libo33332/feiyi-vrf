@@ -16,7 +16,7 @@ SCENES.forEach((scene, i) => {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${scene.name} · 飞奕百宝箱</title>
-<link rel="stylesheet" href="../../src/fullscreen.css">
+<link rel="stylesheet" href="./kit/fullscreen.css">
 </head>
 <body>
 <div class="stage"></div>

@@ -1,7 +1,7 @@
 // 外滩源柜子里的飞奕产品登记成装卸件（柜内模型、接线由 src/cabinet-interior.js 照搬外滩源生成）：
 // 每类产品一个不可见的外框件，供产品卡片点过去开柜门、闪烁定位；同类第一件挂产品标签。
-import { THREE } from "../../src/exhibit-kit.js";
-import { CABINET_LAYOUTS } from "../../src/cabinet-interior.js";
+import { THREE } from "./kit/exhibit-kit.js";
+import { CABINET_LAYOUTS } from "./kit/cabinet-interior.js";
 
 const PRODUCT = { w01p: "W01G", fq12: "FQ12", fq11: "FQ11", vfd: "变频器" };
 const MODULE = { FQ31: "FQ31", FQ24: "FQ24", KZ: "FQ22", FQ22: "FQ22", NO: "FQ22", NC: "FQ22", YY: "FQ22", II: "FQ22", IO: "FQ22" };

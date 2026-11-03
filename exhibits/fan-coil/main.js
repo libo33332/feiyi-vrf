@@ -1,8 +1,8 @@
 // 场景 10：风管机控制。三层办公楼，每层一台风冷吊顶风管机（接冷冻水盘管），B25LG 做就地控制器。
 // 方案 1：B25LG 云端管理；方案 2：B25LG + FQ12 本地闭环（CO₂ / 人员）。
 // 注：此场景风管机使用冷冻水盘管（非直膨），对应建筑楼层型集中式系统。
-import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, CABLE, building, ductedUnit, officeDesk, pipe, block, label } from "../../src/equipment.js";
+import { createExhibit, ease, clamp } from "./kit/exhibit-kit.js";
+import { M as MAT, SUP, RET, CABLE, building, ductedUnit, officeDesk, pipe, block, label } from "./kit/equipment.js";
 
 const MODES = [
   { id: 1, name: "B25LG 云端统一管控", targets: ["A","B","F"], products: ["B25LG"], rule: "B25LG 读开关、阀位、风量信号，云端按时间表 / 人员远程下达指令；周末节假日一键全关" },

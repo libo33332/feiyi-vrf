@@ -3,8 +3,8 @@
 // 方案 1：A02S/F/EG 网关 + A13FG 室内机模块 + A03L 楼控接口（接第三方 BA 系统）
 // 方案 2：A02S/F/EG 网关 + E51 群控策略（人员、时间表）
 // 方案 3：A02S/F/EG 网关 + E90A 电量采集（评估多联机能耗）
-import { createExhibit, ease } from "../../src/exhibit-kit.js";
-import { M as MAT, REFRIG, CABLE, building, cassette, outdoorUnit, officeDesk, pipe, label } from "../../src/equipment.js";
+import { createExhibit, ease } from "./kit/exhibit-kit.js";
+import { M as MAT, REFRIG, CABLE, building, cassette, outdoorUnit, officeDesk, pipe, label } from "./kit/equipment.js";
 
 const MODES = [
   { id: 1, name: "网关接入 + 楼控集成", targets: ["A","B","C","F"], products: ["A02S/F/EG", "A13FG", "A03L"], rule: "A02S/F/EG 读多联机总线，A13FG 对接各内机，A03L 向第三方 BAS 输出 Modbus 信号；一台网关管整栋" },

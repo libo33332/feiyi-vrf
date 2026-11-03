@@ -1,7 +1,7 @@
 // 场景 16：地暖系统。两层住宅，每层一组分集水器，每路一个电动温控阀，W01G 代 W03G 做控制网关，
 // FQ23 代 FQ23S 做室内温度采集，4G 开关做远程开关控制，4G 温湿度计测室外温度。
-import { createExhibit, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, CABLE, block, cyl, pipe, label, building } from "../../src/equipment.js";
+import { createExhibit, clamp } from "./kit/exhibit-kit.js";
+import { M as MAT, SUP, RET, CABLE, block, cyl, pipe, label, building } from "./kit/equipment.js";
 
 const MODES = [
   { id: 1, name: "温控阀分区控制", targets: ["B","C","E","F"], products: ["W03G", "FQ23S", "4G温湿度"], rule: "W03G 读各房间温度，按设定值控制温控阀开度；分房间独立控温，无人房间关阀节能" },

@@ -3,8 +3,8 @@
 // 教学示意参数：大堂 CO2 室外基准 420 ppm，每人约增加 4 ppm（按新风量折算）；回风温度设定 26 ℃。
 // 风盘制冷 2.2 kW；时间型 1.2 元 / 小时；能量型 0.6 元 / kWh（冷量）；设定温度每低 1 ℃，冷量约多 10%。
 // 滤网脏堵时风量下降，出风温度升高：风量 = 1 − 0.5 × 脏堵度，出风温度 = 14 ℃ + 6 ℃ × (1 − 风量)/0.5。
-import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, DRAIN, CABLE, building, ahu, duct, ceilingFcu, guestRoom, ductSensor, pipe, tee, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "../../src/equipment.js";
+import { createExhibit, ease, clamp } from "./kit/exhibit-kit.js";
+import { M as MAT, SUP, RET, DRAIN, CABLE, building, ahu, duct, ceilingFcu, guestRoom, ductSensor, pipe, tee, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "./kit/equipment.js";
 
 const MODES = [
   { id: 1, name: "组空通过回风温度 / CO2 浓度等传感器控制启停", targets: ["B"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], rule: "回风温度高于 26 ℃ 或 CO2 超过 800 ppm 才开组空，人少、温度达标就停" },

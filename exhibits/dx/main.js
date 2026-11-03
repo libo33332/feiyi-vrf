@@ -2,8 +2,8 @@
 // 每层墙上一台 B25LG 风管机控制器，桌上一只 4G 温湿度计；方案 2 在 1F 控制柜里加 FQ12 小型边缘终端做本地闭环。
 // 教学示意参数：每层冷负荷 8 kW（室外 35 ℃），室外 20 ℃ 时约 30%；机组 COP 3.2（室外 35 ℃），每凉 1 ℃ 约升 3%。
 // 云端轮询 5 分钟一次，房间温度波动约 ±1.5 ℃；本地闭环 30 秒一次，约 ±0.5 ℃。
-import { createExhibit, modesOf, ease, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, REFRIG, CABLE, building, outdoorUnit, ductedUnit, officeDesk, pipe, block, cyl, label } from "../../src/equipment.js";
+import { createExhibit, modesOf, ease, clamp } from "./kit/exhibit-kit.js";
+import { M as MAT, REFRIG, CABLE, building, outdoorUnit, ductedUnit, officeDesk, pipe, block, cyl, label } from "./kit/equipment.js";
 
 // 方案名、卖给谁、产品读 data/scenarios.json（矩阵）。各方案在这个场景里的控制规则：
 //   方案 1：4G 温湿度计把房间温度传到云端，云端按温度和人员给 B25LG 下开关机、设定温度指令

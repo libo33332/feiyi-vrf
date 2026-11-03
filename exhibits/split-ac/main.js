@@ -1,7 +1,7 @@
 // 场景 12：分体机控制。三层酒店客房，每间一台挂墙分体机，FD01G 接红外信号控制器，接管遥控协议。
 // 方案 1：FD01G 云端控制（4G 温湿度可选）；方案 2：FD01G + FQ12 本地闭环，断网自治。
-import { createExhibit, ease, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, REFRIG, CABLE, building, wallSplit, outdoorUnit, officeDesk, pipe, block, label } from "../../src/equipment.js";
+import { createExhibit, ease, clamp } from "./kit/exhibit-kit.js";
+import { M as MAT, REFRIG, CABLE, building, wallSplit, outdoorUnit, officeDesk, pipe, block, label } from "./kit/equipment.js";
 
 const MODES = [
   { id: 1, name: "红外接管 + 云端控制", targets: ["A","B","F"], products: ["FD01G"], rule: "FD01G 学习遥控器红外码，云端下发开关机和温度指令；无需改动分体机本身任何线路" },

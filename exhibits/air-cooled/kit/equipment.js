@@ -1,6 +1,7 @@
+// 本场景自己的一份设备零件库，可以随意改，不影响其他场景。
 // 场景里共用的暖通设备：剖开的楼体、风冷模块、水冷主机、冷却塔、水泵、风机盘管、组合式空调箱、多联机 / 分体机 / 风管机、阀门、传感器。
 // 单位：米，y 向上。每个函数返回设备的 Group，必要时附带接口坐标或动画句柄。
-import { THREE, COLORS, mat, box, block, cyl, ball, pipe, flange, loadModel, fit, canvasTexture, label } from "./scene-kit.js";
+import { THREE, COLORS, mat, box, block, cyl, ball, pipe, flange, loadModel, fit, canvasTexture, label } from "../../../src/scene-kit.js";
 
 export const M = {
   wall: mat(COLORS.wall, { rough: 0.95 }),

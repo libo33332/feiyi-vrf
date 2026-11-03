@@ -3,8 +3,8 @@
 // 方案 2 再在冷冻水总管上夹一台外夹式超声波热量表，直接测出冷量。
 // 教学示意参数（典型“粗放运行”机房）：主机常开、泵和塔风机定频；冷冻泵 15 kW，冷却泵 18.5 kW，塔风机 7.5 kW；
 // 主机 COP 在 60% 负荷、室外 32 ℃ 时约 4.6，室外每升 1 ℃ 约降 2%。高效机房常用的系统 COP 目标取 5.0。
-import { createExhibit, modesOf, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, COOL_S, COOL_R, CABLE, building, chiller, pump, coolingTower, pipe, block, box, cyl, mat, label, ceilingFcu, tee } from "../../src/equipment.js";
+import { createExhibit, modesOf, clamp } from "./kit/exhibit-kit.js";
+import { M as MAT, SUP, RET, COOL_S, COOL_R, CABLE, building, chiller, pump, coolingTower, pipe, block, box, cyl, mat, label, ceilingFcu, tee } from "./kit/equipment.js";
 
 const Q = 700, TARGET = 5.0;
 // 方案名、卖给谁、产品读 data/scenarios.json（矩阵）。各方案在这个场景里的控制规则：

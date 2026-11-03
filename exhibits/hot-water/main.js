@@ -1,7 +1,7 @@
 // 场景 14：生活热水系统。空气源热泵热水机组 + 储热水箱 + 两台循环泵。
 // W01G 在场景中代替 W03G（热水专用型号），FQ31 代替 FQ51（热水泵变频），FQ23 做温度采集。
-import { createExhibit, clamp } from "../../src/exhibit-kit.js";
-import { M as MAT, SUP, RET, CABLE, block, cyl, pump, pipe, label } from "../../src/equipment.js";
+import { createExhibit, clamp } from "./kit/exhibit-kit.js";
+import { M as MAT, SUP, RET, CABLE, block, cyl, pump, pipe, label } from "./kit/equipment.js";
 
 const MODES = [
   { id: 1, name: "热水机组 + 温控循环", targets: ["B","C","E","F"], products: ["W03G", "FQ51", "4G温湿度"], rule: "W03G 读热泵机组 Modbus，FQ51 控制循环泵变频，保持管网热水 ≥ 55 ℃；过热自动降频节电" },

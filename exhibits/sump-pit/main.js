@@ -1,7 +1,7 @@
 // 场景 17：集水坑。地下室一个集水坑，两台排水泵互备，FQ24 采集液位传感器、控制泵启停。
 // 方案 1：FQ24 单机控制；方案 2：FQ24 + 4G 开关远程遥控、报警推送。
-import { createExhibit } from "../../src/exhibit-kit.js";
-import { M as MAT, CABLE, block, cyl, pipe, label } from "../../src/equipment.js";
+import { createExhibit } from "./kit/exhibit-kit.js";
+import { M as MAT, CABLE, block, cyl, pipe, label } from "./kit/equipment.js";
 
 const MODES = [
   { id: 1, name: "液位联动排水泵", targets: ["B","F"], products: ["FQ24"], rule: "FQ24 读液位传感器，高水位自动启泵，低水位停泵；两台泵自动轮换，互为备用" },

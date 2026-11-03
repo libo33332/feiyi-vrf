@@ -1,12 +1,14 @@
+// 本场景自己的一份场景框架（方案面板、产品装卸、控制柜、点击聚焦、图例、送风流线）。
+// 只属于这个场景，可以随意改，不影响其他场景。三维底层、产品造型、数据仍然共用：../../../src/、../../../data/。
 // 场景展品的公共框架：舞台、方案面板、产品装卸动画、控制柜（开关门）、点击聚焦、读数、送风流线。
 // 每个展品只写自己的楼体、设备布置和控制模型（model.mjs），其余都交给这里。
 // 产品件（piece）用矩阵里的写法命名（"W01G"、"4G温湿度"、"变频器"……），方案切换时按 mode.products 装上 / 拿走。
 // 用法和约定见 CLAUDE.md「写场景速查」。
-import { THREE, COLORS, mat, createStage, box, block, cyl, label, flow, PIPES, runLook, circuit } from "./scene-kit.js";
+import { THREE, COLORS, mat, createStage, box, block, cyl, label, flow, PIPES, runLook, circuit } from "../../../src/scene-kit.js";
 import { buildCabinetInterior, cabinetLights } from "./cabinet-interior.js";
-import { PRODUCTS, ROLES } from "./product-models.js";
-import BUYERS from "../data/buyers.json";
-import SCENARIOS from "../data/scenarios.json";
+import { PRODUCTS, ROLES } from "../../../src/product-models.js";
+import BUYERS from "../../../data/buyers.json";
+import SCENARIOS from "../../../data/scenarios.json";
 const BUYER_LABELS = { A: "工程总包", B: "节能分包", C: "渠道商", D: "机电厂家", E: "售后服务", F: "终端客户" };
 
 // 方案清单统一从矩阵数据（data/scenarios.json）读：方案名、卖给谁、用到的产品。场景里不要再手写一份，
@@ -17,7 +19,7 @@ export function modesOf(sceneName) {
   return scenario.solutions.map((s, i) => ({ id: i + 1, name: s.name, targets: [...(s.targets ?? [])], products: [...s.products] }));
 }
 
-// 图例颜色：管线颜色和这里一致（见 src/equipment.js 的 SUP / RET / COOL_S / COOL_R / REFRIG / CABLE）。
+// 图例颜色：管线颜色和这里一致（见 kit/equipment.js 的 SUP / RET / COOL_S / COOL_R / REFRIG / CABLE）。
 // 场景特有的图例不用改这里，直接在 legend 里写 ["名称", "#颜色"]。
 const LEGEND = {
   供水: "#2f7fe0",
@@ -36,8 +38,8 @@ const LEGEND = {
   排水管: "#aeb4b8",
   通讯线: "#2b2f33",
 };
-import logoUrl from "./assets/feiyi-logo.svg";
-import { SCENES } from "./scenes.js";
+import logoUrl from "../../../src/assets/feiyi-logo.svg";
+import { SCENES } from "../../../src/scenes.js";
 
 export { THREE, COLORS, mat, box, block, cyl, label, flow };
 
@@ -348,7 +350,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   $("[data-legend]").innerHTML = legend
     .map((item) => {
       const [name, color] = Array.isArray(item) ? item : [item, LEGEND[item]];
-      if (!color) console.warn(`图例「${name}」没有颜色：在 legend 里写成 ["${name}", "#颜色"]，或在 src/exhibit-kit.js 的 LEGEND 里补`);
+      if (!color) console.warn(`图例「${name}」没有颜色：在 legend 里写成 ["${name}", "#颜色"]，或在本场景 kit/exhibit-kit.js 的 LEGEND 里补`);
       return `<i class="sw" style="background:${color ?? "transparent"}"></i>${name}`;
     })
     .join(" ");

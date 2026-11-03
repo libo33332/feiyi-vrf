@@ -1,3 +1,4 @@
+/* 本场景自己的一份页面和底部面板样式，可以随意改，不影响其他场景。 */
 :root{--paper:#f4f4f5;--card:rgba(250,250,250,.92);--text:#52525b;--strong:#18181b;--muted:#71717a;--line:#e4e4e7;--mid:#a1a1aa;--sup:#2f7fe0;--ret:#1F65FF;--mono:ui-monospace,"SF Mono",Menlo,monospace}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--text);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
