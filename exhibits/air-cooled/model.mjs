@@ -1,4 +1,4 @@
-// 风冷模块小机房的教学模型：一台 130 kW 风冷模块 + 一台冷冻水泵 + 三个房间（每间一台风机盘管）。
+// 风冷模块小机房的教学模型：8 台 65 kW 风冷模块 + 冷冻水泵（一用一备）+ 三层客房（每层按 130 kW 冷负荷算）。
 // 五种方案共用这一套设备，只是接入的控制器不同、控制规则不同。
 // 依据（数字取常见值，用于教学示意，不代表某台机组的实测曲线）：
 //  - 供回水设计 7/12 ℃，温差 5 ℃；水的比热 4.18 kJ/(kg·K)
@@ -7,13 +7,13 @@
 //  - 水泵功率 ∝ 转速³（相似定律），变频下限 30 Hz
 //  - 风机盘管要除湿，出水温度上限取 12 ℃
 
-export const MODULE_KW = 130;
-export const MODULES = 1;
+export const MODULE_KW = 65;
+export const MODULES = 8;
 export const ROOMS = 3;
-export const ROOM_DESIGN_KW = 38; // 每间在室外 35 ℃ 时的冷负荷
-export const PUMP_KW = 3; // 50 Hz 时的轴功率
+export const ROOM_DESIGN_KW = 130; // 每层在室外 35 ℃ 时的冷负荷
+export const PUMP_KW = 11; // 50 Hz 时的轴功率（25 L/s 左右的冷冻泵）
 export const DESIGN_DT = 5;
-export const FLOW_DESIGN = (MODULE_KW * MODULES) / (4.18 * DESIGN_DT); // L/s，约 6.2
+export const FLOW_DESIGN = (MODULE_KW * MODULES) / (4.18 * DESIGN_DT); // L/s，约 24.9
 export const LWT_MIN = 7;
 export const LWT_MAX = 12;
 export const HZ_MIN = 30;

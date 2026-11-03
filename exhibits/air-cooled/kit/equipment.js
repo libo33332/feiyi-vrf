@@ -50,9 +50,12 @@ export function building(parent, { x0 = -6, x1 = 6, z0 = -3, z1 = 3, floors, roo
   block(parent, [x0 - 0.2, g0, z0], [x0, roof + 0.9, z1], M.wall);
   for (const f of floors) if (f.y > 0.01) block(parent, [x0, f.y - slab, z0], [x1, f.y, z1], M.slab);
   block(parent, [x0, roof - slab, z0], [x1, roof, z1], M.slab);
-  for (let x = x0 + 0.4; x < x1; x += 2.6) cyl(parent, 0.03, 0.9, [x, roof + 0.45, z1 - 0.1], M.steel, { segments: 8 });
-  block(parent, [x0, roof + 0.86, z1 - 0.14], [x1, roof + 0.92, z1 - 0.06], M.steel);
-  return { slab, b1Label, roofLabel };
+  // 屋面前沿栏杆单独成组返回，场景可以在镜头贴近时把它藏起来
+  const parapet = new THREE.Group();
+  parent.add(parapet);
+  for (let x = x0 + 0.4; x < x1; x += 2.6) cyl(parapet, 0.03, 0.9, [x, roof + 0.45, z1 - 0.1], M.steel, { segments: 8 });
+  block(parapet, [x0, roof + 0.86, z1 - 0.14], [x1, roof + 0.92, z1 - 0.06], M.steel);
+  return { slab, b1Label, roofLabel, parapet };
 }
 
 // ---------- 风冷模块（冷水主机）：按用户给的参考图，上半截 V 形冷凝盘管罩网罩，下半截钣金，顶部两台风机 ----------
@@ -104,7 +107,8 @@ export function fanStack(parent, [x, y, z], r = 0.44, h = 0.4) {
   return rotor;
 }
 
-export function airCooledModule(parent, [cx, y, cz], { L = 2.2, W = 1.1, H = 2.0 } = {}) {
+// portEnd = 1 / -1：接管改到 +x / -x 端面（供水、回水左右错开 0.2 m，供水在离机组中线 +z·portEnd 一侧）
+export function airCooledModule(parent, [cx, y, cz], { L = 2.2, W = 1.1, H = 2.0, portEnd = 0 } = {}) {
   const g = new THREE.Group();
   g.position.set(cx, y, cz);
   parent.add(g);
@@ -142,6 +146,15 @@ export function airCooledModule(parent, [cx, y, cz], { L = 2.2, W = 1.1, H = 2.0
   const rotors = [-L / 4, L / 4].map((fx) => fanStack(g, [fx, H, 0]));
   for (const z of [-0.35, 0.35]) block(parent, [cx - L / 2 + 0.05, y - 0.16, cz + z - 0.06], [cx + L / 2 - 0.05, y, cz + z + 0.06], M.steel);
   // 接管在前面（+z）下部，供水在上；返回接口端面坐标
+  if (portEnd) {
+    const e = portEnd, ports = { sup: [cx + e * (L / 2 + 0.18), y + 0.62, cz + 0.2 * e], ret: [cx + e * (L / 2 + 0.18), y + 0.3, cz - 0.2 * e] };
+    for (const [key, color] of [["sup", SUP], ["ret", RET]]) {
+      const [, py, pz] = ports[key];
+      cyl(g, 0.07, 0.12, [e * (L / 2 + 0.06), py - y, pz - cz], mat(color, { rough: 0.4 }), { axis: "x", segments: 20 }).userData.keep = true;
+      flange(g, [e * (L / 2 + 0.12), py - y, pz - cz], "x", 0.07, color).userData.keep = true;
+    }
+    return { g, rotors, ports };
+  }
   const ports = { sup: [cx + 0.75, y + 0.62, cz + W / 2 + 0.18], ret: [cx + 0.75, y + 0.3, cz + W / 2 + 0.18] };
   for (const [key, color] of [["sup", SUP], ["ret", RET]]) {
     cyl(g, 0.09, 0.12, [0.75, ports[key][1] - y, W / 2 + 0.06], mat(color, { rough: 0.4 }), { axis: "z", segments: 20 }).userData.keep = true;
@@ -222,7 +235,7 @@ export function pump(parent, [x, y, z], { rotY = Math.PI / 2, length = 1.5, colo
     g.add(holder);
   });
   const k = length / 1.5;
-  return { g, ready, inlet: [x + 0.75 * k, y + 0.44 * k, z], outlet: [x + 0.19 * k, y + 0.7 * k, z - 0.048 * k] };
+  return { g, ready, inlet: [x + 0.75 * k, y + 0.44 * k, z], outlet: [x + 0.19 * k, y + 0.707 * k, z - 0.005 * k] }; // 出口按 pump.glb 顶部法兰实测
 }
 
 // ---------- 卧式暗装风机盘管（吊顶内）+ 送风口 / 回风口 + 冷凝水管；返回机身与 LED ----------

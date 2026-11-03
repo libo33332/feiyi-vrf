@@ -429,6 +429,51 @@ export const CABINET_LAYOUTS = {
   },
   // 一期配电室 4# 柜（2200×950）：上部左右两台 ABB ACS550 变频器，下面一排端子（X1），再下面一排 FQ31 / FQ22 / NO / NC / YY / YY / II / IO 模块。
   // 端子和模块按展示需要放大（feed）：每台变频器 6 根线接到端子上排，端子下排每两片接一个模块，导线在柜内明走、看得出走向
+  // 风冷机房控制柜：同一期 2# 智能模块控制柜，第一排的 3 个 FQ31 换成 1 台 FQ11 + 2 台 W01P，三台都侧立装（大面垂直于安装板、窄边上的字朝上），
+  // 两台 W01P 上下叠在同一段导轨位置；柜宽 750
+  'AC-CTRL': {
+    width: 750,
+    rails: [[312, -305, 305], [75, -305, 305], [-174, -305, 305], [-362, -305, 0]],
+    ducts: [430, 190, -50, -285, -440],
+    items: [
+      { kind: 'switch', x: -215, y: 312, w: 175, h: 127 },
+      { kind: 'fq11', x: -65, y: 312, w: 100, h: 62, d: 100, edge: true },
+      { kind: 'w01p', x: 55, y: 337, w: 113, h: 34, d: 149, edge: true },
+      { kind: 'w01p', x: 55, y: 287, w: 113, h: 34, d: 149, edge: true },
+      ...modules(130, 31.6, 312, ['KZ', 'NO', 'YY', 'YY']),
+      { kind: 'relay', x: 255, y: 312, w: 21, h: 56 }, { kind: 'relay', x: 276, y: 312, w: 21, h: 56 },
+      ...modules(-201, 32, 76, ['KZ', 'NO', 'NO', 'YY', 'YY']),
+      { kind: 'relay', x: -46, y: 73, w: 21, h: 56 }, { kind: 'relay', x: -25, y: 73, w: 21, h: 56 },
+      ...modules(1, 32, 76, ['FQ31', 'FQ31', 'FQ31', 'FQ31']),
+      terminals(170, 74, 16, 'X2'),
+      { kind: 'rcd', x: -185, y: -175, w: 63, h: 94 },
+      { kind: 'filter', x: -117, y: -175, w: 55, h: 72 },
+      { kind: 'psu', x: -58, y: -175, w: 40, h: 126 },
+      terminals(6, -174, 12, 'X1'), terminals(62, -174, 6, 'X3'), terminals(109, -174, 8, 'X4'),
+      terminals(146, -174, 2, 'X5'), terminals(168, -174, 2, 'X6'), terminals(187, -174, 1, 'X7'),
+      terminals(-192, -362, 8, 'X8'), terminals(-140, -362, 8, 'X9'), terminals(-96, -362, 6, 'X10'), terminals(-53, -362, 6, 'X11'),
+      { kind: 'ground', x: 100, y: -362, w: 100, h: 18 },
+    ],
+  },
+  // 风冷机房电动阀柜（按现场照片）：上排 6 个 IO 模块（KZ + NO / NC / YY）+ 2 台 FQ71A 阀门控制器；
+  // 中排漏保、电源滤波、24V 电源、端子排；下排进线端子和接地排
+  'AC-VALVE': {
+    width: 650, height: 700,
+    rails: [[220, -270, 270], [0, -270, 270], [-215, -270, 120]],
+    ducts: [315, 110, -110, -300],
+    items: [
+      ...modules(-240, 32, 220, ['KZ', 'NO', 'NO', 'NC', 'NC', 'YY']),
+      { kind: 'module', x: -20, y: 220, w: 62, h: 90, label: 'FQ71A' },
+      { kind: 'module', x: 50, y: 220, w: 62, h: 90, label: 'FQ71A' },
+      { kind: 'relay', x: 110, y: 220, w: 21, h: 56 }, { kind: 'relay', x: 131, y: 220, w: 21, h: 56 },
+      { kind: 'rcd', x: -235, y: 0, w: 63, h: 94 },
+      { kind: 'filter', x: -168, y: 0, w: 55, h: 72 },
+      { kind: 'psu', x: -112, y: 0, w: 40, h: 126 },
+      terminals(-20, 0, 20, 'X1'), terminals(90, 0, 10, 'X2'), terminals(170, 0, 10, 'X3'), terminals(232, 0, 4, 'X4'),
+      terminals(-200, -215, 8, 'X5'), terminals(-130, -215, 6, 'X6'),
+      { kind: 'ground', x: 30, y: -215, w: 100, h: 18 },
+    ],
+  },
   'DUTY-4': {
     width: 950, height: 2200,
     rails: [[-150, -400, 400], [-420, -400, 400]],
@@ -634,7 +679,7 @@ export function buildCabinetInterior(size, key, environmentMap) {
     const boxWidth = kind === 'terminals' ? item.n * 5.2 * (item.s ?? 1) * (item.wide ?? 1) + 8 : w ?? 40, boxHeight = kind === 'terminals' ? 46 * (item.s ?? 1) : h ?? 40;
     itemBoxes.push({ ...item, index: itemIndex, box: new THREE.Box3(new THREE.Vector3((x - boxWidth / 2) * k, (y - boxHeight / 2) * k, back * k), new THREE.Vector3((x + boxWidth / 2) * k, (y + boxHeight / 2) * k, (back + (item.d ?? d) * (kind === 'terminals' ? item.s ?? 1 : 1)) * k)) });
     if (MODELS[kind]) {
-      placements.push({ kind, x, y, w, h, back, d: item.d ?? d, feed: item.feed, tops: [], index: itemIndex });
+      placements.push({ kind, x, y, w, h, back, d: item.d ?? d, feed: item.feed, edge: item.edge, tops: [], index: itemIndex });
       // 模型件的接线等模型加载后按实际端子位置生成（见下方 connectorWires）
       if (kind === 'module') label(item.label, x, y + 4 * w / 31, back + (item.d ?? d) + 0.6, w - 4, 11 * w / 31, '#f2f4f5', '#3a3f44');
       continue;
@@ -964,12 +1009,15 @@ export function buildCabinetInterior(size, key, environmentMap) {
       if (!template) continue;
       wireTag = `item:${placement.index}`;
       const rotation = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...MODEL_ROTATION[placement.kind]));
+      // edge：侧立安装（大面垂直于安装板，窄边朝外），在转正的基础上再绕竖轴转 90°，再在正面内逆时针转 90°，让窄边上的字朝上
+      if (placement.edge) rotation.premultiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)).premultiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2));
       const bounds = template.bounds.clone().applyMatrix4(rotation), size = bounds.getSize(new THREE.Vector3()), center = bounds.getCenter(new THREE.Vector3());
       // 模块按外框宽、高各自缩放（FQ2301 原为四模数宽，压成单模数）；FQ11 / W01P 等比缩放到外框内
       const scale = placement.kind === 'module'
         ? new THREE.Vector3(placement.w / size.x, placement.h / size.y, placement.d / size.z)
         : new THREE.Vector3().setScalar(Math.min(placement.w / size.x, placement.h / size.y));
       if (placement.kind !== 'module') scale.z = Math.min(scale.x, placement.d / size.z);
+      if (placement.edge) scale.setScalar(Math.min(placement.h / size.y, placement.d / size.z));
       const matrix = new THREE.Matrix4()
         .makeTranslation(placement.x * k, placement.y * k, (placement.back + size.z * scale.z / 2) * k)
         .multiply(new THREE.Matrix4().makeScale(scale.x * k, scale.y * k, scale.z * k))
