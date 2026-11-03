@@ -642,15 +642,51 @@ function vrfOdu([cx, y, cz], { w = 1.0, h = 1.7, d = 0.8, name, s75Tag, door = t
     ODUS.push(rec);
     return rec;
   }
+  oduBoard(g, [x0 + 0.06, b0, zc + 0.006], [x1 - 0.06, b1]);
+  // S75G 装在电控舱底部（照现场照片）：深灰机身、白色面板，两根白扎带捆在舱底的支架上
   const s = piece("S75G");
-  s.position.set(cx, b0 + 0.2, zc + 0.006);
-  s.userData.lift = 0.12;
-  s.add(X.product("S75G", 1.8));
-  if (s75Tag) s.userData.label = tag(s, s75Tag, [0, 0.32, 0.2]);
+  s.position.set(cx + w * 0.16, b0 + 0.012, zc + 0.006);
+  s.userData.lift = 0.06;
+  s.add(gatewayBox());
+  if (s75Tag) s.userData.label = tag(s, s75Tag, [0.16, 0.1, 0.08]);
   // 点外机：关着时镜头拉到电控舱前再开舱门；开着时只关门、镜头不动
   const entry = focusable(g, { dir: [0.15, 0.2, 1], dist: 2.8, lift: (b0 + b1) / 2 - (y + h / 2), action: () => ((rec.open = !rec.open), (entry.toggleOnly = rec.open)) });
   ODUS.push(rec);
   return rec;
+}
+
+// 多联机外机电控板（照现场照片）：蓝色主板，左上 4 位数码管、黄色按键，中间一排白色插座、黑色电解电容、蓝色继电器，
+// 右下绿 / 黄接线端子；主板左边一束红蓝信号线、右边一排强电端子。[xa, ya, z] 为安装板左下角（z 为安装板正面），[xb, yb] 右上角
+const PCB = mat("#1c4f9c", { rough: 0.55 }), PCB_W = mat("#e9ebea", { rough: 0.5 }), PCB_K = mat("#22262a", { rough: 0.5 });
+const PCB_Y = mat("#f1c232", { rough: 0.45 }), PCB_G = mat("#3aa35a", { rough: 0.5 }), PCB_B = mat("#2a62c9", { rough: 0.45 }), PCB_R = mat("#c83a2c", { rough: 0.5 });
+const SEG = new THREE.MeshStandardMaterial({ color: "#3a0b0b", emissive: "#ff3a2a", emissiveIntensity: 0.9 });
+function oduBoard(g, [xa, ya, z], [xb, yb]) {
+  const W = xb - xa, H = yb - ya, u = (fx, fy) => [xa + W * fx, ya + H * fy];
+  const at = (fx0, fy0, fx1, fy1, z0, z1, m) => { const [x0, y0] = u(fx0, fy0), [x1, y1] = u(fx1, fy1); block(g, [x0, y0, z + z0], [x1, y1, z + z1], m); };
+  at(0.12, 0.33, 0.97, 0.98, 0.008, 0.012, PCB); // 主板（立柱撑开 8 毫米）
+  at(0.17, 0.85, 0.32, 0.94, 0.012, 0.02, PCB_K); // 数码管
+  for (let k = 0; k < 4; k++) at(0.18 + k * 0.035, 0.865, 0.205 + k * 0.035, 0.925, 0.02, 0.021, SEG);
+  for (let k = 0; k < 3; k++) at(0.2 + k * 0.06, 0.74, 0.235 + k * 0.06, 0.79, 0.012, 0.024, PCB_Y); // 按键
+  for (let k = 0; k < 6; k++) at(0.4 + k * 0.08, 0.88, 0.46 + k * 0.08, 0.95, 0.012, 0.03, PCB_W); // 上排插座
+  for (let k = 0; k < 4; k++) { const [cx, cy] = u(0.42 + k * 0.1, 0.7); cyl(g, 0.018, 0.04, [cx, cy, z + 0.032], PCB_K, { axis: "z", segments: 16 }); } // 电解电容
+  at(0.4, 0.5, 0.62, 0.62, 0.012, 0.016, PCB_K); // 主控芯片区
+  for (let k = 0; k < 3; k++) at(0.7 + k * 0.08, 0.5, 0.76 + k * 0.08, 0.64, 0.012, 0.04, PCB_B); // 继电器
+  for (let k = 0; k < 5; k++) at(0.68 + k * 0.055, 0.36, 0.72 + k * 0.055, 0.44, 0.012, 0.03, k % 2 ? PCB_Y : PCB_G); // 接线端子
+  for (let k = 0; k < 8; k++) at(0.16 + k * 0.03, 0.36, 0.18 + k * 0.03, 0.42, 0.012, 0.022, PCB_W); // 下排插针
+  // 左边信号线束、右边强电端子排
+  for (let k = 0; k < 5; k++) { const [lx] = u(0.03 + k * 0.016, 0); pipe(g, [[lx, ya + H * 0.3, z + 0.02], [lx, yb - 0.02, z + 0.02]], 0.0035, k % 2 ? "#d33a2c" : "#2f6fd8"); }
+  for (let k = 0; k < 6; k++) at(0.86, 0.06 + k * 0.04, 0.97, 0.095 + k * 0.04, 0, 0.03, k % 2 ? PCB_W : mat("#b9bec2"));
+  at(0.03, 0.02, 0.3, 0.05, 0, 0.012, PCB_K); // 舱底支架
+}
+// 现场装在外机里的网关：深灰机身、白色前面板（上有 3 个指示点、下沿一条按键槽），两根白扎带
+function gatewayBox() {
+  const g = new THREE.Group(), W = 0.13, H = 0.16, D = 0.055;
+  block(g, [-W / 2, 0, 0], [W / 2, H, D], mat("#3a3e43", { rough: 0.45 }));
+  block(g, [-W / 2 + 0.008, 0.03, D], [W / 2 - 0.008, H - 0.008, D + 0.002], mat("#f2f2ef", { rough: 0.4 }));
+  block(g, [-W / 2 + 0.008, 0.008, D], [W / 2 - 0.008, 0.024, D + 0.002], mat("#2a2d31", { rough: 0.5 }));
+  for (let k = 0; k < 3; k++) block(g, [-0.012 + k * 0.01, 0.1, D + 0.002], [-0.008 + k * 0.01, 0.103, D + 0.003], mat("#9aa0a5"));
+  for (const x of [-W * 0.32, W * 0.32]) block(g, [x - 0.005, -0.002, -0.002], [x + 0.005, H + 0.002, D + 0.004], mat("#f7f7f4", { rough: 0.6 }));
+  return g;
 }
 
 // 冷媒管：气管（粗）走 pts，液管（细）整体错开 OFF，任何走向上两根都不重叠
