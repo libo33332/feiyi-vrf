@@ -1,5 +1,5 @@
 // 场景 03：风冷模块类小机房。剖开的小楼：1F～3F 各一间客房；屋面按用户给的俯视布置图：左右两列各 4 台风冷模块（共 8 台），
-// 中间两根出水（供水）总管、一根回水总管，回水先经两台水泵（一用一备）再分给各模块；屋面右前方一排三台柜：水泵柜、电动阀柜、控制柜。
+// 中间两根出水（供水）总管、一根回水总管，回水先经两台水泵（一用一备）再分给各模块；屋面右前方一排四台柜：水泵柜、电动阀柜、控制柜、飞奕阀门控制柜。
 import { createExhibit, THREE, ease } from "./kit/exhibit-kit.js";
 import { M as MAT, SUP, RET, DRAIN, CABLE, building, airCooledModule, pump, ceilingFcu, guestRoom, valveBody, actuator, pipeSensor, tee, pipe, block, cyl, label } from "./kit/equipment.js";
 import { markProducts } from "./cabinet-products.js";
@@ -171,7 +171,7 @@ for (const [x, y, z] of [[RISER_S[0], FLOORS[1] + 1.2, RISER_S[1]], [RISER_R[0],
 }
 X.pieces["温度传感器"][0].userData.tag = tag(X.pieces["温度传感器"][0], "温度传感器", [0, 0.2, 0.3]);
 
-// ---------- 屋面右前方三台柜：水泵柜、电动阀柜、控制柜 ----------
+// ---------- 屋面右前方四台柜：水泵柜、电动阀柜、控制柜、飞奕阀门控制柜 ----------
 const CZ = 3.5;
 {
   // 水泵柜：同一期配电室 4# 柜（两台变频器 + 端子 + FQ31 / FQ22 模块），门外 2 块电表
@@ -187,11 +187,10 @@ const CZ = 3.5;
   for (const x of PXS) pipe(world, [[x, ROOF + 0.03, 2.0], [x, ROOF + 0.03, 2.25], [x, ROOF + 0.4, 2.25], [x, ROOF + 0.4, 2.45]], 0.016, CABLE);
 }
 {
-  // 电动阀柜（按现场照片）：门上 5 列按钮灯，从上到下：开到位绿灯、关到位红灯、开阀绿按钮、关阀红按钮、手动 / 自动旋钮，右边门锁；
+  // 电动阀柜（按现场照片）：柜内熔断器、总开关、分路开关、10 只接触器、端子排、阻火包；门上 5 列按钮灯，从上到下：开到位绿灯、关到位红灯、开阀绿按钮、关阀红按钮、手动 / 自动旋钮，右边门锁；
   // 前 3 列对应 1F～3F 的电动阀，开着亮绿灯、关着亮红灯，后 2 列备用。门背面按钮后座引线成束走到铰链边
   const VW = 0.65, VH = 0.7;
   const cab = cabinet({ fly: true, at: [4.85, ROOF + 0.85, CZ], w: VW, h: VH, d: 0.25, stand: 0.85, plate: ["风冷机房", "电动阀柜"], name: "电动阀柜", near: true, tagY: 0.24, interior: "AC-VALVE", face: false });
-  markProducts(X, cab, "AC-VALVE");
   const P = cab.pivot, BLACK = new THREE.MeshStandardMaterial({ color: "#1d2124", roughness: 0.5 });
   const RIM = new THREE.MeshStandardMaterial({ color: "#c7cbce", roughness: 0.35, metalness: 0.5 });
   const lens = (c) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(0.35), emissive: c, emissiveIntensity: 0, roughness: 0.35 }); // 灭着是暗色，亮了自发光
@@ -222,6 +221,11 @@ const CZ = 3.5;
   pipe(P, [[0.03, VH - 0.05, -0.02], [0.03, 0.08, -0.02]], 0.011, CABLE); // 缠绕管线束（沿铰链边往下进柜）
   block(P, [VW - 0.05, VH * 0.42, 0.02], [VW - 0.03, VH * 0.42 + 0.09, 0.04], BLACK); // 门锁
   cyl(P, 0.008, 0.006, [VW - 0.04, VH * 0.42 + 0.06, 0.043], RIM, { axis: "z", segments: 16 });
+}
+{
+  // 飞奕阀门控制柜：FQ31-TX、FQ22（KZ + 4~20mA 输入 / 输出子模块）、FQ31-TX，另配 2 台模拟量输入模块；柜门同其他控制柜
+  const cab = cabinet({ fly: true, at: [7.85, ROOF + 0.85, CZ], w: 0.65, h: 0.7, d: 0.25, stand: 0.85, plate: ["飞奕", "阀门控制柜"], name: "飞奕阀门控制柜", near: true, tagY: 0.24, interior: "AC-FYV" });
+  markProducts(X, cab, "AC-FYV");
 }
 {
   // 控制柜：同一期 2# 智能模块控制柜，第一排 3 个 FQ31 换成 FQ11 + 2 台 W01G（侧立装）

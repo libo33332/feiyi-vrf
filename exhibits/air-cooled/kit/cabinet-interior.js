@@ -455,9 +455,9 @@ export const CABINET_LAYOUTS = {
       { kind: 'ground', x: 100, y: -362, w: 100, h: 18 },
     ],
   },
-  // 风冷机房电动阀柜（按现场照片）：上排 FQ31 / FQ22 模块 + 2 台模拟量输入模块；
+  // 飞奕阀门控制柜（按现场照片）：上排 FQ31 / FQ22 模块 + 2 台模拟量输入模块；
   // 中排漏保、电源滤波、24V 电源、端子排；下排进线端子和接地排
-  'AC-VALVE': {
+  'AC-FYV': {
     width: 650, height: 700,
     rails: [[220, -270, 270], [0, -270, 270], [-215, -270, 120]],
     ducts: [315, 110, -110, -300],
@@ -475,6 +475,24 @@ export const CABINET_LAYOUTS = {
       { kind: 'ground', x: 30, y: -215, w: 100, h: 18 },
     ],
   },
+  // 风冷机房电动阀柜（按现场照片）：顶上接地铜排；上排 5 只熔断器座、1 只 3P 总开关、5 只 1P 分路开关、右侧 N 线铜排；
+  // 中排 10 只模块化接触器（每台电动阀开 / 关各一只）；下排 5 组接线端子；柜底两只阻火包
+  'AC-VALVE': {
+    width: 650, height: 700,
+    rails: [[205, -255, 255], [15, -255, 255], [-165, -255, 255]],
+    ducts: [290, 110, -80, -230],
+    items: [
+      { kind: 'gbar', x: 110, y: 322, w: 120, h: 16 },
+      ...Array.from({ length: 5 }, (_, i) => ({ kind: 'fuse', x: -238 + i * 19, y: 205, w: 18, h: 84 })),
+      { kind: 'mcb', x: -112, y: 205, w: 54, h: 88, poles: 3, rating: 'C20' },
+      ...Array.from({ length: 5 }, (_, i) => ({ kind: 'mcb', x: -46 + i * 19, y: 205, w: 18, h: 88, poles: 1, rating: 'C10' })),
+      { kind: 'nbar', x: 150, y: 205, w: 22, h: 110 },
+      ...Array.from({ length: 10 }, (_, i) => ({ kind: 'contactor', x: -232 + i * 47, y: 15, w: 36, h: 84 })),
+      ...Array.from({ length: 5 }, (_, i) => ({ kind: 'tblock', x: -210 + i * 102, y: -165, w: 78, h: 46, n: 8 })),
+      { kind: 'firebag', x: -130, y: -298, w: 250, h: 66 },
+      { kind: 'firebag', x: 130, y: -298, w: 260, h: 70 },
+    ],
+  },
   'DUTY-4': {
     width: 950, height: 2200,
     rails: [[-150, -400, 400], [-420, -400, 400]],
@@ -490,7 +508,7 @@ export const CABINET_LAYOUTS = {
 };
 
 // 柜内器件的进深（图纸毫米，从安装板正面算起）
-const DEPTH = { psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, aiz: 60, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
+const DEPTH = { psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, aiz: 60, fuse: 62, mcb: 70, contactor: 60, tblock: 40, nbar: 12, gbar: 10, firebag: 60, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
 const MODELS = { module: 'FQ2301', fq11: 'FQ11', w01: 'W01p01', fq12: 'FQ12', w01p: 'W01P' };
 // 模型摆正：FQ2301 正面朝 +x，FQ11 / W01P 正面朝 -z、长边竖直；后两者在图上横放，转 90° 变成横向
 // FQ12 / W01P 钣金外壳（由 STEP 转换）本身就是横放、正面朝 -z，只需转 180° 让正面朝外
@@ -826,6 +844,79 @@ export function buildCabinetInterior(size, key, environmentMap) {
         for (let index = 0; index < 6; index++) led(x - w * 0.25 + index * w * 0.1, y + h * 0.22, back + d + 0.4, 1.5, '#52f07a', index < 4 ? 1 : 3);
         label('6路模拟量输入', x, y - 2, back + d + 0.2, w * 0.66, 10, '#24292d');
         leads(spread(6, x - w * 0.4, w * 0.1), y, h * 0.46, back + d * 0.7 + 3);
+        break;
+      }
+      case 'fuse': {
+        // RT18-32X 熔断器座：浅灰壳，中间红色熔断指示窗，上下压线螺钉
+        box(x, y, back, w - 0.6, h, d, '#d4d8dc');
+        box(x, y + h * 0.05, back + d, w * 0.7, h * 0.13, 0.6, '#d8262b');
+        for (const side of [-1, 1]) disc(x, y + side * h * 0.38, back + d + 0.3, 3, 1, '#9aa0a5');
+        label('RT18-32X', x, y + h * 0.25, back + d + 0.2, w * 0.85, 3.5, '#4a4f54');
+        leads([x], y, h / 2, back + d * 0.6);
+        break;
+      }
+      case 'mcb': {
+        // 正泰 NXB-63 小型断路器：白壳，蓝色拨杆，上下压线螺钉，正面 CHNT 标识
+        const poles = item.poles ?? 1, pw = w / poles;
+        for (let pole = 0; pole < poles; pole++) {
+          const px = x - w / 2 + pw * (pole + 0.5);
+          box(px, y, back, pw - 0.6, h, d, '#f3f4f2');
+          box(px, y - h * 0.05, back + d, pw * 0.62, h * 0.24, 9, '#2a63c9');
+          box(px, y + h * 0.17, back + d, pw * 0.9, h * 0.07, 0.6, '#2a63c9');
+          for (const side of [-1, 1]) disc(px, y + side * h * 0.4, back + d + 0.3, 3, 1, '#9aa0a5');
+          label('CHNT', px, y + h * 0.17, back + d + 0.7, pw * 0.75, 4, '#ffffff');
+          label(`NXB-63 ${item.rating ?? ''}`, px, y + h * 0.08, back + d + 0.2, pw * 0.85, 3, '#3a3f44');
+          leads([px], y, h / 2, back + d * 0.6);
+        }
+        break;
+      }
+      case 'nbar': {
+        // N 线铜排：竖装黄铜条，两端橙色绝缘子，一排压线螺钉
+        box(x, y, back, w, h, 8, '#c08a3e', 'metal');
+        for (const side of [-1, 1]) disc(x, y + side * (h / 2 + 4), back + 6, w * 0.45, 12, '#d96a2a');
+        for (let index = 0; index < 6; index++) disc(x, y - h * 0.36 + index * h * 0.144, back + 9, 4, 3, '#d4a54e');
+        break;
+      }
+      case 'gbar': {
+        // 接地铜排（顶部横装）
+        box(x, y, plateFront, w, h, 6, '#b9bdc0', 'metal');
+        box(x, y, plateFront + 6, w * 0.8, h * 0.55, 4, '#c08a3e', 'metal');
+        for (let index = 0; index < 5; index++) disc(x - w * 0.3 + index * w * 0.15, y, plateFront + 10.5, 3.5, 2, '#d4a54e');
+        break;
+      }
+      case 'contactor': {
+        // 德力西 CDCH8s 模块化接触器（2NO，25A）：白壳，上下压线端子，正面 DELIXI 红字、触点示意图、O+F 小窗
+        box(x, y, back, w - 0.6, h, d, '#f4f5f3');
+        box(x, y, back + d, w * 0.9, h * 0.55, 1.2, '#f8f8f6');
+        label('DELIXI', x - w * 0.12, y + h * 0.2, back + d + 1.4, w * 0.5, 4.5, '#d3262b');
+        label('CDCH8s 25', x - w * 0.12, y + h * 0.1, back + d + 1.4, w * 0.55, 3, '#3a3f44');
+        box(x + w * 0.22, y + h * 0.12, back + d + 1.2, w * 0.16, w * 0.1, 0.6, '#3a1d1d');
+        for (const side of [-1, 1]) for (const dx of [-0.25, 0, 0.25]) disc(x + dx * w, y + side * h * 0.42, back + d * 0.9, 2.4, 1, '#9aa0a5');
+        label('25A', x - w * 0.25, y - h * 0.28, back + d + 1.4, w * 0.3, 3.5, '#3a3f44');
+        leads(spread(3, x - w * 0.25, w * 0.25), y, h / 2, back + d * 0.8);
+        break;
+      }
+      case 'tblock': {
+        // 黑色组合接线端子：每片带白色线号管，上下两排螺钉
+        const n = item.n ?? 8, pitch = w / n;
+        for (let index = 0; index < n; index++) {
+          const tx = x - w / 2 + pitch * (index + 0.5);
+          box(tx, y, back, pitch - 0.5, h, d * 0.7, '#25292d');
+          for (const side of [-1, 1]) {
+            disc(tx, y + side * h * 0.22, back + d * 0.7 + 0.3, 2.2, 1, '#aeb3b7');
+            box(tx, y + side * h * 0.46, back + d * 0.7, pitch * 0.55, h * 0.18, 4, '#f2f3f1');
+          }
+        }
+        box(x + w / 2 + 3, y, back, 5, h, d * 0.7, '#f2f3f1');
+        leads(spread(n, x - w / 2 + pitch / 2, pitch), y, h / 2, back + d * 0.7);
+        break;
+      }
+      case 'firebag': {
+        // 阻火包：白色编织布袋，红色印字，堆在柜底
+        box(x, y, plateFront, w, h, 60, '#ecebe6', 'plastic');
+        box(x - w * 0.05, y + h * 0.3, plateFront, w * 0.85, h * 0.25, 64, '#e3e2dc', 'plastic');
+        label('阻火包-250型', x, y + h * 0.05, plateFront + 60.4, w * 0.5, 13, '#d34a4a');
+        label('执行标准：GB23864-2023', x, y - h * 0.22, plateFront + 60.4, w * 0.55, 7, '#d34a4a');
         break;
       }
       case 'aiz': {
