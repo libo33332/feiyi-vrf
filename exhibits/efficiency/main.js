@@ -13,31 +13,35 @@ import { M as MAT, SUP, RET, COOL_S, COOL_R, DRAIN, CABLE, building, chiller, pu
 const MODES = modesOf("能效检测");
 const fmt = (v, d = 1) => v.toFixed(d);
 
+// 教学示意参数（典型「粗放运行」的既有机房，不是实测）：1# 离心机额定 1400 kW，60% 负荷 → 冷量 840 kW，主机 COP 5.0；
+// 两台冷冻泵（各 22 kW）、两台冷却泵（各 30 kW）定频常开，四台冷却塔风机（各 5.5 kW）全开；冷冻水实际温差 3.2 ℃（设计 5 ℃）。
+// 机房能效 = 冷量 ÷（主机 + 冷冻泵 + 冷却泵 + 冷却塔）电功率。对标线：低于 3.5 需要改进、5.0 优秀（ASHRAE Guideline 22，见深圳 SJG 142-2023 条文说明）。
+// 方案 1 的冷量用主机自报数据估算，误差按 ±15%；方案 2 用热量表实测，误差按 ±5%。
+const QC = 840, COP = 5.0, DT = 3.2, GOOD = 5.0, POOR = 3.5;
 function solve(st) {
-  const k = clamp(0.3 + (0.7 * (st.outdoor - 20)) / 15, 0.2, 1.1);
-  const plantQ = 420 * k, cop = 5.2 * (1 - 0.02 * (st.outdoor - 32));
-  const chillerKw = plantQ / cop, pumpKw = 2 * 4 + 2 * 5.5, towerKw = 4 * 1.5; // 两台冷冻泵、两台冷却泵、四台冷却塔风机
-  const plantKw = chillerKw + pumpKw + towerKw;
-  return { k, plantQ, cop, chillerKw, pumpKw, towerKw, plantKw, eer: plantQ / plantKw };
+  const chillerKw = QC / COP, chwpKw = 2 * 22, cwpKw = 2 * 30, towerKw = 4 * 5.5;
+  const plantKw = chillerKw + chwpKw + cwpKw + towerKw;
+  const eer = QC / plantKw, err = st.mode === 1 ? 0.15 : 0.05;
+  return { chillerKw, chwpKw, cwpKw, towerKw, plantKw, eer, err, lo: eer * (1 - err), hi: eer * (1 + err), saving: 1 - eer / GOOD, flow: QC / (1.163 * DT) };
 }
 
 const X = createExhibit({
   modes: MODES,
-  state: { outdoor: 32 },
-  view: { pos: [2, 27, 56], target: [-10.5, 9.4, 0] },
-  inputs: [],
-  legend: ["供水", "回水", "冷却水", "冷却回水", "送风", "通讯线"],
+  state: { ids: true },
+  view: { pos: [2, 30, 58], target: [-10.5, 10.6, 0] },
+  inputs: [{ type: "button", key: "ids", label: "编号", on: "显示（点击关闭）", off: "关（点击显示）" }],
+  legend: ["供水", "回水", "冷却水", "冷却回水", "送风", "通讯线", ["数据上云", "#3fb6ff"]],
   solve: (st) => {
     const r = solve(st);
     return {
       ...r,
-      flowSpeed: 0.5 + 0.5 * r.k,
+      flowSpeed: 0.85,
       screens: {
-        w01: `${fmt(r.plantQ, 0)} kW · COP ${fmt(r.cop, 2)}`,
-        hm: `${fmt(r.plantQ, 0)} kW`,
+        w01: `负荷 60% · COP ${fmt(COP, 1)}`,
+        hm: `冷量 ${fmt(QC, 0)} kW = ${fmt(r.flow, 0)} m³/h × ${fmt(DT, 1)} ℃`,
         kw: `${fmt(r.plantKw, 0)} kW`,
-        e90: `机房能效 ${fmt(r.eer, 2)}`,
-        out: `${st.outdoor} ℃`,
+        e90: "380 V",
+        out: "32 ℃ · 湿度 60%",
         fq11: "",
       },
     };
@@ -527,6 +531,127 @@ drainRiser(world, [-3.15, -2.2], FLOORS[3] + 2.6);
   wire([[AX0 + 0.33, 1.73, -1.65], [AX0 + 0.33, YT, -1.65], [TX_DUTY, YT, -1.65]]);
 }
 
+// ---------- 能效平台：采集到的数据飞上云，右上角看板出能效、对标、节能空间 ----------
+// 楼顶上方一朵「能效平台」，本方案用到的每件产品各连一条数据线，光点从产品飞向平台（产品装上以后才开始飞）
+const CLOUD = new THREE.Vector3(-11, ROOF + 3.4, 0.5);
+label(world, "☁ 能效平台", CLOUD.toArray(), "tag tag-main");
+const DATA = new THREE.Color("#3fb6ff");
+const LINKS = ["W01G", "E90A", "电表", "4G温湿度", "热量表"].map((name) => {
+  const line = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: DATA, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+  line.renderOrder = 10; // 数据线透过墙和楼板显示
+  world.add(line);
+  const dots = [0, 1, 2].map(() => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), new THREE.MeshBasicMaterial({ color: DATA, transparent: true, depthTest: false, depthWrite: false }));
+    m.renderOrder = 11;
+    m.visible = false;
+    world.add(m);
+    return m;
+  });
+  return { name, line, dots, curve: null, from: new THREE.Vector3(Infinity, 0, 0), t: Math.random(), on: 0 };
+});
+const at = new THREE.Vector3();
+function updateLinks(dt, st) {
+  const wanted = new Set(MODES[st.mode - 1].products);
+  for (const L of LINKS) {
+    const g = X.pieces[L.name]?.[0];
+    const show = wanted.has(L.name) && g?.visible && (g.userData.s ?? 1) > 0.95;
+    L.on = ease(L.on, show ? 1 : 0, dt, 0.35);
+    if (g) {
+      g.getWorldPosition(at);
+      if (at.distanceTo(L.from) > 0.01) {
+        L.from.copy(at);
+        const mid = at.clone().lerp(CLOUD, 0.5);
+        mid.y = Math.max(at.y, CLOUD.y) + 2.5;
+        L.curve = new THREE.QuadraticBezierCurve3(at.clone(), mid, CLOUD.clone());
+        L.line.geometry.setFromPoints(L.curve.getPoints(48));
+      }
+    }
+    L.t = (L.t + dt * 0.3) % 1;
+    L.line.material.opacity = 0.6 * L.on;
+    L.line.visible = L.on > 0.02;
+    L.dots.forEach((d, i) => {
+      d.visible = L.on > 0.02 && !!L.curve;
+      if (d.visible) d.position.copy(L.curve.getPoint((L.t + i / 3) % 1));
+      d.material.opacity = L.on;
+    });
+  }
+}
+
+// 右上角看板（HTML，跟着方案切换更新；误差带宽窄、标记位置都有过渡动画）
+const SCALE_MAX = 6;
+const pct = (v) => `${(Math.min(v, SCALE_MAX) / SCALE_MAX) * 100}%`;
+const board = document.createElement("aside");
+board.className = "eff-board";
+board.innerHTML = `
+  <div class="eb-h">能效平台 · 机房能效检测</div>
+  <div class="eb-big"><b data-eb="eer"></b><span>机房能效 = 冷量 ÷ 机房用电</span></div>
+  <div class="eb-scale">
+    <div class="eb-zone eb-poor" style="width:${pct(POOR)}"></div>
+    <div class="eb-zone eb-mid" style="left:${pct(POOR)};width:calc(${pct(GOOD)} - ${pct(POOR)})"></div>
+    <div class="eb-zone eb-good" style="left:${pct(GOOD)};right:0"></div>
+    <div class="eb-band" data-eb="band"></div>
+    <div class="eb-mark" data-eb="mark"></div>
+    <i style="left:${pct(POOR)}">${POOR} 需改进</i><i style="left:${pct(GOOD)}">${GOOD} 优秀</i>
+  </div>
+  <div class="eb-row"><span>冷量来源</span><b data-eb="src"></b></div>
+  <div class="eb-row"><span>能效范围</span><b data-eb="range"></b></div>
+  <div class="eb-row"><span>节能空间</span><b data-eb="saving"></b></div>
+  <div class="eb-sub">机房用电构成</div>
+  <div class="eb-stack" data-eb="stack"></div>
+  <div class="eb-legend" data-eb="legend"></div>
+  <div class="eb-find" data-eb="find"></div>
+  <div class="eb-note">教学示意数据</div>`;
+document.body.appendChild(board);
+const EB = Object.fromEntries([...board.querySelectorAll("[data-eb]")].map((el) => [el.dataset.eb, el]));
+const PARTS = [["主机", "chillerKw", "#35b56e"], ["冷冻泵", "chwpKw", "#2f7fe0"], ["冷却泵", "cwpKw", "#1fb5a8"], ["冷却塔", "towerKw", "#7a5af0"]];
+let boardKey = "";
+function updateBoard(r, st) {
+  const key = `${st.mode}`;
+  if (key === boardKey) return;
+  boardKey = key;
+  const m2 = st.mode === 2;
+  EB.eer.textContent = fmt(r.eer, 2);
+  EB.band.style.left = pct(r.lo);
+  EB.band.style.width = `calc(${pct(r.hi)} - ${pct(r.lo)})`;
+  EB.mark.style.left = pct(r.eer);
+  EB.src.textContent = m2 ? "热量表实测 · ±5%" : "主机自报估算 · ±15%";
+  EB.range.textContent = `${fmt(r.lo, 1)} ～ ${fmt(r.hi, 1)}`;
+  EB.saving.textContent = `约 ${fmt(r.saving * 100, 0)}%（对标 ${GOOD}）`;
+  EB.stack.innerHTML = PARTS.map(([, k, c]) => `<i style="width:${(r[k] / r.plantKw) * 100}%;background:${c}"></i>`).join("");
+  EB.legend.innerHTML = PARTS.map(([n, k, c]) => `<span><i style="background:${c}"></i>${n} ${fmt(r[k], 0)} kW · ${fmt((r[k] / r.plantKw) * 100, 0)}%</span>`).join("");
+  EB.find.innerHTML = m2
+    ? `<b>评估发现</b>冷冻水温差 ${fmt(DT, 1)} ℃，低于设计 5 ℃：大流量小温差，两台冷冻泵同时开<br>冷却塔 4 台风机全开、水泵定频，输配用电占 ${fmt(((r.chwpKw + r.cwpKw + r.towerKw) / r.plantKw) * 100, 0)}%`
+    : `<b>初步结论</b>机房能效偏低，节能空间较大；加装热量表实测冷量后可出完整评估`;
+}
+
+// ---------- 编号：每个标签前加 #n，方便说「#n 怎么改」 ----------
+// 等冷机、水泵、冷却塔的模型都加载完（有些标签是加载后才贴上的），再统一按「楼层从下到上 → 从西到东 → 从后到前」排号，
+// 这样每次打开页面编号都一样。点产品卡片弹出的作用说明不编号。
+const IDS = [];
+window.__ids = IDS;
+let numbered = false;
+Promise.all([...CHLS, ...PUMPS, ...TOWERS].map((d) => d.ready).filter(Boolean)).then(() => setTimeout(() => {
+  const list = [];
+  const p = new THREE.Vector3();
+  world.traverse((o) => {
+    if (!o.isCSS2DObject || o.element.classList.contains("tag-callout")) return;
+    o.getWorldPosition(p);
+    list.push({ o, key: [Math.floor((p.y + 0.5) / 3.3), Math.round(p.x * 2), Math.round(p.z * 2)], text: o.element.textContent.trim() });
+  });
+  list.sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2] || a.text.localeCompare(b.text));
+  list.forEach(({ o, text }, i) => {
+    const badge = document.createElement("span");
+    badge.className = "id-badge";
+    badge.textContent = `#${i + 1}`;
+    o.element.prepend(badge);
+    IDS.push({ n: i + 1, text, at: o.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) });
+  });
+  numbered = true;
+}, 800));
+function numberLabels(on) {
+  document.body.classList.toggle("show-ids", on && numbered);
+}
+
 // ---------- 动画 ----------
 onFrame((dt, r, st) => {
   for (const w of DROP_WALLS) {
@@ -537,6 +662,9 @@ onFrame((dt, r, st) => {
   TOWERS.forEach((t) => (t.rotor.rotation.y += 9 * dt));
   AHUS.forEach((A) => (A.wheel.rotation.z += 10 * dt));
   AIRS.forEach((air) => air(dt, true));
+  updateLinks(dt, st);
+  updateBoard(r, st);
+  numberLabels(st.ids);
 });
 CHLS.forEach((c, i) => X.running(c.g, () => CHL_ON(i), { on: "#35b56e" }));
 PUMPS.forEach((p, k) => X.running(p.g, () => PUMP_ON(k), { on: "#2f6fd8" }));

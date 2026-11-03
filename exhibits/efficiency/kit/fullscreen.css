@@ -84,3 +84,33 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .fs-top{padding-top:64px!important}
 .fs-top .fs-tools{position:fixed;top:16px;right:22px}
 .toptabs a,.tabs .tab{line-height:1.6;font-size:15px}
+
+/* 08 能效检测：右上角能效看板 */
+.eff-board{position:fixed;top:60px;right:16px;width:300px;z-index:40;background:rgba(255,255,255,.94);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.1);padding:12px 14px;font-size:12px;color:var(--text)}
+.is-thumb .eff-board{display:none}
+.eb-h{font-weight:600;color:var(--strong);margin-bottom:6px}
+.eb-big{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.eb-big b{font-family:var(--mono);font-size:28px;color:var(--strong);line-height:1}
+.eb-big span{font-size:11px;color:var(--muted)}
+.eb-scale{position:relative;height:14px;border-radius:7px;overflow:visible;margin:4px 0 22px}
+.eb-zone{position:absolute;top:0;bottom:0}
+.eb-poor{left:0;background:#f6d7cf;border-radius:7px 0 0 7px}
+.eb-mid{background:#f3ead0}
+.eb-good{background:#d3eedb;border-radius:0 7px 7px 0}
+.eb-band{position:absolute;top:2px;bottom:2px;background:rgba(63,182,255,.45);border-radius:5px;transition:left .6s,width .6s}
+.eb-mark{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;background:#1f1f23;border-radius:2px;transition:left .6s}
+.eb-scale i{position:absolute;top:17px;transform:translateX(-50%);font-style:normal;font-size:10px;color:var(--muted);white-space:nowrap}
+.eb-row{display:flex;justify-content:space-between;padding:2px 0}
+.eb-row span{color:var(--muted)}
+.eb-row b{font-weight:600;color:var(--strong)}
+.eb-sub{margin-top:8px;color:var(--muted)}
+.eb-stack{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:4px 0}
+.eb-stack i{display:block;transition:width .6s}
+.eb-legend{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;font-size:11px}
+.eb-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.eb-find{margin-top:8px;padding:6px 8px;background:#f4f6f8;border-radius:6px;font-size:11px;line-height:1.5}
+.eb-find b{display:block;color:var(--strong)}
+.eb-note{margin-top:6px;font-size:10px;color:var(--muted);text-align:right}
+/* 编号徽标（开关在面板里） */
+.id-badge{display:none;font-family:var(--mono);font-size:10px;font-weight:700;color:#fff;background:#e8762b;border-radius:3px;padding:0 3px;margin-right:4px}
+.show-ids .id-badge{display:inline-block}
