@@ -115,7 +115,7 @@ const PUMPS = PXS.map((x, i) => {
   world.add(grp);
   const p = pump(grp, [0, 0, 0], { plinth: false });
   const W = ([lx, ly, lz]) => [x - lz, ROOF + ly, PZ + lx];
-  const rec = { g: grp, inlet: W(p.inlet), outlet: W(p.outlet) };
+  const rec = { g: grp, ready: p.ready, x, inlet: W(p.inlet), outlet: W(p.outlet) };
   rec.tagObj = label(world, `冷冻水泵 ${i + 1}#${i ? "（备用）" : ""}`, [x, ROOF + 1.3, PZ + 0.4], "tag tag-dim");
   focusable(grp, { dir: [0.6, 0.55, 1], dist: 3.2, tag: rec.tagObj });
   return rec;
@@ -186,7 +186,16 @@ const CAB_X = [3.4, 4.6, 5.27, 6.4];
   g.userData.tag = tag(g, "电表 × 2", [0, 0.22, 0.05]);
   // 水泵柜 → 两台水泵电机：柜底出线，贴屋面走到泵前，再接到电机尾部
   pipe(world, [[3.2, ROOF + 0.03, CZ], [3.2, ROOF + 0.03, 2.0], [PXS[0], ROOF + 0.03, 2.0]], 0.02, CABLE);
-  for (const x of PXS) pipe(world, [[x, ROOF + 0.03, 2.0], [x, ROOF + 0.03, 2.25], [x, ROOF + 0.4, 2.25], [x, ROOF + 0.4, 2.45]], 0.016, CABLE);
+  // 每台泵一根：沿屋面到泵座后沿，竖上去，水平接进电机尾部端盖（模型加载后从后往前求交找到电机尾部表面）
+  const ray = new THREE.Raycaster();
+  PUMPS.forEach((P) => P.ready.then(() => {
+    P.g.updateMatrixWorld(true);
+    const my = ROOF + 0.4;
+    ray.set(new THREE.Vector3(P.x, my, 0), new THREE.Vector3(0, 0, 1));
+    const hit = ray.intersectObject(P.g, true)[0];
+    const mz = hit ? hit.point.z + 0.005 : 2.45;
+    pipe(world, [[P.x, ROOF + 0.03, 2.0], [P.x, ROOF + 0.03, 2.25], [P.x, my, 2.25], [P.x, my, mz]], 0.016, CABLE);
+  }));
 }
 {
   // 电动阀柜（按现场照片）：柜内熔断器、总开关、分路开关、10 只接触器、端子排、阻火包；门上 5 列按钮灯，从上到下：开到位绿灯、关到位红灯、开阀绿按钮、关阀红按钮、手动 / 自动旋钮，右边门锁；
