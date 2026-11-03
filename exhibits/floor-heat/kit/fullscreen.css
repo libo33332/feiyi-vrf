@@ -84,3 +84,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .fs-top{padding-top:64px!important}
 .fs-top .fs-tools{position:fixed;top:16px;right:22px}
 .toptabs a,.tabs .tab{line-height:1.6;font-size:15px}
+/* 14 号：多选一按钮（温度来源），选中的那个高亮 */
+.choice{align-items:center}
+.choice-label{font-size:13px;color:var(--muted);margin-right:2px}
+.choice .room[aria-pressed="true"]{box-shadow:0 0 0 1.5px var(--sup);color:var(--strong);font-weight:600}
+/* 14 号：客房用水点（花洒、洗手盆、浴缸）的名字，远看也一直显示；不是飞奕设备，只标名字、不可点 */
+.tag-fixture{background:#fff;color:var(--strong);font-weight:600;box-shadow:0 0 0 1.5px #58b7e6,0 2px 6px rgba(0,0,0,.12);pointer-events:none}
+/* 14 号：远处缩成小圆点的标签（拉近恢复文字）；飞奕产品用蓝点，传感器、阀门、水泵等用灰点 */
+.tag.tag-far{font-size:0;padding:0;width:9px;height:9px;border-radius:50%;background:#8a9399;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.3)}
+.tag.tag-far *{display:none}
+.tag.tag-far.tag-product{background:#2f7fe0}
+/* 15 号：我们控制的阀门，标签加蓝框；远了缩成带蓝圈的蓝点（比普通灰点大） */
+.tag.tag-ctrl{box-shadow:0 0 0 2px #2f7fe0,0 2px 6px rgba(0,0,0,.18)}
+.tag.tag-far.tag-ctrl{width:12px;height:12px;background:#2f7fe0;box-shadow:0 0 0 2px #fff,0 0 0 4px rgba(47,127,224,.45),0 1px 4px rgba(0,0,0,.3)}
