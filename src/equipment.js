@@ -29,22 +29,23 @@ export const tee = (parent, at, color, r = 0.09) => ball(parent, r * 1.35, at, m
 
 // ---------- 剖开的楼体 ----------
 // floors: [{ y, label }]（楼面标高，从低到高）；b1：是否有地下一层（地下室底面为 0，室外地坪 grade）
-export function building(parent, { x0 = -6, x1 = 6, z0 = -3, z1 = 3, floors, roof, grade = 3.8, b1 = true, b1Label = "B1 · 机房", roofLabel = "屋面" }) {
+export function building(parent, { x0 = -6, x1 = 6, z0 = -3, z1 = 3, floors, roof, grade = 3.8, b1 = true, b1Label = "B1 · 机房", roofLabel = "屋面", back = true }) {
+  // back = false：不画后墙（连同地下室后墙外的土层），由调用方自己做会落下的后墙
   const slab = 0.25;
   block(parent, [x0 - 3.6, -0.55, z0 - 2.8], [x1 + 1.4, -0.1, z1 + 0.8], M.base);
   if (b1) {
     block(parent, [x0 - 3.6, -0.1, z0 - 2.8], [x0 - 0.2, grade, z1], M.soil);
-    block(parent, [x0 - 0.2, -0.1, z0 - 2.8], [x1, grade, z0 - 0.2], M.soil);
+    if (back) block(parent, [x0 - 0.2, -0.1, z0 - 2.8], [x1, grade, z0 - 0.2], M.soil);
     block(parent, [x0 - 3.6, grade, z0 - 2.8], [x0 - 0.2, grade + 0.06, z1], M.grass);
-    block(parent, [x0 - 0.2, grade, z0 - 2.8], [x1, grade + 0.06, z0 - 0.2], M.grass);
+    if (back) block(parent, [x0 - 0.2, grade, z0 - 2.8], [x1, grade + 0.06, z0 - 0.2], M.grass);
     block(parent, [x0 - 0.2, -0.1, z0 - 0.2], [x1, 0, z1], M.slab);
-    block(parent, [x0 - 0.2, 0, z0 - 0.2], [x1, grade, z0], M.conc);
+    if (back) block(parent, [x0 - 0.2, 0, z0 - 0.2], [x1, grade, z0], M.conc);
     block(parent, [x0 - 0.2, 0, z0], [x0, grade, z1], M.conc);
   } else {
     block(parent, [x0 - 3.6, -0.1, z0 - 2.8], [x1 + 1.4, 0, z1 + 0.8], M.grass);
   }
   const g0 = b1 ? grade : 0;
-  block(parent, [x0 - 0.2, g0, z0 - 0.2], [x1, roof + 0.9, z0], M.wall);
+  if (back) block(parent, [x0 - 0.2, g0, z0 - 0.2], [x1, roof + 0.9, z0], M.wall);
   block(parent, [x0 - 0.2, g0, z0], [x0, roof + 0.9, z1], M.wall);
   for (const f of floors) if (f.y > 0.01) block(parent, [x0, f.y - slab, z0], [x1, f.y, z1], M.slab);
   block(parent, [x0, roof - slab, z0], [x1, roof, z1], M.slab);
