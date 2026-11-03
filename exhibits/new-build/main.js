@@ -316,7 +316,7 @@ for (const [k, x, kind, name] of [["CS", -5.0, "temperature", "冷冻供水 温�
   const { exit } = sensor("flow", { flowStyle: "ultrasonic", pipeRadius: R }, at, rot, `${name}计（超声波探头）`);
   const head = sensor("flowHead", {}, [-2.0, 1.6, hz], Q(0, -Math.PI / 2, 0), `${name}计表头`);
   const wx = -2.06 - i * 0.04, wz = i ? 1.09 : exit[2]; // 冷却供水那根先往前让到冷却塔出水管和冷却回水管之间，再往上走
-  wire([exit, [exit[0], exit[1], wz], [exit[0], YT - 0.04, wz], [wx, YT - 0.04, wz]]);
+  wire([exit, [exit[0], exit[1], wz], [exit[0], YT - 0.04, wz], [wx, YT - 0.04, wz], [wx, YT - 0.04, head.exit[2]]]); // 探头线接到表头那根竖线上
   wire([head.exit, [wx, head.exit[1], head.exit[2]], [wx, YT, head.exit[2]], [wx, YT, TZ_MID - i * 0.04], [-3.2, YT, TZ_MID - i * 0.04]]);
 });
 // 冷机：振动传感器贴在 +x 侧机壳、噪声传感器贴在 -x 侧机壳（躺平、顺着机组长边），模型加载后水平求交找到机壳表面
@@ -463,7 +463,7 @@ const TOWERS = [-5.4, -8.0, -10.6, -13.2].map((tx, i) => {
   pipe(world, [[tx + TWID / 2 + 0.05, YOUT, TGZ], [ox, YOUT, TGZ], [ox, YOUT, ZOUT]], RT, COOL_S);
   tee(world, [ox, YOUT, ZOUT], COOL_S, R);
   // 风机电源线：屋面桥架 → 塔底
-  wire([[tx, YR, ROOF_TRAY_Z], [tx, YR, TGZ - 1.12], [tx, ROOF + 0.3, TGZ - 1.12]]);
+  wire([[tx, YR, ROOF_TRAY_Z], [tx, YR, TGZ - 1.12], [tx, ROOF + 0.3, TGZ - 1.12], [tx, ROOF + 0.3, TGZ - TWID / 2 + 0.01]]); // 接进塔底侧板
   return { ...t, g: grp, tx, ox };
 });
 [[1, "1#2# 冷却塔集水盘温度"], [3, "3#4# 冷却塔集水盘温度"]].forEach(([i, name]) => {
