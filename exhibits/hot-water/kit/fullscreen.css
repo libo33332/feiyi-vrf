@@ -94,3 +94,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .tag.tag-far{font-size:0;padding:0;width:9px;height:9px;border-radius:50%;background:#8a9399;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.3)}
 .tag.tag-far *{display:none}
 .tag.tag-far.tag-product{background:#2f7fe0}
+/* 右侧设备索引（同 16 号）（点一行镜头飞到对应设备；蓝点 = 飞奕产品） */
+.dev-index{position:fixed;top:64px;right:22px;z-index:6;width:150px;max-height:calc(50vh - 100px);overflow:auto;background:var(--card);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.08);padding:6px 0;font-size:12px}
+.dev-index .dx-head{display:flex;justify-content:space-between;align-items:center;padding:0 10px 4px;font-weight:600;color:var(--strong);cursor:pointer;user-select:none}
+.dev-index .dx-head small{font-weight:400;color:var(--muted)}
+.dev-index.folded .dx-body{display:none}
+.dev-index .dx-sec{padding:3px 10px 0;font-size:11px;color:var(--mid)}
+.dev-index button{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;padding:2px 10px 2px 14px;font:inherit;font-size:12px;line-height:1.45;color:var(--text);text-align:left;cursor:pointer}
+.dev-index button:hover{background:rgba(47,127,224,.08);color:var(--strong)}
+.dev-index button.on{color:var(--sup);font-weight:600}
+.dev-index button i{width:6px;height:6px;border-radius:50%;background:#b8bec3;flex:none}
+.dev-index button.ours i{background:#2f7fe0}
+.dev-index [hidden]{display:none}

@@ -531,7 +531,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     requestAnimationFrame(frame);
     window.__scene = { THREE, scene, camera, controls, state: st, setMode, focusOn, FOCUS, pieces, world, modes, PIPES };
   };
-  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, state: st, start, $ };
+  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, focusOn, // 加的：focusOn 给右侧设备索引用（同 16）
+    airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, state: st, start, $ };
 }
 
 // 平滑跟随
