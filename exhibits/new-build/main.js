@@ -955,20 +955,18 @@ function wallUnit([x, y, z]) {
 }
 
 // FD02G（照产品介绍页的渲染图）：竖向圆角机身，背部插脚插进墙面插座；正面上半白色、带一个三孔插座（挂机插头插这里），
-// 下半黑色亮面（红外发射窗），机身侧面和背壳黑色，右侧一个小按键和指示灯。约 62 × 108 × 38 毫米，原点在背面中心
+// 下半一块黑色亮面小面板（红外发射窗），其余壳体白色，右侧一个小按键和指示灯。约 62 × 108 × 38 毫米，原点在背面中心
 const FD_W = 0.062, FD_H = 0.108, FD_D = 0.038;
 function fd02Plug(parent) {
   const g = new THREE.Group();
   parent.add(g);
-  const shell = new THREE.Mesh(new RoundedBoxGeometry(FD_W, FD_H, FD_D, 4, 0.01), new THREE.MeshStandardMaterial({ color: "#16181b", roughness: 0.35 }));
+  const shell = new THREE.Mesh(new RoundedBoxGeometry(FD_W, FD_H, FD_D, 4, 0.01), new THREE.MeshStandardMaterial({ color: "#f6f6f4", roughness: 0.4 }));
   shell.position.z = FD_D / 2;
   g.add(shell);
   // 正面：上半白色面板（含插座区），下半黑色亮面
-  const top = new THREE.Mesh(new RoundedBoxGeometry(FD_W - 0.003, FD_H * 0.55, 0.004, 3, 0.0015), new THREE.MeshStandardMaterial({ color: "#f6f6f4", roughness: 0.4 }));
-  top.position.set(0, FD_H * 0.215, FD_D + 0.0005);
-  g.add(top);
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(FD_W - 0.006, FD_H * 0.42), new THREE.MeshStandardMaterial({ color: "#0b0c0e", roughness: 0.08, metalness: 0.3 }));
-  glass.position.set(0, -FD_H * 0.27, FD_D + 0.0006);
+  // 正面下半的黑色亮面小面板（红外窗），其余壳体都是白色
+  const glass = new THREE.Mesh(new RoundedBoxGeometry(FD_W - 0.008, FD_H * 0.4, 0.002, 3, 0.004), new THREE.MeshStandardMaterial({ color: "#0b0c0e", roughness: 0.08, metalness: 0.3 }));
+  glass.position.set(0, -FD_H * 0.265, FD_D);
   g.add(glass);
   // 三孔插座：浅灰方形凹位 + 三个插孔
   block(g, [-0.019, 0.018, FD_D + 0.0025], [0.019, 0.05, FD_D + 0.003], mat("#eeeeec", { rough: 0.5 }));
@@ -980,7 +978,7 @@ function fd02Plug(parent) {
     h.rotation.z = s * 0.6;
   }
   // 右侧按键和指示灯
-  block(g, [FD_W / 2, 0.0, FD_D * 0.45], [FD_W / 2 + 0.0008, 0.012, FD_D * 0.62], mat("#d9dbdc"));
+  block(g, [FD_W / 2, 0.0, FD_D * 0.45], [FD_W / 2 + 0.0008, 0.012, FD_D * 0.62], mat("#b9bdc0"));
   block(g, [FD_W / 2, -0.008, FD_D * 0.5], [FD_W / 2 + 0.0008, -0.006, FD_D * 0.55], new THREE.MeshStandardMaterial({ color: "#3fd27a", emissive: "#3fd27a", emissiveIntensity: 1.4 }));
   return g;
 }
