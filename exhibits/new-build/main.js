@@ -322,24 +322,16 @@ CHLS.forEach((c) => {
     toTray(c.gx, bz, [c.gx, by + 0.05, bz], TZ_BACK);
   });
 });
-// 水泵：振动传感器在底座一侧（泵和电机旁边的混凝土基础上），噪声传感器挂在正对的前墙上；信号线都往上走到顶板下的桥架，回 3 台智能模块控制柜；电机电源线走前墙脚的电缆沟进配电室
-const TRENCH_Z = 4.5;
+// 水泵：振动传感器在底座一侧（泵和电机旁边的混凝土基础上），噪声传感器挂在正对的前墙上；信号线都往上走到顶板下的桥架，回 3 台智能模块控制柜
 PUMPS.forEach((P) => {
-  // 振动传感器落在泵座表面（模型加载后自上而下求交），线从泵座边上下到地面
+  // 振动传感器落在泵座表面（模型加载后自上而下求交）
   P.ready.then(() => {
     P.g.updateMatrixWorld(true);
     const x = P.gx + 0.3, z = PZ + 0.7;
     ray.set(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
     const hit = ray.intersectObject(P.g, true)[0];
     const v = sensor("vibration", {}, [x, hit ? hit.point.y : 0.12, z], null, `${P.name} 振动`);
-    const [ex] = v.exit;
-    toTray(ex, v.exit[2], v.exit, TZ_MID); // 往上走到顶板下的桥架，沿桥架回 3 台智能模块控制柜
-    // 电机电源线（变频器在配电室 4# 柜）：从电缆沟过来，在泵座前沿竖上去，水平接进电机尾部端盖（求交找到电机尾部）
-    const my = (hit ? hit.point.y : 0.3) + 0.18;
-    ray.set(new THREE.Vector3(P.gx, my, PZ + 2), new THREE.Vector3(0, 0, -1));
-    const end = ray.intersectObject(P.g, true)[0];
-    const mz = end ? end.point.z + 0.01 : PZ + 0.6;
-    pipe(world, [[P.gx, 0.03, TRENCH_Z], [P.gx, 0.03, PZ + 1.0], [P.gx, my, PZ + 1.0], [P.gx, my, mz]], 0.018, CABLE);
+    toTray(v.exit[0], v.exit[2], v.exit, TZ_MID); // 往上走到顶板下的桥架，沿桥架回 3 台智能模块控制柜
   });
   const n = sensor("noise", { mount: "wall" }, [P.gx + 0.25, 0.6, AZ1 - 0.2], Q(0, Math.PI, 0), `${P.name} 噪声`);
   FRONT.attached.push([n.g, 0.75], [n.g.userData.tag, 0.75]);
@@ -408,8 +400,6 @@ block(world, [AX0, 1.18, -1.95], [AX0 + 0.25, 1.73, -1.35], SHELL); // 7# 箱
 label(world, "7# 箱", [AX0 + 0.15, 1.95, -1.65], "tag tag-dim");
 block(world, [AX0, 1.83, -2.4], [AX0 + 0.18, 2.05, -2.12], SHELL); // 8# 箱
 label(world, "8# 箱", [AX0 + 0.1, 2.25, -2.26], "tag tag-dim");
-// 配电室 4# 柜 → 六台水泵：贴地出配电室，沿前墙脚电缆沟往东
-pipe(world, [[AX0 + 0.66, 0.03, DUTY_Z[3]], [-19.0, 0.03, DUTY_Z[3]], [-19.0, 0.03, TRENCH_Z], [CHWP[0].gx, 0.03, TRENCH_Z]], 0.03, CABLE);
 
 // ---------- 东北角集水井：井内吊投入式液位传感器，信号线接东墙上的 4G 模块箱 ----------
 // 井口一圈 0.35 m 高的混凝土井沿（展示用，代替地面以下的井身），井里是半透明的水面，液位传感器挂在东侧井沿上、吊进水里
