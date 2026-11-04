@@ -53,6 +53,7 @@ function solve(st) {
       out: `${out} ℃`,
       boiler: direct ? `按目标出水 ${fmt(ps)} ℃ · 直接进楼` : `出水 ${fmt(ps)} ℃`,
       geo: `按目标出水 ${fmt(hs)} ℃ · 制热 ${fmt(q * 0.7)} kW · COP 4.5`,
+      gv: "开 · 主机运行",
       geoS: `地源侧 ${st.cold ? "10 → 6" : "12 → 8"} ℃`,
       ash: `常开辅助 · 出水 ${fmt(hs)} ℃ · 制热 ${fmt(q * 0.3)} kW`,
       htp: `出水 60 ℃ · 制热 ${fmt(30 * f)} kW`,
@@ -462,6 +463,7 @@ toTray([BP.x - 0.45, 0.6, BP.z], 0, BG2);
   label(G, "回水直接回主机", [-2.6, YHD + 0.3, ZD], "tag tag-dim");
 }
 
+const GEO_VALVES = [];
 // ---------- 地源热泵（方案 4）：B1 主机 + 地源侧循环泵 + 楼外竖直地埋管 ----------
 const GG = morph([BX, 1.2, -0.4], showGeo);
 {
@@ -489,6 +491,10 @@ const GG = morph([BX, 1.2, -0.4], showGeo);
   pipe(GG, [[0.6, -1.1, 4.0], [0.6, -1.1, 2.2], [0.6, SPm.inlet[1], 2.2], SPm.inlet], 0.06, GEO, { circuit: "geo" });
   pipe(GG, [SPm.outlet, [SPm.outlet[0], 0.75, SPm.outlet[2]], [-7.3, 0.75, SPm.outlet[2]], [-7.3, 0.75, BZ], [XW, 0.75, BZ]], 0.06, GEO, { circuit: "geo" });
   X.flowing("geo", () => true);
+  // 主机口上的电动阀（技术支持意见，我们控制）：地源侧装在主机地源侧出口（往地埋管去的那根），负载侧装在主机负载侧出口（往楼里去的那根，竖管上）
+  GEO_VALVES.push(valve([-6.85, 1.4, BZ], "x", `地源侧电动阀 · 主机出口 <b data-screen="gv"></b>`, { pipeR: 0.06, parent: GG, ctrl: true }));
+  GEO_VALVES.push(valve([BX + 0.5, 2.35, BZ], "y", `负载侧电动阀 · 主机出口 <b data-screen="gv"></b>`, { parent: GG, ctrl: true }));
+  IDX.gv = GEO_VALVES[0];
 }
 // 楼前地下：土层剖面（半透明、分层上色），3 × 4 = 12 口竖井，每口一根 U 形管；中间折断（实际深约 100 米）
 {
@@ -817,6 +823,7 @@ onFrame((dt0, r, st) => {
   FLAME.emissiveIntensity = 2.2 * flicker;
   BOILER_LIGHT.intensity = 4 * flicker;
   setValve(HX.v, true);
+  for (const v of GEO_VALVES) setValve(v, true);
   setValve(CITY_VALVE, true);
   const pulse = 0.45 + 0.4 * (0.5 + 0.5 * Math.sin(performance.now() / 260));
   for (const m of RINGS) m.opacity = pulse;
@@ -852,6 +859,7 @@ onFrame((dt0, r, st) => {
     ["燃气锅炉", () => fly(BOILER, 9), { only: [M_DIRECT, M_BOILER] }],
     ["地源热泵主机", () => fly(IDX.geo, 9), { only: [M_GEO] }],
     ["地埋管", () => fly(IDX.field, 7), { only: [M_GEO] }],
+    ["主机进出口电动阀", () => fly(IDX.gv, 5), { ours: true, only: [M_GEO] }],
     ["锅炉循环泵", () => fly(IDX.bp, 6), { only: [M_BOILER] }],
     ["市政热力入口", () => fly(spot([-6.2, 1.4, 1.7], [3, 1.6, 1.2]), 8), { only: [M_CITY] }],
     ["市政来水调节阀", () => fly(CITY_VALVE, 4), { ours: true, only: [M_CITY] }],
