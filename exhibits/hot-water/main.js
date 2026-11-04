@@ -154,15 +154,20 @@ function layoutDropWall(rec) {
 const R = 0.08, RH = 0.065, RB = 0.035; // 主管、热泵支管、各层支管半径
 // 一对面对面的泵（a 正着摆、b 掉头摆）：两进口之间一根直管，正中间三通进水；两出口上到 dy 再连成一根，正中间三通出水
 // 返回 [进水三通, 出水三通] 的位置；circuit 两台各一段（备用泵停着时它那半段变灰）
+// 一对并排、朝同一个方向的泵（照用户手绘图，技术支持意见）：两台泵前后并排（z 不同、x 相同），
+// 进口一侧一根吸水总管、出口一侧一根出水总管，水从吸水总管正中间进、出水总管正中间出（先汇合再分 / 先分再汇合，坏一台另一台照常）。
+// 返回 [进水三通, 出水三通]；出水三通往 +x / -x（outDir）水平出去，不和总管重叠
 function pumpPair(a, b, dy, color, ca, cb) {
-  const xi = (a.inlet[0] + b.inlet[0]) / 2, xo = (a.outlet[0] + b.outlet[0]) / 2, z = a.z;
-  pipe(world, [a.inlet, [xi, a.inlet[1], z]], RH, color, { circuit: ca });
-  pipe(world, [b.inlet, [xi, b.inlet[1], z]], RH, color, { circuit: cb });
-  pipe(world, [a.outlet, [a.outlet[0], dy, a.outlet[2]], [xo, dy, a.outlet[2]]], RH, color, { circuit: ca });
-  pipe(world, [b.outlet, [b.outlet[0], dy, b.outlet[2]], [xo, dy, b.outlet[2]]], RH, color, { circuit: cb });
-  tee(world, [xi, a.inlet[1], z], color, R);
-  tee(world, [xo, dy, z], color, R);
-  return [[xi, a.inlet[1], z], [xo, dy, z]];
+  const dirIn = Math.sign(a.inlet[0] - a.x); // 进口朝哪边（+1 东 / -1 西）
+  const hx = a.inlet[0] + dirIn * 0.35, yi = a.inlet[1], zi = (a.z + b.z) / 2;
+  const ox = a.outlet[0], zo = (a.outlet[2] + b.outlet[2]) / 2;
+  for (const [P, c] of [[a, ca], [b, cb]]) {
+    pipe(world, [[hx, yi, zi], [hx, yi, P.z], P.inlet], RH, color, { circuit: c }); // 吸水总管 → 这台泵进口
+    pipe(world, [P.outlet, [ox, dy, P.outlet[2]], [ox, dy, zo]], RH, color, { circuit: c }); // 这台泵出口 → 出水总管
+  }
+  tee(world, [hx, yi, zi], color, R);
+  tee(world, [ox, dy, zo], color, R);
+  return [[hx, yi, zi], [ox, dy, zo]];
 }
 const dedupe = (pts) => pts.filter((p, i) => !i || p.some((v, k) => Math.abs(v - pts[i - 1][k]) > 1e-3));
 const wire = (pts, parent = world) => pipe(parent, dedupe(pts), 0.01, CABLE);
@@ -296,55 +301,54 @@ world.add(TANK);
 const tankTag = tag(world, `泳池热水箱 <b data-screen="tank"></b>`, [TX, RF + 4.05, TZ + 0.5], "tag tag-main");
 focusable(TANK, { dir: [0.3, 0.35, 1], dist: 4.5, tag: tankTag });
 // 管路尽量少拐弯：接口高度和设备位置对齐，大多数管子只拐一两个弯
-const YI = RF + 0.312; // 热泵循环泵进口高度 = 吸水总管高度 = 水箱下部出水口高度
+const YI = RF + 0.352; // 循环泵进口高度 = 吸水总管高度 = 水箱下部出水口高度
 const T_W_LO = [TX - 0.6, YI, TZ + Math.sqrt(TR * TR - 0.36)], T_W_HI = [TX - TR, RF + 1.9, TZ], T_OUT = [TX, RF + 0.352, TZ + TR];
 const T_RET = [TX + 0.35, TY1 + 0.14, -2.0], T_FILL = [TX - 0.35, TY1 + 0.03, -2.4];
 
-// 热泵循环（解耦，技术支持意见）：水箱下部 → 吸水管 → 两台循环泵进口；两台泵出口 → 进水总管（两泵、两台热泵互通）→ 分到两台热泵；
-// 热泵出水 → 热泵供水总管 → 水箱上部。任意坏一台泵，两台热泵都还有水；任意坏一台热泵，两台泵也都还能用
-// 泵正对热泵回水口摆，泵座略低于屋面，出口正好和回水口一样高：出口出来直接平着进热泵
-// 2# 泵掉头摆：两台泵进口面对面，中间一根直管，水箱来的管子接在正中间（并联，坏一台另一台照常）
-const HPP = HPS.map((u, i) => hwPump(u.ports.ret[0] + (i ? 0.152 : -0.152), u.ports.ret[1] - 0.56, 1.3, `热泵循环泵 ${i + 1}#`, i > 0, i > 0));
+// 热泵循环（解耦，照用户手绘图）：水箱下部 → 吸水总管 → 两台循环泵（并排、同向）→ 出水总管汇合 → 一根管 → 分水总管 → 分到两台热泵；
+// 热泵出水 → 热泵供水总管 → 水箱上部。任意坏一台泵，另一台照样给两台热泵送水；任意坏一台热泵，两台泵也都还能用
+const HPP = [0.3, 1.3].map((z, i) => hwPump(-0.7, RF, z, `热泵循环泵 ${i + 1}#`, i > 0));
 const YS = YI, YH = T_W_HI[1], ZH = -0.25;
-const XM = (HPP[0].inlet[0] + HPP[1].inlet[0]) / 2, ZF = 0.3;
-pipe(world, [HPP[0].inlet, [XM, YS, HPP[0].z]], RH, RET, { circuit: "hp1" });
-pipe(world, [HPP[1].inlet, [XM, YS, HPP[1].z]], RH, RET, { circuit: "hp2" });
-tee(world, [XM, YS, HPP[0].z], RET, R);
-pipe(world, [T_W_LO, [T_W_LO[0], YS, ZF], [XM, YS, ZF], [XM, YS, HPP[0].z]], R, RET); // 水箱 → 两泵正中间（两个弯）
-label(world, "热泵吸水管", [XM, YS + 0.35, ZF], "tag tag-dim");
+const [HPI, HPO] = pumpPair(HPP[0], HPP[1], RF + 0.8, RET, "hpp0", "hpp1");
+pipe(world, [T_W_LO, [T_W_LO[0], YS, HPI[2]], HPI], R, RET); // 水箱 → 吸水总管正中间
+label(world, "热泵吸水总管", [HPI[0] + 0.3, YS + 0.35, HPI[2]], "tag tag-dim");
+// 出水总管正中间 → 往西一段 → 往北到分水总管 → 分水总管沿后面一路往西，三通分到 2# 热泵，末端拐进 1# 热泵
+const ZX = -0.45, YL = RF + 0.2; // 分水总管：贴屋面走（让开热泵供水管）
+const RP = HPS.map((u) => u.ports.ret);
+pipe(world, [HPO, [HPO[0] - 0.5, HPO[1], HPO[2]], [HPO[0] - 0.5, HPO[1], ZX], [HPO[0] - 0.5, YL, ZX], [RP[0][0], YL, ZX], [RP[0][0], RP[0][1], ZX], RP[0]], R, RET);
+pipe(world, [[RP[1][0], YL, ZX], [RP[1][0], RP[1][1], ZX], RP[1]], RH, RET);
+tee(world, [RP[1][0], YL, ZX], RET, R);
+label(world, "热泵分水总管 · 两泵出水汇合后分给两台热泵（解耦）", [(RP[0][0] + RP[1][0]) / 2, YL + 0.3, ZX], "tag tag-dim");
 label(world, "热泵供水总管", [-2.0, YH + 0.3, ZH], "tag tag-dim");
-// 两台泵出口直管之间横一根进水总管，两头三通：两泵出水先汇进来，再分给两台热泵
-const ZX = -0.45, YX = HPS[0].ports.ret[1];
-pipe(world, [[HPS[0].ports.ret[0], YX, ZX], [HPS[1].ports.ret[0], YX, ZX]], R, RET);
-for (const u of HPS) tee(world, [u.ports.ret[0], YX, ZX], RET, R);
-label(world, "热泵进水总管 · 两泵、两机互通（解耦）", [(HPS[0].ports.ret[0] + HPS[1].ports.ret[0]) / 2, YX + 0.3, ZX], "tag tag-dim");
+HPP.forEach((P, k) => {
+  X.flowing(`hpp${k}`, (r) => !k || r.two);
+  X.running(P.g, (r) => !k || r.two, { on: "#2f6fd8" });
+});
 HPS.forEach((u, i) => {
-  const P = HPP[i], c = `hp${i + 1}`, ox = P.outlet[0], sp = u.ports.sup;
-  pipe(world, [P.outlet, [ox, u.ports.ret[1], u.ports.ret[2]]], RH, RET, { circuit: c });
-  // 热泵供水：1# 的出水管上去拐一个弯就是供水总管，一路到水箱（没有堵头）；2# 的出水管上去用三通并进来
+  const c = `hp${i + 1}`, sp = u.ports.sup;
+  // 热泵供水：1# 的出水管上去拐一个弯就是供水总管，一路到水箱；2# 的出水管上去用三通并进来
   if (!i) pipe(world, [sp, [sp[0], sp[1], ZH], [sp[0], YH, ZH], [0.4, YH, ZH], [0.4, YH, TZ], T_W_HI], R, SUP, { circuit: c });
   else {
     pipe(world, [sp, [sp[0], sp[1], ZH], [sp[0], YH, ZH]], RH, SUP, { circuit: c });
     tee(world, [sp[0], YH, ZH], SUP, R);
   }
   X.flowing(c, (r) => !i || r.two);
-  X.running(P.g, (r) => !i || r.two, { on: "#2f6fd8" });
 });
 
 // 泳池供水：水箱正面出水 → 两台泳池供水泵（1# 运行、2# 备用）→ 供水总管 → 泳池供水立管往下到 4F
 const RS = [6.3, -2.0], RR = [6.9, -2.0], WR = [7.2, -2.6]; // 管井：泳池热水供 / 回水立管（屋面 → 4F 换热间）、自来水补水立管
 const RS2 = [6.2, Z0 + 0.12], RR2 = [6.6, Z0 + 0.25]; // 管井：客房热水供水 / 回水立管（B1 → 3F），和各层吊顶里的供 / 回水支管同一条线，少拐弯
-const SP = [[2.9, "泳池供水泵 1#"], [4.9, "泳池供水泵 2#（备用）"]].map(([x, n], i) => ({ ...hwPump(x, RF, 1.3, n, i > 0, i > 0), on: !i }));
+const SP = [[0.3, "泳池供水泵 1#"], [1.3, "泳池供水泵 2#（备用）"]].map(([z, n], i) => ({ ...hwPump(3.6, RF, z, n, i > 0, true), on: !i })); // 两台都朝西（进口对着水箱）
 const DY = RF + 1.6; // 出水高过控制柜顶，柜门开着也碰不到
 const [SPI, SPO] = pumpPair(SP[0], SP[1], DY, SUP, "sp0", "sp1");
-pipe(world, [T_OUT, [T_OUT[0], T_OUT[1], 0.7], [SPI[0], T_OUT[1], 0.7], SPI], R, SUP); // 水箱正面 → 两泵正中间
+pipe(world, [T_OUT, [T_OUT[0], T_OUT[1], SPI[2]], SPI], R, SUP); // 水箱正面 → 吸水总管正中间
 for (const [k, P] of SP.entries()) {
   X.flowing(`sp${k}`, () => P.on);
   X.running(P.g, () => P.on, { on: "#2f6fd8" });
 }
-const DX = SPO[0];
+const DX = SPO[0] + 0.6; // 出水总管正中间往东出去一段再拐去立管
 const RS_BOT = F4 + 1.0; // 泳池热水立管下到 4F 换热间，进板换一次侧上口
-pipe(world, [SPO, [DX, DY, RS[1]], [RS[0], DY, RS[1]], [RS[0], RS_BOT, RS[1]]], R, SUP);
+pipe(world, [SPO, [DX, DY, SPO[2]], [DX, DY, RS[1]], [RS[0], DY, RS[1]], [RS[0], RS_BOT, RS[1]]], R, SUP);
 label(world, "泳池供水总管 · 往下到 4F 泳池", [4.9, DY + 0.35, RS[1]], "tag tag-dim");
 
 // 泳池回水：4F 泳池回水 → 回水立管上屋面 → 回水温度 → 泳池回水电磁阀 → 回水箱顶
@@ -390,7 +394,7 @@ wire([[5.0, RF + 0.45, -2.45], [5.0, YWR, -2.45], [5.0, YWR, TZR]], RW);
   const at = [TX + Math.sin(a) * TR, TY0 + 0.9, TZ + Math.cos(a) * TR];
   toTrayR(sensor("temperature", {}, at, new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, a, 0, "YXZ")), `水箱温度 <b data-screen="tank"></b>`).exit, 0.5);
 }
-for (const [kind, x, name] of [["temperature", 4.0, `泳池供水温度 <b data-screen="sup"></b>`], ["pressure", 5.8, `泳池供水压力 <b data-screen="pres"></b>`]]) toTrayR(sensor(kind, {}, [x, DY + R, RS[1]], null, name).exit);
+for (const [kind, x, name] of [["temperature", 4.6, `泳池供水温度 <b data-screen="sup"></b>`], ["pressure", 5.8, `泳池供水压力 <b data-screen="pres"></b>`]]) toTrayR(sensor(kind, {}, [x, DY + R, RS[1]], null, name).exit);
 toTrayR(sensor("temperature", {}, [5.2, YR + R, RR[1]], null, `泳池回水温度 <b data-screen="ret"></b>`).exit);
 toTrayR(sensor("temperature", {}, [-0.6, YH + R, ZH], null, "热泵出水温度").exit);
 // 设备控制线：两台热泵电控箱、四台泵、两个电磁阀
@@ -558,16 +562,16 @@ valve([BX - 0.3, 2.05, BZ], "y", "锅炉出水阀", { indicator: false });
 label(world, "锅炉供水", [-1.6, B_W_HI[1] + 0.3, BZ], "tag tag-dim");
 
 // 两台客房供水泵（1# 运行、2# 备用 / 高峰辅助）：水箱正面出水 → 吸水总管 → 两泵 → 供水总管 → 客房供水立管往上
-const PP = [[3.6, "客房供水泵 1#"], [5.6, "客房供水泵 2#（备用）"]].map(([x, n], i) => ({ ...hwPump(x, 0, 1.3, n, i > 0, i > 0), i }));
+const PP = [[0.5, "客房供水泵 1#"], [1.5, "客房供水泵 2#（备用）"]].map(([z, n], i) => ({ ...hwPump(4.2, 0, z, n, i > 0, true), i })); // 两台都朝西（进口对着容积式换热器）
 {
   const DYB = 1.35, ZT = -1.9; // 出水总管走到控制柜前面（让开柜门）再拐去立管
   const [PI_, PO] = pumpPair(PP[0], PP[1], DYB, SUP, "pp0", "pp1");
-  pipe(world, [B_OUT, [B_OUT[0], B_OUT[1], 0.7], [PI_[0], B_OUT[1], 0.7], PI_], R, SUP); // 水箱正面 → 两泵正中间
+  pipe(world, [B_OUT, [B_OUT[0], B_OUT[1], PI_[2]], PI_], R, SUP); // 罐正面 → 吸水总管正中间
   for (const [k, P] of PP.entries()) {
     X.flowing(`pp${k}`, (r) => !k || r.pump2);
     X.running(P.g, (r) => !k || r.pump2, { on: "#2f6fd8" });
   }
-  pipe(world, [PO, [PO[0], DYB, ZT], [RS2[0], DYB, ZT], [RS2[0], DYB, RS2[1]], [RS2[0], F3 + 2.8, RS2[1]]], R, SUP);
+  pipe(world, [PO, [PO[0] + 0.6, DYB, PO[2]], [PO[0] + 0.6, DYB, ZT], [RS2[0], DYB, ZT], [RS2[0], DYB, RS2[1]], [RS2[0], F3 + 2.8, RS2[1]]], R, SUP);
   label(world, "客房热水供水 · 往上供 1F～3F", [5.3, DYB + 0.35, ZT], "tag tag-dim");
   toTrayB(sensor("temperature", {}, [5.0, DYB + R, ZT], null, `客房供水温度 <b data-screen="psup"></b>`).exit);
   toTrayB(sensor("pressure", {}, [5.6, DYB + R, ZT], null, "客房供水压力").exit);
@@ -939,7 +943,7 @@ onFrame((dt0, r, st) => {
   const spot = (c, sz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...sz)); m.visible = false; m.position.set(...c); world.add(m); return m; };
   const openCab = (cab) => { const e = cab.g.userData.focus; if (cab.open) e.action(); e.action(); };
   const has = (name) => MODES.filter((m) => m.products.includes(name)).map((m) => m.id);
-  const pair = (P, y) => spot([(P[0].x + P[1].x) / 2, y + 0.5, P[0].z], [Math.abs(P[1].x - P[0].x) + 1.4, 1, 0.8]);
+  const pair = (P, y) => spot([(P[0].x + P[1].x) / 2, y + 0.5, (P[0].z + P[1].z) / 2], [Math.abs(P[1].x - P[0].x) + 1.4, 1, Math.abs(P[1].z - P[0].z) + 0.8]);
   const LIST = [
     ["屋面 · 热泵机房"],
     ["空气源热泵 1#", () => fly(HPS[0].g, 9)],
