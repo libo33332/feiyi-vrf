@@ -7,7 +7,7 @@
 // 3F / 4F 之间两套热水系统用联通管 + 电动阀连起来（平时关，方案 1 可打开让热泵帮客房）。屋面两台循环泵出口汇进进水总管再分给两台热泵（解耦）。
 // B1 锅炉房：燃气泄漏探测器（吸顶）、烟气 CO 报警器（烟道旁），只显示、报警。
 // 4F 泳池吊顶里一台新风机，B25LG 控制开关（三个方案都有，不联动）。
-// B1 东南角集水坑（原 17 号场景并进来，三个方案都有）：容积式换热器溢水、排污排进坑里，两台潜水排水泵一用一备，FQ24 读液位、控制排水泵、数据远程上报（矩阵 17 号「4G 远程可检测，改善传统的有线分布形式」）；
+// B1 东南角集水坑（原 17 号场景并进来，三个方案都有）：容积式换热器溢水、排污排进坑里，两台潜水排水泵一用一备，浮球液位和启停泵是排水泵控制箱自带的逻辑（不归我们控制）；我们只放一个 FQ31，读超高液位报警信号、4G 报警上云（矩阵 17 号「4G 远程可检测，改善传统的有线分布形式」，用户定：FQ24 改 FQ31）；
 //   高液位 1# 泵启动，超高液位报警 + 2# 泵一起排，低液位停泵。面板「集水坑」按钮模拟大量进水。
 // 方案 2：W03G 贴在两台热泵和锅炉的电控箱上（各一个，不用控制柜）；室外温度三种来源：云端天气预报 / 4G 温湿度 / 普通温湿度传感器 + FQ31。
 // 方案 1、3：热泵机房、锅炉房各一台控制柜：屋面 W03G + 4G 开关；B1 W03G、FQ24（水泵启停联锁）、FQ23S（方案 1，阀门 / 泵状态和开关）、4G 开关。
@@ -21,7 +21,7 @@ import { M as MAT, RET, DRAIN, CABLE, building, airCooledModule, ductedUnit, duc
 // 方案清单：矩阵里方案 1（天气联动）写的是 FQ51，技术支持确认应为 FQ31；B25LG（泳池新风机）三个方案都加上。
 // 已请主理人改 data/scenarios.json，改好后这里直接用 modesOf("生活热水系统") 即可
 // 顺序也和矩阵不同：最全的「整体控制」放第一个，天气联动第二（已请主理人把矩阵顺序一起调）
-const RAW = modesOf("生活热水系统").map((m) => ({ ...m, products: [...new Set([...m.products.map((p) => (p === "FQ51" ? "FQ31" : p)), "B25LG", "FQ24"])] })); // FQ24：集水坑（原 17 号）三个方案都有
+const RAW = modesOf("生活热水系统").map((m) => ({ ...m, products: [...new Set([...m.products.map((p) => (p === "FQ51" ? "FQ31" : p)), "B25LG", "FQ31"])] })); // FQ31：集水坑（原 17 号）报警上云，三个方案都有
 const MODES = [RAW[1], RAW[0], RAW[2]].map((m, i) => ({ ...m, id: i + 1 }));
 const M_FULL = 1, M_WEATHER = 2, M_LOOP = 3; // 方案号：整体控制 + 辅助热源 / 天气联动 / 水箱温度循环再热
 const WATER = "#58b7e6"; // 自来水补水（同 01）
@@ -74,7 +74,7 @@ function solve(st) {
       sumpL: `液位 ${fmt(SUMP.k * 100, 0)}%${SUMP.alarm ? " · 超高液位报警" : SUMP.k > SUMP_HI ? " · 高液位" : ""}`,
       sump1: SUMP.p1 ? "运行 · 排水" : "待机",
       sump2: SUMP.p2 ? "运行 · 一起排" : "备用",
-      sumpQ: SUMP.alarm ? "超高液位 → 报警，1#、2# 一起排" : SUMP.p2 ? "1#、2# 一起排到低液位" : SUMP.p1 ? "高液位 → 启 1# 泵，排到低液位停" : "液位正常 · 远程监测中",
+      sumpQ: SUMP.alarm ? "超高液位报警 → 已 4G 上报云端" : "无报警 · 监测中",
       ptank: `${fmt(roomT)} ℃`,
       psup: `${fmt(roomT - 1.5)} ℃`,
       pret: `${fmt(retT)} ℃`,
@@ -444,6 +444,7 @@ const POLE = [-7.2, 1.9];
   addSource(g, (st) => st.mode === M_WEATHER && st.src === 2, t);
   // FQ31：挂在立杆上的小防水箱里，线从传感器下来
   const outer = piece("FQ31");
+  outer.userData.only = [M_WEATHER]; // 屋面这个 FQ31 只在方案 2 用（集水坑那个三个方案都有）
   outer.position.set(POLE[0], RF, POLE[1]);
   const f = new THREE.Group();
   outer.add(f);
@@ -628,7 +629,7 @@ for (const P of PP) wire([[P.x - 0.45, 0.75, P.z], [P.x - 0.45, YWB, P.z], [P.x 
 wire([[4.2, 3.75, -1.6], [4.2, 3.75, -2.75], [4.2, YWB, -2.75], [4.2, YWB, TZB]], BW); // 客房回水电磁阀
 wire([[B_FILL[0] + 0.25, YF_B1 - 0.1, -2.0], [B_FILL[0] + 0.25, YF_B1 - 0.1, -2.6], [B_FILL[0] + 0.25, YWB, -2.6], [B_FILL[0] + 0.25, YWB, TZB]], BW); // 补水电磁阀
 
-// ================= B1 集水坑（原 17 号场景并进来）：两台潜水排水泵一用一备，FQ24 读液位、控制排水泵 =================
+// ================= B1 集水坑（原 17 号场景并进来）：两台潜水排水泵一用一备，浮球 + 启停泵是排水泵控制箱自带的逻辑；FQ31 只把超高液位报警报上云 =================
 const SUMP_C = "#7d8a6a"; // 压力排水管
 const SUMP_PUMPS = [];
 let SUMP_WATER, SUMP_TAG, SUMP_FX;
@@ -686,11 +687,11 @@ let SUMP_WATER, SUMP_TAG, SUMP_FX;
   block(world, [lx - 0.06, 0.02, lz - 0.05], [lx + 0.06, 0.18, lz + 0.05], MAT.white); // 液位接线盒
   SUMP_FX = { lx, lz };
 }
-// 集水坑控制箱（立在坑边，三个方案都有）：FQ24 读浮球液位、控制两台排水泵，数据远程上报（不用再拉一根根线到值班室）
+// 排水泵控制箱（挂东墙，三个方案都有）：浮球液位控制两台排水泵是它自带的逻辑；里面加一个 FQ31，接超高液位报警干接点，4G 报警上云（不用再拉一根根线到值班室）
 const CAB_S = cabinet({ at: [X1 - 0.1, 0.8, 0.9], rotY: -Math.PI / 2, w: 0.5, h: 0.62, d: 0.2, // 挂在东墙上（集水坑后面），门朝西
-  plate: ["集水坑", "控制箱"], name: "集水坑控制箱", fly: true });
+  plate: ["排水泵", "控制箱"], name: "排水泵控制箱（自带启停逻辑）", fly: true });
 {
-  const f = put(CAB_S, "FQ24", { scale: 1.3, text: `FQ24 · 液位采集 / 排水泵启停 <b data-screen="sumpQ"></b>`, labelAt: [0, 0.2, 0.15] });
+  const f = put(CAB_S, "FQ31", { scale: 1.3, text: `FQ31 · 超高液位报警上云 <b data-screen="sumpQ"></b>`, labelAt: [0, 0.2, 0.15] });
   cabRow(CAB_S, 0, [f]);
   IDX.cabS = CAB_S;
   const { lx, lz } = SUMP_FX;
@@ -969,7 +970,7 @@ onFrame((dt0, r, st) => {
     ["客房回水电磁阀", () => fly(BRV, 4)],
     ["锅炉控制柜", () => openCab(CAB_B), { ours: true, only: [M_FULL, M_LOOP] }],
     ["集水坑", () => fly(IDX.sump, 6)],
-    ["集水坑控制箱 · FQ24", () => openCab(IDX.cabS), { ours: true }],
+    ["集水坑报警 · FQ31", () => openCab(IDX.cabS), { ours: true }],
   ];
   const box = document.createElement("nav");
   box.className = "dev-index";
