@@ -22,7 +22,7 @@ import { M as MAT, CABLE, building, ahu, duct, ceilingFcu, officeDesk, airCooled
 // ---------- 方案、颜色 ----------
 // 方案清单场景里自己写（矩阵 data/scenarios.json 里还是原来两个方案，已列入待办请主理人改）。
 // 卖给谁先取矩阵两个方案的并集 B / D / F；FQ31 只在「普通传感器 + FQ31」来源时出现；锅炉直供没有阀可调，不放 FQ23S
-const MODES = [["锅炉直供 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["锅炉 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["市政热网 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["地源热泵 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["暖气片 + 高温型空气源热泵", ["W03G"]]].map(([name, products], i) => ({ id: i + 1, name, targets: ["B", "D", "F"], products }));
+const MODES = [["锅炉直供 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["锅炉 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["市政热网 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["地源热泵 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["暖气片 + 锅炉 + 高温型空气源热泵", ["W03G"]]].map(([name, products], i) => ({ id: i + 1, name, targets: ["B", "D", "F"], products }));
 const M_DIRECT = 1, M_BOILER = 2, M_CITY = 3, M_GEO = 4, M_RAD = 5;
 const MAIN_MODES = [M_DIRECT, M_BOILER, M_CITY, M_GEO]; // 主楼的四个方案；方案 5 只显示暖气片楼 // 方案号：以后再调顺序只改上面一行和这里
 const SRC = ["云端天气预报", "4G 温湿度", "普通温湿度传感器 + FQ31"];
@@ -56,7 +56,8 @@ function solve(st) {
       gv: "开 · 主机运行",
       geoS: `地源侧 ${st.cold ? "10 → 6" : "12 → 8"} ℃`,
       ash: `常开辅助 · 出水 ${fmt(hs)} ℃ · 制热 ${fmt(q * 0.3)} kW`,
-      htp: `出水 60 ℃ · 制热 ${fmt(30 * f)} kW`,
+      htp: `出水 60 ℃ · 制热 ${fmt(30 * f * 0.5)} kW`,
+      rb: `运行 · 出水 60 ℃ · 制热 ${fmt(30 * f * 0.5)} kW`,
       hx1: `${fmt(hs)} / ${fmt(hr)} ℃`,
       v1: city ? "全开（流量由入口阀控制）" : `开度 ${fmt(v1)}%`,
       ps: `${fmt(ps)} ℃`,
@@ -715,18 +716,28 @@ for (const x of [-5.6, -2.1]) {
 
 // 到这里为止 world 里的都是主楼（方案 1～4）；下面是暖气片楼（方案 5），最后分到两个组里切换
 const MAIN_KIDS = [...world.children];
-// ---------- 暖气片楼（东边单独一栋两层）：暖气片要 60 ℃ 左右，屋顶一台高温型空气源热泵单独供（和主楼 B1 不连） ----------
+// ---------- 暖气片楼（方案 5，单独一栋两层 + B1 锅炉房）：暖气片要 60 ℃ 左右，屋顶高温型空气源热泵 + B1 燃气锅炉一起直供（用户定） ----------
 const SX0 = 10.6, SX1 = 16.6, SZ0 = -2.5, SZ1 = 2.5, SR = ROOF;
-block(world, [X1 + 1.4, -0.55, Z0 - 2.8], [SX1 + 1.0, GRADE, Z1], MAT.soil); // 两栋楼之间、暖气片楼下面的土
-block(world, [X1 + 1.4, GRADE, Z0 - 2.8], [SX1 + 1.0, GRADE + 0.06, Z1], MAT.grass);
-block(world, [SX0, GRADE + 0.06, SZ0], [SX1, F1, SZ1], MAT.slab); // 1F 地面
+// B1：西、后、东三面土层 + 地下室墙，前面剖开（同主楼）
+block(world, [X1 + 1.4, -0.55, Z0 - 2.8], [SX0 - 0.2, GRADE, Z1], MAT.soil);
+block(world, [SX0 - 0.2, -0.55, Z0 - 2.8], [SX1 + 1.0, GRADE, SZ0 - 0.2], MAT.soil);
+block(world, [SX1 + 0.2, -0.55, SZ0 - 0.2], [SX1 + 1.0, GRADE, Z1], MAT.soil);
+block(world, [X1 + 1.4, GRADE, Z0 - 2.8], [SX0 - 0.2, GRADE + 0.06, Z1], MAT.grass);
+block(world, [SX0 - 0.2, GRADE, Z0 - 2.8], [SX1 + 1.0, GRADE + 0.06, SZ0 - 0.2], MAT.grass);
+block(world, [SX1 + 0.2, GRADE, SZ0 - 0.2], [SX1 + 1.0, GRADE + 0.06, Z1], MAT.grass);
+block(world, [SX0 - 0.2, -0.55, SZ0 - 0.2], [SX1 + 0.2, 0, SZ1], MAT.base); // B1 地坪
+block(world, [SX0 - 0.2, -0.1, SZ0 - 0.2], [SX1 + 0.2, 0, SZ1], MAT.slab);
+block(world, [SX1, 0, SZ0], [SX1 + 0.2, GRADE, SZ1], MAT.conc); // B1 东墙
+block(world, [SX0, F1 - 0.25, SZ0], [SX1, F1, SZ1], MAT.slab); // 1F 楼板
 for (const y of [F2, SR]) block(world, [SX0, y - 0.25, SZ0], [SX1, y, SZ1], MAT.slab);
+block(world, [SX0 - 0.2, 0, SZ0 - 0.2], [SX1, GRADE, SZ0], MAT.conc); // B1 后墙
+block(world, [SX0 - 0.2, 0, SZ0], [SX0, GRADE, SZ1], MAT.conc); // B1 西墙
 block(world, [SX0 - 0.2, GRADE, SZ0 - 0.2], [SX1, SR + 0.9, SZ0], MAT.wall); // 后墙
 block(world, [SX0 - 0.2, GRADE, SZ0], [SX0, SR + 0.9, SZ1], MAT.wall); // 西墙（东墙、前墙不画，剖开给人看）
 for (let x = SX0 + 0.4; x < SX1; x += 2.6) cyl(world, 0.03, 0.9, [x, SR + 0.45, SZ1 - 0.1], MAT.steel, { segments: 8 });
 block(world, [SX0, SR + 0.86, SZ1 - 0.14], [SX1, SR + 0.92, SZ1 - 0.06], MAT.steel);
 label(world, "暖气片楼", [(SX0 + SX1) / 2, SR + 3.6, 1.0], "tag tag-main");
-[[`1F · 办公 · 暖气片 <b data-screen="t3"></b>`, F1], [`2F · 办公 · 暖气片 <b data-screen="t3"></b>`, F2], ["屋面 · 高温型空气源热泵", SR]].forEach(([t, y]) => tag(world, t, [SX1 + 0.2, y + 0.35, SZ1 + 0.1], "tag tag-floor"));
+[["B1 · 锅炉房", 0], [`1F · 办公 · 暖气片 <b data-screen="t3"></b>`, F1], [`2F · 办公 · 暖气片 <b data-screen="t3"></b>`, F2], ["屋面 · 高温型空气源热泵", SR]].forEach(([t, y]) => tag(world, t, [SX1 + 0.2, y + 0.35, SZ1 + 0.1], "tag tag-floor"));
 const RAD = new THREE.MeshStandardMaterial({ color: "#d5543a", roughness: 0.45, metalness: 0.2, emissive: "#ff6a2a", emissiveIntensity: 0.25 });
 const ZW = SZ0 + 0.12, XRS = SX0 + 0.3, XRR = SX1 - 0.3; // 贴墙线；供水立管在西头、回水立管在东头（互不交叉）
 const RADS = [];
@@ -776,6 +787,49 @@ const HTP = (() => {
   return u;
 })();
 IDX.htp = HTP.g;
+// B1 燃气锅炉（同主楼款）：和屋顶高温热泵并联，一起直供暖气片——供水立管、回水立管往下伸到 B1，锅炉出水并进供水立管，回水立管分一路经锅炉循环泵回锅炉
+const RB2 = (() => {
+  const bx = 13.0, bz = -1.2;
+  block(world, [bx - 1.5, 0, bz - 0.75], [bx + 1.45, 0.15, bz + 0.75], MAT.conc);
+  const g = new THREE.Group();
+  world.add(g);
+  const shell = mat("#e6e3dc", { rough: 0.5, metal: 0.15 }), red = mat("#c8372d", { rough: 0.45 });
+  for (const dx of [-0.8, 0.8]) block(g, [bx + dx - 0.12, 0.15, bz - 0.5], [bx + dx + 0.12, 0.6, bz + 0.5], MAT.steel);
+  cyl(g, 0.7, 2.4, [bx, 1.1, bz], shell, { axis: "x", segments: 40 });
+  for (const dx of [-0.9, 0, 0.9]) cyl(g, 0.715, 0.05, [bx + dx, 1.1, bz], MAT.steel, { axis: "x", segments: 40 });
+  cyl(g, 0.72, 0.08, [bx - 1.24, 1.1, bz], MAT.steel, { axis: "x", segments: 40 });
+  cyl(g, 0.26, 0.4, [bx - 1.48, 1.1, bz], red, { axis: "x", segments: 24 }); // 燃烧器
+  block(g, [bx - 1.62, 1.3, bz - 0.18], [bx - 1.34, 1.6, bz + 0.18], red);
+  block(g, [bx - 1.0, 1.8, bz + 0.2], [bx - 0.4, 2.12, bz + 0.5], MAT.dark); // 控制面板
+  block(g, [bx - 0.92, 1.9, bz + 0.5], [bx - 0.48, 2.04, bz + 0.505], mat("#3ce9ff", { emissive: "#3ce9ff", emissiveIntensity: 0.8 }));
+  pipe(world, [[bx - 1.48, 0.5, SZ0], [bx - 1.48, 0.5, bz], [bx - 1.48, 0.9, bz]], 0.025, GAS); // 燃气管从后墙进燃烧器
+  label(world, "燃气", [bx - 1.48, 0.8, SZ0 + 0.3], "tag tag-dim");
+  const FX = bx + 0.95, FY = 2.5, FZ = bz - 0.38; // 烟道：炉顶后半边上去，往后穿出后墙
+  cyl(g, 0.18, FY - 1.7, [FX, (1.7 + FY) / 2, FZ], MAT.steel, { segments: 24 });
+  cyl(g, 0.18, FZ - SZ0 + 0.2, [FX, FY, (FZ + SZ0 - 0.2) / 2], MAT.steel, { axis: "z", segments: 24 });
+  tee(g, [FX, FY, FZ], "#aeb4b8", 0.14);
+  X.running(g, () => true);
+  const t = tag(world, `燃气锅炉 · 和高温热泵一起直供 <b data-screen="rb"></b>`, [bx - 0.3, 2.75, bz + 0.75], "tag tag-main");
+  focusable(g, { dir: [0, 0.35, 1], dist: 7, tag: t });
+  // 供水：锅炉顶出水 → 上到 B1 吊顶 → 往西接供水立管（立管从 1F 往下伸到这里，三通并进去）
+  const YSB = 3.3, YRB = 3.0;
+  pipe(world, [[XRS, F1 + 1.25, ZW], [XRS, YSB, ZW]], RH, H_S);
+  tee(world, [XRS, F1 + 1.25, ZW], H_S, RB);
+  pipe(world, [[bx - 0.3, 1.8, bz], [bx - 0.3, YSB, bz], [bx - 0.3, YSB, ZW], [XRS, YSB, ZW]], R, H_S);
+  tee(world, [XRS, YSB, ZW], H_S, R);
+  // 回水：回水立管往下伸到 B1 吊顶 → 往前 → 下到锅炉循环泵 → 锅炉东端回水口
+  pipe(world, [[XRR, F1 + 0.08, ZW], [XRR, YRB, ZW]], RH, H_R);
+  tee(world, [XRR, F1 + 0.08, ZW], H_R, RB);
+  const P = hwPump(world, 15.2, 0, 0.9, "锅炉循环泵");
+  X.running(P.g, () => true, { on: "#2f6fd8" });
+  pipe(world, [[XRR, YRB, ZW], [XRR, YRB, P.z], [XRR, P.inlet[1], P.z], P.inlet], R, H_R);
+  pipe(world, [P.outlet, [P.outlet[0], 0.75, P.outlet[2]], [P.outlet[0], 0.75, bz], [bx + 1.2, 0.75, bz]], R, H_R);
+  label(world, "锅炉供水 → 并进供水立管", [11.8, YSB + 0.3, ZW + 0.2], "tag tag-dim");
+  label(world, "回水立管 → 锅炉循环泵 → 锅炉", [15.2, YRB + 0.3, 0.2], "tag tag-dim");
+  IDX.rbp = P.g;
+  return g;
+})();
+IDX.rb2 = RB2;
 IDX.rad = RADS;
 const MAING = new THREE.Group(), RADG = new THREE.Group();
 for (const o of world.children.filter((o) => !MAIN_KIDS.includes(o))) RADG.add(o);
@@ -785,7 +839,7 @@ world.add(MAING, RADG);
 const VIEW_DIR = new THREE.Vector3(28, 11.4, 46).normalize();
 // 方案 4 镜头往下压一点，把楼前地下的地埋管井区也框进来
 const viewSpot = (x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)); m.visible = false; m.position.set(x, y, z); world.add(m); return m; };
-const VIEWS = { main: [viewSpot(4, 5.6, 0), 56], geo: [viewSpot(0, 2.6, 2.5), 58], rad: [viewSpot((SX0 + SX1) / 2, 7.5, 0), 30] };
+const VIEWS = { main: [viewSpot(4, 5.6, 0), 56], geo: [viewSpot(0, 2.6, 2.5), 58], rad: [viewSpot((SX0 + SX1) / 2, 5.8, 0), 36] };
 const viewKey = (m) => (m === M_RAD ? "rad" : m === M_GEO ? "geo" : "main");
 let lastView = viewKey(X.state.mode);
 
@@ -877,6 +931,8 @@ onFrame((dt0, r, st) => {
     ["1F 风柜", () => fly(IDX.ahu, 8)],
     ["暖气片楼", null, { only: [M_RAD] }],
     ["高温型空气源热泵", () => fly(IDX.htp, 8), { only: [M_RAD] }],
+    ["燃气锅炉（B1）", () => fly(IDX.rb2, 9), { only: [M_RAD] }],
+    ["锅炉循环泵", () => fly(IDX.rbp, 6), { only: [M_RAD] }],
     ["暖气片（两层）", () => fly(spot([(SX0 + SX1) / 2, (F1 + F2) / 2 + 1, ZW], [6, 4, 0.4]), 14), { only: [M_RAD] }],
   ];
   const box = document.createElement("nav");
