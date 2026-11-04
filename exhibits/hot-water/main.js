@@ -496,7 +496,7 @@ IDX.w03b = w03gOnDevice([BX + 0.55, 1.3, BZ + 0.785], "w03b");
   tee(world, [FX, FY, FZ], "#aeb4b8", 0.14);
   label(world, "烟道", [FX, FY + 0.3, BZ - 1.0], "tag tag-dim");
 }
-// 燃气泄漏探测器：天然气比空气轻，装在锅炉正上方的顶板下；烟气报警器：装在烟道旁边测 CO。只显示读数、报警（用户定：不做联动）
+// 燃气泄漏探测器：天然气比空气轻，装在锅炉正上方的顶板下；烟气报警器：贴在烟道穿出去的那面后墙上（烟道旁边）测 CO。只显示读数、报警（用户定：不做联动）
 {
   const det = (at, name, scr) => {
     const g = new THREE.Group();
@@ -509,7 +509,19 @@ IDX.w03b = w03gOnDevice([BX + 0.55, 1.3, BZ + 0.785], "w03b");
     return g;
   };
   IDX.gas = det([BX - 1.2, 3.72, BZ + 0.3], "燃气泄漏探测器", "gas");
-  IDX.co = det([BX + 1.4, 2.8, BZ - 0.75], "烟气报警器（CO）", "co");
+  // 烟气报警器：贴后墙（烟道穿墙处东边），面朝屋里
+  {
+    const at = [BX + 1.6, 2.5, Z0 + 0.03];
+    const g = new THREE.Group();
+    world.add(g);
+    block(g, [at[0] - 0.09, at[1] - 0.11, Z0], [at[0] + 0.09, at[1] + 0.11, Z0 + 0.05], MAT.white);
+    ball(g, 0.018, [at[0], at[1] + 0.06, Z0 + 0.055], mat("#39d98a", { emissive: "#39d98a", emissiveIntensity: 1.2 }));
+    for (let k = 0; k < 4; k++) block(g, [at[0] - 0.06, at[1] - 0.07 + k * 0.025, Z0 + 0.05], [at[0] + 0.06, at[1] - 0.06 + k * 0.025, Z0 + 0.055], MAT.dark); // 进气格栅
+    const t = tag(world, `烟气报警器（CO） <b data-screen="co"></b>`, [at[0], at[1] + 0.32, Z0 + 0.15], "tag tag-near");
+    focusable(g, { dir: [0, 0.2, 1], dist: 1.6, tag: t });
+    wire([[at[0], at[1] + 0.11, Z0 + 0.03], [at[0], YWB, Z0 + 0.03], [at[0], YWB, TZB]], BW);
+    IDX.co = g;
+  }
 }
 const boilerTag = tag(world, `燃气热水锅炉 · 客房热水 <b data-screen="boiler"></b>`, [BX - 0.3, 2.3, BZ + 0.75], "tag tag-main");
 focusable(BOILER, { dir: [0.4, 0.35, 1], dist: 5, tag: boilerTag });
