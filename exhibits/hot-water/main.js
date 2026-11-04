@@ -794,11 +794,12 @@ X.running(FAN.g, (r, st) => st.fan);
 }
 
 // ================= 3F / 4F 之间：两套热水系统的联通管 + 电动阀（技术支持意见） =================
-// 泳池热水立管往下伸到 3F 吊顶、客房热水立管往上伸到同一高度，供 / 回水各一根联通管、各一个电动阀（FQ23S 控制，平时关）；
+// 泳池热水立管往下伸到 4F 地面、客房热水立管穿 4F 楼板往上伸到同一高度，供 / 回水各一根联通管、各一个电动阀（FQ23S 控制，平时关）；
+// 放在 4F 管井地面上，看得见（用户定）；
 // 方案 1 面板可以打开：热泵热水有富余时帮客房一把，锅炉少烧燃气
 const LINK = [];
 {
-  const yl = F3 + 2.95; // 3F 吊顶里、4F 楼板下面
+  const yl = F4 + 0.35; // 4F 管井地面上
   pipe(world, [[RS[0], RS_BOT, RS[1]], [RS[0], yl, RS[1]], [RS2[0], yl, RS[1]], [RS2[0], yl, RS2[1]], [RS2[0], F3 + 2.8, RS2[1]]], RB * 1.6, SUP, { circuit: "link" });
   pipe(world, [[RR[0], RR_BOT, RR[1]], [RR[0], yl, RR[1]], [RR[0], yl, RR2[1]], [RR2[0], yl, RR2[1]], [RR2[0], F3 + 2.62, RR2[1]]], RB * 1.6, RET, { circuit: "link" });
   tee(world, [RS[0], RS_BOT, RS[1]], SUP, R);
@@ -806,7 +807,7 @@ const LINK = [];
   X.flowing("link", (r, st) => st.mode === M_FULL && st.link);
   LINK.push(valve([RS2[0], yl, -2.45], "z", `联通电动阀（供） · FQ23S <b data-screen="lnk"></b>`, { pipeR: 0.056 }));
   LINK.push(valve([6.75, yl, RR2[1]], "x", `联通电动阀（回） · FQ23S <b data-screen="lnk"></b>`, { pipeR: 0.056 }));
-  label(world, "3F / 4F 联通管 · 平时关", [5.0, yl + 0.1, -2.2], "tag tag-dim");
+  label(world, "3F / 4F 联通管 · 平时关", [7.4, yl + 0.1, -1.5], "tag tag-dim");
   IDX.link = LINK[0];
 }
 
