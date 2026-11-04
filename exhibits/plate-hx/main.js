@@ -22,8 +22,9 @@ import { M as MAT, CABLE, building, ahu, duct, ceilingFcu, officeDesk, airCooled
 // ---------- 方案、颜色 ----------
 // 方案清单场景里自己写（矩阵 data/scenarios.json 里还是原来两个方案，已列入待办请主理人改）。
 // 卖给谁先取矩阵两个方案的并集 B / D / F；FQ31 只在「普通传感器 + FQ31」来源时出现；锅炉直供没有阀可调，不放 FQ23S
-const MODES = [["锅炉直供 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["锅炉 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["市政热网 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["地源热泵 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]]].map(([name, products], i) => ({ id: i + 1, name, targets: ["B", "D", "F"], products }));
-const M_DIRECT = 1, M_BOILER = 2, M_CITY = 3, M_GEO = 4; // 方案号：以后再调顺序只改上面一行和这里
+const MODES = [["锅炉直供 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["锅炉 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["市政热网 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["地源热泵 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["暖气片 + 高温型空气源热泵", ["W03G"]]].map(([name, products], i) => ({ id: i + 1, name, targets: ["B", "D", "F"], products }));
+const M_DIRECT = 1, M_BOILER = 2, M_CITY = 3, M_GEO = 4, M_RAD = 5;
+const MAIN_MODES = [M_DIRECT, M_BOILER, M_CITY, M_GEO]; // 主楼的四个方案；方案 5 只显示暖气片楼 // 方案号：以后再调顺序只改上面一行和这里
 const SRC = ["云端天气预报", "4G 温湿度", "普通温湿度传感器 + FQ31"];
 const P_S = "#a8201a", P_R = "#8a5a3c"; // 一次侧（锅炉 / 市政来的水）供、回
 const H_S = "#e0483a", H_R = "#ef8a26"; // 楼里供暖供、回
@@ -48,7 +49,7 @@ function solve(st) {
   return {
     flowSpeed: 0.8,
     screens: {
-      b1: ["锅炉房（锅炉直供）", "锅炉房 + 换热站", "换热站（市政热网）", "地源热泵机房"][st.mode - 1],
+      b1: ["锅炉房（锅炉直供）", "锅炉房 + 换热站", "换热站（市政热网）", "地源热泵机房", ""][st.mode - 1],
       out: `${out} ℃`,
       boiler: direct ? `按目标出水 ${fmt(ps)} ℃ · 直接进楼` : `出水 ${fmt(ps)} ℃`,
       geo: `按目标出水 ${fmt(hs)} ℃ · 制热 ${fmt(q * 0.7)} kW · COP 4.5`,
@@ -78,8 +79,8 @@ const X = createExhibit({
   view: { pos: [32, 17, 46], target: [4, 5.6, 0] },
   inputs: [
     { type: "button", key: "cold", label: "室外天气", on: "寒潮 −10 ℃（点击回暖）", off: "回暖 2 ℃（点击降温）" },
-    { type: "button", key: "wc", label: "天气补偿", on: "开 · 供水温度跟着室外变（点击关）", off: "关 · 供水固定 48 ℃（点击开）" },
-    { type: "choice", key: "src", label: "室外温度来源", options: SRC },
+    { type: "button", key: "wc", only: MAIN_MODES, label: "天气补偿", on: "开 · 供水温度跟着室外变（点击关）", off: "关 · 供水固定 48 ℃（点击开）" },
+    { type: "choice", key: "src", label: "室外温度来源", options: SRC, only: MAIN_MODES },
   ],
   legend: [["一次侧供水", P_S], ["一次侧回水", P_R], ["供暖供水", H_S], ["供暖回水", H_R], ["地源侧", GEO], "通讯线"],
   solve,
@@ -474,27 +475,63 @@ const GG = morph([BX, 1.2, -0.4], showGeo);
   pipe(GG, [[XSRC, YPR, ZB], [-4.35, YPR, ZB], [-4.35, LP.inlet[1], ZB], [-4.35, LP.inlet[1], LP.z], LP.inlet], R, P_R);
   pipe(GG, [LP.outlet, [LP.outlet[0], 0.75, LP.outlet[2]], [LP.outlet[0], 0.75, BZ + 0.55]], R, P_R);
   X.running(LP.g, () => true, { on: "#2f6fd8" });
-  // 地源侧：主机西端 → 出 B1 → 地埋管供水集管；地埋管回水集管 → 地源侧循环泵 → 主机
-  const XW = BX - 1.3, ZS = 3.1, ZRr = 3.25, YSg = 1.4, YRg = 0.8;
-  const SPm = hwPump(GG, -7.4, 0, 2.3, "地源侧循环泵");
+  label(GG, "地源侧接口 · 接地埋管", [BX - 1.6, 2.4, BZ + 0.7], "tag tag-near");
+  label(GG, "负载侧接口 · 接楼里", [BX + 1.4, 2.4, BZ + 0.7], "tag tag-near");
+  // 地源侧：主机西端出水 → 贴 B1 前沿走 → 穿楼板下到地下 → 分集水器检查井 → 12 口竖井；回来 → 检查井 → 上来 → 地源侧循环泵 → 主机
+  const XW = BX - 1.3;
+  const SPm = hwPump(GG, -2.6, 0, 2.2, "地源侧循环泵");
   X.running(SPm.g, () => true, { on: "#2f6fd8" });
-  pipe(GG, [[XW, YSg, BZ], [-7.6, YSg, BZ], [-7.6, YSg, ZS], [-10.9, YSg, ZS]], 0.06, GEO, { circuit: "geo" });
-  pipe(GG, [[-10.9, YRg, ZRr], [SPm.inlet[0], YRg, ZRr], [SPm.inlet[0], YRg, SPm.z], [SPm.inlet[0], SPm.inlet[1], SPm.z]], 0.06, GEO, { circuit: "geo" });
-  pipe(GG, [SPm.outlet, [SPm.outlet[0], 0.7, SPm.outlet[2]], [SPm.outlet[0], 0.7, BZ], [XW, 0.7, BZ]], 0.06, GEO, { circuit: "geo" });
+  pipe(GG, [[XW, 1.4, BZ], [-7.6, 1.4, BZ], [-7.6, 1.4, 2.75], [0.3, 1.4, 2.75], [0.3, -0.85, 2.75], [0.3, -0.85, 4.0]], 0.06, GEO, { circuit: "geo" });
+  pipe(GG, [[0.6, -1.1, 4.0], [0.6, -1.1, 2.2], [0.6, SPm.inlet[1], 2.2], SPm.inlet], 0.06, GEO, { circuit: "geo" });
+  pipe(GG, [SPm.outlet, [SPm.outlet[0], 0.75, SPm.outlet[2]], [-7.3, 0.75, SPm.outlet[2]], [-7.3, 0.75, BZ], [XW, 0.75, BZ]], 0.06, GEO, { circuit: "geo" });
   X.flowing("geo", () => true);
-  // 竖直地埋管：贴着西侧土层剖面，每个孔一根 U 形管（实际打到地下 80～120 米，这里示意）
-  for (const x of [-8.7, -9.5, -10.3]) {
-    pipe(GG, [[x, YSg, ZS], [x, 0.05, ZS], [x, 0.05, ZRr], [x, YRg, ZRr]], 0.03, GEO, { circuit: "geo" });
-    tee(GG, [x, YSg, ZS], GEO, 0.05);
-    tee(GG, [x, YRg, ZRr], GEO, 0.05);
+}
+// 楼前地下：土层剖面（半透明、分层上色），3 × 4 = 12 口竖井，每口一根 U 形管；中间折断（实际深约 100 米）
+{
+  const FX0 = -6.8, FX1 = -0.4, FZ0 = 3.85, FZ1 = 6.75, TOP = -0.55, BOT = -6.4;
+  const FG = morph([(FX0 + FX1) / 2, -3, (FZ0 + FZ1) / 2], showGeo);
+  const soil = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1, transparent: true, opacity: 0.4, depthWrite: false });
+  [[TOP, -1.6, "#8a6a48", "填土"], [-1.6, -2.9, "#b07d52", "黏土"], [-3.6, -5.0, "#cdb084", "砂层"], [-5.0, BOT, "#8d9196", "岩层"]].forEach(([a, b, c, n]) => {
+    block(FG, [FX0, b, FZ0], [FX1, a, FZ1], soil(c), { cast: false });
+    label(FG, n, [FX0 - 0.35, (a + b) / 2, FZ1], "tag tag-dim");
+  });
+  // 折断：中间一段省略
+  for (const y of [-2.95, -3.55]) for (let k = 0; k < 8; k++) {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.03, 0.02), MAT.dark);
+    seg.position.set(FX0 + 0.4 + k * 0.8, y, FZ1 + 0.01);
+    seg.rotation.z = k % 2 ? 0.18 : -0.18;
+    FG.add(seg);
   }
-  cap(GG, [-10.92, YSg, ZS], "x", GEO, 0.06);
-  cap(GG, [-10.92, YRg, ZRr], "x", GEO, 0.06);
-  const gt = tag(GG, `地埋管 <b data-screen="geoS"></b>`, [-9.5, 2.0, 3.3], "tag tag-near");
-  label(GG, "竖直地埋管（实际深 80～120 米，这里示意）", [-9.5, -0.25, 3.4], "tag tag-dim");
-  const field = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 0.4)); field.visible = false; field.position.set(-9.5, 0.8, 3.15); GG.add(field);
-  focusable(field, { dir: [0, 0.3, 1], dist: 5, tag: gt });
+  label(FG, "深约 100 米（中间省略）", [(FX0 + FX1) / 2, -3.25, FZ1 + 0.1], "tag tag-near");
+  const grout = new THREE.MeshStandardMaterial({ color: "#d9dcd6", transparent: true, opacity: 0.35, depthWrite: false });
+  const XS = [-6.0, -4.6, -3.2, -1.8], ZS = [4.3, 5.3, 6.3], XC = -0.9, YS = -0.85, YR = -1.1;
+  for (const z of ZS) {
+    pipe(FG, [[XS[0] - 0.2, YS, z], [XC, YS, z]], 0.035, GEO, { circuit: "geo" }); // 每排供水支管
+    pipe(FG, [[XS[0] - 0.1, YR, z + 0.18], [XC + 0.2, YR, z + 0.18]], 0.035, GEO, { circuit: "geo" }); // 每排回水支管
+    cap(FG, [XS[0] - 0.22, YS, z], "x", GEO, 0.035);
+    cap(FG, [XS[0] - 0.12, YR, z + 0.18], "x", GEO, 0.035);
+    tee(FG, [XC, YS, z], GEO, 0.05);
+    tee(FG, [XC + 0.2, YR, z + 0.18], GEO, 0.05);
+    for (const x of XS) {
+      cyl(FG, 0.1, TOP - BOT - 0.1, [x, (TOP + BOT + 0.1) / 2, z + 0.09], grout, { segments: 12 }); // 竖井（回填料）
+      pipe(FG, [[x - 0.05, YS, z], [x - 0.05, BOT + 0.25, z], [x + 0.05, BOT + 0.25, z], [x + 0.05, YR, z], [x + 0.05, YR, z + 0.18]], 0.02, GEO, { circuit: "geo" });
+      tee(FG, [x - 0.05, YS, z], GEO, 0.035);
+    }
+  }
+  // 集管：三排汇到一起 → 分集水器检查井
+  pipe(FG, [[XC, YS, ZS[2]], [XC, YS, ZS[0]], [0.3, YS, ZS[0]], [0.3, YS, 4.0]], 0.06, GEO, { circuit: "geo" });
+  pipe(FG, [[XC + 0.2, YR, ZS[2] + 0.18], [XC + 0.2, YR, ZS[0] + 0.18], [0.6, YR, ZS[0] + 0.18], [0.6, YR, 4.0]], 0.06, GEO, { circuit: "geo" });
+  const well = new THREE.Group();
+  FG.add(well);
+  block(well, [0.0, -1.8, 4.0], [0.9, -0.1, 4.9], MAT.conc);
+  block(well, [-0.03, -0.1, 3.97], [0.93, -0.06, 4.93], MAT.steel); // 井盖
+  label(FG, "分集水器检查井", [0.45, 0.25, 4.45], "tag tag-near");
+  const t = tag(FG, `地埋管井区 · 12 口竖井 <b data-screen="geoS"></b>`, [(FX0 + FX1) / 2, 0.35, (FZ0 + FZ1) / 2], "tag tag-main");
+  label(FG, "地下恒温约 15 ℃ · 冬天从土里取热", [(FX0 + FX1) / 2, -5.7, FZ1 + 0.1], "tag tag-near");
+  const field = new THREE.Mesh(new THREE.BoxGeometry(FX1 - FX0, TOP - BOT, FZ1 - FZ0)); field.visible = false; field.position.set((FX0 + FX1) / 2, (TOP + BOT) / 2, (FZ0 + FZ1) / 2); FG.add(field);
+  focusable(field, { dir: [0, 0.3, 1], dist: 9, tag: t });
   IDX.field = field;
+
 }
 
 // ---------- 市政热力入口（市政热网 + 板换）：一次网从西墙进来，没有一次泵 ----------
@@ -666,6 +703,8 @@ for (const x of [-5.6, -2.1]) {
   block(world, [x - 0.4, F1, 0.2], [x + 0.4, F1 + 0.4, 0.8], MAT.wood);
 }
 
+// 到这里为止 world 里的都是主楼（方案 1～4）；下面是暖气片楼（方案 5），最后分到两个组里切换
+const MAIN_KIDS = [...world.children];
 // ---------- 暖气片楼（东边单独一栋两层）：暖气片要 60 ℃ 左右，屋顶一台高温型空气源热泵单独供（和主楼 B1 不连） ----------
 const SX0 = 10.6, SX1 = 16.6, SZ0 = -2.5, SZ1 = 2.5, SR = ROOF;
 block(world, [X1 + 1.4, -0.55, Z0 - 2.8], [SX1 + 1.0, GRADE, Z1], MAT.soil); // 两栋楼之间、暖气片楼下面的土
@@ -728,6 +767,17 @@ const HTP = (() => {
 })();
 IDX.htp = HTP.g;
 IDX.rad = RADS;
+const MAING = new THREE.Group(), RADG = new THREE.Group();
+for (const o of world.children.filter((o) => !MAIN_KIDS.includes(o))) RADG.add(o);
+for (const o of MAIN_KIDS) MAING.add(o);
+world.add(MAING, RADG);
+// 切方案时镜头跟着走：方案 5 飞到暖气片楼，切回来飞回主楼
+const VIEW_DIR = new THREE.Vector3(28, 11.4, 46).normalize();
+// 方案 4 镜头往下压一点，把楼前地下的地埋管井区也框进来
+const viewSpot = (x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)); m.visible = false; m.position.set(x, y, z); world.add(m); return m; };
+const VIEWS = { main: [viewSpot(4, 5.6, 0), 56], geo: [viewSpot(0, 2.6, 2.5), 58], rad: [viewSpot((SX0 + SX1) / 2, 7.5, 0), 30] };
+const viewKey = (m) => (m === M_RAD ? "rad" : m === M_GEO ? "geo" : "main");
+let lastView = viewKey(X.state.mode);
 
 // ---------- 动画 ----------
 for (const m of MORPHS) {
@@ -735,6 +785,16 @@ for (const m of MORPHS) {
   m.outer.traverse((o) => o.isCSS2DObject && m.tags.push(o));
 }
 onFrame((dt0, r, st) => {
+  const isMain = st.mode !== M_RAD;
+  MAING.visible = isMain;
+  RADG.visible = !isMain;
+  const vk = viewKey(st.mode);
+  if (vk !== lastView) {
+    // 主楼几个方案之间切换只有离开 / 进入方案 4、5 时才动镜头
+    lastView = vk;
+    const [root, dist] = VIEWS[vk];
+    X.focusOn({ root, dir: VIEW_DIR, dist, lift: 0 });
+  }
   const dt = Math.max(dt0, 0); // 第一帧的时间差可能是负的，缓动会越算越大
   for (const w of DROP_WALLS) {
     const goal = w.facing(X.camera.position) ? w.low : w.top;
@@ -775,7 +835,7 @@ onFrame((dt0, r, st) => {
     s.g.visible = s.k > 0.02;
     if (s.tag) s.tag.userData.hidden = s.k < 0.6;
   }
-  srcRow()?.toggleAttribute("hidden", !st.wc);
+  srcRow()?.toggleAttribute("hidden", !st.wc || st.mode === M_RAD);
 });
 // ---------- 右侧设备索引：一行一个重要设备 / 设备组，点一下镜头从正面飞过去（控制柜会开门）；only = 只在这些方案出现（同 14 / 16） ----------
 {
@@ -803,9 +863,9 @@ onFrame((dt0, r, st) => {
 
     ["2F 风机盘管", () => fly(spot([-2, F2 + 2.6, -1], [9, 0.6, 1.5]), 13)],
     ["1F 风柜", () => fly(IDX.ahu, 8)],
-    ["暖气片楼"],
-    ["高温型空气源热泵", () => fly(IDX.htp, 8)],
-    ["暖气片（两层）", () => fly(spot([(SX0 + SX1) / 2, (F1 + F2) / 2 + 1, ZW], [6, 4, 0.4]), 14)],
+    ["暖气片楼", null, { only: [M_RAD] }],
+    ["高温型空气源热泵", () => fly(IDX.htp, 8), { only: [M_RAD] }],
+    ["暖气片（两层）", () => fly(spot([(SX0 + SX1) / 2, (F1 + F2) / 2 + 1, ZW], [6, 4, 0.4]), 14), { only: [M_RAD] }],
   ];
   const box = document.createElement("nav");
   box.className = "dev-index";
@@ -827,7 +887,7 @@ onFrame((dt0, r, st) => {
       });
     }
     body.append(el);
-    return { el, only: opt.only };
+    return { el, only: opt.only ?? MAIN_MODES };
   });
   box.querySelector(".dx-head").addEventListener("click", () => {
     box.classList.toggle("folded");

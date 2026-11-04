@@ -485,7 +485,10 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       const far = cls.contains("tag-dim") ? 9 : cls.contains("tag-product") || cls.contains("tag-near") ? 12 : Infinity;
       const near = far === Infinity || camera.position.distanceTo(o.getWorldPosition(tmp)) < far;
       // 说明标签打开时，其余产品小标签都收起，画面只留说明
-      const shown = labelsOn && (o.userData.pieceVis ?? true) && !o.userData.hidden && !(callout && cls.contains("tag-product"));
+      // 15 号加的：标签所在的组被藏起来了（比如切到暖气片楼时整栋主楼），标签也跟着藏
+      let up = true;
+      for (let p = o.parent; p && up; p = p.parent) up = p.visible;
+      const shown = up && labelsOn && (o.userData.pieceVis ?? true) && !o.userData.hidden && !(callout && cls.contains("tag-product"));
       const on = shown && near;
       // 14 号加的：远处的设备 / 产品标签不整个消失，缩成一个小圆点留在原地，看得出这里有东西（点圆点也能飞过去）；次要说明 tag-dim 远了照旧隐藏
       const dot = shown && !near && !cls.contains("tag-dim");
