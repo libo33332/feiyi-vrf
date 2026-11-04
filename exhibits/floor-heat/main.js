@@ -1,6 +1,7 @@
 // 场景 16：地暖系统。一栋两层住宅，两层全是地暖（每层一组分集水器，每个房间一路盘管，回水上一个电热执行器）。
-// 热源：平时屋面一台空气源热泵；B1 设备间一个缓冲水箱 + 一台小燃气锅炉（串联在供水上），外面特别冷（寒潮）时锅炉辅助加热。
-//   热泵 ⇄ 缓冲水箱；水箱 → 地暖循环泵 → 锅炉（平时不点火，水直接流过）→ 供水立管 → 1F / 2F 分集水器 → 各房间盘管 → 回水立管 → 水箱。
+// 热源：平时屋面一台空气源热泵；B1 设备间一个缓冲水箱 + 一台小燃气锅炉，外面特别冷（寒潮）时锅炉辅助加热。
+//   两个热源各自一圈、并联接在缓冲水箱上（技术支持意见）：热泵 ⇄ 水箱东侧；锅炉 ⇄ 锅炉循环泵 ⇄ 水箱西侧（红供橙回）。
+//   只有水箱出地暖水：水箱正面 → 地暖循环泵 → 供水立管 → 1F / 2F 分集水器 → 各房间盘管 → 回水立管 → 水箱正面（粉供黄回）。
 // 三个方案按矩阵 data/scenarios.json 分开做：
 //   每层分集水器进水一个手动总阀，每个支路（房间）一个小电动阀；每层一个控制箱：2 个 FQ23S（一路一个）、24V 电源、空开。
 //   01 分区温控：每个房间一个 4G 温湿度测室温，FQ23S 开关这一路的电动阀；手机上远程开 / 关某个房间（面板按钮）。
@@ -53,14 +54,14 @@ function solve(st) {
   const hp = Math.min(q, cap), bq = cold ? Math.max(q - hp, 0) : 0;
   const boilerOn = on && bq > 0;
   const ret = on ? sup - (away ? 5 : 7) : sup;
-  const tankT = !hpOk ? 25 : cold ? Math.min(sup - 6, 42) : sup; // 寒潮时热泵只能烧到 42 ℃ 左右，锅炉补到供水温度
+  const tankT = !hpOk || !on ? 25 : sup; // 热泵（寒潮时加锅炉一起）把水箱烧到供水温度
   const temps = ROOMS.map((r, i) => (open[i] ? (away ? 16 : 20) : !ev[i] && st.mv[`f${r.fi}`] && !trip ? 15 : 17.5));
   const floorOn = [0, 1].map((fi) => ROOMS.some((r, i) => r.fi === fi && open[i]));
   const hum = 58 + 37 * LEAK.k;
   const screens = {
     out: `${out} ℃`,
-    hp: !hpOk ? "停机 · 手动总阀关了" : on ? `出水 ${fmt(cold ? tankT : sup)} ℃ · 制热 ${fmt(hp, 1)} kW · 耗电 ${fmt(hp / cop, 1)} kW` : "待机（各房间都关了）",
-    boiler: !hpOk ? "不开 · 热泵停了地暖就停" : cold ? (on ? `辅助加热 ${fmt(bq, 1)} kW · ${tankT} → ${sup} ℃` : "待机") : "待机 · 寒潮时才开",
+    hp: !hpOk ? "停机 · 手动总阀关了" : on ? `出水 ${fmt(cold ? 42 : sup)} ℃ · 制热 ${fmt(hp, 1)} kW · 耗电 ${fmt(hp / cop, 1)} kW` : "待机（各房间都关了）",
+    boiler: !hpOk ? "不开 · 热泵停了地暖就停" : cold ? (on ? `辅助加热 ${fmt(bq, 1)} kW · 补热进水箱` : "待机") : "待机 · 寒潮时才开",
     tank: `${fmt(tankT)} ℃`,
     sup: `${fmt(sup)} ℃`,
     ret: `${fmt(ret)} ℃`,
@@ -92,7 +93,7 @@ const X = createExhibit({
     { type: "button", key: "leak", label: "2F 分集水器", on: "漏水了（点击修好）", off: "正常（点击模拟漏水）", only: [M_LEAK] },
     { type: "toggles", key: "people", labels: NAMES, on: "有人", off: "没人", only: [M_AWAY] },
   ],
-  legend: [["热泵供水", H_S], ["热泵回水", H_R], ["地暖供水", F_S], ["地暖回水", F_R], "通讯线"],
+  legend: [["热源供水（热泵 / 锅炉 → 水箱）", H_S], ["热源回水", H_R], ["地暖供水", F_S], ["地暖回水", F_R], "通讯线"],
   solve,
 });
 const { world, piece, tag, din, cabinet, focusable, onFrame } = X;
@@ -285,7 +286,10 @@ IDX.w0 = w03gOnDevice([HX + 1.41, HY + 1.47, HZ + 0.445], "w0");
 // ---------- 热泵 ⇄ 缓冲水箱：两根立管走东头管井（RH_S 供、RH_R 回） ----------
 const RH_S = [6.25, -2.3], RH_R = [6.45, -2.3];
 const TX = 2.6, TZ = -1.3, TR = 0.55, TY0 = 0.3, TY1 = 2.2; // B1 缓冲水箱
-const HP_IN = [TX + TR, 1.9, TZ], HP_OUT = [TX + TR, 0.55, TZ], F_OUT = [TX - TR, 1.9, TZ], F_IN = [TX - TR, 0.55, TZ];
+const FZW = TZ + Math.sqrt(TR * TR - 0.0625); // 水箱正面
+const HP_IN = [TX + TR, 1.9, TZ], HP_OUT = [TX + TR, 0.55, TZ]; // 东侧：热泵进 / 出
+const B_IN = [TX - TR, 1.9, TZ], B_OUT = [TX - TR, 0.55, TZ]; // 西侧：锅炉进 / 出
+const F_OUT = [TX - 0.25, 1.9, FZW], F_IN = [TX + 0.25, 0.55, FZW]; // 正面：地暖出 / 回
 const HPP = hwPump(4.4, 0, 0.4, "热泵循环泵");
 X.running(HPP.g, (r) => r.on && r.hpOk, { on: "#2f6fd8" });
 {
@@ -314,13 +318,13 @@ const TANK = group();
 const tankTag = tag(world, `缓冲水箱 <b data-screen="tank"></b>`, [TX, TY1 + 0.6, TZ + 0.4], "tag tag-main");
 focusable(TANK, { dir: [0.3, 0.35, 1], dist: 3.6, tag: tankTag });
 
-// 地暖循环泵：水箱上部出水 → 泵 → 锅炉 → 供水总管
-const FPP = hwPump(-0.8, 0, TZ, "地暖循环泵");
+// 地暖循环泵：摆在水箱前面；水箱正面上部出水 → 泵 → 供水总管
+const FPP = hwPump(1.6, 0, 0.9, "地暖循环泵");
 X.running(FPP.g, (r) => r.on, { on: "#2f6fd8" });
-pipe(world, [F_OUT, [0.3, F_OUT[1], TZ], [0.3, FPP.inlet[1], TZ], FPP.inlet], R, F_S, { circuit: "fmain" });
+pipe(world, [F_OUT, [F_OUT[0], F_OUT[1], 0.9], [F_OUT[0], FPP.inlet[1], 0.9], FPP.inlet], R, F_S, { circuit: "fmain" });
 
-// 锅炉：和 14 / 15 号同款卧式燃气锅炉，串联在供水上；平时不点火、水直接流过，寒潮时点火把水再加热几度
-const BX = -5.0, BZ = -2.1;
+// 锅炉：和 14 / 15 号同款卧式燃气锅炉，自己一圈接水箱西侧（和热泵并联）；平时不点火、锅炉循环泵也停，寒潮时点火给水箱补热
+const BX = -5.0, BZ = TZ;
 const BOILER = group();
 block(world, [BX - 1.5, 0, BZ - 0.75], [BX + 1.45, 0.15, BZ + 0.75], MAT.conc);
 {
@@ -337,10 +341,10 @@ block(world, [BX - 1.5, 0, BZ - 0.75], [BX + 1.45, 0.15, BZ + 0.75], MAT.conc);
   pipe(world, [[BX - 1.48, 0.5, Z0], [BX - 1.48, 0.5, BZ], [BX - 1.48, 0.9, BZ]], 0.025, GAS); // 燃气管（黄）从后墙进来，从下面插进燃烧器
   label(world, "燃气", [BX - 1.48, 0.8, -2.75], "tag tag-dim");
   // 烟道：炉顶东头上去，往后穿出后墙
-  const FX = BX + 0.95, FY = 2.5;
-  cyl(BOILER, 0.18, FY - 1.75, [FX, (1.75 + FY) / 2, BZ], MAT.steel, { segments: 24 });
-  cyl(BOILER, 0.18, BZ - Z0 + 0.2, [FX, FY, (BZ + Z0 - 0.2) / 2], MAT.steel, { axis: "z", segments: 24 });
-  tee(BOILER, [FX, FY, BZ], "#aeb4b8", 0.14);
+  const FX = BX + 0.95, FY = 2.5, FZ = BZ - 0.38; // 烟道在炉顶后半边，让出锅炉出水去水箱的那根管
+  cyl(BOILER, 0.18, FY - 1.7, [FX, (1.7 + FY) / 2, FZ], MAT.steel, { segments: 24 });
+  cyl(BOILER, 0.18, FZ - Z0 + 0.2, [FX, FY, (FZ + Z0 - 0.2) / 2], MAT.steel, { axis: "z", segments: 24 });
+  tee(BOILER, [FX, FY, FZ], "#aeb4b8", 0.14);
   label(world, "烟道", [FX, FY + 0.3, BZ - 0.6], "tag tag-dim");
 }
 const boilerTag = tag(world, `燃气锅炉 · 寒潮辅助 <b data-screen="boiler"></b>`, [BX - 0.3, 2.7, BZ + 0.75], "tag tag-main");
@@ -360,20 +364,31 @@ const BOILER_LIGHT = new THREE.PointLight("#ff9a4a", 0, 5, 1.6);
 BOILER_LIGHT.position.set(BX, 1.4, BZ + 1.2);
 world.add(BOILER_LIGHT);
 
-// 地暖供水：泵 → 锅炉 → 吊顶供水总管 → 管井供水立管；回水立管 → 吊顶回水总管 → 水箱下部
+// 锅炉这一圈：锅炉出水 → 一根直管进水箱西侧上部；水箱西侧下部 → 锅炉循环泵（垫高，进口和水箱接口一样高）→ 锅炉回水口
+{
+  pipe(world, [[BX + 0.5, 1.8, BZ], [BX + 0.5, B_IN[1], BZ], B_IN], R, H_S, { circuit: "boil" });
+  const PY = B_OUT[1] - 0.293; // 泵座垫高
+  block(world, [-2.25, 0, BZ - 0.32], [-1.0, PY, BZ + 0.32], MAT.conc);
+  const BP = hwPump(-1.6, PY, BZ, "锅炉循环泵");
+  pipe(world, [B_OUT, BP.inlet], R, H_R, { circuit: "boil" });
+  pipe(world, [BP.outlet, [BP.outlet[0], 0.75, BP.outlet[2]], [BX + 1.2, 0.75, BP.outlet[2]]], R, H_R, { circuit: "boil" });
+  X.flowing("boil", (r) => r.boilerOn);
+  X.running(BP.g, (r) => r.boilerOn, { on: "#2f6fd8" });
+  label(world, "锅炉供水 → 水箱", [-1.2, B_IN[1] + 0.3, BZ], "tag tag-dim");
+  IDX.bp = BP.g;
+}
+// 地暖供水：水箱 → 地暖循环泵 → 吊顶供水总管 → 管井供水立管；回水立管 → 吊顶回水总管 → 水箱正面下部
 const RF_S = [7.85, Z0 + 0.12], RF_R = [7.65, -2.55]; // 地暖供、回水立管
 const YB_S = 3.4, YB_R = 3.0; // B1 吊顶里供、回水总管标高
 {
-  // 进锅炉：泵出口 → 锅炉正面下部（东头）；出锅炉：炉顶 → 吊顶供水总管
-  const o = FPP.outlet, bo = [BX + 0.5, 1.8, BZ];
-  pipe(world, [o, [o[0], 1.0, o[2]], [BX + 0.9, 1.0, o[2]], [BX + 0.9, 1.0, BZ + 0.55]], R, F_S, { circuit: "fmain" });
-  pipe(world, [bo, [bo[0], YB_S, BZ], [bo[0], YB_S, RF_S[1]], [RF_S[0], YB_S, RF_S[1]], [RF_S[0], F2 + 0.8, RF_S[1]]], R, F_S, { circuit: "fmain" });
-  pipe(world, [[RF_R[0], F2 + 0.5, RF_R[1]], [RF_R[0], YB_R, RF_R[1]], [1.6, YB_R, RF_R[1]], [1.6, F_IN[1], RF_R[1]], [1.6, F_IN[1], TZ], F_IN], R, F_R, { circuit: "fmain" });
+  const o = FPP.outlet;
+  pipe(world, [o, [o[0], YB_S, o[2]], [o[0], YB_S, RF_S[1]], [RF_S[0], YB_S, RF_S[1]], [RF_S[0], F2 + 0.8, RF_S[1]]], R, F_S, { circuit: "fmain" });
+  pipe(world, [[RF_R[0], F2 + 0.5, RF_R[1]], [RF_R[0], YB_R, RF_R[1]], [3.6, YB_R, RF_R[1]], [3.6, YB_R, -0.2], [3.6, F_IN[1], -0.2], [F_IN[0], F_IN[1], -0.2], F_IN], R, F_R, { circuit: "fmain" });
   X.flowing("fmain", (r) => r.on);
-  label(world, "地暖供水总管", [-1.6, YB_S + 0.28, RF_S[1]], "tag tag-dim");
-  label(world, "地暖回水总管", [4.2, YB_R - 0.28, RF_R[1] + 0.1], "tag tag-dim");
-  sensor("temperature", [1.0, YB_S + R, RF_S[1]], null, `地暖供水温度 <b data-screen="sup"></b>`);
-  sensor("temperature", [3.4, YB_R + R, RF_R[1]], null, `地暖回水温度 <b data-screen="ret"></b>`);
+  label(world, "地暖供水总管", [4.6, YB_S + 0.28, RF_S[1]], "tag tag-dim");
+  label(world, "地暖回水总管", [5.4, YB_R - 0.28, RF_R[1] + 0.1], "tag tag-dim");
+  sensor("temperature", [3.0, YB_S + R, RF_S[1]], null, `地暖供水温度 <b data-screen="sup"></b>`);
+  sensor("temperature", [5.0, YB_R + R, RF_R[1]], null, `地暖回水温度 <b data-screen="ret"></b>`);
   label(world, "管井 · 地暖供回水、热泵供回水立管", [7.0, 2.6, -1.6], "tag tag-dim");
 }
 
@@ -594,6 +609,7 @@ onFrame((dt0, r, st) => {
     ["热泵手动总阀", () => fly(MV("hs"), FRONT, 5)],
     ["缓冲水箱", () => fly(TANK, FRONT, 7)],
     ["燃气锅炉", () => fly(BOILER, FRONT, 8)],
+    ["锅炉循环泵", () => fly(IDX.bp, FRONT, 5)],
     ["W03G · 锅炉上", () => fly(IDX.w1, FRONT, 3.5), { ours: true, only: [M_AWAY] }],
     ["循环泵", () => fly(FPP.g, FRONT, 9)],
     ...[0, 1].flatMap((fi) => [
