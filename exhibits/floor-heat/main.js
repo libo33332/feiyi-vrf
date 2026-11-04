@@ -66,6 +66,7 @@ function solve(st) {
     sup: `${fmt(sup)} ℃`,
     ret: `${fmt(ret)} ℃`,
     w0: !hpOk ? "热泵停机" : away ? `全家没人 → 出水降到 ${sup} ℃` : `有人在家 → 出水 ${sup} ℃`,
+    bv: boilerOn ? "开 · 锅炉补热" : "关 · 锅炉不开",
     w1: boilerOn ? (away ? `全家没人 → 出水 ${sup} ℃` : `加热 → ${sup} ℃`) : "平时不开",
   };
   for (const key of ["f0", "f1", "hs", "hr"]) screens[`mv_${key}`] = st.mv[key] ? "开 · 点击关" : "关 · 点击开";
@@ -364,6 +365,7 @@ const BOILER_LIGHT = new THREE.PointLight("#ff9a4a", 0, 5, 1.6);
 BOILER_LIGHT.position.set(BX, 1.4, BZ + 1.2);
 world.add(BOILER_LIGHT);
 
+const BOILER_VALVES = [];
 // 锅炉这一圈：锅炉出水 → 一根直管进水箱西侧上部；水箱西侧下部 → 锅炉循环泵（垫高，进口和水箱接口一样高）→ 锅炉回水口
 {
   pipe(world, [[BX + 0.5, 1.8, BZ], [BX + 0.5, B_IN[1], BZ], B_IN], R, H_S, { circuit: "boil" });
@@ -376,6 +378,10 @@ world.add(BOILER_LIGHT);
   X.running(BP.g, (r) => r.boilerOn, { on: "#2f6fd8" });
   label(world, "锅炉供水 → 水箱", [-1.2, B_IN[1] + 0.3, BZ], "tag tag-dim");
   IDX.bp = BP.g;
+  // 锅炉进 / 出水电动阀（技术支持意见）：平时关着，把不点火的锅炉和水箱隔开；寒潮锅炉点火时自动打开。我们控制（蓝框、蓝环）
+  BOILER_VALVES.push(valve([-0.6, B_IN[1], BZ], "x", `锅炉出水电动阀 <b data-screen="bv"></b>`, { ctrl: true }));
+  BOILER_VALVES.push(valve([-0.6, B_OUT[1], BZ], "x", `锅炉回水电动阀 <b data-screen="bv"></b>`, { ctrl: true }));
+  IDX.bv = BOILER_VALVES[0];
 }
 // 地暖供水：水箱 → 地暖循环泵 → 吊顶供水总管 → 管井供水立管；回水立管 → 吊顶回水总管 → 水箱正面下部
 const RF_S = [7.85, Z0 + 0.12], RF_R = [7.65, -2.55]; // 地暖供、回水立管
@@ -570,6 +576,7 @@ onFrame((dt0, r, st) => {
   HUM.forEach((t, fi) => t.element.classList.toggle("tag-alarm", fi === 1 && LEAK.k > 0.45));
   SW.forEach((t, fi) => t.element.classList.toggle("tag-alarm", !r.floorOk[fi]));
   for (const { i, v } of BRANCH) setValve(v, r.ev[i]);
+  for (const v of BOILER_VALVES) setValve(v, r.boilerOn);
   for (const m of MANUAL) {
     setValve(m.g, st.mv[m.key]);
     m.t.element.classList.toggle("tag-alarm", !st.mv[m.key]);
@@ -610,6 +617,7 @@ onFrame((dt0, r, st) => {
     ["缓冲水箱", () => fly(TANK, FRONT, 7)],
     ["燃气锅炉", () => fly(BOILER, FRONT, 8)],
     ["锅炉循环泵", () => fly(IDX.bp, FRONT, 5)],
+    ["锅炉进出水电动阀", () => fly(IDX.bv, FRONT, 4), { ours: true }],
     ["W03G · 锅炉上", () => fly(IDX.w1, FRONT, 3.5), { ours: true, only: [M_AWAY] }],
     ["循环泵", () => fly(FPP.g, FRONT, 9)],
     ...[0, 1].flatMap((fi) => [
