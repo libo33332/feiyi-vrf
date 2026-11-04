@@ -281,20 +281,25 @@ for (const s of [-1, 1]) block(world, [-7.2, 3.6, TZ + s * 0.1 - 0.005], [6.0, 3
 label(world, "控制线缆桥架", [-1.0, 3.85, TZ], "tag tag-dim");
 const toTray = (from, dx = 0.12, parent = world) => wire([from, [from[0] + dx, from[1], from[2]], [from[0] + dx, YW, from[2]], [from[0] + dx, YW, TZ]], parent);
 
-// ---------- 一次侧总管（三种热源共用）：西端接锅炉 / 市政，东端接板换（或直通管）左侧接口 ----------
-pipe(world, [[XSRC, YPS, ZA], [PORT(-1, true)[0], YPS, ZA], [PORT(-1, true)[0], 1.45, ZA], PORT(-1, true)], R, P_S);
-pipe(world, [PORT(-1, false), [PORT(-1, false)[0], 0.45, ZB], [PORT(-1, false)[0], YPR, ZB], [XSRC, YPR, ZB]], R, P_R);
-tee(world, [XSRC, YPS, ZA], P_S, R);
-tee(world, [XSRC, YPR, ZB], P_R, R);
-label(world, "一次侧供水", [-2.6, YPS + 0.3, ZA], "tag tag-dim");
-label(world, "一次侧回水", [-2.6, YPR - 0.25, ZB + 0.1], "tag tag-dim");
-toTray(sensor("temperature", [-2.4, YPS + R, ZA], null, `一次侧供水温度 <b data-screen="ps"></b>`).exit, -0.25);
-toTray(sensor("temperature", [-2.9, YPR + R, ZB], null, `一次侧回水温度 <b data-screen="pr"></b>`).exit, -0.25);
+// ---------- 一次侧总管（只有板换方案 2、3 才有）：西端接锅炉 / 市政，东端接板换左侧接口 ----------
+// 没有板换的方案（锅炉直供、地源热泵）不走这套：主机热水直接接到楼里的供回水总管，直来直去、一根管里只有一种水（技术支持意见）
+const HXP = morph([UX - 1.5, 2, -0.5], showHx);
+pipe(HXP, [[XSRC, YPS, ZA], [PORT(-1, true)[0], YPS, ZA], [PORT(-1, true)[0], 1.45, ZA], PORT(-1, true)], R, P_S);
+pipe(HXP, [PORT(-1, false), [PORT(-1, false)[0], 0.45, ZB], [PORT(-1, false)[0], YPR, ZB], [XSRC, YPR, ZB]], R, P_R);
+tee(HXP, [XSRC, YPS, ZA], P_S, R);
+tee(HXP, [XSRC, YPR, ZB], P_R, R);
+label(HXP, "一次侧供水", [-2.6, YPS + 0.3, ZA], "tag tag-dim");
+label(HXP, "一次侧回水", [-2.6, YPR - 0.25, ZB + 0.1], "tag tag-dim");
+toTray(sensor("temperature", [-2.4, YPS + R, ZA], null, `一次侧供水温度 <b data-screen="ps"></b>`, HXP).exit, -0.25, HXP);
+toTray(sensor("temperature", [-2.9, YPR + R, ZB], null, `一次侧回水温度 <b data-screen="pr"></b>`, HXP).exit, -0.25, HXP);
 
 // ---------- 二次侧（楼里）：板换右上口 → 供水立管上楼；回水立管 → 一对循环泵 → 板换右下口 ----------
+const SJ = [PORT(1, true)[0], YHS, ZC], RJ = [PORT(1, false)[0], YHD, ZD]; // 供水总管、回水总管的西端（板换 / 主机从这里接进来）
 {
   const a = PORT(1, true);
-  pipe(world, [a, [a[0], 1.45, ZC], [a[0], YHS, ZC], [RISER.hs[0], YHS, ZC], [RISER.hs[0], YHS, RISER.hs[1]], [RISER.hs[0], F2 + 2.79, RISER.hs[1]]], R, H_S);
+  pipe(HXP, [a, [a[0], 1.45, ZC], SJ], R, H_S);
+  pipe(world, [SJ, [RISER.hs[0], YHS, ZC], [RISER.hs[0], YHS, RISER.hs[1]], [RISER.hs[0], F2 + 2.79, RISER.hs[1]]], R, H_S);
+  tee(world, SJ, H_S, R);
 }
 label(world, "供暖供水 · 上楼", [2.6, YHS + 0.3, ZC], "tag tag-dim");
 toTray(sensor("temperature", [1.2, YHS + R, ZC], null, `供暖供水温度 <b data-screen="hs"></b>`).exit, -0.2);
@@ -311,7 +316,9 @@ const ZRT = 1.8; // 回水从泵前面绕进来，不和出水管打架
 pipe(world, [[RISER.hr[0], F2 + 2.61, RISER.hr[1]], [RISER.hr[0], YHR, RISER.hr[1]], [RISER.hr[0], YHR, ZRT], [HPI[0], YHR, ZRT], [HPI[0], HPI[1], ZRT], HPI], R, H_R);
 {
   const b = PORT(1, false);
-  pipe(world, [HPO, [HPO[0], YHD, ZD], [b[0], YHD, ZD], [b[0], 0.45, ZD], b], R, H_R);
+  pipe(world, [HPO, [HPO[0], YHD, ZD], RJ], R, H_R);
+  pipe(HXP, [RJ, [b[0], 0.45, ZD], b], R, H_R);
+  tee(world, RJ, H_R, R);
 }
 label(world, "供暖回水", [5.2, YHR + 0.3, ZRT], "tag tag-dim");
 toTray(sensor("temperature", [5.6, YHR + R, ZRT], null, `供暖回水温度 <b data-screen="hr"></b>`).exit, 0);
@@ -390,18 +397,6 @@ const HX = (() => {
   return { G, v };
 })();
 
-// ---------- 锅炉直供：板换撤掉，锅炉水直通进楼（用户定：不用混水阀） ----------
-{
-  const G = morph([UX, 1, HZF], showDirect);
-  for (const top of [true, false]) {
-    const a = PORT(-1, top), b = PORT(1, top);
-    pipe(G, [a, b], R, top ? H_S : H_R);
-    tee(G, a, top ? H_S : H_R, R);
-    tee(G, b, top ? H_S : H_R, R);
-  }
-  label(G, "直通 · 主机热水直接进楼", [UX, 1.9, HZF + 0.2], "tag tag-near");
-}
-
 // ---------- 锅炉（锅炉直供、锅炉 + 板换） ----------
 const BX = -5.6, BZ = -1.5;
 const BG = morph([BX, 1.2, -0.4], showBoiler);
@@ -444,16 +439,28 @@ const BOILER_LIGHT = new THREE.PointLight("#ff9a4a", 0, 5, 1.6);
 BOILER_LIGHT.position.set(BX, 1.4, BZ + 1.2);
 BG.add(BOILER_LIGHT);
 // 锅炉出水 → 一次侧供水总管；一次侧回水 → 锅炉循环泵 → 锅炉
-pipe(BG, [[BX + 0.5, 1.8, BZ], [BX + 0.5, YPS, BZ], [BX + 0.5, YPS, ZA], [XSRC, YPS, ZA]], R, P_S);
 valve([BX + 0.5, 2.35, BZ], "y", "锅炉出水阀", { indicator: false, parent: BG });
-const BP = hwPump(BG, -5.4, 0, 1.1, "锅炉循环泵");
-IDX.bp = BP.g;
-pipe(BG, [[XSRC, YPR, ZB], [-4.35, YPR, ZB], [-4.35, BP.inlet[1], ZB], [-4.35, BP.inlet[1], BP.z], BP.inlet], R, P_R);
-pipe(BG, [BP.outlet, [BP.outlet[0], 0.75, BP.outlet[2]], [BP.outlet[0], 0.75, BZ + 0.6]], R, P_R);
-X.running(BP.g, () => true, { on: "#2f6fd8" });
-label(BG, "锅炉出水", [-4.3, YPS + 0.3, ZA], "tag tag-dim");
 toTray([BX - 0.7, 2.12, BZ + 0.35], 0, BG); // 锅炉控制面板
-toTray([BP.x - 0.45, 0.6, BP.z], 0, BG);
+// 锅炉 + 板换：锅炉自己一圈（锅炉出水 → 一次侧供水总管；一次侧回水 → 锅炉循环泵 → 锅炉）；锅炉直供时没有这一圈，靠楼里的循环泵带
+const BG2 = morph([BX, 1.2, 0.2], (st) => st.mode === M_BOILER);
+pipe(BG2, [[BX + 0.5, 1.8, BZ], [BX + 0.5, YPS, BZ], [BX + 0.5, YPS, ZA], [XSRC, YPS, ZA]], R, P_S);
+const BP = hwPump(BG2, -5.4, 0, 1.1, "锅炉循环泵");
+IDX.bp = BP.g;
+pipe(BG2, [[XSRC, YPR, ZB], [-4.35, YPR, ZB], [-4.35, BP.inlet[1], ZB], [-4.35, BP.inlet[1], BP.z], BP.inlet], R, P_R);
+pipe(BG2, [BP.outlet, [BP.outlet[0], 0.75, BP.outlet[2]], [BP.outlet[0], 0.75, BZ + 0.6]], R, P_R);
+X.running(BP.g, () => true, { on: "#2f6fd8" });
+label(BG2, "锅炉出水", [-4.3, YPS + 0.3, ZA], "tag tag-dim");
+toTray([BP.x - 0.45, 0.6, BP.z], 0, BG2);
+
+// ---------- 没有板换的方案（锅炉直供、地源热泵）：主机出水 → 一个弯 → 直接接供水总管；回水总管 → 直接回主机（一根管里只有楼里的供暖水） ----------
+{
+  const G = morph([-3.3, 2, -0.5], showDirect);
+  const out = [BX + 0.5, 1.8, BZ], back = [-5.25, 0.75, BZ + 0.6]; // 主机出水口（顶上）、回水口（正面下部）
+  pipe(G, [out, [out[0], YHS, out[2]], [out[0], YHS, ZC], SJ], R, H_S);
+  pipe(G, [RJ, [back[0], YHD, ZD], [back[0], back[1], ZD], back], R, H_R);
+  label(G, "主机热水直接进楼（没有板换）", [-2.6, YHS + 0.3, ZC], "tag tag-dim");
+  label(G, "回水直接回主机", [-2.6, YHD + 0.3, ZD], "tag tag-dim");
+}
 
 // ---------- 地源热泵（方案 4）：B1 主机 + 地源侧循环泵 + 楼外竖直地埋管 ----------
 const GG = morph([BX, 1.2, -0.4], showGeo);
@@ -469,12 +476,9 @@ const GG = morph([BX, 1.2, -0.4], showGeo);
   const t = tag(GG, `地源热泵主机 <b data-screen="geo"></b>`, [-4.6, 3.5, BZ], "tag tag-main");
   focusable(body, { dir: [0, 0.35, 1], dist: 6, tag: t });
   IDX.geo = body;
-  // 负载侧：同锅炉直供（出水 → 一次侧供水总管；回水 → 负载侧循环泵 → 主机）
-  pipe(GG, [[BX + 0.5, 1.8, BZ], [BX + 0.5, YPS, BZ], [BX + 0.5, YPS, ZA], [XSRC, YPS, ZA]], R, P_S);
-  const LP = hwPump(GG, -5.4, 0, 1.1, "负载侧循环泵");
-  pipe(GG, [[XSRC, YPR, ZB], [-4.35, YPR, ZB], [-4.35, LP.inlet[1], ZB], [-4.35, LP.inlet[1], LP.z], LP.inlet], R, P_R);
-  pipe(GG, [LP.outlet, [LP.outlet[0], 0.75, LP.outlet[2]], [LP.outlet[0], 0.75, BZ + 0.55]], R, P_R);
-  X.running(LP.g, () => true, { on: "#2f6fd8" });
+  // 负载侧：同锅炉直供，主机出水 / 回水直接接楼里的供回水总管（见上面「没有板换的方案」），由楼里的循环泵带
+  block(body, [BX + 0.2, 1.75, BZ - 0.12], [BX + 0.8, 1.8, BZ + 0.12], MAT.steel); // 出水口法兰座
+  block(body, [-5.45, 0.55, BZ + 0.55], [-5.05, 0.95, BZ + 0.62], MAT.steel); // 回水口法兰座
   label(GG, "地源侧接口 · 接地埋管", [BX - 1.6, 2.4, BZ + 0.7], "tag tag-near");
   label(GG, "负载侧接口 · 接楼里", [BX + 1.4, 2.4, BZ + 0.7], "tag tag-near");
   // 地源侧：主机西端出水 → 贴 B1 前沿走 → 穿楼板下到地下 → 分集水器检查井 → 12 口竖井；回来 → 检查井 → 上来 → 地源侧循环泵 → 主机
@@ -848,7 +852,7 @@ onFrame((dt0, r, st) => {
     ["燃气锅炉", () => fly(BOILER, 9), { only: [M_DIRECT, M_BOILER] }],
     ["地源热泵主机", () => fly(IDX.geo, 9), { only: [M_GEO] }],
     ["地埋管", () => fly(IDX.field, 7), { only: [M_GEO] }],
-    ["锅炉循环泵", () => fly(IDX.bp, 6), { only: [M_DIRECT, M_BOILER] }],
+    ["锅炉循环泵", () => fly(IDX.bp, 6), { only: [M_BOILER] }],
     ["市政热力入口", () => fly(spot([-6.2, 1.4, 1.7], [3, 1.6, 1.2]), 8), { only: [M_CITY] }],
     ["市政来水调节阀", () => fly(CITY_VALVE, 4), { ours: true, only: [M_CITY] }],
     ["板式换热器", () => fly(IDX.hx, 7), { only: [M_BOILER, M_CITY] }],
