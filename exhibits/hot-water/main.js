@@ -1,14 +1,19 @@
 // 场景 14：生活热水系统。一栋四层酒店，两套热源分管（按技术支持意见；2026-11-03 用户定：泳池放顶层，热泵供泳池、锅炉供下面三层）：
 // 屋面热泵机房：2 台空气源热泵 + 泳池热水箱 + 2 台热泵循环泵（吸水总管先汇合再分到两台泵，并联）+ 2 台泳池供水泵（一用一备）+ 补水 + 泳池回水电磁阀，往下供 4F 泳池；
 //   泳池负荷小时只开 1# 热泵，负荷大了 2# 热泵（辅助热源）自动启动。方案 1 看泳池负荷（换水后补热），方案 2 看天气。
-// B1 锅炉房：燃气热水锅炉一直开着，客房热水箱 + 2 台客房供水泵（一用一备，方案 1 用水高峰时 2# 辅助）+ 回水电磁阀，往上供 1F～3F：
+// B1 锅炉房：燃气热水锅炉一直开着，客房容积式换热器（锅炉水走罐里的盘管、自来水在罐里被加热，两边不混）+ 2 台客房供水泵（一用一备，方案 1 用水高峰时 2# 辅助）+ 回水电磁阀，往上供 1F～3F：
 //   1F 大堂洗手间（洗手盆）、2F 客房（花洒）、3F 客房（浴缸）。方案 3 的回水循环再热在这边。
+// 4F 泳池东边一个换热间：屋面 50 ℃ 热水过板换，泳池循环泵把池水抽出来加热到 30 ℃ 左右再回池（技术支持：不能 50 ℃ 直接进池）。
+// 3F / 4F 之间两套热水系统用联通管 + 电动阀连起来（平时关，方案 1 可打开让热泵帮客房）。屋面两台循环泵出口汇进进水总管再分给两台热泵（解耦）。
+// B1 锅炉房：燃气泄漏探测器（吸顶）、烟气 CO 报警器（烟道旁），只显示、报警。
 // 4F 泳池吊顶里一台新风机，B25LG 控制开关（三个方案都有，不联动）。
+// B1 东南角集水坑（原 17 号场景并进来，三个方案都有）：容积式换热器溢水、排污排进坑里，两台潜水排水泵一用一备，FQ24 读液位、控制排水泵、数据远程上报（矩阵 17 号「4G 远程可检测，改善传统的有线分布形式」）；
+//   高液位 1# 泵启动，超高液位报警 + 2# 泵一起排，低液位停泵。面板「集水坑」按钮模拟大量进水。
 // 方案 2：W03G 贴在两台热泵和锅炉的电控箱上（各一个，不用控制柜）；室外温度三种来源：云端天气预报 / 4G 温湿度 / 普通温湿度传感器 + FQ31。
 // 方案 1、3：热泵机房、锅炉房各一台控制柜：屋面 W03G + 4G 开关；B1 W03G、FQ24（水泵启停联锁）、FQ23S（方案 1，阀门 / 泵状态和开关）、4G 开关。
 // 楼体、管线、阀门、传感器、控制柜照 01 号场景的做法；传感器、阀门模型用本目录 waitanyuan-parts.js（从 01 复制）。
 // 教学示意参数：每台热泵制热量 40 kW（室外 15 ℃）、28 kW（−5 ℃）；泳池加热负荷：晴 32 kW、寒潮 48 kW、平时 25 kW、换水后补热 65 kW；
-// 泳池热水箱 50 ℃（方案 2 寒潮 55 ℃），泳池 28 ℃；客房热水箱 55 ℃（方案 2 寒潮 60 ℃），用水低谷 25 kW、高峰 65 kW；回水低于 42 ℃ 开回水电磁阀回水箱再加热（技术支持原理图）。
+// 泳池热水箱 50 ℃（方案 2 寒潮 55 ℃），泳池 28 ℃；客房容积式换热器 55 ℃（方案 2 寒潮 60 ℃），用水低谷 25 kW、高峰 65 kW；回水低于 42 ℃ 开回水电磁阀回水箱再加热（技术支持原理图）。
 import { createExhibit, modesOf, ease, THREE } from "./kit/exhibit-kit.js";
 import { sensorModel, valveModel } from "./waitanyuan-parts.js";
 import { M as MAT, RET, DRAIN, CABLE, building, airCooledModule, ductedUnit, duct, pump, guestRoom, tee, pipe, block, cyl, ball, mat, label } from "./kit/equipment.js";
@@ -16,7 +21,7 @@ import { M as MAT, RET, DRAIN, CABLE, building, airCooledModule, ductedUnit, duc
 // 方案清单：矩阵里方案 1（天气联动）写的是 FQ51，技术支持确认应为 FQ31；B25LG（泳池新风机）三个方案都加上。
 // 已请主理人改 data/scenarios.json，改好后这里直接用 modesOf("生活热水系统") 即可
 // 顺序也和矩阵不同：最全的「整体控制」放第一个，天气联动第二（已请主理人把矩阵顺序一起调）
-const RAW = modesOf("生活热水系统").map((m) => ({ ...m, products: [...new Set([...m.products.map((p) => (p === "FQ51" ? "FQ31" : p)), "B25LG"])] }));
+const RAW = modesOf("生活热水系统").map((m) => ({ ...m, products: [...new Set([...m.products.map((p) => (p === "FQ51" ? "FQ31" : p)), "B25LG", "FQ24"])] })); // FQ24：集水坑（原 17 号）三个方案都有
 const MODES = [RAW[1], RAW[0], RAW[2]].map((m, i) => ({ ...m, id: i + 1 }));
 const M_FULL = 1, M_WEATHER = 2, M_LOOP = 3; // 方案号：整体控制 + 辅助热源 / 天气联动 / 水箱温度循环再热
 const WATER = "#58b7e6"; // 自来水补水（同 01）
@@ -24,6 +29,9 @@ const SUP = "#e0483a"; // 热水供水：红（按技术支持手绘图）。回
 const fmt = (v, d = 1) => v.toFixed(d);
 const SRC = ["云端天气预报", "4G 温湿度", "普通温湿度传感器 + FQ31"];
 
+// 集水坑（原 17 号）：k 液位 0～1（0.2 低、0.6 高、0.85 超高），p1 / p2 两台排水泵，在 onFrame 里推进，solve 读它
+const SUMP = { k: 0.35, p1: false, p2: false, alarm: false }; // alarm：超高液位报警，降回高液位以下才解除
+const SUMP_LO = 0.2, SUMP_HI = 0.6, SUMP_HH = 0.85;
 function solve(st) {
   const cold = st.mode === M_WEATHER && st.cold;
   const outdoor = cold ? -5 : 15;
@@ -48,7 +56,7 @@ function solve(st) {
       tank: `${fmt(poolT)} ℃`,
       sup: `${fmt(poolT - 1.5)} ℃`,
       pres: "0.25 MPa",
-      ret: "27.0 ℃",
+      ret: `${fmt(poolT - 11)} ℃`,
       rv: "开 · 回水箱",
       hp1: `运行 · ${fmt(each, 0)} kW`,
       hp2: two ? `运行 · ${fmt(each, 0)} kW` : "待机",
@@ -57,29 +65,40 @@ function solve(st) {
       w03r: two ? "泳池负荷大 · 2# 辅助启动" : "泳池负荷正常 · 1# 运行",
       w03b: `室外 ${outdoor} ℃ → 客房水箱 ${roomT} ℃`,
       w03B: st.mode === M_FULL ? (pump2 ? "用水高峰 · 供水泵 2# 辅助" : "用水低谷 · 供水泵 1# 运行") : valley ? "回水 39.5 ℃ · 循环再热" : "回水正常",
-      boiler: `运行 · ${roomLoad} kW`,
+      gas: "0 %LEL · 正常",
+      co: "0 ppm · 正常",
+      boiler: st.link ? `运行 · ${roomLoad} kW（热泵分担一部分）` : `运行 · ${roomLoad} kW`,
       pool: "28 ℃",
+      hxp: `一次侧 ${fmt(poolT - 1.5)} → ${fmt(poolT - 11)} ℃ · 泳池水 26 → 30 ℃`,
+      poolIn: "30 ℃",
+      sumpL: `液位 ${fmt(SUMP.k * 100, 0)}%${SUMP.alarm ? " · 超高液位报警" : SUMP.k > SUMP_HI ? " · 高液位" : ""}`,
+      sump1: SUMP.p1 ? "运行 · 排水" : "待机",
+      sump2: SUMP.p2 ? "运行 · 一起排" : "备用",
+      sumpQ: SUMP.alarm ? "超高液位 → 报警，1#、2# 一起排" : SUMP.p2 ? "1#、2# 一起排到低液位" : SUMP.p1 ? "高液位 → 启 1# 泵，排到低液位停" : "液位正常 · 远程监测中",
       ptank: `${fmt(roomT)} ℃`,
       psup: `${fmt(roomT - 1.5)} ℃`,
       pret: `${fmt(retT)} ℃`,
       brv: retOpen ? "开 · 回水箱" : "关",
       src: SRC[st.src],
       fan: st.fan ? "运行" : "已关",
+      lnk: st.link ? "开 · 热泵帮客房供热" : "关",
     },
   };
 }
 
 const X = createExhibit({
   modes: MODES,
-  state: { cold: false, peak: false, pool: false, src: 1, fan: true },
+  state: { cold: false, peak: false, pool: false, inflow: false, link: false, src: 1, fan: true },
   view: { pos: [29, 24, 61], target: [0, 10.8, 0] },
   inputs: [
     { type: "button", key: "cold", label: "室外天气", on: "寒潮 −5 ℃（点击回暖）", off: "晴 15 ℃（点击降温）", only: [M_WEATHER] },
     { type: "choice", key: "src", label: "室外温度来源", options: SRC, only: [M_WEATHER] },
     { type: "button", key: "pool", label: "泳池负荷", on: "大 · 换水后补热（点击恢复）", off: "正常（点击模拟换水）", only: [M_FULL] },
     { type: "button", key: "peak", label: "客房用水", on: "高峰（点击回到低谷）", off: "低谷（点击模拟高峰）", only: [M_FULL, M_LOOP] },
+    { type: "button", key: "link", label: "3F / 4F 联通阀", on: "开 · 热泵帮客房（点击关）", off: "关（点击打开）", only: [M_FULL] },
+    { type: "button", key: "inflow", label: "集水坑", on: "大量进水中 · 到超高液位自动停", off: "平时（点击模拟一次大量进水）" },
   ],
-  legend: ["热水供水", "热水回水", "自来水补水", "排水", "通讯线"], // 颜色在本场景 kit/exhibit-kit.js 的 LEGEND
+  legend: ["热水供水", "热水回水", "自来水补水", "排水", ["压力排水（集水坑）", "#7d8a6a"], "通讯线"], // 颜色在本场景 kit/exhibit-kit.js 的 LEGEND
   solve,
 });
 const { world, piece, tag, din, cabinet, focusable, airFlow, onFrame } = X;
@@ -87,11 +106,12 @@ const IDX = {}; // 右侧设备索引要飞到的东西（见文件末尾）
 
 // ---------- 楼体：四层酒店 + B1 锅炉房（标高同 01） ----------
 const X0 = -8, X1 = 8, Z0 = -3, Z1 = 3;
+const PIT = { x0: 6.45, x1: 7.85, z0: 1.9, bot: -1.2 }; // B1 集水坑：东南角（贴东墙、楼前沿剖开给人看），坑内净尺寸、坑底标高
 const FLOORS = [4.25, 7.55, 10.85, 14.15];
 const [F1, F2, F3, F4] = FLOORS;
 const ROOF = 17.45;
 const GRADE = 3.8;
-building(world, { x0: X0, x1: X1, z0: Z0, z1: Z1, floors: FLOORS.map((y) => ({ y })), roof: ROOF, back: false }); // 后墙在下面做成会落下的墙
+building(world, { x0: X0, x1: X1, z0: Z0, z1: Z1, floors: FLOORS.map((y) => ({ y })), roof: ROOF, back: false, pit: [PIT.x0 - 0.15, PIT.x1 + 0.15, PIT.z0 - 0.15] }); // 后墙在下面做成会落下的墙
 const PX0 = -7.4, PX1 = 0.6, PZ0 = -2.4, PZ1 = 2.2, PT = F4 + 1.2; // 4F 泳池池体外沿、池壁顶标高（池体做在楼板上）
 // B1 东侧：土层、草皮、地下室外墙（building() 只画西侧）
 block(world, [X1 + 0.2, -0.1, Z0 - 2.8], [X1 + 1.4, GRADE, Z1], MAT.soil);
@@ -280,8 +300,8 @@ const YI = RF + 0.312; // 热泵循环泵进口高度 = 吸水总管高度 = 水
 const T_W_LO = [TX - 0.6, YI, TZ + Math.sqrt(TR * TR - 0.36)], T_W_HI = [TX - TR, RF + 1.9, TZ], T_OUT = [TX, RF + 0.352, TZ + TR];
 const T_RET = [TX + 0.35, TY1 + 0.14, -2.0], T_FILL = [TX - 0.35, TY1 + 0.03, -2.4];
 
-// 热泵循环：水箱下部 → 一根管接到吸水总管中间 → 总管两头各分一路到两台热泵循环泵（并联，先汇合再分，坏一台不影响另一台）→ 热泵进水口；
-// 热泵出水 → 热泵供水总管 → 水箱上部
+// 热泵循环（解耦，技术支持意见）：水箱下部 → 吸水管 → 两台循环泵进口；两台泵出口 → 进水总管（两泵、两台热泵互通）→ 分到两台热泵；
+// 热泵出水 → 热泵供水总管 → 水箱上部。任意坏一台泵，两台热泵都还有水；任意坏一台热泵，两台泵也都还能用
 // 泵正对热泵回水口摆，泵座略低于屋面，出口正好和回水口一样高：出口出来直接平着进热泵
 // 2# 泵掉头摆：两台泵进口面对面，中间一根直管，水箱来的管子接在正中间（并联，坏一台另一台照常）
 const HPP = HPS.map((u, i) => hwPump(u.ports.ret[0] + (i ? 0.152 : -0.152), u.ports.ret[1] - 0.56, 1.3, `热泵循环泵 ${i + 1}#`, i > 0, i > 0));
@@ -293,6 +313,11 @@ tee(world, [XM, YS, HPP[0].z], RET, R);
 pipe(world, [T_W_LO, [T_W_LO[0], YS, ZF], [XM, YS, ZF], [XM, YS, HPP[0].z]], R, RET); // 水箱 → 两泵正中间（两个弯）
 label(world, "热泵吸水管", [XM, YS + 0.35, ZF], "tag tag-dim");
 label(world, "热泵供水总管", [-2.0, YH + 0.3, ZH], "tag tag-dim");
+// 两台泵出口直管之间横一根进水总管，两头三通：两泵出水先汇进来，再分给两台热泵
+const ZX = -0.45, YX = HPS[0].ports.ret[1];
+pipe(world, [[HPS[0].ports.ret[0], YX, ZX], [HPS[1].ports.ret[0], YX, ZX]], R, RET);
+for (const u of HPS) tee(world, [u.ports.ret[0], YX, ZX], RET, R);
+label(world, "热泵进水总管 · 两泵、两机互通（解耦）", [(HPS[0].ports.ret[0] + HPS[1].ports.ret[0]) / 2, YX + 0.3, ZX], "tag tag-dim");
 HPS.forEach((u, i) => {
   const P = HPP[i], c = `hp${i + 1}`, ox = P.outlet[0], sp = u.ports.sup;
   pipe(world, [P.outlet, [ox, u.ports.ret[1], u.ports.ret[2]]], RH, RET, { circuit: c });
@@ -307,7 +332,7 @@ HPS.forEach((u, i) => {
 });
 
 // 泳池供水：水箱正面出水 → 两台泳池供水泵（1# 运行、2# 备用）→ 供水总管 → 泳池供水立管往下到 4F
-const RS = [6.3, -2.0], RR = [6.9, -2.0], WR = [7.2, -2.6]; // 管井：泳池供水 / 回水立管（屋面 → 4F）、自来水补水立管
+const RS = [6.3, -2.0], RR = [6.9, -2.0], WR = [7.2, -2.6]; // 管井：泳池热水供 / 回水立管（屋面 → 4F 换热间）、自来水补水立管
 const RS2 = [6.2, Z0 + 0.12], RR2 = [6.6, Z0 + 0.25]; // 管井：客房热水供水 / 回水立管（B1 → 3F），和各层吊顶里的供 / 回水支管同一条线，少拐弯
 const SP = [[2.9, "泳池供水泵 1#"], [4.9, "泳池供水泵 2#（备用）"]].map(([x, n], i) => ({ ...hwPump(x, RF, 1.3, n, i > 0, i > 0), on: !i }));
 const DY = RF + 1.6; // 出水高过控制柜顶，柜门开着也碰不到
@@ -318,12 +343,12 @@ for (const [k, P] of SP.entries()) {
   X.running(P.g, () => P.on, { on: "#2f6fd8" });
 }
 const DX = SPO[0];
-const RS_BOT = F4 + 0.9; // 泳池供水立管下到 4F，直接横着进池壁
+const RS_BOT = F4 + 1.0; // 泳池热水立管下到 4F 换热间，进板换一次侧上口
 pipe(world, [SPO, [DX, DY, RS[1]], [RS[0], DY, RS[1]], [RS[0], RS_BOT, RS[1]]], R, SUP);
 label(world, "泳池供水总管 · 往下到 4F 泳池", [4.9, DY + 0.35, RS[1]], "tag tag-dim");
 
 // 泳池回水：4F 泳池回水 → 回水立管上屋面 → 回水温度 → 泳池回水电磁阀 → 回水箱顶
-const YR = RF + 2.95, RR_BOT = F4 + 0.5;
+const YR = RF + 2.95, RR_BOT = F4 + 0.56;
 pipe(world, [[RR[0], RR_BOT, RR[1]], [RR[0], YR, RR[1]], [T_RET[0], YR, RR[1]], T_RET], R, RET);
 X.flowing("ret", (r) => r.retOpen); // 客房回水（B1 那边），方案 3 回水电磁阀关着时停流
 const RV = valve([4.0, YR, RR[1]], "x", `泳池回水电磁阀 <b data-screen="rv"></b>`);
@@ -433,7 +458,7 @@ const POLE = [-7.2, 1.9];
 }
 
 // ================= B1 锅炉房：完整机房，只管 1F～3F 客房热水 =================
-// 西头燃气热水锅炉，中间客房热水箱，东边两台客房供水泵（一用一备，方案 1 高峰时 2# 辅助）；
+// 西头燃气热水锅炉，中间客房容积式换热器，东边两台客房供水泵（一用一备，方案 1 高峰时 2# 辅助）；
 // 锅炉 ⇄ 锅炉循环泵 ⇄ 水箱；水箱 → 客房供水泵 → 供水立管往上；各层回水 → 回水立管下来 → 回水电磁阀 → 水箱顶；自来水经补水电磁阀补进水箱
 const BW = new THREE.Group(); // 锅炉房控制柜的桥架和信号线（方案 2 没有柜子，一起藏掉）
 world.add(BW);
@@ -466,6 +491,21 @@ IDX.w03b = w03gOnDevice([BX + 0.55, 1.3, BZ + 0.785], "w03b");
   tee(world, [FX, FY, FZ], "#aeb4b8", 0.14);
   label(world, "烟道", [FX, FY + 0.3, BZ - 1.0], "tag tag-dim");
 }
+// 燃气泄漏探测器：天然气比空气轻，装在锅炉正上方的顶板下；烟气报警器：装在烟道旁边测 CO。只显示读数、报警（用户定：不做联动）
+{
+  const det = (at, name, scr) => {
+    const g = new THREE.Group();
+    world.add(g);
+    cyl(g, 0.09, 0.05, at, MAT.white, { segments: 24 });
+    ball(g, 0.02, [at[0], at[1] - 0.03, at[2] + 0.06], mat("#39d98a", { emissive: "#39d98a", emissiveIntensity: 1.2 }));
+    const t = tag(world, `${name} <b data-screen="${scr}"></b>`, [at[0], at[1] - 0.3, at[2] + 0.1], "tag tag-near");
+    focusable(g, { dir: [0.2, -0.3, 1], dist: 1.6, tag: t });
+    toTrayB([at[0], at[1] + 0.03, at[2]], 0.12);
+    return g;
+  };
+  IDX.gas = det([BX - 1.2, 3.72, BZ + 0.3], "燃气泄漏探测器", "gas");
+  IDX.co = det([BX + 1.4, 2.8, BZ - 0.75], "烟气报警器（CO）", "co");
+}
 const boilerTag = tag(world, `燃气热水锅炉 · 客房热水 <b data-screen="boiler"></b>`, [BX - 0.3, 2.3, BZ + 0.75], "tag tag-main");
 focusable(BOILER, { dir: [0.4, 0.35, 1], dist: 5, tag: boilerTag });
 // 锅炉一直开着：炉体泛暖光、看火孔火光跳动、旁边一盏暖色灯
@@ -482,7 +522,7 @@ const BOILER_LIGHT = new THREE.PointLight("#ff9a4a", 0, 5, 1.6);
 BOILER_LIGHT.position.set(BX, 1.4, BZ + 1.2);
 world.add(BOILER_LIGHT);
 
-// 客房热水箱（不锈钢保温水箱，同屋面）
+// 客房容积式换热器：不锈钢立罐，西侧一个管束法兰头（锅炉热水从这里进盘管、出来回锅炉），罐里的自来水被加热后从正面出去供客房
 const BTX = 2.0, BTZ = -0.9, BTR = 0.95, BTY0 = 0.22, BTY1 = 3.0;
 const BTANK = new THREE.Group();
 world.add(BTANK);
@@ -495,16 +535,23 @@ world.add(BTANK);
   cyl(BTANK, BTR, 0.2, [BTX, BTY1 + 0.1, BTZ], ss, { segments: 48, r2: 0.35 });
   cyl(BTANK, 0.22, 0.08, [BTX, BTY1 + 0.24, BTZ], MAT.steel, { segments: 24 }); // 人孔
 }
-const btTag = tag(world, `客房热水箱 <b data-screen="ptank"></b>`, [BTX, BTY1 + 0.55, BTZ + 0.6], "tag tag-main");
+const btTag = tag(world, `客房容积式换热器 <b data-screen="ptank"></b>`, [BTX, BTY1 + 0.55, BTZ + 0.6], "tag tag-main");
 focusable(BTANK, { dir: [0.3, 0.35, 1], dist: 4.5, tag: btTag });
-const B_W_LO = [BTX - BTR, 0.352, BTZ], B_W_HI = [BTX - BTR, 2.4, BTZ], B_OUT = [BTX, 0.352, BTZ + BTR];
+const HEADX = BTX - BTR - 0.14; // 管束法兰头西端面
+const B_W_LO = [HEADX, 0.352, BTZ], B_W_HI = [HEADX, 1.8, BTZ], B_OUT = [BTX, 0.352, BTZ + BTR];
+{
+  const flange = mat("#aeb6bb", { rough: 0.35, metal: 0.6 });
+  block(BTANK, [HEADX, 0.25, BTZ - 0.28], [BTX - BTR + 0.2, 1.92, BTZ + 0.28], flange); // 管束法兰头（里面是 U 形盘管）
+  for (const y of [0.32, 1.86]) for (const z of [-0.22, 0, 0.22]) cyl(BTANK, 0.018, 0.04, [HEADX - 0.01, y, BTZ + z], MAT.dark, { axis: "x", segments: 6 });
+  label(world, "盘管：锅炉水进 / 出", [HEADX - 0.2, 1.15, BTZ + 0.45], "tag tag-dim");
+}
 const B_RET = [BTX + 0.4, BTY1 + 0.03, -1.6], B_FILL = [BTX - 0.45, BTY1 + 0.14, BTZ - 0.2];
 
 // 锅炉循环泵摆在锅炉和水箱中间、同一条线上：水箱下部 → 直管进泵；泵出口一个弯 → 锅炉东端回水口；锅炉出水 → 一个弯 → 直管进水箱上部
 const BP = hwPump(-1.6, 0, BZ, "锅炉循环泵");
 pipe(world, [B_W_LO, BP.inlet], R, RET);
 pipe(world, [BP.outlet, [BP.outlet[0], 0.75, BP.outlet[2]], [BX + 1.2, 0.75, BP.outlet[2]]], R, RET);
-pipe(world, [[BX - 0.3, 1.8, BZ], [BX - 0.3, B_W_HI[1], BZ], B_W_HI], R, SUP);
+pipe(world, [[BX - 0.3, 1.8, BZ], B_W_HI], R, SUP); // 锅炉出水口和盘管进口一样高：一根直管
 X.running(BP.g, () => true, { on: "#2f6fd8" });
 valve([BX - 0.3, 2.05, BZ], "y", "锅炉出水阀", { indicator: false });
 label(world, "锅炉供水", [-1.6, B_W_HI[1] + 0.3, BZ], "tag tag-dim");
@@ -533,19 +580,19 @@ label(world, "客房回水", [3.2, 3.6, -1.6], "tag tag-dim");
 pipe(world, [[B_FILL[0], YF_B1, -2.6], [B_FILL[0], YF_B1, B_FILL[2]], B_FILL], 0.035, WATER);
 tee(world, [B_FILL[0], YF_B1, -2.6], WATER, 0.035);
 valve([B_FILL[0], YF_B1, -2.0], "z", "补水电磁阀", { pipeR: 0.035 });
-// 溢水 + 排污：落到水箱后面的地漏
+// 溢水 + 排污：都排进前面的集水坑（B1 在地面以下，水不能自己流走，先进坑再用泵抽出去）
 {
-  const DXR = BTX + 0.35;
-  pipe(world, [[BTX, BTY1 - 0.2, BTZ - BTR], [BTX, BTY1 - 0.2, -2.4], [BTX, 0.06, -2.4]], 0.035, DRAIN);
-  pipe(world, [[DXR, BTY0, BTZ - 0.5], [DXR, 0.18, BTZ - 0.5], [DXR, 0.18, -2.4], [BTX + 0.1, 0.18, -2.4]], 0.035, DRAIN);
-  valve([DXR, 0.18, -1.85], "z", "排污阀", { pipeR: 0.035, indicator: false });
-  block(world, [BTX - 0.18, 0.0, -2.58], [BTX + 0.18, 0.015, -2.22], MAT.dark);
-  label(world, "地漏", [BTX - 0.5, 0.35, -2.4], "tag tag-dim");
+  const ox = BTX - 0.8, oz = BTZ + Math.sqrt(BTR * BTR - 0.64); // 罐西前侧
+  pipe(world, [[ox, BTY1 - 0.2, oz], [ox, BTY1 - 0.2, 2.7], [6.6, BTY1 - 0.2, 2.7], [6.6, 0.25, 2.7]], 0.035, DRAIN); // 溢水：高处往前、往东，落进角落的集水坑
+  label(world, "溢水 → 集水坑", [4.0, BTY1 + 0.05, 2.7], "tag tag-dim");
+  const dx = BTX - 0.7, dz = BTZ + 0.5;
+  pipe(world, [[dx, BTY0, dz], [dx, 0.14, dz], [dx, 0.14, 2.0], [6.55, 0.14, 2.0], [6.55, -0.2, 2.0]], 0.035, DRAIN); // 排污：罐底 → 贴地往前、往东 → 落进坑里
+  valve([dx, 0.14, 0.9], "z", "排污阀", { pipeR: 0.035, indicator: false });
 }
 {
   const a = 0.55;
   const at = [BTX + Math.sin(a) * BTR, 1.6, BTZ + Math.cos(a) * BTR];
-  toTrayB(sensor("temperature", {}, at, new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, a, 0, "YXZ")), `水箱温度 <b data-screen="ptank"></b>`).exit, 0.5);
+  toTrayB(sensor("temperature", {}, at, new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, a, 0, "YXZ")), `罐内热水温度 <b data-screen="ptank"></b>`).exit, 0.5);
 }
 // B1 线缆桥架（同 01）：贴后墙一路，接锅炉控制柜
 function tray([x0, z0], [x1, z1], y = 3.6) {
@@ -581,6 +628,76 @@ for (const P of PP) wire([[P.x - 0.45, 0.75, P.z], [P.x - 0.45, YWB, P.z], [P.x 
 wire([[4.2, 3.75, -1.6], [4.2, 3.75, -2.75], [4.2, YWB, -2.75], [4.2, YWB, TZB]], BW); // 客房回水电磁阀
 wire([[B_FILL[0] + 0.25, YF_B1 - 0.1, -2.0], [B_FILL[0] + 0.25, YF_B1 - 0.1, -2.6], [B_FILL[0] + 0.25, YWB, -2.6], [B_FILL[0] + 0.25, YWB, TZB]], BW); // 补水电磁阀
 
+// ================= B1 集水坑（原 17 号场景并进来）：两台潜水排水泵一用一备，FQ24 读液位、控制排水泵 =================
+const SUMP_C = "#7d8a6a"; // 压力排水管
+const SUMP_PUMPS = [];
+let SUMP_WATER, SUMP_TAG, SUMP_FX;
+{
+  const { x0, x1, z0, bot } = PIT, z1 = Z1, W = 0.15;
+  const conc = MAT.conc;
+  // 坑壁、坑底（前面剖开不画）；坑口一圈角钢、半边盖板
+  block(world, [x0 - W, bot - W, z0 - W], [x1 + W, bot, z1], conc);
+  block(world, [x0 - W, bot, z0 - W], [x1 + W, 0, z0], conc);
+  block(world, [x0 - W, bot, z0], [x0, 0, z1], conc);
+  block(world, [x1, bot, z0], [x1 + W, 0, z1], conc);
+  const grate = mat("#8d969c", { rough: 0.5, metal: 0.5 });
+  for (const [a, b] of [[[x0 - W, z0 - W], [x1 + W, z0]], [[x0 - W, z0], [x0, z1]], [[x1, z0], [x1 + W, z1]]]) block(world, [a[0], 0, a[1]], [b[0], 0.02, b[1]], grate);
+  for (let x = x0 + 0.05; x < (x0 + x1) / 2; x += 0.08) block(world, [x, 0, z0], [x + 0.03, 0.025, z1 - 0.05], grate); // 西半边格栅盖板（东半边掀开看得见坑里）
+  // 坑里的水（高度随液位变）
+  SUMP_WATER = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 - 0.02, 1, z1 - z0 - 0.02), new THREE.MeshStandardMaterial({ color: "#6f8f9a", emissive: "#3c6a7a", emissiveIntensity: 0.12, transparent: true, opacity: 0.55, roughness: 0.15, depthWrite: false }));
+  SUMP_WATER.position.set((x0 + x1) / 2, bot, (z0 + z1) / 2);
+  world.add(SUMP_WATER);
+  SUMP_TAG = tag(world, `集水坑 <b data-screen="sumpL"></b>`, [(x0 + x1) / 2, 0.75, 2.6], "tag tag-main");
+  const pit = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, -bot, z1 - z0)); pit.visible = false; pit.position.set((x0 + x1) / 2, bot / 2, (z0 + z1) / 2); world.add(pit);
+  focusable(pit, { dir: [0.2, 0.55, 1], dist: 4, tag: SUMP_TAG });
+  IDX.sump = pit;
+  // 两台潜水排水泵：坑底并排，各一根出水管上来，坑口上方汇成一根（先汇合再出去，并联）
+  const XS = [x0 + 0.45, x1 - 0.45], zp = z0 + 0.3, YM = 0.55;
+  const body = mat("#3f6fae", { rough: 0.45, metal: 0.35 });
+  XS.forEach((x, k) => {
+    const g = new THREE.Group();
+    world.add(g);
+    cyl(g, 0.16, 0.42, [x, bot + 0.27, zp], body, { segments: 24 }); // 电机
+    cyl(g, 0.2, 0.08, [x, bot + 0.04, zp], body, { segments: 24 }); // 底座 / 进水口
+    cyl(g, 0.06, 0.08, [x, bot + 0.52, zp], MAT.steel, { segments: 16 });
+    X.running(g, () => (k ? SUMP.p2 : SUMP.p1), { on: "#2f6fd8" });
+    const t = tag(world, `潜水排水泵 ${k + 1}# <b data-screen="sump${k + 1}"></b>`, [x, 0.35, zp + 0.3], "tag tag-near");
+    focusable(g, { dir: [0.2, 0.5, 1], dist: 2.2, tag: t });
+    pipe(world, [[x, bot + 0.56, zp], [x, YM, zp], [(XS[0] + XS[1]) / 2, YM, zp]], 0.04, SUMP_C, { circuit: `sump${k}` });
+    X.flowing(`sump${k}`, () => (k ? SUMP.p2 : SUMP.p1));
+    valve([x, 0.25, zp], "y", `止回阀 ${k + 1}#`, { pipeR: 0.04, indicator: false });
+    SUMP_PUMPS.push(g);
+  });
+  const xm = (XS[0] + XS[1]) / 2;
+  tee(world, [xm, YM, zp], SUMP_C, 0.05);
+  // 汇合后的压力排水管：上到 B1 吊顶，往东出外墙，接室外污水井
+  pipe(world, [[xm, YM, zp], [xm, 3.3, zp], [X1 + 0.5, 3.3, zp]], 0.05, SUMP_C, { circuit: "sumpOut" });
+  X.flowing("sumpOut", () => SUMP.p1 || SUMP.p2);
+  cyl(world, 0.08, 0.26, [X1 + 0.1, 3.3, zp], MAT.steel, { axis: "x", segments: 20 }); // 穿墙套管
+  label(world, "压力排水 · 出外墙接室外污水井", [7.0, 3.6, zp], "tag tag-dim");
+  // 液位传感器：坑壁上一根导杆，三个浮球开关（低 / 高 / 超高）
+  const lx = x1 - 0.12, lz = z0 + 0.12;
+  cyl(world, 0.012, -bot + 0.3, [lx, (bot + 0.3) / 2, lz], MAT.steel, { segments: 8 });
+  [["低液位", SUMP_LO], ["高液位", SUMP_HI], ["超高液位", SUMP_HH]].forEach(([n, k]) => {
+    const y = bot + 0.05 + k * (-bot - 0.1);
+    ball(world, 0.04, [lx, y, lz], mat(k > 0.8 ? "#e0372b" : k > 0.5 ? "#e9b730" : "#39d98a", { rough: 0.4 }));
+    label(world, n, [lx + 0.25, y, lz + 0.05], "tag tag-dim");
+  });
+  block(world, [lx - 0.06, 0.02, lz - 0.05], [lx + 0.06, 0.18, lz + 0.05], MAT.white); // 液位接线盒
+  SUMP_FX = { lx, lz };
+}
+// 集水坑控制箱（立在坑边，三个方案都有）：FQ24 读浮球液位、控制两台排水泵，数据远程上报（不用再拉一根根线到值班室）
+const CAB_S = cabinet({ at: [X1 - 0.1, 0.8, 0.9], rotY: -Math.PI / 2, w: 0.5, h: 0.62, d: 0.2, // 挂在东墙上（集水坑后面），门朝西
+  plate: ["集水坑", "控制箱"], name: "集水坑控制箱", fly: true });
+{
+  const f = put(CAB_S, "FQ24", { scale: 1.3, text: `FQ24 · 液位采集 / 排水泵启停 <b data-screen="sumpQ"></b>`, labelAt: [0, 0.2, 0.15] });
+  cabRow(CAB_S, 0, [f]);
+  IDX.cabS = CAB_S;
+  const { lx, lz } = SUMP_FX;
+  wire([[lx, 0.18, lz], [lx, 0.4, lz], [X1 - 0.05, 0.4, lz], [X1 - 0.05, 0.4, 1.0], [X1 - 0.05, 0.8, 1.0]]); // 液位 → 控制箱（贴东墙走）
+  wire([[PIT.x0 + 0.45, 0.6, PIT.z0 + 0.45], [PIT.x0 + 0.45, 0.6, 1.55], [X1 - 0.05, 0.6, 1.55], [X1 - 0.05, 0.6, 0.8], [X1 - 0.05, 0.8, 0.8]]); // 排水泵电源 / 控制线
+}
+
 // ================= 4F 游泳池 + 新风机（B25LG 控制，点一下开 / 关） =================
 // 顶层泳池：池体做在 4F 楼板上（池壁高 1.2 m），屋面热泵机房就在正上方
 {
@@ -601,11 +718,38 @@ wire([[B_FILL[0] + 0.25, YF_B1 - 0.1, -2.0], [B_FILL[0] + 0.25, YF_B1 - 0.1, -2.
     for (const z of [0.5, 2.1]) block(world, [x - 0.28, F4, z - 0.03], [x + 0.28, F4 + 0.25, z + 0.03], MAT.steel);
   }
   tag(world, `游泳池 <b data-screen="pool"></b>`, [(PX0 + PX1) / 2, PT + 0.4, 0.6], "tag tag-main");
-  // 泳池供水：供水立管下到池壁高度，一个弯横着进池体东壁；回水：池体东壁出水，横着走到回水立管，一个弯上屋面
-  pipe(world, [[RS[0], RS_BOT, RS[1]], [PX1, RS_BOT, RS[1]]], R, SUP);
-  pipe(world, [[PX1, RR_BOT, RR[1]], [RR[0], RR_BOT, RR[1]]], R, RET);
-  label(world, "泳池供水", [3.0, RS_BOT + 0.3, RS[1]], "tag tag-dim");
-  label(world, "泳池回水", [3.0, RR_BOT - 0.25, RR[1]], "tag tag-dim");
+  // 泳池换热间（4F 泳池东边一个小间）：屋面来的 50 ℃ 热水走板换一次侧，泳池水由循环泵抽出来过板换二次侧，加热到 30 ℃ 左右再回池（不让 50 ℃ 的水直接进池子）
+  block(world, [1.95, F4, Z0], [2.05, F4 + 3.05, -0.9], MAT.wall);
+  label(world, "泳池换热间", [3.6, F4 + 2.5, -1.2], "tag tag-dim");
+  const HXX = 4.2, HXF = -1.85, YT = F4 + 1.0, YB = F4 + 0.56; // 板换中心 x、前面接口面、上 / 下接口标高
+  const hxg = new THREE.Group();
+  world.add(hxg);
+  {
+    const frame = mat("#2f5f9e", { rough: 0.5, metal: 0.2 }), pa = mat("#c9d0d4", { rough: 0.3, metal: 0.6 }), pb = mat("#9aa3a9", { rough: 0.35, metal: 0.6 });
+    block(hxg, [HXX - 0.3, F4 + 0.06, HXF - 0.08], [HXX + 0.3, F4 + 1.3, HXF], frame); // 固定压紧板
+    block(hxg, [HXX - 0.3, F4 + 0.06, -2.55], [HXX + 0.3, F4 + 1.3, -2.47], frame); // 活动压紧板
+    block(hxg, [HXX - 0.34, F4, -2.6], [HXX + 0.34, F4 + 0.06, HXF + 0.04], frame);
+    for (let i = 0, z = -2.46; z < HXF - 0.1; i++, z += 0.03) block(hxg, [HXX - 0.25, F4 + 0.18, z], [HXX + 0.25, F4 + 1.18, z + 0.024], i % 2 ? pa : pb);
+    for (const sx of [-0.33, 0.33]) for (const y of [F4 + 0.3, F4 + 1.05]) cyl(hxg, 0.014, 0.75, [HXX + sx, y, (HXF - 2.55) / 2], MAT.steel, { axis: "z", segments: 8 });
+    for (const [x, y] of [[HXX + 0.16, YT], [HXX + 0.16, YB], [HXX - 0.16, YT], [HXX - 0.16, YB]]) cyl(hxg, 0.1, 0.03, [x, y, HXF + 0.015], MAT.steel, { axis: "z", segments: 20 });
+  }
+  const hxt = tag(world, `泳池板换 <b data-screen="hxp"></b>`, [HXX, F4 + 1.75, -1.9], "tag tag-main");
+  focusable(hxg, { dir: [0, 0.3, 1], dist: 3.5, tag: hxt });
+  IDX.poolHx = hxg;
+  // 一次侧（右边）：泳池热水立管 → 上口进；下口出 → 泳池热水回水立管上屋面
+  pipe(world, [[RS[0], RS_BOT, RS[1]], [RS[0], RS_BOT, -1.6], [HXX + 0.16, RS_BOT, -1.6], [HXX + 0.16, YT, HXF]], R, SUP);
+  pipe(world, [[HXX + 0.16, YB, HXF], [HXX + 0.16, YB, -1.5], [RR[0], YB, -1.5], [RR[0], YB, RR[1]]], R, RET);
+  // 二次侧（左边）：泳池东壁出水 → 泳池循环泵 → 板换下口；上口出 → 回池
+  const PCP = hwPump(2.9, F4, -1.6, "泳池循环泵", false, true);
+  X.running(PCP.g, () => true, { on: "#2f6fd8" });
+  IDX.poolPump = PCP.g;
+  const PW = "#3d9be0"; // 泳池水
+  pipe(world, [[PX1, PCP.inlet[1], PCP.inlet[2]], PCP.inlet], RH, PW);
+  pipe(world, [PCP.outlet, [HXX - 0.16, PCP.outlet[1], PCP.outlet[2]], [HXX - 0.16, PCP.outlet[1], HXF]], RH, PW);
+  pipe(world, [[HXX - 0.16, YT, HXF], [HXX - 0.16, YT, -1.3], [PX1, YT, -1.3]], RH, PW);
+  label(world, "泳池水 · 出池", [1.3, PCP.inlet[1] + 0.25, -1.6], "tag tag-dim");
+  label(world, `泳池水 · 加热后回池 <b data-screen="poolIn"></b>`, [1.3, YT + 0.25, -1.3], "tag tag-dim");
+  label(world, "屋面热水 50 ℃ 进", [5.3, RS_BOT + 0.25, -1.6], "tag tag-dim");
 }
 const FAN = ductedUnit(world, [-3.4, F4, -2.35]);
 const fanAir = airFlow(FAN.outlet, { width: 1.0, dir: [0, 0, 1], drop: 1.8 });
@@ -630,6 +774,23 @@ X.running(FAN.g, (r, st) => st.fan);
   focusable(g, { action: toggleFan }).toggleOnly = true;
   Object.assign(g.userData.tag.element.style, { pointerEvents: "auto", cursor: "pointer" });
   g.userData.tag.element.addEventListener("click", toggleFan);
+}
+
+// ================= 3F / 4F 之间：两套热水系统的联通管 + 电动阀（技术支持意见） =================
+// 泳池热水立管往下伸到 3F 吊顶、客房热水立管往上伸到同一高度，供 / 回水各一根联通管、各一个电动阀（FQ23S 控制，平时关）；
+// 方案 1 面板可以打开：热泵热水有富余时帮客房一把，锅炉少烧燃气
+const LINK = [];
+{
+  const yl = F3 + 2.95; // 3F 吊顶里、4F 楼板下面
+  pipe(world, [[RS[0], RS_BOT, RS[1]], [RS[0], yl, RS[1]], [RS2[0], yl, RS[1]], [RS2[0], yl, RS2[1]], [RS2[0], F3 + 2.8, RS2[1]]], RB * 1.6, SUP, { circuit: "link" });
+  pipe(world, [[RR[0], RR_BOT, RR[1]], [RR[0], yl, RR[1]], [RR[0], yl, RR2[1]], [RR2[0], yl, RR2[1]], [RR2[0], F3 + 2.62, RR2[1]]], RB * 1.6, RET, { circuit: "link" });
+  tee(world, [RS[0], RS_BOT, RS[1]], SUP, R);
+  tee(world, [RR[0], RR_BOT, RR[1]], RET, R);
+  X.flowing("link", (r, st) => st.mode === M_FULL && st.link);
+  LINK.push(valve([RS2[0], yl, -2.45], "z", `联通电动阀（供） · FQ23S <b data-screen="lnk"></b>`, { pipeR: 0.056 }));
+  LINK.push(valve([6.75, yl, RR2[1]], "x", `联通电动阀（回） · FQ23S <b data-screen="lnk"></b>`, { pipeR: 0.056 }));
+  label(world, "3F / 4F 联通管 · 平时关", [5.0, yl + 0.1, -2.2], "tag tag-dim");
+  IDX.link = LINK[0];
 }
 
 // ================= 1F～3F：用水点（不是飞奕设备，只画样子） =================
@@ -728,9 +889,30 @@ onFrame((dt0, r, st) => {
   FLAME.emissiveIntensity = 2.2 * flicker;
   BOILER_LIGHT.intensity = 4 * flicker;
   setValve(RV, true); // 泳池回水一直开
+  for (const v of LINK) setValve(v, st.mode === M_FULL && st.link);
   setValve(BRV, r.retOpen);
   fanAir(dt, st.fan);
   FAN.led.material.emissiveIntensity = st.fan ? 2 : 0;
+  // 集水坑：进水（平时慢慢渗、大量进水时很快）→ 高液位启 1# → 超高液位报警、2# 一起排 → 低液位停泵
+  {
+    const inflow = st.inflow ? 0.09 : 0.012, each = 0.055; // 大量进水比一台泵排得快，液位会涨到超高、2# 一起排
+    if (SUMP.k > SUMP_HI) SUMP.p1 = true;
+    if (SUMP.k < SUMP_HI) SUMP.alarm = false;
+    if (SUMP.k > SUMP_HH) {
+      SUMP.p2 = SUMP.alarm = true;
+      // 点一次只进一次水：涨到超高液位（报警）就停止进水，两台泵一直排到低液位自动停，回到平时
+      if (st.inflow) {
+        st.inflow = false;
+        const b = document.querySelector('[data-press="inflow"]');
+        if (b) (b.setAttribute("aria-pressed", "false"), (b.querySelector("b").textContent = "平时（点击模拟一次大量进水）"));
+      }
+    }
+    if (SUMP.k < SUMP_LO) SUMP.p1 = SUMP.p2 = false;
+    SUMP.k = Math.min(0.98, Math.max(0.05, SUMP.k + dt * (inflow - each * (SUMP.p1 + SUMP.p2))));
+    SUMP_WATER.scale.y = Math.max(SUMP.k * -PIT.bot * 0.95, 0.001);
+    SUMP_WATER.position.y = PIT.bot + SUMP_WATER.scale.y / 2;
+    SUMP_TAG.element.classList.toggle("tag-alarm", SUMP.alarm);
+  }
   layoutRows(st.mode);
   // 方案 2 没有控制柜：柜子和它的信号线缩没
   for (const cb of CABS) {
@@ -769,20 +951,25 @@ onFrame((dt0, r, st) => {
     ["热泵机房控制柜", () => openCab(CAB_R), { ours: true, only: [M_FULL, M_LOOP] }],
     ["室外 4G 温湿度", () => fly(IDX.pole, 4), { ours: true, only: has("4G温湿度") }],
     ["4F"],
+    ["泳池换热间 · 板换", () => fly(IDX.poolHx, 6)],
     ["游泳池", () => fly(spot([(PX0 + PX1) / 2, F4 + 0.8, -0.1], [PX1 - PX0, 1.6, PZ1 - PZ0]), 13)],
     ["新风机 · B25LG", () => fly(IDX.b25, 4.5), { ours: true }],
+    ["3F / 4F 联通阀", () => fly(IDX.link, 5)],
     ["1F～3F"],
     ["3F 客房 · 浴缸", () => fly(spot([0, F3 + 1.5, 0], [16, 3, 6]), 24)],
     ["2F 客房 · 花洒", () => fly(spot([0, F2 + 1.5, 0], [16, 3, 6]), 24)],
     ["1F 大堂 · 洗手间", () => fly(spot([0, F1 + 1.5, 0], [16, 3, 6]), 24)],
     ["B1 · 锅炉房"],
     ["燃气热水锅炉", () => fly(BOILER, 9)],
+    ["燃气 / 烟气报警", () => fly(IDX.gas, 6)],
     ["W03G · 锅炉上", () => fly(IDX.w03b, 3.5), { ours: true, only: [M_WEATHER] }],
-    ["客房热水箱", () => fly(BTANK, 9)],
+    ["客房容积式换热器", () => fly(BTANK, 9)],
     ["锅炉循环泵", () => fly(BP.g, 6)],
     ["客房供水泵（一对）", () => fly(pair(PP, 0), 7)],
     ["客房回水电磁阀", () => fly(BRV, 4)],
     ["锅炉控制柜", () => openCab(CAB_B), { ours: true, only: [M_FULL, M_LOOP] }],
+    ["集水坑", () => fly(IDX.sump, 6)],
+    ["集水坑控制箱 · FQ24", () => openCab(IDX.cabS), { ours: true }],
   ];
   const box = document.createElement("nav");
   box.className = "dev-index";
