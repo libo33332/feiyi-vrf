@@ -429,19 +429,19 @@ export const CABINET_LAYOUTS = {
   },
   // 一期配电室 4# 柜（2200×950）：上部左右两台 ABB ACS550 变频器，下面一排端子（X1），再下面一排 FQ31 / FQ22 / NO / NC / YY / YY / II / IO 模块。
   // 端子和模块按展示需要放大（feed）：每台变频器 6 根线接到端子上排，端子下排每两片接一个模块，导线在柜内明走、看得出走向
-  // 风冷机房控制柜：同一期 2# 智能模块控制柜，第一排的 3 个 FQ31 换成 1 台 FQ11 + 2 台 W01P，三台都侧立装（大面垂直于安装板、窄边上的字朝上），
-  // 两台 W01P 上下叠在同一段导轨位置；柜宽 750
+  // 风冷机房控制柜：同一期 2# 智能模块控制柜，第一排的 3 个 FQ31 换成 1 台 FQ11 + 2 台 W01P，三台都侧立装（大面垂直于安装板、
+  // 印着端口字的那面朝上），并排站在导轨上；柜宽 650
   'AC-CTRL': {
-    width: 750,
-    rails: [[312, -305, 305], [75, -305, 305], [-174, -305, 305], [-362, -305, 0]],
+    width: 650,
+    rails: [[312, -255, 255], [75, -255, 255], [-174, -255, 255], [-362, -255, 0]],
     ducts: [430, 190, -50, -285, -440],
     items: [
-      { kind: 'switch', x: -215, y: 312, w: 175, h: 127 },
-      { kind: 'fq11', x: -65, y: 312, w: 100, h: 62, d: 100, edge: true },
-      { kind: 'w01p', x: 55, y: 337, w: 113, h: 34, d: 149, edge: true },
-      { kind: 'w01p', x: 55, y: 287, w: 113, h: 34, d: 149, edge: true },
-      ...modules(130, 31.6, 312, ['KZ', 'NO', 'YY', 'YY']),
-      { kind: 'relay', x: 255, y: 312, w: 21, h: 56 }, { kind: 'relay', x: 276, y: 312, w: 21, h: 56 },
+      { kind: 'switch', x: -167, y: 312, w: 175, h: 127 },
+      { kind: 'fq11', x: -43, y: 312, w: 62, h: 100, d: 100, edge: true },
+      { kind: 'w01p', x: 11, y: 312, w: 34, h: 149, d: 113, edge: true },
+      { kind: 'w01p', x: 51, y: 312, w: 34, h: 149, d: 113, edge: true },
+      ...modules(90, 31.6, 312, ['KZ', 'NO', 'YY', 'YY']),
+      { kind: 'relay', x: 214, y: 312, w: 21, h: 56 }, { kind: 'relay', x: 235, y: 312, w: 21, h: 56 },
       ...modules(-201, 32, 76, ['KZ', 'NO', 'NO', 'YY', 'YY']),
       { kind: 'relay', x: -46, y: 73, w: 21, h: 56 }, { kind: 'relay', x: -25, y: 73, w: 21, h: 56 },
       ...modules(1, 32, 76, ['FQ31', 'FQ31', 'FQ31', 'FQ31']),
@@ -1128,15 +1128,17 @@ export function buildCabinetInterior(size, key, environmentMap) {
       if (!template) continue;
       wireTag = `item:${placement.index}`;
       const rotation = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...MODEL_ROTATION[placement.kind]));
-      // edge：侧立安装（大面垂直于安装板，窄边朝外），在转正的基础上再绕竖轴转 90°，再在正面内逆时针转 90°，让窄边上的字朝上
-      if (placement.edge) rotation.premultiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)).premultiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2));
+      // edge：侧立安装（大面垂直于安装板），印着端口字的那一面朝上，原来的左侧面贴安装板
+      if (placement.edge) rotation
+        .premultiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)).premultiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))
+        .premultiply(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)));
       const bounds = template.bounds.clone().applyMatrix4(rotation), size = bounds.getSize(new THREE.Vector3()), center = bounds.getCenter(new THREE.Vector3());
       // 模块按外框宽、高各自缩放（FQ2301 原为四模数宽，压成单模数）；FQ11 / W01P 等比缩放到外框内
       const scale = placement.kind === 'module'
         ? new THREE.Vector3(placement.w / size.x, placement.h / size.y, placement.d / size.z)
         : new THREE.Vector3().setScalar(Math.min(placement.w / size.x, placement.h / size.y));
       if (placement.kind !== 'module') scale.z = Math.min(scale.x, placement.d / size.z);
-      if (placement.edge) scale.setScalar(Math.min(placement.h / size.y, placement.d / size.z));
+      if (placement.edge) scale.setScalar(Math.min(placement.w / size.x, placement.h / size.y, placement.d / size.z));
       const matrix = new THREE.Matrix4()
         .makeTranslation(placement.x * k, placement.y * k, (placement.back + size.z * scale.z / 2) * k)
         .multiply(new THREE.Matrix4().makeScale(scale.x * k, scale.y * k, scale.z * k))
@@ -1247,6 +1249,21 @@ function uplinkMesh({ x, y, w, h }, k, z, materials) {
   text.userData.ownMaterial = true;
   text.renderOrder = 25;
   mesh.add(text);
+  return mesh;
+}
+
+// 柜外也能用的 4G 上云信号牌：宽 width 米（高约为宽的一半），原点在底边中点、正面朝 +z
+// 柜外背景是浅色，加色混合会被冲淡：改成普通混合，亮度当透明度，用浅蓝色；云朵上的 4G 白字
+export function uplinkSign(width) {
+  const mesh = uplinkMesh({ x: 0, y: 0, w: 300, h: 140 }, width / 300, 0, []);
+  const m = mesh.material;
+  m.blending = THREE.NormalBlending;
+  m.fragmentShader = m.fragmentShader.replace('gl_FragColor=vec4(color*uOn,1.0);', 'float a=clamp(max(color.r,max(color.g,color.b))*uOn*1.4,0.0,1.0);gl_FragColor=vec4(min(color*vec3(0.55,0.85,1.0)+vec3(0.25,0.35,0.4)*a,vec3(1.0)),a);');
+  // 云朵上的「4G」改成白字
+  const text = mesh.children[0], cv = text.material.map.image, g = cv.getContext('2d');
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.fillStyle = '#ffffff'; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('4G', 64, 34);
+  text.material.map.needsUpdate = true;
   return mesh;
 }
 

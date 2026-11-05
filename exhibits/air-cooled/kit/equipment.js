@@ -90,7 +90,7 @@ const warnTex = canvasTexture(128, 128, (g, w) => {
 // 一台风机：导风圈 + 防护网 + 三叶转子；返回转子
 export function fanStack(parent, [x, y, z], r = 0.44, h = 0.4) {
   cyl(parent, r, h, [x, y + h / 2, z], M.white, { segments: 48, open: true });
-  cyl(parent, r, 0.02, [x, y + 0.01, z], M.dark, { segments: 48 });
+  cyl(parent, r * 0.97, 0.02, [x, y + 0.012, z], M.dark, { segments: 48 }); // 底盘比导风圈小一圈、离机顶 2 毫米，免得和导风圈侧面、机顶面重合闪烁
   const guard = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshStandardMaterial({ map: guardTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }));
   guard.rotation.x = -Math.PI / 2;
   guard.position.set(x, y + h, z);
@@ -144,7 +144,7 @@ export function airCooledModule(parent, [cx, y, cz], { L = 2.2, W = 1.1, H = 2.0
   warn.rotation.y = Math.PI / 2;
   g.add(warn);
   const rotors = [-L / 4, L / 4].map((fx) => fanStack(g, [fx, H, 0]));
-  for (const z of [-0.35, 0.35]) block(parent, [cx - L / 2 + 0.05, y - 0.16, cz + z - 0.06], [cx + L / 2 - 0.05, y, cz + z + 0.06], M.steel);
+  for (const z of [-0.35, 0.35]) block(g, [-L / 2 + 0.05, -0.16, z - 0.06], [L / 2 - 0.05, 0, z + 0.06], M.steel); // 底座槽钢（放进机组组里，跟机组一起淡化）
   // 接管在前面（+z）下部，供水在上；返回接口端面坐标
   if (portEnd) {
     const e = portEnd, ports = { sup: [cx + e * (L / 2 + 0.18), y + 0.62, cz + 0.2 * e], ret: [cx + e * (L / 2 + 0.18), y + 0.3, cz - 0.2 * e] };
