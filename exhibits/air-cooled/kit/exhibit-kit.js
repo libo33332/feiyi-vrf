@@ -170,7 +170,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   }
   const M_STEEL = mat(COLORS.steel, { rough: 0.45, metal: 0.4 });
   // 柜子局部坐标：宽 x、高 y（底面 0）、深 z（柜门朝 +z）；inside 是安装板，器件装在它上面
-  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false, interior = null }) {
+  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false, interior = null, face = true }) {
+    // face = false：门上不贴标识牌、不装把手和指示灯（门面由场景自己布置，比如按钮箱）
     const g = new THREE.Group();
     g.position.set(...at);
     g.rotation.y = rotY;
@@ -196,6 +197,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     pivot.position.set(-w / 2, 0, d / 2);
     g.add(pivot);
     block(pivot, [0.002, 0.004, 0], [w - 0.002, h - 0.004, 0.02], mat("#d3d6d8", { rough: 0.5, metal: 0.1 }));
+    if (face) {
     const decalW = w * 0.62;
     const decalH = Math.min((decalW * 860) / 512, h * 0.78);
     const decal = new THREE.Mesh(new THREE.PlaneGeometry((decalH * 512) / 860, decalH), new THREE.MeshStandardMaterial({ map: doorDecal(plate), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
@@ -205,6 +207,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     for (const px of [w * 0.38, w * 0.65]) cyl(pivot, 0.03, 0.025, [px, h * 0.1, 0.032], mat("#9ea4a8", { rough: 0.4, metal: 0.3 }), { axis: "z", segments: 20 });
     cyl(pivot, 0.022, 0.02, [w * 0.38, h * 0.1, 0.05], mat(COLORS.green, { emissive: COLORS.green, emissiveIntensity: 1.6 }), { axis: "z", segments: 20 });
     cyl(pivot, 0.021, 0.02, [w * 0.65, h * 0.1, 0.05], mat("#e0372b", { rough: 0.4 }), { axis: "z", segments: 20 });
+    }
     const t = tag(g, `${name}<span class="hint-open">点击开门</span>`, [0, h + 0.18 + tagY, 0], near ? "tag tag-cabinet tag-near" : "tag tag-cabinet"); // near：拉近了才显示（柜子多的场景）
     const record = { g, inside, pivot, w, h, d, open: false, t: 0, tag: t, products: new Set() };
     CABINETS.push(record);
@@ -515,7 +518,9 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     requestAnimationFrame(frame);
     window.__scene = { THREE, scene, camera, controls, state: st, setMode, focusOn, FOCUS, pieces, world, modes, PIPES };
   };
-  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, state: st, start, $ };
+  // 镜头飞到指定位置（场景自己的演示动画用）
+  const flyTo = (pos, target) => (flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...pos), toTarget: new THREE.Vector3(...target) });
+  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, flyTo, state: st, start, $ };
 }
 
 // 平滑跟随
