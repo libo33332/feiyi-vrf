@@ -84,3 +84,29 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .fs-top{padding-top:64px!important}
 .fs-top .fs-tools{position:fixed;top:16px;right:22px}
 .toptabs a,.tabs .tab{line-height:1.6;font-size:15px}
+/* 14 号：多选一按钮（温度来源），选中的那个高亮 */
+.choice{align-items:center}
+.choice-label{font-size:13px;color:var(--muted);margin-right:2px}
+.choice .room[aria-pressed="true"]{box-shadow:0 0 0 1.5px var(--sup);color:var(--strong);font-weight:600}
+/* 14 号：客房用水点（花洒、洗手盆、浴缸）的名字，远看也一直显示；不是飞奕设备，只标名字、不可点 */
+.tag-fixture{background:#fff;color:var(--strong);font-weight:600;box-shadow:0 0 0 1.5px #58b7e6,0 2px 6px rgba(0,0,0,.12);pointer-events:none}
+/* 14 号：远处缩成小圆点的标签（拉近恢复文字）；飞奕产品用蓝点，传感器、阀门、水泵等用灰点 */
+.tag.tag-far{font-size:0;padding:0;width:9px;height:9px;border-radius:50%;background:#8a9399;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.3)}
+.tag.tag-far *{display:none}
+.tag.tag-far.tag-product{background:#2f7fe0}
+/* 15 号：我们控制的阀门，标签加蓝框；远了缩成带蓝圈的蓝点（比普通灰点大） */
+.tag.tag-ctrl{box-shadow:0 0 0 2px #2f7fe0,0 2px 6px rgba(0,0,0,.18)}
+.tag.tag-far.tag-ctrl{width:12px;height:12px;background:#2f7fe0;box-shadow:0 0 0 2px #fff,0 0 0 4px rgba(47,127,224,.45),0 1px 4px rgba(0,0,0,.3)}
+/* 16 号：右侧设备索引（点一行镜头飞到对应设备；蓝点 = 飞奕产品） */
+.dev-index{position:fixed;top:64px;right:22px;z-index:6;width:150px;max-height:calc(50vh - 100px);overflow:auto;background:var(--card);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.08);padding:6px 0;font-size:12px}
+.dev-index .dx-head{display:flex;justify-content:space-between;align-items:center;padding:0 10px 4px;font-weight:600;color:var(--strong);cursor:pointer;user-select:none}
+.dev-index .dx-head small{font-weight:400;color:var(--muted)}
+.dev-index.folded .dx-body{display:none}
+.dev-index .dx-sec{padding:3px 10px 0;font-size:11px;color:var(--mid)}
+.dev-index button{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;padding:2px 10px 2px 14px;font:inherit;font-size:12px;line-height:1.45;color:var(--text);text-align:left;cursor:pointer}
+.dev-index button:hover{background:rgba(47,127,224,.08);color:var(--strong)}
+.dev-index button.on{color:var(--sup);font-weight:600}
+.dev-index button i{width:6px;height:6px;border-radius:50%;background:#b8bec3;flex:none}
+.dev-index button.ours i{background:#2f7fe0}
+.dev-index [hidden]{display:none}
+.is-thumb .dev-index{display:none} /* 截首页缩略图时藏掉设备索引 */
