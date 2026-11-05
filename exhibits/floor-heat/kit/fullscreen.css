@@ -109,3 +109,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .dev-index button i{width:6px;height:6px;border-radius:50%;background:#b8bec3;flex:none}
 .dev-index button.ours i{background:#2f7fe0}
 .dev-index [hidden]{display:none}
+.is-thumb .dev-index{display:none} /* 截首页缩略图时藏掉设备索引 */
