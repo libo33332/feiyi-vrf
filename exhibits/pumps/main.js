@@ -1,171 +1,630 @@
-// 场景 03：水泵控制。B1 冷冻水泵房：一台水冷主机、三台冷冻水泵（两用一备）、供回水集管，楼上两层风机盘管作为末端负荷。
-// 三种方案：按温差变频、按压差变频、台数控制与故障切换（定频）。
-// 教学示意参数：设计冷量 300 kW、供回水 7/12 ℃；单泵 50 Hz 时 7.2 L/s、7.5 kW；
-// 压差控制设定 150 kPa，设计流量下管网阻力 100 kPa；水泵 H ∝ n²、P ∝ n³（相似定律），变频下限 30 Hz。
-import { createExhibit, ease, clamp } from "./kit/exhibit-kit.js";
-import { M as MAT, SUP, RET, CABLE, building, chiller, pump, ceilingFcu, officeDesk, valveBody, actuator, pipeSensor, tee, pipe, block, label } from "./kit/equipment.js";
+// 场景 04：水泵控制。楼体、设备、管路、控制柜、传感器原样照搬 01 新建项目群控的 A 楼（水机）：
+// B1 制冷机房复刻外滩源一期制冷机房（2 台离心机、3 台冷冻泵、3 台冷却泵，各留一台备用），1F～2F 组合式空调箱，3F～4F 风机盘管客房，屋面 4 台冷却塔。
+// 能耗参数为教学示意：主机 COP 5.2（室外 32 ℃），每升 1 ℃ 约降 2%；泵、塔、组空风机按定频估算。
+import { createExhibit, ease, clamp, THREE } from "./kit/exhibit-kit.js";
+import { markProducts } from "./p1-cabinets.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { sensorModel, meterRow } from "./waitanyuan-parts.js";
+import { eValve } from "./valve-glb.js";
+import { mountRetrofit } from "./retrofit.js";
+import { mountCoexist } from "./coexist.js";
+import { M as MAT, SUP, RET, COOL_S, COOL_R, DRAIN, CABLE, building, chiller, pump, coolingTower, ceilingFcu, guestRoom, ahu, duct, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "./kit/equipment.js";
 
-const Q = 300, PUMP_FLOW = 7.2, PUMP_KW = 7.5, DP_SET = 150, DP_PIPE = 100;
+// 方案名、卖给谁、规则沿用原来的水泵控制三种方案；产品清单再加上 A 楼里摆着的产品，A 楼整栋照搬过来都能显示
+const A_PRODUCTS = ["W01G", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器"];
+const withA = (list) => [...new Set([...list, ...A_PRODUCTS])];
 const MODES = [
-  { id: 1, name: "根据温差自动变频调节", targets: ["C","F"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "变频器", "温度传感器"], rule: "测供回水温差，温差小于 5 ℃ 就降频、大于 5 ℃ 就升频，最低 30 Hz" },
-  { id: 2, name: "根据压差自动变频调节", targets: ["C","F"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "变频器", "压力传感器"], rule: "末端阀门关小时管网压差升高，水泵降频把供回水压差稳在 150 kPa" },
-  { id: 3, name: "台数控制、故障切换", targets: ["C","F"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], rule: "负荷低于 55% 只开一台泵；运行泵故障时自动停掉它、启动备用泵并报警" },
+  { id: 1, name: "根据温差自动变频调节", targets: ["C","F"], products: withA(["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "变频器", "温度传感器"]), rule: "测供回水温差，温差小于 5 ℃ 就降频、大于 5 ℃ 就升频，最低 30 Hz" },
+  { id: 2, name: "根据压差自动变频调节", targets: ["C","F"], products: withA(["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "变频器", "压力传感器"]), rule: "末端阀门关小时管网压差升高，水泵降频把供回水压差稳在 150 kPa" },
+  { id: 3, name: "台数控制、故障切换", targets: ["C","F"], products: withA(["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"]), rule: "负荷低于 55% 只开一台泵；运行泵故障时自动停掉它、启动备用泵并报警" },
+  { id: 4, name: "定频泵改变频泵", targets: ["C","F"], products: withA(["FQ24", "变频器"]), rule: "原定频启动柜整柜对位换成飞奕变频柜（柜内侧板装 FQ24），电源进线改从柜底接入，水泵改为变频运行" },
+  { id: 5, name: "控制系统并存", targets: ["C","F"], products: withA(["FQ24", "变频器"]), rule: "柜门转换开关选本地 / 远程；远程时由切换继电器在原有老集控和飞奕集控之间切换，本地优先级最高" },
 ];
 const fmt = (v, d = 1) => v.toFixed(d);
+const DEVICES = [["水冷主机", 2], ["冷冻水泵", 3], ["冷却水泵", 3], ["冷却塔", 4], ["组合式空调箱", 2], ["风机盘管", 2]];
 
 function solve(st) {
-  const lr = st.load / 100;
-  const need = (lr * Q) / (4.18 * 5); // 保持 5 ℃ 温差所需流量
-  let run = [false, false, false];
-  let hz = [0, 0, 0];
-  let flow = 0;
-  if (st.mode === 1 || st.mode === 2) {
-    run = [true, true, false];
-    const h = st.mode === 1 ? clamp((50 * need) / (2 * PUMP_FLOW), 30, 50) : clamp(50 * Math.sqrt((DP_SET + DP_PIPE * lr * lr) / (DP_SET + DP_PIPE)), 30, 50);
-    hz = [h, h, 0];
-    flow = st.mode === 1 ? (2 * PUMP_FLOW * h) / 50 : Math.max(need, (2 * PUMP_FLOW * 30) / 50 * 0.6);
-  } else {
-    const count = lr > 0.55 ? 2 : 1;
-    const order = st.fault ? [1, 2, 0] : [0, 1, 2]; // 1# 故障：2#、3#（备用）顶上
-    for (let i = 0; i < count; i++) run[order[i]] = true;
-    hz = run.map((on) => (on ? 50 : 0));
-    flow = count * PUMP_FLOW * 0.98;
-  }
-  const dt = (lr * Q) / (4.18 * flow);
-  const pumpKw = hz.reduce((sum, h) => sum + PUMP_KW * (h / 50) ** 3, 0);
-  const dp = st.mode === 2 ? DP_SET : st.mode === 1 ? DP_SET * (hz[0] / 50) ** 2 + 20 : DP_SET + DP_PIPE * 0.6;
-  return { lr, run, hz, flow, dt, pumpKw, dp, totalKw: pumpKw };
+  const k = clamp(0.3 + (0.7 * (st.outdoor - 20)) / 15, 0.2, 1.1);
+  const plantQ = 420 * k, cop = 5.2 * (1 - 0.02 * (st.outdoor - 32));
+  const chillerKw = plantQ / cop, auxKw = 2 * 4 + 2 * 5.5 + 4 * 1.5 + 2 * 5.5; // 两台冷冻泵、两台冷却泵、四台冷却塔风机、两台组空风机
+  const total = chillerKw + auxKw;
+  return { k, plantQ, cop, chillerKw, auxKw, total, plantCop: plantQ / total, online: DEVICES.reduce((n, [, c]) => n + c, 0) };
 }
-const baseline = (st) => 2 * PUMP_KW;
 
 const X = createExhibit({
   modes: MODES,
-  state: { load: 60, fault: false },
-  view: { pos: [17, 9, 21], target: [-0.4, 2.6, -0.6] },
+  state: { outdoor: 32 },
+  view: { pos: [-2, 30, 60], target: [-11, 9, 0] },
   inputs: [
-    { type: "range", key: "load", label: "末端负荷率", min: 30, max: 100, step: 5, unit: " %" },
-    { type: "button", key: "fault", label: "1# 泵", on: "故障中（点击恢复）", off: "正常（点击模拟故障）", only: [3] },
+    { type: "range", key: "outdoor", label: "室外温度", min: 24, max: 38, unit: " ℃" },
   ],
-  legend: ["供水", "回水", "通讯线"],
-  baseline,
-  baselineLabel: "比定频省",
+  legend: ["供水", "回水", "冷却水", "冷却回水", "送风", "通讯线"],
   solve: (st) => {
     const r = solve(st);
-    const name = ["1#", "2#", "3#（备）"];
     return {
       ...r,
-      flowSpeed: r.flow / (2 * PUMP_FLOW),
-      stats: [
-        ["供回水温差", `${fmt(r.dt)} ℃`],
-        ["运行水泵", r.run.map((on, i) => (on ? name[i] : null)).filter(Boolean).join("、")],
-        ["水泵电功率", `${fmt(r.pumpKw)} kW`],
-      ],
+      flowSpeed: 0.5 + 0.5 * r.k,
+      stats: [["接入设备", `${r.online} 台 · ${DEVICES.length} 类`], ["机房 COP", fmt(r.plantCop, 2)], ["空调电功率", `${fmt(r.total, 0)} kW`]],
       screens: {
-        ...Object.fromEntries(r.hz.map((h, i) => [`p${i}`, st.mode === 3 && st.fault && i === 0 ? "故障停机" : r.run[i] ? `运行 ${fmt(h, 0)} Hz` : "停"])),
-        ...Object.fromEntries(r.hz.map((h, i) => [`vfd${i}`, `${fmt(h)} Hz`])),
-        ts: `${fmt(r.dt)} ℃`,
-        ps: `${fmt(r.dp, 0)} kPa`,
+        w01: `${fmt(r.plantQ, 0)} kW · COP ${fmt(r.cop, 2)}`,
+        hm: `${fmt(r.plantQ, 0)} kW`,
+        kw: `${fmt(r.total, 0)} kW`,
+        out: `${st.outdoor} ℃`,
+        fq11: `${r.online} 台在线`,
+        f18: CARD.in ? "开 · 26 ℃" : "关",
+        card: CARD.in ? "已插卡 · 风盘开" : "已拔卡 · 风盘关",
       },
     };
   },
 });
 const { world, piece, tag, din, cabinet, focusable, airFlow, onFrame } = X;
 
-const FLOORS = [4.25, 7.55];
-building(world, { floors: FLOORS.map((y) => ({ y })), roof: 10.85 });
-[["B1 · 冷冻水泵房", 0], ["1F · 办公", FLOORS[0]], ["2F · 办公", FLOORS[1]]].forEach(([t, y]) => label(world, t, [-6.2, y + 0.35, 3.1], "tag tag-floor"));
-const R = 0.11, RB = 0.06;
-
-// ---------- 主机 ----------
-const ch = chiller(world, [-3.2, 0.15, -1.8]);
-block(world, [-4.9, 0, -2.6], [-1.5, 0.15, -1.0], MAT.conc);
-ch.tagObj = label(ch.g, "水冷冷水主机", [0, 1.9, 0], "tag tag-main");
-focusable(ch.g, { dir: [0.5, 0.4, 1], dist: 5, tag: ch.tagObj });
-
-// ---------- 三台泵 ----------
-const PZ = [-2.2, -1.1, 0.0];
-const PUMPS = PZ.map((z, i) => {
-  const p = pump(world, [1.2, 0, z]);
-  p.tagObj = tag(p.g, `${i + 1}#${i === 2 ? "备" : ""} <b data-screen="p${i}">停</b>`, [0.3, 0.95 + i * 0.5, 0], "tag tag-main");
-  focusable(p.g, { dir: [0.7, 0.5, 1], dist: 3, tag: p.tagObj });
-  return p;
-});
-// 吸入集管（沿 z）：回水立管下来 → 集管 → 各泵进口
-const SX = 2.65;
-const inY = PUMPS[0].inlet[1];
-pipe(world, [[SX, inY, PZ[0]], [SX, inY, PZ[2] + 0.35], [4.3, inY, PZ[2] + 0.35], [4.3, inY, -1.9], [4.3, FLOORS[1] + 2.68, -1.9]], R, RET);
-PUMPS.forEach((p, i) => (pipe(world, [[SX, inY, p.inlet[2]], p.inlet], R, RET, { circuit: `p${i}` }), tee(world, [SX, inY, p.inlet[2]], RET, R)));
-// 出水集管（高 2.2 m，沿 z）→ 主机蒸发器进口
-const DY = 2.2, DX = PUMPS[0].outlet[0];
-PUMPS.forEach((p, i) => (pipe(world, [p.outlet, [DX, DY, p.outlet[2]]], R, RET, { circuit: `p${i}` }), tee(world, [DX, DY, p.outlet[2]], RET, R)));
-const ei = ch.ports.evapIn, eo = ch.ports.evapOut;
-pipe(world, [[DX, DY, PZ[0]], [DX, DY, PZ[2] + 0.5], [-5.4, DY, PZ[2] + 0.5], [-5.4, DY, ei[2]], [-5.4, ei[1], ei[2]], ei], R, RET);
-// 主机出水 → 供水立管
-pipe(world, [eo, [eo[0] - 0.25, eo[1], eo[2]], [eo[0] - 0.25, 3.4, eo[2]], [eo[0] - 0.25, 3.4, -2.8], [4.3, 3.4, -2.8], [4.3, FLOORS[1] + 2.68, -2.8]], R, SUP);
-label(world, "供水立管", [4.3, 3.0, -2.8], "tag tag-dim");
-label(world, "回水立管", [4.3, 2.4, -1.9], "tag tag-dim");
-
-// ---------- 末端：两层各两台风机盘管，回水支管上的电动二通阀随负荷开关 ----------
-const FCUS = [];
-const VALVES = [];
-FLOORS.forEach((y) => {
-  officeDesk(world, -4.5, y, -1.6);
-  officeDesk(world, -2.4, y, -1.6);
-  for (const x of [-0.8, 1.9]) {
-    const f = ceilingFcu(world, [x, y, -2.45]);
-    f.air = airFlow(f.outlet);
-    FCUS.push(f);
-    const yr = y + 2.68;
-    pipe(world, [f.supPort, [f.supPort[0] + 0.2, yr, f.supPort[2]], [f.supPort[0] + 0.2, yr, -2.8]], RB, SUP);
-    pipe(world, [f.retPort, [f.retPort[0] + 0.45, yr - 0.08, f.retPort[2]], [f.retPort[0] + 0.45, yr - 0.08, -1.9]], RB, RET);
-    const top = valveBody(world, [f.retPort[0] + 0.45, yr - 0.08, -2.05], { r: 0.05 });
-    VALVES.push(actuator(world, top).pointer);
+const FLOORS = [4.25, 7.55, 10.85, 14.15];
+const ROOF = 17.45;
+const GRADE = 3.8; // 室外地坪
+const R = 0.11, RB = 0.07;
+const AIRS = [];
+// 两栋楼加起来横跨 x -24～17，默认的阴影范围（±14 米）罩不全：A 楼西半边没有阴影、边界上一道明暗分界。
+// 太阳方向不变，阴影相机对准两栋楼中心，范围按整个场景的包围盒算
+{
+  const { sun, scene } = X;
+  const C = new THREE.Vector3(-3.5, 9, 0);
+  sun.target.position.copy(C);
+  scene.add(sun.target);
+  sun.position.copy(C).add(new THREE.Vector3(-8, 22, 14).multiplyScalar(1.6));
+  const view = new THREE.Matrix4().lookAt(sun.position, C, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert();
+  const lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate();
+  for (const x of [-24.5, 4]) for (const y of [-0.6, 22]) for (const z of [-6.5, 6.5]) {
+    const p = new THREE.Vector3(x, y, z).applyMatrix4(view);
+    lo.min(p), hi.max(p);
   }
-  pipe(world, [[-0.8 + 0.75, y + 2.68, -2.8], [4.3, y + 2.68, -2.8]], RB, SUP);
-  pipe(world, [[-0.8 + 1.0, y + 2.6, -1.9], [4.3, y + 2.6, -1.9]], RB, RET);
-  tee(world, [4.3, y + 2.68, -2.8], SUP, R);
-  tee(world, [4.3, y + 2.6, -1.9], RET, R);
+  Object.assign(sun.shadow.camera, { left: lo.x, right: hi.x, bottom: lo.y, top: hi.y, near: Math.max(0.5, -hi.z), far: -lo.z });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.mapSize.set(4096, 4096);
+}
+
+// ---------- 楼体：A 楼带地下室（往西、往前加大，给机房留够地方） ----------
+const AX0 = -20, AZ1 = 4.8; // A 楼西墙、前沿
+building(world, { x0: AX0, x1: -2, z1: AZ1, floors: FLOORS.map((y) => ({ y })), roof: ROOF, back: false }); // 后墙在下面做成会落下的墙
+// A 楼东边不再做土层剖面：B1 东墙做成一面会落下的墙（在下面 dropWall 那里）
+label(world, "A 楼 · 水机系统", [-11, ROOF + 4.4, 1.5], "tag tag-main");
+[["B1 · 制冷机房", 0], ["1F · 组合式空调箱", FLOORS[0]], ["2F · 组合式空调箱", FLOORS[1]], ["3F · 客房（风机盘管）", FLOORS[2]], ["4F · 客房（风机盘管）", FLOORS[3]], ["屋面 · 4 台冷却塔", ROOF]].forEach(([t, y]) => label(world, t, [AX0 - 0.2, y + 0.35, AZ1 + 0.1], "tag tag-floor"));
+// ================= A 楼 =================
+// ---------- B1 制冷机房：复刻外滩源一期制冷机房 ----------
+// 2 台离心机（2# 备用）、3 台冷冻水泵 + 3 台冷却水泵（各 3# 备用）。机组靠后墙、长边沿 z、水室朝前；水泵一排在前面，前墙剖成 1 米矮墙（同一期东墙）。
+// 六根总管在两者之间沿 x 走（标高 2.9 m），从后往前：冷冻水供水总管 → 冷却塔出水管 → 冷却回水管 → 冷却泵出水管 → 冷冻泵进水管 → 冷冻水回水总管（冷冻泵出口正上方）。
+// 西头隔出配电室（8 台柜，4# 柜里两台变频器），后墙东段 3 台智能模块控制柜，1# 冷机西侧冷机配电柜 + 电表柜，东北角集水井；传感器信号线沿顶上的线缆桥架回控制柜。
+const HY = 2.9, RC = 0.075, YT = 3.76; // 总管标高、支管半径、桥架里信号线的标高
+const CABLE_R = 0.01;
+const ROT = ([x, y, z], [gx, gz]) => [gx + z, y, gz - x]; // 绕 y 转 90°：局部 +x → 世界 -z
+function turned(gx, gz, y = 0) {
+  const g = new THREE.Group();
+  g.position.set(gx, y, gz);
+  g.rotation.y = Math.PI / 2;
+  world.add(g);
+  return g;
+}
+const wire = (pts) => pipe(world, pts, CABLE_R, CABLE);
+// 会自动落下的墙（同外滩源机房）：墙面朝向镜头时落到底（low），免得挡住里面；背对镜头时升回整面墙。
+// pieces 为各块墙的 [min, max, 材质?]，facing(镜头位置) 判断墙面是否朝着镜头；attached 里挂在墙上的东西，墙落到它下面时一起藏起来
+const DROP_WALLS = [];
+function dropWall(pieces, facing, material = MAT.wall, low = 0) {
+  const meshes = pieces.map(([a, b, m2]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m2 ?? material);
+    m.castShadow = m.receiveShadow = true;
+    world.add(m);
+    return { m, a, b };
+  });
+  const top = Math.max(...pieces.map(([, b]) => b[1]));
+  const rec = { meshes, facing, low, h: top, top, attached: [] };
+  DROP_WALLS.push(rec);
+  layoutDropWall(rec);
+  return rec;
+}
+function layoutDropWall(rec) {
+  for (const { m, a, b } of rec.meshes) {
+    const top = Math.min(b[1], rec.h);
+    m.visible = top > a[1] + 0.005;
+    m.scale.set(b[0] - a[0], Math.max(top - a[1], 0.001), b[2] - a[2]);
+    m.position.set((a[0] + b[0]) / 2, (a[1] + top) / 2, (a[2] + b[2]) / 2);
+  }
+}
+dropWall([[[-2.2, 0, -3.0], [-2, FLOORS[0] - 0.25, AZ1]]], (cam) => cam.x > -2, MAT.conc); // 机房东墙：从东边看过去时落到底
+const FRONT = dropWall([[[AX0, 0, AZ1 - 0.2], [-2, 4.0, AZ1]]], (cam) => cam.z > AZ1); // 机房前墙（墙落下后水泵噪声传感器留在原处）
+// 后墙：镜头转到楼后面时逐层落到本层楼板；地下室后墙连同墙外的土层、草皮一起落到底
+{
+  const behind = (cam) => cam.z < -3.2;
+  dropWall([[[AX0 - 0.2, -0.1, -5.8], [-2, GRADE, -3.2], MAT.soil], [[AX0 - 0.2, GRADE, -5.8], [-2, GRADE + 0.06, -3.2], MAT.grass], [[AX0 - 0.2, 0, -3.2], [-2, GRADE, -3], MAT.conc]], behind, MAT.wall, -0.1);
+  const LV = [GRADE, ...FLOORS, ROOF, ROOF + 0.9];
+  for (let k = 0; k < LV.length - 1; k++) dropWall([[AX0 - 0.2, -2]].map(([x0, x1]) => [[x0, LV[k], -3.2], [x1, LV[k + 1], -3]]), behind, MAT.wall, LV[k]);
+}
+const CHL_Z = -1.3;
+const CHLS = [[-9.0, "1#"], [-15.0, "2#（备用）"]].map(([gx, n], i) => {
+  block(world, [gx - 0.85, 0, CHL_Z - 1.7], [gx + 0.85, 0.15, CHL_Z + 1.45], MAT.conc);
+  const grp = turned(gx, CHL_Z);
+  const c = chiller(grp, [0, 0.15, 0]);
+  const p = Object.fromEntries(Object.entries(c.ports).map(([k, v]) => [k, ROT(v, [gx, CHL_Z])]));
+  const tagObj = label(world, `离心式冷水机组 ${n}`, [gx, 2.0, CHL_Z], i ? "tag tag-dim" : "tag tag-main");
+  focusable(grp, { dir: [0.5, 0.4, 1], dist: 6, tag: tagObj });
+  return { g: grp, ready: c.ready, gx, n: i + 1, p, W: c.W };
+});
+const PZ = 3.1;
+const PUMPS = [[-4.6, "冷冻水泵 1#"], [-6.2, "冷冻水泵 2#"], [-7.8, "冷冻水泵 3#（备用）"], [-10.2, "冷却水泵 1#"], [-11.8, "冷却水泵 2#"], [-13.4, "冷却水泵 3#（备用）"]].map(([gx, name]) => {
+  block(world, [gx - 0.4, 0, PZ - 0.85], [gx + 0.4, 0.12, PZ + 0.85], MAT.conc);
+  const grp = turned(gx, PZ);
+  const p = pump(grp, [0, 0, 0], { plinth: false });
+  const tagObj = label(world, name, [gx, 1.45, PZ + 0.2], "tag tag-dim");
+  focusable(grp, { dir: [0.4, 0.5, 1], dist: 3.2, tag: tagObj });
+  return { g: grp, ready: p.ready, gx, name: name.replace(/（.*/, ""), inlet: ROT(p.inlet, [gx, PZ]), outlet: ROT(p.outlet, [gx, PZ]) };
+});
+const CHWP = PUMPS.slice(0, 3), CWP = PUMPS.slice(3);
+const Z = { CS: 0.55, TW: 0.91, CW: 1.27, CD: 1.63, CR: 1.99, EV: CHWP[0].outlet[2] };
+const RS = [-3.7, -2.8], RR = [-3.5, -1.9]; // 供水立管、回水立管（管井），一直通到屋面最不利末端
+const RISER_TOP = ROOF + 0.5;
+const [C1, C2] = CHLS.map((c) => c.p);
+const hi = C1.evapOut[1], lo = C1.evapIn[1];
+const E1 = C1.evapIn[0], E2 = C2.evapIn[0], K1 = C1.condIn[0], K2 = C2.condIn[0]; // 两台机组蒸发器、冷凝器接管的 x
+const ZA = 0.9; // 蒸发器进水竖管的位置（在供水总管和冷却塔出水管之间，竖管只到 2.25 m）
+// 六根总管都是两头封堵的直管，机组、水泵一律从总管上三通接支管；每段支管挂在自己设备的支路上，设备停机（备用）时这段支管变灰、不流动
+const CHL_ON = (i) => !i, PUMP_ON = (k) => k % 3 < 2; // 2# 冷机、两组 3# 泵备用
+const cap = (at, axis, color, r = R) => cyl(world, r * 1.2, 0.04, at, mat(color, { rough: 0.4 }), { axis, segments: 20 });
+function branch(pts, color, name, at = pts[pts.length - 1]) {
+  pipe(world, pts, RC, color, { circuit: name });
+  tee(world, at, color, R);
+}
+const P_ID = (P) => `pump-${PUMPS.indexOf(P)}`;
+// 冷冻水：主机出水 → 冷冻水供水总管 → 供水立管 → 各层；各层回水 → 回水立管 → 冷冻泵进水管 → 冷冻泵 → 冷冻水回水总管 → 主机进水
+const XW = E2 - 0.35, XK = Math.min(K2, CWP[2].outlet[0]) - 0.3;
+pipe(world, [[XW, HY, Z.CS], [RS[0], HY, Z.CS], [RS[0], HY, RS[1]], [RS[0], RISER_TOP, RS[1]]], R, SUP);
+cap([XW - 0.02, HY, Z.CS], "x", SUP);
+pipe(world, [[RR[0], RISER_TOP, RR[1]], [RR[0], 3.55, RR[1]], [RR[0], 3.55, Z.CR], [RR[0], HY, Z.CR], [CHWP[2].gx - 0.3, HY, Z.CR]], R, RET);
+cap([CHWP[2].gx - 0.32, HY, Z.CR], "x", RET);
+const xe = CHWP[0].outlet[0] + 0.3;
+pipe(world, [[xe, HY, Z.EV], [XW, HY, Z.EV]], R, RET);
+cap([xe + 0.02, HY, Z.EV], "x", RET), cap([XW - 0.02, HY, Z.EV], "x", RET);
+CHLS.forEach((c, i) => {
+  const [e, k] = [[E1, K1], [E2, K2]][i], id = `chl-${i}`;
+  branch([c.p.evapOut, [e, hi, Z.CS], [e, HY, Z.CS]], SUP, id);
+  branch([c.p.evapIn, [e, lo, ZA], [e, 2.25, ZA], [e, 2.25, Z.EV], [e, HY, Z.EV]], RET, id);
+  branch([c.p.condIn, [k, lo, Z.CD], [k, HY, Z.CD]], COOL_S, id);
+  branch([c.p.condOut, [k, hi, Z.CW], [k, HY, Z.CW]], COOL_R, id);
+  X.flowing(id, () => CHL_ON(i));
+});
+for (const P of CHWP) {
+  branch([P.inlet, [P.gx, P.inlet[1], Z.CR], [P.gx, HY, Z.CR]], RET, P_ID(P));
+  branch([P.outlet, [P.outlet[0], HY, Z.EV]], RET, P_ID(P));
+}
+// 冷机旁通：冷冻水回水总管 → 供水总管，从总管上方跨过去（只开一台主机时关着，不流动）
+const XB = -8.25;
+pipe(world, [[XB, HY, Z.EV], [XB, 3.35, Z.EV], [XB, 3.35, Z.CS], [XB, HY, Z.CS]], RC, SUP, { circuit: "bypass" });
+tee(world, [XB, HY, Z.EV], RET, R);
+tee(world, [XB, HY, Z.CS], SUP, R);
+X.flowing("bypass", () => false);
+// 冷却水：冷却塔出水 → 冷却塔出水管 → 冷却泵 → 冷却泵出水管 → 冷凝器（下进上出）→ 冷却回水管 → 冷却塔
+const xk = Math.max(K1, CWP[0].outlet[0]) + 0.3;
+pipe(world, [[xk, HY, Z.CD], [XK, HY, Z.CD]], R, COOL_S);
+cap([xk + 0.02, HY, Z.CD], "x", COOL_S), cap([XK - 0.02, HY, Z.CD], "x", COOL_S);
+for (const P of CWP) {
+  branch([P.outlet, [P.outlet[0], 2.0, P.outlet[2]], [P.outlet[0], 2.0, Z.CD], [P.outlet[0], HY, Z.CD]], COOL_S, P_ID(P));
+  branch([P.inlet, [P.gx, P.inlet[1], Z.TW], [P.gx, HY, Z.TW]], COOL_S, P_ID(P));
+}
+PUMPS.forEach((P, k) => X.flowing(P_ID(P), () => PUMP_ON(k)));
+// 阀门：机组冷冻阀、冷却阀装在下行竖管上（执行器朝前），旁通阀、冷冻出水总管电动阀装在横管上
+// 阀门模型照搬外滩源：axis 为管道走向；竖管上的阀执行器朝前（+z）。切换阀（冷机冷冻 / 冷却阀、旁通阀）带开关指示，关着的指示灯灭、手柄转 90°
+// 阀门模型统一用飞奕百宝箱电动蝶阀（valve-glb.js）；axis 为管道走向，竖管上执行器朝前（+z）；关着的阀指针、阀片转 90°
+function valve(at, axis, name, { pipeR = RC, open = true } = {}) {
+  const g = new THREE.Group();
+  g.position.set(...at);
+  world.add(g);
+  eValve(g, [0, 0, 0], axis, pipeR).set(open ? 1 : 0);
+  const tagObj = tag(g, name, [0, 0.5, 0], "tag tag-near");
+  focusable(g, { dir: [0.3, 0.3, 1], dist: 1.6, tag: tagObj });
+}
+CHLS.forEach((c, i) => {
+  valve([[E1, E2][i], 1.45, ZA], "y", `冷机 ${c.n}# 冷冻阀${i ? "（关）" : ""}`, { open: !i });
+  valve([[K1, K2][i], 1.45, Z.CD], "y", `冷机 ${c.n}# 冷却阀${i ? "（关）" : ""}`, { open: !i });
+});
+valve([XB, 3.35, 1.73], "z", "冷机旁通阀（单供时关）", { open: false });
+valve([-4.4, HY, Z.CS], "x", "冷冻出水总管电动阀", { pipeR: R });
+[["冷冻水供水总管", -12.0, "CS"], ["冷却塔出水管", -12.6, "TW"], ["冷却回水管", -10.8, "CW"], ["冷却泵出水管", -11.4, "CD"], ["冷冻泵进水管", -7.0, "CR"], ["冷冻水回水总管", -9.6, "EV"]].forEach(([t, x, k]) => label(world, t, [x, 3.2, Z[k]], "tag tag-dim"));
+
+// ---------- 线缆桥架：后墙一路（控制柜、冷机）、配电室一路、总管上方一路（总管传感器、流量计） ----------
+const TRAY = mat("#9ea5aa", { rough: 0.45, metal: 0.4 });
+function tray([x0, z0], [x1, z1], y = 3.72) {
+  const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+  const [a, b] = alongX ? [[Math.min(x0, x1), z0 - 0.1], [Math.max(x0, x1), z0 + 0.1]] : [[x0 - 0.1, Math.min(z0, z1)], [x0 + 0.1, Math.max(z0, z1)]];
+  block(world, [a[0], y, a[1]], [b[0], y + 0.012, b[1]], TRAY);
+  for (const s of [0, 1]) {
+    if (alongX) block(world, [a[0], y, s ? b[1] - 0.01 : a[1]], [b[0], y + 0.08, s ? b[1] : a[1] + 0.01], TRAY);
+    else block(world, [s ? b[0] - 0.01 : a[0], y, a[1]], [s ? b[0] : a[0] + 0.01, y + 0.08, b[1]], TRAY);
+  }
+  const L = alongX ? b[0] - a[0] : b[1] - a[1];
+  for (let t = 0.3; t < L; t += 1.5) { // 吊杆
+    const x = alongX ? a[0] + t : x0, z = alongX ? z0 : a[1] + t;
+    for (const s of [-0.09, 0.09]) cyl(world, 0.006, 4.0 - y, alongX ? [x, (4.0 + y) / 2, z + s] : [x + s, (4.0 + y) / 2, z], MAT.steel, { segments: 6 });
+  }
+}
+const TZ_BACK = -2.8, TZ_MID = 2.55, TX_DUTY = -19.6;
+tray([TX_DUTY, TZ_BACK], [-4.1, TZ_BACK]);
+tray([-4.2, TZ_BACK + 0.1], [-4.2, TZ_MID - 0.1], 3.722); // 东头一段把总管上方那路接到后墙那路（3 台智能模块控制柜）
+tray([TX_DUTY, TZ_BACK - 0.1], [TX_DUTY, 4.3], 3.722); // 和另外两路交叉处错开 2 毫米，免得底板闪烁
+tray([TX_DUTY, TZ_MID], [-3.2, TZ_MID]);
+label(world, "控制线缆桥架", [-12.3, 3.95, TZ_MID], "tag tag-dim");
+const toTray = (x, z, from, zt) => wire([from, [x, YT, z], [x, YT, zt]]);
+
+// ---------- 机房里的传感器（模型照搬外滩源：按实物照片建的程序模型） ----------
+// 插在总管上的温度 / 压力传感器（产品件）、插入式超声波流量计（两支探头 + 挂墙表头）、冷机机壳侧面的振动 / 噪声传感器、
+// 水泵底座上的振动传感器和正对墙上的噪声传感器、集水井液位
+// sensor(种类, 外滩源数据, 位置, 旋转, 标签)：返回 { g, exit }，exit 为信号线出线口的世界坐标
+function sensor(kind, device, at, rot, name, piece_ = null) {
+  const { g: model, exit } = sensorModel({ sensorKind: kind, ...device });
+  const g = piece_ ? piece(piece_) : new THREE.Group();
+  if (!piece_) world.add(g);
+  g.position.set(...at);
+  if (rot) g.quaternion.copy(rot);
+  g.add(model);
+  if (piece_) g.userData.lift = 0;
+  g.userData.tag = tag(g, name, [0, 0.62, 0], piece_ ? "tag tag-product" : "tag tag-near");
+  focusable(g, { dir: [0.3, 0.3, 1], dist: 1.4, tag: g.userData.tag });
+  g.updateMatrixWorld(true);
+  return { g, exit: g.localToWorld(new THREE.Vector3(...exit)).toArray() };
+}
+const Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+// 局部 y、z 两根轴指到给定方向（贴装件：y 顺着设备长边、z 朝外）
+const basis = (y, z) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...y).cross(new THREE.Vector3(...z)), new THREE.Vector3(...y), new THREE.Vector3(...z)));
+for (const [k, x, kind, name] of [["CS", -5.0, "temperature", "冷冻供水 温度"], ["CS", -5.4, "pressure", "冷冻供水 压力"], ["EV", -5.1, "temperature", "冷冻回水 温度"], ["EV", -5.6, "pressure", "冷冻回水 压力"], ["TW", -3.2, "temperature", "冷却供水 温度"], ["TW", -3.9, "pressure", "冷却供水 压力"], ["CW", -3.32, "temperature", "冷却回水 温度"], ["CW", -4.02, "pressure", "冷却回水 压力"]]) {
+  const { exit } = sensor(kind, {}, [x, HY + R, Z[k]], null, name, kind === "pressure" ? "压力传感器" : "温度传感器");
+  toTray(x, Z[k], exit, TZ_MID);
+}
+// 流量计：冷冻供水装在供水总管去立管的那段（沿 z 走），冷却供水装在冷却塔出水立管上；表头挂在东墙（土层剖面）上
+[["冷冻供水 流量", [RS[0], HY, -0.3], Q(0, Math.PI / 2, 0), 1.9], ["冷却供水 流量", [-2.75, 3.3, Z.TW], Q(0, 0, Math.PI / 2), 2.35]].forEach(([name, at, rot, hz], i) => {
+  const { exit } = sensor("flow", { flowStyle: "ultrasonic", pipeRadius: R }, at, rot, `${name}计（超声波探头）`);
+  const head = sensor("flowHead", {}, [-2.0, 1.6, hz], Q(0, -Math.PI / 2, 0), `${name}计表头`);
+  const wx = -2.06 - i * 0.04, wz = i ? 1.09 : exit[2]; // 冷却供水那根先往前让到冷却塔出水管和冷却回水管之间，再往上走
+  wire([exit, [exit[0], exit[1], wz], [exit[0], YT - 0.04, wz], [wx, YT - 0.04, wz], [wx, YT - 0.04, head.exit[2]]]); // 探头线接到表头那根竖线上
+  wire([head.exit, [wx, head.exit[1], head.exit[2]], [wx, YT, head.exit[2]], [wx, YT, TZ_MID - i * 0.04], [-3.2, YT, TZ_MID - i * 0.04]]);
+});
+// 冷机：振动传感器贴在 +x 侧机壳、噪声传感器贴在 -x 侧机壳（躺平、顺着机组长边），模型加载后水平求交找到机壳表面
+const ray = new THREE.Raycaster();
+CHLS.forEach((c) => {
+  const z = CHL_Z - 0.4;
+  c.ready.then(({ boxTop: [, by] }) => {
+    c.g.updateMatrixWorld(true);
+    for (const [side, kind, name] of [[1, "vibration", "振动"], [-1, "noise", "噪声"]]) {
+      ray.set(new THREE.Vector3(c.gx + side * 2, 0.75, z), new THREE.Vector3(-side, 0, 0));
+      const hit = ray.intersectObject(c.g, true)[0];
+      const at = hit ? hit.point.toArray() : [c.gx + side * 0.7, 0.75, z];
+      const { exit } = sensor(kind, { mount: "side" }, at, basis([0, 0, 1], [side, 0, 0]), `冷机 ${c.n}# ${name}`);
+      const out = [exit[0] + side * 0.05, exit[1], exit[2]];
+      wire([exit, out, [out[0], YT, out[2]], [out[0], YT, TZ_BACK]]);
+    }
+    // 冷机通讯接线盒出线：盒顶引出，上桥架接 1# 智能模块控制柜
+    const bz = CHL_Z - 0.06 * 3.2;
+    block(world, [c.gx - 0.035, by, bz - 0.035], [c.gx + 0.035, by + 0.05, bz + 0.035], MAT.dark);
+    toTray(c.gx, bz, [c.gx, by + 0.05, bz], TZ_BACK);
+  });
+});
+// 水泵：振动传感器在底座一侧（泵和电机旁边的混凝土基础上），噪声传感器挂在正对的前墙上；信号线都往上走到顶板下的桥架，回 3 台智能模块控制柜
+PUMPS.forEach((P) => {
+  // 振动传感器落在泵座表面（模型加载后自上而下求交）
+  P.ready.then(() => {
+    P.g.updateMatrixWorld(true);
+    const x = P.gx + 0.3, z = PZ + 0.7;
+    ray.set(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
+    const hit = ray.intersectObject(P.g, true)[0];
+    const v = sensor("vibration", {}, [x, hit ? hit.point.y : 0.12, z], null, `${P.name} 振动`);
+    toTray(v.exit[0], v.exit[2], v.exit, TZ_MID); // 往上走到顶板下的桥架，沿桥架回 3 台智能模块控制柜
+  });
+  const n = sensor("noise", { mount: "wall" }, [P.gx + 0.25, 0.6, AZ1 - 0.2], Q(0, Math.PI, 0), `${P.name} 噪声`);
+  wire([n.exit, [n.exit[0], YT, n.exit[2]], [n.exit[0], YT, TZ_MID]]); // 贴墙往上到顶板下，再进桥架
+
 });
 
-// ---------- 传感器 ----------
-for (const [at, dir] of [[[eo[0] - 0.25, 2.8, eo[2]], [0, 0, 1]], [[4.3, 1.6, -1.9], [1, 0, 0]]]) {
-  const g = piece("温度传感器");
-  g.position.set(...at);
-  pipeSensor(g, [0, 0, 0], { dir, r: R });
-  focusable(g, { dir: [1, 0.3, 1], dist: 1.3 });
+// ---------- 后墙东段：一期 1#～3# 智能模块控制柜（挂墙，1000×600×200，柜内按一期制冷图纸 1～3） ----------
+const CTRL_X = [-5.0, -5.85, -6.7];
+CTRL_X.forEach((x, i) => {
+  const cab = cabinet({ fly: true, at: [x, 1.0, -3 + 0.13], w: 0.78, h: 1.3, d: 0.26, name: `${i + 1}# 智能模块控制柜`, near: true, tagY: i * 0.24, interior: `P1C-${i + 1}` });
+  markProducts(X, cab, `P1C-${i + 1}`, i ? {} : { W01G: `W01G 水机控制器 × 2 <b data-screen="w01"></b>`, FQ12: `FQ12 边缘终端 <b data-screen="fq11"></b>` });
+  wire([[x, 2.32, -2.85], [x, YT, -2.85]]);
+});
+// 1# 冷机西侧：冷机配电柜 + 冷机电表柜（门上一块电表）
+const SHELL = mat("#c9cdcf", { rough: 0.5, metal: 0.1 }), DOOR = mat("#d3d6d8", { rough: 0.5, metal: 0.1 });
+function shellCabinet([x0, z0], [x1, z1], h, face, name, at) {
+  block(world, [x0, 0, z0], [x1, h, z1], SHELL);
+  if (face === "z") block(world, [x0 + 0.03, 0.05, z1], [x1 - 0.03, h - 0.05, z1 + 0.015], DOOR), block(world, [x1 - 0.1, h * 0.45, z1 + 0.015], [x1 - 0.08, h * 0.45 + 0.15, z1 + 0.03], MAT.dark);
+  else block(world, [x1, 0.05, z0 + 0.03], [x1 + 0.015, h - 0.05, z1 - 0.03], DOOR), block(world, [x1 + 0.015, h * 0.45, z0 + 0.08], [x1 + 0.03, h * 0.45 + 0.15, z0 + 0.1], MAT.dark);
+  if (name) label(world, name, at, "tag tag-dim");
 }
-X.pieces["温度传感器"][0].userData.tag = tag(X.pieces["温度传感器"][0], `温度传感器 · 温差 <b data-screen="ts"></b>`, [0.4, 0.3, 0]);
-for (const at of [[DX, DY, -1.65], [SX, inY, -1.65]]) {
-  const g = piece("压力传感器");
-  g.position.set(...at);
-  pipeSensor(g, [0, 0, 0], { kind: "pressure", r: R });
-  focusable(g, { dir: [1, 0.4, 1], dist: 1.3 });
+shellCabinet([-12.72, -3], [-11.12, -2.3], 2.0, "z", "冷机配电柜", [-11.92, 2.25, -2.65]);
+shellCabinet([-11.1, -3], [-10.3, -2.3], 2.0, "z", "冷机电表柜", [-10.7, 2.25, -2.65]);
+{
+  const g = piece("电表");
+  g.position.set(-10.7, 1.15, -2.285);
+  g.add(meterRow(1));
+  g.userData.tag = tag(g, "冷机电表", [0, 0.28, 0.05]);
+  wire([[-10.7, 1.31, -2.27], [-10.7, 2.0, -2.27], [-10.7, YT, -2.27], [-10.7, YT, TZ_BACK]]);
 }
-X.pieces["压力传感器"][0].userData.tag = tag(X.pieces["压力传感器"][0], `压力传感器 · 压差 <b data-screen="ps"></b>`, [0, 0.6, 0]);
 
-// ---------- 控制柜：三台变频器 + 导轨控制器 ----------
-const CAB = cabinet({ at: [-0.4, 0.55, -2.8], w: 1.7, h: 1.55, d: 0.4, rails: [1.05] });
-[-0.62, -0.28, 0.06].forEach((x, i) => din(CAB, "变频器", [x, 0.12], { scale: 1.6, text: `${i + 1}# 变频器 <b data-screen="vfd${i}"></b>`, labelAt: [0, 0.5, 0.3] }));
-din(CAB, "FQ31", [0.3, 1.0], { scale: 2.6, text: "FQ31", labelAt: [0, 0.34, 0.2] });
-din(CAB, "FQ32", [0.42, 1.0], { scale: 2.6, text: "FQ32", labelAt: [0, -0.05, 0.2] });
-din(CAB, "FQ22", [0.54, 1.0], { scale: 2.6, text: "FQ22", labelAt: [0, 0.34, 0.2] });
-din(CAB, "FQ23", [0.3, 0.45], { scale: 2.6, text: "FQ23 IO管理单元", labelAt: [0, 0.3, 0.2] });
-din(CAB, "FQ24", [0.58, 0.45], { scale: 2.6, text: "FQ24 电机控制器", labelAt: [0, -0.05, 0.2] });
-pipe(world, [[-0.4, 0.55, -2.65], [-0.4, 0.03, -2.65], [0.6, 0.03, -2.65], [0.6, 0.03, -1.1]], 0.02, CABLE);
+// ---------- 西头配电室（同一期配电室）：隔墙开门；靠西墙一排柜，1#～5# 落地大柜、6# 半高柜、7# / 8# 挂墙箱，4# 柜里两台变频器、门上 3 块电表，5# 门上 3 块电表 ----------
+const XP = -17.6; // 隔墙
+dropWall([[[XP - 0.1, 0, -3], [XP + 0.1, 4.0, -2.65]], [[XP - 0.1, 0, -1.75], [XP + 0.1, 4.0, AZ1 - 0.2]], [[XP - 0.1, 2.1, -2.65], [XP + 0.1, 4.0, -1.75]]], (cam) => cam.x > XP); // 配电室隔墙：从机房这边看过去时落到底
+dropWall([[[XP - 0.1 - 0.86, 0.01, -2.65], [XP - 0.1, 2.08, -2.6]]], (cam) => cam.x > XP, mat("#9aa3a8", { rough: 0.45, metal: 0.3 })); // 门扇（开着，贴在配电室一侧，随隔墙一起落下）
+label(world, "配电室", [-18.8, 2.9, 3.6], "tag tag-dim");
+const DUTY_Z = [4.0, 3.03, 2.06, 1.09, 0.12];
+let DUTY4 = null;
+DUTY_Z.forEach((z, i) => {
+  const n = i + 1;
+  if (n === 4) {
+    const cab = cabinet({ fly: true, at: [AX0 + 0.325, 0, z], rotY: Math.PI / 2, w: 0.95, h: 2.2, d: 0.65, plate: ["一期配电室", "4# 柜"], name: "配电室 4# 柜", near: true, interior: "DUTY-4" });
+    markProducts(X, cab, "DUTY-4", { 变频器: "变频器 × 2 · 冷冻泵 / 冷却泵" });
+    DUTY4 = { cab, at: [AX0 + 0.325, 0, z] };
+    const g = piece("电表", cab.pivot); // 柜门外 3 块电表（随门开合）
+    g.position.set(0.95 / 2, 2.2 * 0.42, 0.02);
+    g.userData.lift = 0;
+    g.add(meterRow(3));
+    g.userData.tag = tag(g, `电表 · 两栋楼总功率 <b data-screen="kw"></b>`, [0, 0.22, 0.05]);
+  } else {
+    shellCabinet([AX0, z - 0.475], [AX0 + 0.65, z + 0.475], 2.2, "x", `配电室 ${n}# 柜`, [AX0 + 0.35, 2.45, z]);
+    if (n === 5) {
+      const g = piece("电表");
+      g.position.set(AX0 + 0.665, 2.2 * 0.42, z);
+      g.rotation.y = Math.PI / 2;
+      g.userData.lift = 0;
+      g.add(meterRow(3));
+    }
+  }
+  wire([[AX0 + 0.33, 2.2, z], [AX0 + 0.33, YT, z], [TX_DUTY, YT, z]]);
+});
+block(world, [AX0, 0, -1.325], [AX0 + 0.65, 1.1, -0.375], SHELL); // 6# 半高柜
+block(world, [AX0 + 0.65, 0.05, -1.295], [AX0 + 0.665, 1.05, -0.405], DOOR);
+label(world, "配电室 6# 柜", [AX0 + 0.35, 1.35, -0.85], "tag tag-dim");
+block(world, [AX0, 1.18, -1.95], [AX0 + 0.25, 1.73, -1.35], SHELL); // 7# 箱
+label(world, "7# 箱", [AX0 + 0.15, 1.95, -1.65], "tag tag-dim");
+block(world, [AX0, 1.83, -2.4], [AX0 + 0.18, 2.05, -2.12], SHELL); // 8# 箱
+label(world, "8# 箱", [AX0 + 0.1, 2.25, -2.26], "tag tag-dim");
+
+// ---------- 东北角集水井：井内吊投入式液位传感器，信号线接东墙上的 4G 模块箱 ----------
+// 井口一圈 0.35 m 高的混凝土井沿（展示用，代替地面以下的井身），井里是半透明的水面，液位传感器挂在东侧井沿上、吊进水里
+const PIT = [-3.65, 2.95, -2.15, 4.45], CURB = 0.35;
+for (const [x0, z0, x1, z1] of [[PIT[0], PIT[1], PIT[2], PIT[1] + 0.08], [PIT[0], PIT[3] - 0.08, PIT[2], PIT[3]], [PIT[0], PIT[1], PIT[0] + 0.08, PIT[3]], [PIT[2] - 0.08, PIT[1], PIT[2], PIT[3]]]) block(world, [x0, 0, z0], [x1, CURB, z1], MAT.conc);
+block(world, [PIT[0] + 0.08, 0, PIT[1] + 0.08], [PIT[2] - 0.08, 0.2, PIT[3] - 0.08], new THREE.MeshStandardMaterial({ color: "#3d7f95", transparent: true, opacity: 0.45, roughness: 0.1, depthWrite: false }));
+label(world, "集水井", [-2.9, 0.6, 3.7], "tag tag-dim");
+const LEVEL = sensor("level", { drop: 0.15 }, [PIT[2] - 0.04, CURB, 3.7], null, "集水井 液位");
+{
+  const cab = cabinet({ fly: true, at: [-2.1, 1.0, 3.7], rotY: -Math.PI / 2, w: 0.4, h: 0.5, d: 0.2, plate: ["液位", "4G 模块"], name: "集水井 4G 模块箱", near: true, interior: "SUMP-4G" });
+  markProducts(X, cab, "SUMP-4G");
+  cyl(world, 0.008, 0.18, [-2.1, 1.59, 3.82], MAT.dark, { segments: 8 }); // 4G 天线
+  wire([LEVEL.exit, [-2.08, LEVEL.exit[1], 3.7], [-2.08, 0.8, 3.7], [-2.08, 0.8, 3.82], [-2.08, 1.0, 3.82]]);
+}
+// 补水：自来水从东墙穿进来贴地走，过补水表后竖直往上，穿过 B1 顶板和各层楼板，一直上到 4F 顶板（不接机房里的管子）
+pipe(world, [[-2.0, 0.3, 2.3], [-3.4, 0.3, 2.3], [-3.4, ROOF - 0.1, 2.3]], 0.035, "#58b7e6");
+sensor("waterMeter", { pipeBelow: 0.2, pipeAbove: 0.2 }, [-2.7, 0.3, 2.3], Q(0, 0, -Math.PI / 2), "补水表");
+{
+  const g = piece("热量表");
+  g.position.set(RS[0], HY, -1.0); // 供水总管去供水立管的那段（两边没有别的总管）
+  inlineHeatMeter(g, [0, 0, 0], "z", R);
+  g.userData.tag = tag(g, `热量表 · 冷量 <b data-screen="hm"></b>`, [0, 0.45, 0]);
+  focusable(g, { dir: [0.3, 0.3, 1], dist: 1.6, tag: g.userData.tag });
+}
+
+// ---------- 屋面：4 台冷却塔（照一期），进水总管在塔前、出水总管在塔后 ----------
+// 冷却回水管从 B1 上来接进水总管；每台塔一根进水立管（带进水阀）翻过塔顶，分两路落进两侧布水槽；塔出水 → 出水总管 → 下到 B1 冷却塔出水管。
+// 1#2#、3#4# 塔各一个集水盘温度（插在 2#、4# 塔出水管刚出塔处）；塔组西边两台冷却塔控制柜，屋面桥架把风机线、传感器线收进柜里。
+const TGZ = 1.0, TWID = 1.7, TH = 2.1;
+const YIN = ROOF + 0.45, YOUT = ROOF + 0.16 + 0.13 * TH * 0.6, YTOP = ROOF + 2.35;
+const ZIN = TGZ + 1.3, ZOUT = TGZ - 1.3, RT = 0.08;
+const ROOF_TRAY_Z = -1.5, YR = ROOF + 0.14;
+const TOWERS = [-5.4, -8.0, -10.6, -13.2].map((tx, i) => {
+  block(world, [tx - 0.95, ROOF, TGZ - 1.05], [tx + 0.95, ROOF + 0.16, TGZ + 1.05], MAT.conc);
+  const grp = turned(tx, TGZ, ROOF + 0.16);
+  const t = coolingTower(grp, [0, 0, 0], { w: TWID, d: TWID, h: TH });
+  const tagObj = label(world, `冷却塔 ${i + 1}#`, [tx, ROOF + 2.8, TGZ], i ? "tag tag-dim" : "tag tag-main");
+  focusable(grp, { dir: [0.3, 0.6, 1], dist: 6, tag: tagObj });
+  const rx = tx + 0.72, drop = ROOF + 0.16 + t.top + 0.1, bz = TWID / 2 - 0.2;
+  pipe(world, [[rx, YIN, ZIN], [rx, YTOP, ZIN], [rx, YTOP, TGZ - bz], [rx, drop, TGZ - bz]], RT, COOL_R);
+  pipe(world, [[rx, YTOP, TGZ + bz], [rx, drop, TGZ + bz]], RT, COOL_R);
+  tee(world, [rx, YIN, ZIN], COOL_R, R);
+  tee(world, [rx, YTOP, TGZ + bz], COOL_R, RT);
+  valve([rx, ROOF + 1.2, ZIN], "y", `冷却塔 ${i + 1}# 进水阀`, { pipeR: RT });
+  const ox = tx + TWID / 2 + 0.22;
+  pipe(world, [[tx + TWID / 2 + 0.05, YOUT, TGZ], [ox, YOUT, TGZ], [ox, YOUT, ZOUT]], RT, COOL_S);
+  tee(world, [ox, YOUT, ZOUT], COOL_S, R);
+  // 风机电源线：屋面桥架 → 塔底
+  wire([[tx, YR, ROOF_TRAY_Z], [tx, YR, TGZ - 1.12], [tx, ROOF + 0.3, TGZ - 1.12], [tx, ROOF + 0.3, TGZ - TWID / 2 + 0.01]]); // 接进塔底侧板
+  return { ...t, g: grp, tx, ox };
+});
+[[1, "1#2# 冷却塔集水盘温度"], [3, "3#4# 冷却塔集水盘温度"]].forEach(([i, name]) => {
+  const x = TOWERS[i].ox, z = TGZ - 0.5;
+  const { exit } = sensor("temperature", {}, [x, YOUT + RT, z], Q(0, Math.PI / 2, 0), name, "温度传感器");
+  wire([exit, [x, ROOF + 0.7, z], [x, ROOF + 0.7, ROOF_TRAY_Z], [x, YR, ROOF_TRAY_Z]]);
+});
+const XIN = TOWERS[3].tx + 0.72, XOUT = TOWERS[3].ox;
+pipe(world, [[XW, HY, Z.CW], [-2.45, HY, Z.CW], [-2.45, YIN, Z.CW], [-2.45, YIN, ZIN], [XIN - 0.3, YIN, ZIN]], R, COOL_R);
+cap([XW - 0.02, HY, Z.CW], "x", COOL_R), cap([XIN - 0.32, YIN, ZIN], "x", COOL_R);
+pipe(world, [[XOUT - 0.3, YOUT, ZOUT], [-2.75, YOUT, ZOUT], [-2.75, YOUT, Z.TW], [-2.75, HY, Z.TW], [CWP[2].gx - 0.3, HY, Z.TW]], R, COOL_S);
+cap([XOUT - 0.32, YOUT, ZOUT], "x", COOL_S), cap([CWP[2].gx - 0.32, HY, Z.TW], "x", COOL_S);
+label(world, "冷却塔进水总管", [-3.6, ROOF + 0.85, ZIN], "tag tag-dim");
+label(world, "冷却塔出水总管", [-3.6, ROOF + 0.75, ZOUT], "tag tag-dim");
+// 屋面桥架（贴屋面）和两台冷却塔控制柜（户外落地，800×600×250，柜内按一期制冷图纸 4、5）
+block(world, [-17.5, ROOF, ROOF_TRAY_Z - 0.1], [TOWERS[0].tx + 0.1, ROOF + 0.012 + 0.1, ROOF_TRAY_Z + 0.1], TRAY);
+label(world, "冷却塔线缆桥架", [-15.6, ROOF + 0.4, ROOF_TRAY_Z], "tag tag-dim");
+[-16.4, -17.3].forEach((x, i) => {
+  const cab = cabinet({ fly: true, at: [x, ROOF + 0.45, -2.4], w: 0.78, h: 1.04, d: 0.33, stand: 0.45, plate: ["冷却塔", "控制柜"], name: `冷却塔 ${i + 1}# 控制柜`, near: true, tagY: i * 0.24, interior: `P1T-${i + 1}` });
+  markProducts(X, cab, `P1T-${i + 1}`);
+  wire([[x, ROOF + 0.45, -2.4], [x, YR, -2.4], [x, YR, ROOF_TRAY_Z]]);
+});
+// 最不利末端：供回水立管在屋面收头（管帽），管头外壁贴片式温度传感器，旁边一台采集柜（24V 电源 + FQ31 + 温度采集模块）
+for (const [[x, z], name] of [[RS, "最不利末端供水温度"], [RR, "最不利末端回水温度"]]) {
+  cyl(world, R * 1.25, 0.08, [x, RISER_TOP + 0.04, z], MAT.steel, { segments: 20 });
+  sensor("surface", { pipeRadius: R }, [x, ROOF + 0.3, z], Q(0, -Math.PI / 2, 0), name);
+}
+{
+  const cab = cabinet({ fly: true, at: [-4.6, ROOF + 0.45, -2.5], w: 0.78, h: 1.04, d: 0.33, stand: 0.45, plate: ["最不利末端", "温度采集柜"], name: "最不利末端温度采集柜", near: true, interior: "WT-1" });
+  markProducts(X, cab, "WT-1");
+  wire([[RS[0] - R - 0.01, ROOF + 0.3, RS[1]], [-4.6, ROOF + 0.3, RS[1]], [-4.6, ROOF + 0.3, -2.5], [-4.6, ROOF + 0.45, -2.5]]);
+  wire([[RR[0] - R - 0.01, ROOF + 0.3, RR[1]], [-4.5, ROOF + 0.3, RR[1]], [-4.5, ROOF + 0.3, -2.5], [-4.5, ROOF + 0.45, -2.5]]);
+}
+
+// ---------- 1F、2F：组合式空调箱 ----------
+// 表冷段接管朝 +z：供水从供水立管往西出、沿组空前方 z = -0.2 走到表冷段正前方再接入；回水高一层，沿同一走廊回到回水立管
+const AHUS = [0, 1].map((i) => {
+  const y = FLOORS[i];
+  const A = ahu(world, [-9, y, -1.2]);
+  if (!i) A.tagObj = label(A.g, "组合式空调箱", [0, 2.1, 0], "tag tag-main");
+  focusable(A.g, { dir: [0.3, 0.4, 1], dist: 4.5, tag: A.tagObj });
+  const ys = y + 0.6, yr = y + 1.2;
+  pipe(world, [[RS[0], ys, RS[1]], [-4.4, ys, RS[1]], [-4.4, ys, -0.2], [A.coil.sup[0], ys, -0.2], A.coil.sup], RB, SUP);
+  pipe(world, [A.coil.ret, [A.coil.ret[0], yr, -0.2], [RR[0], yr, -0.2], [RR[0], yr, RR[1]]], RB, RET);
+  tee(world, [RS[0], ys, RS[1]], SUP, R);
+  tee(world, [RR[0], yr, RR[1]], RET, R);
+  // 送风：送风段 → 上翻到吊顶 → 往前两个散流器；回风：吊顶 → 混合段
+  duct(world, [[-6.9, y + 1.1, -1.2], [-6.3, y + 1.1, -1.2], [-6.3, y + 2.7, -1.2], [-6.3, y + 2.7, 1.9]], [0.6, 0.4]);
+  for (const z of [0.4, 1.5]) {
+    block(world, [-6.6, y + 2.47, z - 0.3], [-6.0, y + 2.5, z + 0.3], MAT.dark);
+    AIRS.push(airFlow([-6.3, y + 2.47, z], { width: 0.5, dir: [1, 0, 0], drop: 1.8 }));
+  }
+  duct(world, [[-11.1, y + 1.1, -1.2], [-11.8, y + 1.1, -1.2], [-11.8, y + 2.75, -1.2], [-11.8, y + 2.75, 1.2]], [0.5, 0.35], "#e7ebec");
+  block(world, [-12.05, y + 2.545, 0.85], [-11.55, y + 2.575, 1.35], MAT.dark); // 回风口
+  return A;
+});
+
+// ---------- 3F、4F：客房风机盘管 + F18G ----------
+// 4F 客房：F18G 旁边一个酒店插卡取电开关。演示循环：插卡 → 风盘开、F18G 屏幕亮；拔卡 → 风盘停、屏幕灭（点卡槽也能手动插 / 拔）
+const CARD = { in: true, t: 1, timer: 0, period: 5 };
+const FCU_ON = (i) => i === 2 || CARD.in;
+const FCUS = [2, 3].map((i) => {
+  const y = FLOORS[i];
+  guestRoom(world, -11.2, y);
+  const F = ceilingFcu(world, [-5.55, y, -2.65]);
+  F.led.material.emissiveIntensity = 2;
+  const air = airFlow(F.outlet);
+  F.air = air;
+  const yp = F.supPort[1], circuit = `fcu-${i}`;
+  // 接管朝 +x：供水沿后墙 z = -2.8 直通供水立管；回水在 z = -2.5，往前绕到回水立管。风盘停了这两段支管变灰、不流动
+  pipe(world, [F.supPort, [RS[0], yp, F.supPort[2]]], 0.05, SUP, { circuit });
+  pipe(world, [F.retPort, [-4.5, yp, F.retPort[2]], [-4.5, yp, RR[1]], [RR[0], yp, RR[1]]], 0.05, RET, { circuit });
+  X.flowing(circuit, () => FCU_ON(i));
+  tee(world, [RS[0], yp, RS[1]], SUP, R);
+  tee(world, [RR[0], yp, RR[1]], RET, R);
+  pipe(world, [F.drain, [-4.85, y + 2.6, -2.7], [-4.85, y + 2.6, -2.2], [-3.15, y + 2.6, -2.2]], 0.025, DRAIN);
+  tee(world, [-3.15, y + 2.6, -2.2], DRAIN, 0.035);
+  const g = piece("F18G");
+  g.position.set(-6.5, y + 1.3, -2.99);
+  if (i !== 3) g.add(X.product("F18G", 1.6));
+  if (i === 3) {
+    g.userData.tag = tag(g, `F18G <b data-screen="f18"></b>`, [0, 0.32, 0.05]);
+    // 温控器屏幕：盖住模型上印的液晶区，亮屏时背光 + 读数，灭屏时整块暗下去
+    const cv = document.createElement("canvas");
+    cv.width = 360, cv.height = 252;
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const model = X.product("F18G", 1.6);
+    g.add(model);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    scr.visible = false;
+    g.add(scr);
+    // 模型是异步加载的：加载完后量出正面，屏幕贴在正面上，盖住模型上印的液晶区（液晶区约占宽 88%、高 62%，中心在离顶 35% 处）
+    F.fitScreen = () => {
+      g.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(model);
+      if (b.isEmpty()) return false;
+      b.translate(g.position.clone().negate());
+      const W = b.max.x - b.min.x, H = b.max.y - b.min.y;
+      scr.scale.set(W * 0.88, H * 0.62, 1);
+      scr.position.set((b.min.x + b.max.x) / 2, b.max.y - H * 0.353, b.max.z + 0.0008);
+      scr.visible = true;
+      F.card.k.position.y = g.position.y + (b.min.y + b.max.y) / 2; // 卡槽和温控器并排、中心同高
+      return true;
+    };
+    F.screen = (on) => {
+      const c = cv.getContext("2d");
+      c.fillStyle = on ? "#d9f1ff" : "#3a3f43";
+      c.fillRect(0, 0, 360, 252);
+      if (on) {
+        c.fillStyle = "#16242e";
+        c.textBaseline = "alphabetic";
+        c.font = "26px sans-serif";
+        c.fillText("空调", 16, 38);
+        c.fillText("室内温度 29℃", 196, 38);
+        c.fillText("设定", 16, 120);
+        c.font = "bold 120px sans-serif";
+        c.fillText("26", 92, 172);
+        c.font = "bold 48px sans-serif";
+        c.fillText("℃", 244, 172);
+        c.font = "26px sans-serif";
+        c.fillText("❄ 制冷    风速 自动", 16, 232);
+      }
+      tex.needsUpdate = true;
+    };
+    F.screen(true);
+    // 插卡取电开关：白色面板 + 卡槽，房卡从上往下插进去
+    const k = new THREE.Group();
+    k.position.set(-6.36, y + 1.3, -2.99);
+    world.add(k);
+    // 面板下半截厚、上半截薄：卡从下半截顶上的槽口插进去，下半截挡住插进去的部分，上半截前面露出卡头
+    const PLATE = mat("#f4f4f1", { rough: 0.4 });
+    block(k, [-0.043, -0.043, 0], [0.043, 0.012, 0.012], PLATE);
+    block(k, [-0.043, 0.012, 0], [0.043, 0.043, 0.003], PLATE);
+    block(k, [-0.03, 0.011, 0.003], [0.03, 0.0125, 0.0115], MAT.dark); // 卡槽口
+    const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.004, 16), new THREE.MeshStandardMaterial({ color: "#3fd27a", emissive: "#3fd27a", emissiveIntensity: 1.5 }));
+    lamp.position.set(0, -0.028, 0.0125);
+    k.add(lamp);
+    const card = new THREE.Group();
+    k.add(card);
+    // 卡片贴在面板表面后面（z 比面板正面浅），插进去的部分被面板挡住，只露出上面一截
+    block(card, [-0.027, 0, 0.004], [0.027, 0.085, 0.006], mat("#ffffff", { rough: 0.35 }));
+    block(card, [-0.027, 0.06, 0.0061], [0.027, 0.085, 0.0063], mat("#b8892f", { rough: 0.4 })); // 卡面的酒店标识条
+    F.card = { card, lamp, k };
+    const cardTag = tag(k, `插卡取电 <b data-screen="card"></b>`, [0, 0.16, 0.05]);
+    focusable(k, { dir: [0.15, 0.1, 1], dist: 0.7, tag: cardTag, action: () => ((CARD.in = !CARD.in), (CARD.timer = 0)) });
+  }
+  focusable(g, { dir: [0.15, 0.1, 1], dist: 0.9, tag: g.userData.tag });
+  return F;
+});
+drainRiser(world, [-3.15, -2.2], FLOORS[3] + 2.6);
+{
+  const g = piece("4G温湿度");
+  g.position.set(-3.4, ROOF, 1.6);
+  cyl(g, 0.025, 1.4, [0, 0.7, 0], MAT.steel, { segments: 10 });
+  const d = X.product("4G温湿度", 2.4);
+  d.position.set(0, 1.3, 0.05);
+  g.add(d);
+  g.userData.tag = tag(g, `4G 温湿度 <b data-screen="out"></b>`, [0, 1.8, 0]);
+  focusable(g, { dir: [1, 0.3, 0.35], dist: 1.4, lift: 0.55, tag: g.userData.tag });
+}
+
+// 方案 4：配电室 4# 柜由定频启动柜换成飞奕变频柜的演示（retrofit.js）
+mountRetrofit(X, { ...DUTY4, rotY: Math.PI / 2, MODE: 4, PUMP_TAGS: [CHWP[0], CWP[0]].map((P) => [world, [P.gx, 2.1, PZ + 0.2]]) });
+// 方案 5：本地 / 老集控 / 飞奕集控三套控制并存的切换逻辑（coexist.js），转换开关装在 4# 柜门上
+mountCoexist(X, { cab: DUTY4.cab, MODE: 5 });
 
 // ---------- 动画 ----------
-const rot = PUMPS.map(() => 0);
-const open = VALVES.map(() => 1);
 onFrame((dt, r, st) => {
-  PUMPS.forEach((p, i) => {
-    rot[i] = ease(rot[i], r.hz[i] / 50, dt, 0.8);
-    p.tagObj.element.classList.toggle("tag-alarm", st.mode === 3 && st.fault && i === 0);
+  for (const w of DROP_WALLS) {
+    const goal = w.facing(X.camera.position) ? w.low : w.top;
+    if (Math.abs(w.h - goal) > 0.002) (w.h = ease(w.h, goal, dt, 0.25)), layoutDropWall(w);
+    for (const [o, y] of w.attached) o.visible = w.h > y;
+  }
+  TOWERS.forEach((t) => (t.rotor.rotation.y += 9 * dt));
+  AHUS.forEach((A) => (A.wheel.rotation.z += 10 * dt));
+  AIRS.forEach((air) => air(dt, true));
+  // 4F 房卡：每 5 秒自动插 / 拔一次；卡平滑滑进滑出（插到底后露出 2 厘米）
+  if ((CARD.timer += dt) > CARD.period) (CARD.in = !CARD.in), (CARD.timer = 0);
+  CARD.t = ease(CARD.t, CARD.in ? 1 : 0, dt, 0.18);
+  FCUS.forEach((F, k) => {
+    const on = FCU_ON(k + 2);
+    F.air(dt, on);
+    F.led.material.emissiveIntensity = on ? 2 : 0;
+    if (!F.card) return;
+    if (!F.fitted) F.fitted = F.fitScreen();
+    F.card.card.position.y = -0.035 + (1 - CARD.t) * 0.09; // 插到底：槽口上露出约 3 厘米；拔出：整张卡悬在槽口上方
+    F.card.lamp.material.emissiveIntensity = on ? 1.5 : 0;
+    if (F.lit !== on) F.screen(on), (F.lit = on);
   });
-  VALVES.forEach((v, i) => ((open[i] = ease(open[i], r.lr, dt, 0.8)), (v.rotation.y = (1 - open[i]) * (Math.PI / 2))));
-  FCUS.forEach((f) => (f.air(dt, true), (f.led.material.emissiveIntensity = 2)));
 });
-// 运行时彩色、停止时灰黑；停着的泵进出口短管没有水流
-PUMPS.forEach((_, i) => X.flowing(`p${i}`, (r) => r.run[i]));
-PUMPS.forEach((p, i) => X.running(p.g, (r) => r.run[i], { on: "#2f6fd8" }));
-X.running(ch.g, () => true, { on: "#35b56e" });
+CHLS.forEach((c, i) => X.running(c.g, () => CHL_ON(i), { on: "#35b56e" }));
+PUMPS.forEach((p, k) => X.running(p.g, () => PUMP_ON(k), { on: "#2f6fd8" }));
+TOWERS.forEach((t) => X.running(t.g, () => true));
+AHUS.forEach((A) => X.running(A.g, () => true));
+FCUS.forEach((F, k) => X.running(F.g, () => FCU_ON(k + 2)));
 X.start();
