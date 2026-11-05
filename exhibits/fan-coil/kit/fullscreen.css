@@ -84,3 +84,154 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .fs-top{padding-top:64px!important}
 .fs-top .fs-tools{position:fixed;top:16px;right:22px}
 .toptabs a,.tabs .tab{line-height:1.6;font-size:15px}
+
+/* ---------- 10 风管机控制（第三版）：编号徽标、产品标签、4G 标签、事件时标签闪一下 ---------- */
+.id-badge{display:none;font-family:var(--mono);font-size:10px;font-weight:700;color:#fff;background:#e8762b;border-radius:3px;padding:0 3px;margin-right:4px}
+.show-ids .id-badge{display:inline-block}
+.tag-hl{background:#1f65ff;color:#fff;box-shadow:0 1px 4px rgba(31,101,255,.35)}
+.tag-hl b{color:#d6e4ff}
+.tag-hl.tag-alarm{background:#e0372b;box-shadow:0 1px 4px rgba(224,55,43,.35);color:#fff}
+.tag-hl.tag-alarm b{color:#ffe1de}
+.tag-4g{background:#fff;color:#1f65ff;font-family:var(--mono);font-weight:700;font-size:11px;padding:1px 6px;box-shadow:0 0 0 1px #3fb6ff}
+.tag-off{background:#9aa0a6!important;color:#fff!important}
+@keyframes fc-flash{40%{background:#3fb6ff;color:#fff}}
+.tag.flash{animation:fc-flash .7s ease-out}
+/* 面板按钮：只写「点了会怎样」 */
+.room.act{color:#1f65ff;font-weight:600}
+.room.solo b,.room.solo[aria-pressed="false"] b{margin-left:0;color:var(--strong)}
+[data-press="fault"][aria-pressed="true"]{background:#fdecea}
+[data-press="fault"][aria-pressed="true"] b{color:#c62f22}
+[data-press="cloud"][aria-pressed="false"]{background:#eceef0}
+
+/* 右侧手机：客户在飞奕云 App 上看到的样子（方案 1 点开关远程开关机；方案 2 收故障推送） */
+.fc-phone{position:fixed;top:56px;right:18px;z-index:41;width:236px;padding:8px;border-radius:30px;background:#15181c;box-shadow:0 12px 30px rgba(0,0,0,.22),inset 0 0 0 1px #2c3137}
+.ph-screen{position:relative;overflow:hidden;min-height:316px;border-radius:23px;background:#f3f5f8;font-size:12px;color:#3f4650}
+.ph-bar{display:flex;align-items:center;gap:6px;padding:10px 16px 2px;font-size:11px;color:#16191d}
+.ph-bar b{font-family:var(--mono);font-size:12px;font-weight:700}
+.ph-bar>span{color:#6b7480}
+.ph-sig{display:inline-flex;align-items:flex-end;gap:1.5px;height:9px;margin-left:auto}
+.ph-sig s{display:block;width:3px;border-radius:1px;background:#16191d}
+.ph-sig s:nth-child(1){height:3px}.ph-sig s:nth-child(2){height:5px}.ph-sig s:nth-child(3){height:7px}.ph-sig s:nth-child(4){height:9px}
+.ph-bar em{font-style:normal;font-weight:700;font-size:10px}
+.ph-body{position:relative;padding:6px 14px 12px;min-height:288px}
+.ph-title{font-size:15px;font-weight:700;color:#16191d;margin:2px 0 8px}
+.ph-title small{display:block;font-size:10px;font-weight:500;color:#1f65ff;letter-spacing:.06em;margin-bottom:1px}
+.ph-power{display:grid;place-items:center;width:84px;height:84px;margin:4px auto 8px;border:0;border-radius:50%;cursor:pointer;color:#9aa1a9;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.08),inset 0 0 0 6px #eceff3;transition:background .25s,color .25s,box-shadow .25s,opacity .2s}
+.ph-power svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.ph-power.on{color:#fff;background:linear-gradient(160deg,#36c97c,#1f9e5b);box-shadow:0 6px 18px rgba(31,158,91,.35),inset 0 0 0 6px rgba(255,255,255,.18)}
+.ph-power.busy{opacity:.55;pointer-events:none}
+.ph-power:active{transform:scale(.96)}
+.ph-state{text-align:center;font-size:13px;color:#3f4650}
+.ph-state b{font-size:16px;color:#16191d;margin-right:2px}
+.ph-sub{text-align:center;font-size:11px;color:#7a828c;margin-top:2px;min-height:15px}
+.ph-card{margin-top:12px;padding:10px 10px 9px;border-radius:12px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.ph-k{font-size:11px;font-weight:600;color:#16191d;margin-bottom:7px}
+.ph-days{display:flex;justify-content:space-between}
+.ph-days i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-style:normal;font-size:11px}
+.ph-days i.w{background:#e5eeff;color:#1f65ff}
+.ph-days i.off{background:#f1f2f4;color:#a3a9b1}
+.ph-days i.now{box-shadow:0 0 0 2px #16191d}
+.ph-times{display:flex;justify-content:space-between;margin-top:8px;font-family:var(--mono);font-size:11px;color:#3f4650}
+.ph-wait{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:80px;color:#8a929c}
+.ph-wait i{width:26px;height:26px;border-radius:50%;border:3px solid #dfe3e8;border-top-color:#1f65ff;animation:ph-spin 1s linear infinite}
+@keyframes ph-spin{to{transform:rotate(360deg)}}
+.ph-temp{display:flex;align-items:baseline;justify-content:center;gap:2px;margin-top:6px}
+.ph-temp b{font-family:var(--mono);font-size:40px;font-weight:700;color:#16191d;letter-spacing:-.02em}
+.ph-temp span{font-size:15px;color:#3f4650}
+.ph-uh{display:flex;justify-content:space-between;margin:14px 2px 4px;font-size:10px;color:#9aa1a9}
+.ph-units{display:flex;flex-direction:column;gap:7px}
+.ph-u{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:12px;background:#fff;box-shadow:inset 3px 0 0 #c4c9cf,0 1px 4px rgba(0,0,0,.05)}
+.ph-u b{font-family:var(--mono);font-size:13px;color:#16191d}
+.ph-u span{flex:1;font-size:12px}
+.ph-u em{font-style:normal;font-family:var(--mono);font-size:11px;color:#7a828c}
+.ph-u.on{box-shadow:inset 3px 0 0 #2fbf71,0 1px 4px rgba(0,0,0,.05)}
+.ph-u.on span{color:#1f7a45}
+.ph-u.bad{box-shadow:inset 3px 0 0 #e0372b,0 1px 4px rgba(0,0,0,.05)}
+.ph-u.bad span{color:#c62f22}
+.ph-off{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:rgba(243,245,248,.84)}
+.ph-off b{font-size:14px;color:#3f4650}
+.ph-off span{font-size:11px;color:#8a929c}
+.ph-push{position:absolute;left:8px;right:8px;top:6px;z-index:2;display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:14px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.16);font-size:11.5px;line-height:1.35;color:#16191d;transform:translateY(-130%);transition:transform .35s ease}
+.ph-push.show{transform:none}
+.ph-push i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#1f65ff;color:#fff;font-style:normal;font-size:12px;font-weight:700}
+.ph-push.bad i{background:#e0372b}
+/* 一行字幕：安装步骤、到点开关机、轮换、故障，出现几秒就收起 */
+.fc-cap{position:fixed;z-index:42;left:50%;top:70%;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:rgba(22,25,29,.86);color:#fff;font-size:14px;line-height:1.3;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.18);pointer-events:none;opacity:0;transform:translate(-50%,6px);transition:opacity .25s,transform .25s}
+.fc-cap.on{opacity:1;transform:translate(-50%,0)}
+.cap-n{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#1f65ff;font-size:12px;font-weight:700}
+.cap-sw{width:18px;height:5px;border-radius:3px}
+/* 手机 ⇄ 云平台的连线（只在发指令、收推送的那一下出现） */
+.fc-link{position:fixed;inset:0;width:100vw;height:100vh;z-index:40;pointer-events:none;opacity:0;transition:opacity .2s}
+.fc-link path{fill:none;stroke-width:2;stroke-dasharray:6 5;stroke-linecap:round}
+.is-thumb .fc-phone,.is-thumb .fc-cap,.is-thumb .fc-link{display:none}
+@media (max-width:760px){.fc-phone{transform:scale(.72);transform-origin:top right;top:52px;right:8px}.fc-cap{font-size:12px;padding:6px 12px;white-space:normal;max-width:calc(100vw - 32px)}}
+.tag-alarm b{color:#c62f22}
+/* ---------- 10 风管机控制（第四版）：手机标明是「客户手机 · 飞奕云 App」、可点；室温标签 ---------- */
+.fc-phone{padding:22px 8px 8px}
+.ph-who{position:absolute;top:5px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:.06em;color:#9aa3ad}
+.ph-screen{min-height:300px}
+.ph-body{min-height:272px}
+.ph-title{position:relative}
+.ph-rt{position:absolute;right:0;bottom:2px;font-style:normal;font-size:11px;font-weight:500;color:#7a828c}
+.ph-rt span{font-family:var(--mono);font-size:12px;font-weight:700;color:#d9822b}
+.ph-rt.cool span{color:#1f65ff}
+.ph-pw{position:relative;display:flex;justify-content:center}
+.ph-hint{position:absolute;left:calc(50% + 47px);top:24px;padding:3px 6px;border-radius:8px;background:#1f65ff;color:#fff;font-size:10px;line-height:1.3;white-space:nowrap;animation:ph-nudge 1s ease-in-out infinite;pointer-events:none}
+.ph-hint::before{content:"";position:absolute;left:-4px;top:50%;margin-top:-4px;border:4px solid transparent;border-left:0;border-right-color:#1f65ff}
+@keyframes ph-nudge{50%{transform:translateX(4px)}}
+.ph-mode{margin:8px 0 6px;padding:5px 8px;border-radius:8px;background:#e8f1ff;color:#1f65ff;font-size:10.5px;text-align:center}
+.ph-mode.loc{background:#e6f6ec;color:#1f7a45}
+.ph-u button{border:0;border-radius:999px;background:#1f65ff;color:#fff;font:inherit;font-size:11px;padding:3px 9px;cursor:pointer}
+.ph-u button:hover{background:#174fd0}
+.ph-alarm{margin-top:8px;padding:7px 9px;border-radius:10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.05);font-size:11px;color:#7a828c}
+.ph-alarm b{display:block;font-size:10px;font-weight:600;color:#16191d;margin-bottom:1px}
+.ph-alarm.bad span{color:#c62f22}
+.ph-temp{margin-top:0}
+.ph-temp b{font-size:34px}
+.tag-temp{font-size:13px;padding:3px 9px;background:#fff;color:var(--strong);box-shadow:0 1px 6px rgba(0,0,0,.14)}
+.tag-temp b{font-family:var(--mono);font-size:15px;color:#d9822b}
+.tag-temp.cool b{color:#1f65ff}
+.fs-next{top:calc(50% + 60px)} /* 右侧手机比较高：下一个场景的箭头往下挪，不被手机挡住 */
+/* 安装演示里手机上的小程序步骤 */
+.ph-step{display:flex;align-items:center;gap:6px;margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.05);font-size:11.5px;color:#9aa1a9}
+.ph-step::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#d3d8dd}
+.ph-step.ok{color:#16191d}
+.ph-step.ok::before{background:#2fbf71}
+.ph-step.run{color:#1f65ff}
+.ph-step.run::before{background:#1f65ff;animation:ph-blink .8s infinite}
+@keyframes ph-blink{50%{opacity:.25}}
+.ph-prog{flex:1;height:5px;margin-left:4px;border-radius:3px;background:#e4e8ee;overflow:hidden}
+.ph-prog>i{display:block;height:100%;width:0;background:#1f65ff}
+/* 手机上的设定温度 ±（照 C08 宣传片里的小程序：开关、设定温度、回风温度） */
+.ph-set{display:flex;align-items:center;justify-content:center;gap:12px;margin:4px 0 2px}
+.ph-set span{font-size:12px;color:#3f4650}
+.ph-set b{font-family:var(--mono);font-size:18px;color:#16191d}
+.ph-set button{width:28px;height:28px;border:0;border-radius:50%;background:#e8f1ff;color:#1f65ff;font:inherit;font-size:16px;font-weight:700;line-height:1;cursor:pointer}
+.ph-set button:hover{background:#d6e5ff}
+.ph-set.dim{opacity:.4;pointer-events:none}
+.tag i.hint{font-style:normal;color:#1f65ff;margin-left:4px}
+.ph-k em{float:right;font-style:normal;font-weight:500;font-size:10px;color:#1a9a55;background:#e3f6ec;padding:1px 6px;border-radius:8px}
+.ph-note{font-size:10.5px;line-height:1.45;color:#6b737d;margin:-2px 0 8px}
+.ph-plan{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11px;color:#3f4650;white-space:nowrap}
+.ph-plan span{font-family:var(--mono);min-width:76px;color:#16191d}
+.ph-plan.off,.ph-plan.off span{color:#a3a9b1}
+.ph-plan.next::after{content:"下一次";margin-left:auto;font-size:10px;color:#1f65ff;background:#e5eeff;padding:0 6px;border-radius:8px}
+/* ---------- 10 风管机控制（第五版）：右侧改成卡片面板（和 08 能效检测右上角看板同一种白卡片），不再画手机外壳 ---------- */
+.fc-phone{top:60px;right:16px;width:262px;padding:12px 14px 12px;border-radius:10px;background:rgba(255,255,255,.95);box-shadow:0 2px 12px rgba(0,0,0,.1)}
+.ph-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:5px 8px;border-radius:6px;background:#f2f4f6;font-size:11px;color:var(--strong)}
+.ph-head .ph-who{position:static;font-size:11px;font-weight:600;letter-spacing:0;color:var(--strong)}
+.ph-clock{font-size:10px;color:var(--muted);white-space:nowrap}
+.ph-clock b{font-family:var(--mono);font-size:11px;color:var(--strong)}
+.ph-screen{min-height:0;border-radius:0;background:transparent;overflow:visible}
+.ph-body{min-height:0;padding:0}
+.ph-title small{color:var(--muted);letter-spacing:0}
+.ph-card,.ph-u,.ph-alarm,.ph-step{background:#f6f7f8;box-shadow:none}
+.ph-u{box-shadow:inset 3px 0 0 #c4c9cf}
+.ph-u.on{box-shadow:inset 3px 0 0 #2fbf71}
+.ph-u.bad{box-shadow:inset 3px 0 0 #e0372b}
+.ph-power{box-shadow:0 2px 10px rgba(0,0,0,.08),inset 0 0 0 6px #eceff3}
+.ph-push{left:-4px;right:-4px;top:-2px}
+.ph-off{background:rgba(255,255,255,.86)}
+.ph-push{opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .25s,transform .25s,visibility .25s}
+.ph-push.show{opacity:1;visibility:visible;transform:none}
+.ph-head .ph-who{white-space:nowrap}

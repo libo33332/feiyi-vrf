@@ -43,7 +43,8 @@ import { SCENES } from "../../../src/scenes.js";
 
 export { THREE, COLORS, mat, box, block, cyl, label, flow };
 
-export function createExhibit({ modes, state, solve, view, inputs = [], baseline = null, baselineLabel = "比方案 01", legend = [] }) {
+// views：每个方案一个默认镜头 { 1: { pos, target }, 2: {...} }；给了就在切方案时把镜头飞过去，「回到默认视角」也回到当前方案的镜头
+export function createExhibit({ modes, state, solve, view, views = null, inputs = [], baseline = null, baselineLabel = "比方案 01", legend = [] }) {
   const host = document.querySelector(".stage");
   const stage = createStage(host);
   const { renderer, labels, scene, camera, controls } = stage;
@@ -55,6 +56,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   const pieces = {};
   const screens = {};
   const tickers = [];
+  const renderHooks = []; // 主画面画完之后再画的东西（例如画中画放大窗）：(renderer, scene, dt) => {}
   const LOOKS = [];
   const FLOWS = [];
   // 支路水流：flowing(支路名, (result, state) => 是否有水流)
@@ -91,6 +93,9 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
 
   // ---------- 点击聚焦 ----------
   let flight = null;
+  controls.addEventListener("start", () => (flight = null)); // 用户一拖动 / 滚轮，镜头动画立刻让出控制权
+  // flyTo：场景代码自己调的镜头动画（例如安装演示拉近到电控盒）
+  const flyTo = (pos, target, done) => (flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...pos), toTarget: new THREE.Vector3(...target), done });
   function focusOn(entry, { done, skipAction = false } = {}) {
     const bounds = new THREE.Box3().setFromObject(entry.root);
     const centre = bounds.getCenter(new THREE.Vector3());
@@ -122,7 +127,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       let node = hit.object;
       let shown = true;
       while (node && !node.userData.focus) (shown &&= node.visible), (node = node.parent);
-      if (node && shown && node.visible) return node.userData.focus.toggleOnly ? node.userData.focus.action() : focusOn(node.userData.focus);
+      for (let up = node; up && shown; up = up.parent) shown &&= up.visible; // 藏起来的那一区（另一个方案）点不到
+      if (node && shown) return node.userData.focus.toggleOnly ? node.userData.focus.action() : focusOn(node.userData.focus);
     }
   });
 
@@ -243,7 +249,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
 
   // ---------- 送风流线：从风口出来先往下、再向前散开，越远越淡 ----------
   const airTime = { value: 0 };
-  function airFlow([x, y, z], { width = 0.9, dir = [0, 0, 1], drop = 1.4, count = 9, color = [0.3, 0.58, 0.93] } = {}) {
+  // parent：流线挂在哪个组下（默认 world）；场景分区显示 / 隐藏时，流线跟着分区走
+  function airFlow([x, y, z], { width = 0.9, dir = [0, 0, 1], drop = 1.4, count = 9, color = [0.3, 0.58, 0.93], parent = world } = {}) {
     const d = new THREE.Vector3(...dir).normalize();
     const side = new THREE.Vector3(-d.z, 0, d.x);
     const lines = [];
@@ -267,7 +274,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
             gl_FragColor = vec4(mix(uColor, vec3(0.85, 0.93, 1.0), streak * 0.6), uOn * ends * (0.18 + 0.8 * streak));
           }`,
       });
-      world.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.012, 6, false), material));
+      parent.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.012, 6, false), material));
       lines.push(material);
     }
     let level = 0;
@@ -347,13 +354,17 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   };
   new ResizeObserver(offsetView).observe(document.querySelector("[data-panel]"));
   addEventListener("resize", offsetView);
-  $("[data-legend]").innerHTML = legend
-    .map((item) => {
-      const [name, color] = Array.isArray(item) ? item : [item, LEGEND[item]];
-      if (!color) console.warn(`图例「${name}」没有颜色：在 legend 里写成 ["${name}", "#颜色"]，或在本场景 kit/exhibit-kit.js 的 LEGEND 里补`);
-      return `<i class="sw" style="background:${color ?? "transparent"}"></i>${name}`;
-    })
-    .join(" ");
+  // legend 可以是一个数组（各方案共用），也可以是 { 方案号: 数组 }（每个方案一套，切方案时跟着换）
+  const renderLegend = () => {
+    const list = Array.isArray(legend) ? legend : legend[st.mode] ?? [];
+    $("[data-legend]").innerHTML = list
+      .map((item) => {
+        const [name, color] = Array.isArray(item) ? item : [item, LEGEND[item]];
+        if (!color) console.warn(`图例「${name}」没有颜色：在 legend 里写成 ["${name}", "#颜色"]，或在本场景 kit/exhibit-kit.js 的 LEGEND 里补`);
+        return `<i class="sw" style="background:${color ?? "transparent"}"></i>${name}`;
+      })
+      .join(" ");
+  };
   // 标注开关：页面上有 [data-labels] 按钮时，点它显示 / 隐藏场景里的全部标签
   let labelsOn = true;
   $("[data-labels]")?.addEventListener("click", (e) => {
@@ -383,7 +394,13 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       box2.insertAdjacentHTML("beforeend", `<div class="rooms">${html}</div>`);
     }
     if (input.type === "button") {
-      box2.insertAdjacentHTML("beforeend", `<button type="button" class="room" data-press="${input.key}">${input.label} <b></b></button>`);
+      // label 留空：按钮上只写 on / off 的文字（写成「点了会怎样」，比「当前状态 + 点击提示」直观）
+      box2.insertAdjacentHTML("beforeend", `<button type="button" class="room${input.label ? "" : " solo"}" data-press="${input.key}">${input.label ? `${input.label} ` : ""}<b></b></button>`);
+    }
+    // action：一次性动作按钮（例如「再看一遍安装接线」），点了调 input.run()，没有开关状态
+    if (input.type === "action") {
+      box2.insertAdjacentHTML("beforeend", `<button type="button" class="room act" data-act="${input.key}">${input.text}</button>`);
+      box2.querySelector(`[data-act="${input.key}"]`).addEventListener("click", () => input.run?.());
     }
   }
   box2.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => {
@@ -397,12 +414,16 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   }));
   function syncPanel() {
     const mode = modes[st.mode - 1];
+    renderLegend();
     $$(".mode").forEach((b) => b.setAttribute("aria-selected", String(Number(b.dataset.mode) === st.mode)));
     // 本方案的产品：缩略图卡片，点一下镜头飞到场景里这件产品（在柜里的会开柜门）；右上角小箭头进产品详情
     $("[data-kit]").innerHTML = mode.products.map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="../../thumbs/${name.replace(/\//g, "_")}.png" alt=""><span>${name}</span><a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a></button>`).join("");
     $$(".pcard").forEach((b) => b.addEventListener("click", (e) => {
       if (e.target.closest("a")) return;
-      const g = (pieces[b.dataset.product] ?? []).find((x) => !x.userData.only || x.userData.only.includes(st.mode));
+      // 同型号放了好几处：优先飞到 userData.prefer 里列了当前方案的那一件
+      const list = pieces[b.dataset.product] ?? [];
+      const shown = (x) => !x.userData.only || x.userData.only.includes(st.mode);
+      const g = list.find((x) => shown(x) && x.userData.prefer?.includes(st.mode)) ?? list.find(shown);
       if (g) spotlight(b.dataset.product, g);
     }));
     for (const input of inputs) {
@@ -416,32 +437,40 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
         b.setAttribute("aria-pressed", String(st[input.key]));
         b.querySelector("b").textContent = st[input.key] ? input.on : input.off;
       }
-      if (input.only) {
-        const el = box2.querySelector(`[data-key="${input.key}"],[data-toggle="${input.key}"],[data-press="${input.key}"]`);
-        (el?.closest(".rooms") ?? el?.closest("label") ?? el)?.toggleAttribute("hidden", !input.only.includes(st.mode));
+      // only：只在这几个方案显示；show(st)：再加一个条件（例如加装了某个产品才出现的按钮）
+      if (input.only || input.show) {
+        const el = box2.querySelector(`[data-key="${input.key}"],[data-toggle="${input.key}"],[data-press="${input.key}"],[data-act="${input.key}"]`);
+        const vis = (!input.only || input.only.includes(st.mode)) && (!input.show || input.show(st));
+        (el?.closest(".rooms") ?? el?.closest("label") ?? el)?.toggleAttribute("hidden", !vis);
       }
     }
   }
-  function setMode(mode) {
+  const viewOf = (m) => views?.[m] ?? view;
+  function setMode(mode, { instant = false } = {}) {
+    const changed = mode !== st.mode;
     st.mode = mode;
     syncPanel();
+    if (!views || (!changed && !instant)) return;
+    const v = viewOf(mode);
+    if (instant) (camera.position.set(...v.pos), controls.target.set(...v.target), controls.update());
+    else flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...v.pos), toTarget: new THREE.Vector3(...v.target) };
   }
   $$(".mode").forEach((b) => b.addEventListener("click", () => {
     setMode(Number(b.dataset.mode));
   }));
   // URL ?mode=N 直接跳到对应方案（从首页方案列表点击进入时使用）
   const urlMode = Number(new URLSearchParams(location.search).get("mode"));
-  if (urlMode >= 1 && urlMode <= modes.length) setMode(urlMode);
+  if (urlMode >= 1 && urlMode <= modes.length) setMode(urlMode, { instant: true });
   addEventListener("keydown", (e) => {
     if (/^[1-9]$/.test(e.key) && Number(e.key) <= modes.length && document.activeElement?.tagName !== "INPUT") setMode(Number(e.key));
   });
-  $("[data-reset]").addEventListener("click", () => (flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...view.pos), toTarget: new THREE.Vector3(...view.target) }));
+  $("[data-reset]").addEventListener("click", () => (flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...viewOf(st.mode).pos), toTarget: new THREE.Vector3(...viewOf(st.mode).target) }));
 
   // ---------- 每帧 ----------
   const tmp = new THREE.Vector3();
   let last = performance.now();
   function frame(now) {
-    const dt = Math.min((now - last) / 1000, 1 / 20);
+    const dt = Math.max(0, Math.min((now - last) / 1000, 1 / 20)); // 第一帧的时间戳可能早于建场景时记的 last，间隔会是负数
     last = now;
     const result = solve(st);
     // 读数
@@ -473,7 +502,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       const far = cls.contains("tag-dim") ? 9 : cls.contains("tag-product") || cls.contains("tag-near") ? 12 : Infinity;
       const near = far === Infinity || camera.position.distanceTo(o.getWorldPosition(tmp)) < far;
       // 说明标签打开时，其余产品小标签都收起，画面只留说明
-      const on = labelsOn && (o.userData.pieceVis ?? true) && near && !o.userData.hidden && !(callout && cls.contains("tag-product"));
+      const on = labelsOn && (o.userData.pieceVis ?? true) && near && !o.userData.hidden && !(callout && (cls.contains("tag-product") || cls.contains("tag-hl")));
       o.visible = on;
       o.element.style.opacity = on ? 1 : 0;
     });
@@ -508,6 +537,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     controls.update();
     renderer.render(scene, camera);
     labels.render(scene, camera);
+    for (const fn of renderHooks) fn(renderer, scene, dt);
     requestAnimationFrame(frame);
   }
   const start = () => {
@@ -515,7 +545,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     requestAnimationFrame(frame);
     window.__scene = { THREE, scene, camera, controls, state: st, setMode, focusOn, FOCUS, pieces, world, modes, PIPES };
   };
-  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, state: st, start, $ };
+  // sync：场景代码自己改了 state（例如到点自动取消远程开机）后调一下，按钮上的文字跟着刷新
+  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), onRender: (fn) => renderHooks.push(fn), flyTo, running, flowing, state: st, start, sync: syncPanel, $ };
 }
 
 // 平滑跟随
