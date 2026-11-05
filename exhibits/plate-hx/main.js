@@ -21,8 +21,8 @@ import { M as MAT, CABLE, building, ahu, duct, ceilingFcu, officeDesk, airCooled
 
 // ---------- 方案、颜色 ----------
 // 方案清单场景里自己写（矩阵 data/scenarios.json 里还是原来两个方案，已列入待办请主理人改）。
-// 卖给谁先取矩阵两个方案的并集 B / D / F；FQ31 只在「普通传感器 + FQ31」来源时出现；锅炉直供没有阀可调，不放 FQ23S
-const MODES = [["锅炉直供 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["锅炉 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["市政热网 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["地源热泵 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["暖气片 + 锅炉 + 高温型空气源热泵", ["W03G"]]].map(([name, products], i) => ({ id: i + 1, name, targets: ["B", "D", "F"], products }));
+// 设备以场景为准，卖给谁以用户给的新矩阵为准（2026-11-05 用户定）；FQ31 只在「普通传感器 + FQ31」来源时出现；锅炉直供没有阀可调，不放 FQ23S
+const MODES = [["锅炉直供 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["锅炉 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["市政热网 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["地源热泵 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["暖气片 + 锅炉 + 高温型空气源热泵", ["W03G"]]].map(([name, products], i) => ({ id: i + 1, name, targets: ["B", "C", "F"], products })); // 卖给谁照用户给的新矩阵：节能分包 / 渠道商 / 终端客户
 const M_DIRECT = 1, M_BOILER = 2, M_CITY = 3, M_GEO = 4, M_RAD = 5;
 const MAIN_MODES = [M_DIRECT, M_BOILER, M_CITY, M_GEO]; // 主楼的四个方案；方案 5 只显示暖气片楼 // 方案号：以后再调顺序只改上面一行和这里
 const SRC = ["云端天气预报", "4G 温湿度", "普通温湿度传感器 + FQ31"];
