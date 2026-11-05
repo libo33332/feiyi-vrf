@@ -142,19 +142,21 @@ const wire = (pts, parent = world) => pipe(parent, dedupe(pts), 0.01, CABLE);
 const cap = (parent, at, axis, color, r = R) => cyl(parent, r * 1.2, 0.04, at, mat(color, { rough: 0.4 }), { axis, segments: 20 }); // 管端封堵
 const Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
 // 传感器：温度、压力用产品库的「温度传感器」「压力传感器」造型（11-05 主理人换的模型，同 14）。
-// at 为管顶安装点：rot 为空时立在管顶、正面朝 +z。返回 { g, exit }，exit 为信号线出线口的世界坐标（温度传感器盒体左上角、压力传感器插头侧面）
-const SENSOR = { temperature: { id: "温度传感器", s: 3.5, exit: [-30, 92, 9] }, pressure: { id: "压力传感器", s: 2.3, exit: [32, 186, 0] } };
+// at 为管顶安装点：rot 为空时立在管顶、探头往下插进管里 dip 毫米。返回 { g, exit }，exit 为信号线出线口的世界坐标（温度传感器接线盒侧面的电缆头、压力传感器插头侧面）；温度传感器是插入式，探头往下插进管里 dip 毫米
+const SENSOR = { temperature: { id: "温度传感器", s: 3.0, exit: [29, 93, 0], dip: 100 }, pressure: { id: "压力传感器", s: 2.3, exit: [32, 186, 0], dip: 0 } };
 function sensor(kind, at, rot, name, parent = world) {
   const p = SENSOR[kind];
   const g = new THREE.Group();
   parent.add(g);
   g.position.set(...at);
   if (rot) g.quaternion.copy(rot);
-  g.add(X.product(p.id, p.s));
+  const m = X.product(p.id, p.s);
+  m.position.y = -p.dip * 0.001; // 插入式探头：下端插进管里 dip 毫米
+  g.add(m);
   g.userData.tag = tag(g, name, [0, 0.62, 0], "tag tag-near");
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.4, tag: g.userData.tag });
   g.updateMatrixWorld(true);
-  return { g, exit: g.localToWorld(new THREE.Vector3(...p.exit.map((v) => v * 0.001 * p.s))).toArray() };
+  return { g, exit: g.localToWorld(new THREE.Vector3(...p.exit.map((v, k) => v * 0.001 * p.s - (k === 1 ? p.dip * 0.001 : 0)))).toArray() };
 }
 // 阀门：电动阀 / 调节阀用产品库的「电动阀」，手动关断阀用「手阀」（11-05 主理人换的模型，同 14）。
 // axis 为管道走向；两个模型的管道都沿局部 x，按管径缩放（法兰半径约为管半径的 1.9 倍，同原来画的阀门），管道中心对到 at。
@@ -644,7 +646,7 @@ const POLE = [-7.0, 1.9];
   outer.add(g);
   cyl(g, 0.025, 1.4, [0, 0.7, 0], MAT.steel, { segments: 10 });
   const d = X.product("4G温湿度", 2.4);
-  d.position.set(0, 1.3, 0.05);
+  d.position.set(0, 1.08, 0.025); // 背面贴着立杆（杆半径 25 mm），顶比杆顶低一点（同 14）
   g.add(d);
   IDX.pole = outer;
   outer.userData.tag = tag(g, `4G 温湿度 · 室外 <b data-screen="out"></b>`, [0, 1.8, 0]);
