@@ -8,14 +8,14 @@ const MODULE = { FQ31: "FQ31", FQ24: "FQ24", KZ: "FQ22", FQ22: "FQ22", NO: "FQ22
 const NAMES = { FQ31: "FQ31 万能通讯模块", FQ22: "FQ22 IO 管理单元（KZ + NO / NC / YY / II / IO）", FQ24: "FQ24 · 集水井液位 4G 上云", W01G: "W01G 水机控制器", FQ12: "FQ12 小型边缘终端", 变频器: "变频器" };
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
 
-// texts：{ 产品: 标签 html } 覆盖默认标签文字
-export function markProducts(X, cab, key, texts = {}) {
+// texts：{ 产品: 标签 html } 覆盖默认标签文字；skip：不登记的产品（08 里 W01G 挪到冷机控制柜了，这里不再标）
+export function markProducts(X, cab, key, texts = {}, { skip = [] } = {}) {
   const L = CABINET_LAYOUTS[key];
   const k = cab.w / (L.width ?? 600);
   const groups = {};
   for (const it of L.items) {
     const name = it.kind === "module" ? MODULE[it.label] : PRODUCT[it.kind];
-    if (!name) continue;
+    if (!name || skip.includes(name)) continue;
     const g = X.piece(name, cab.inside);
     g.position.set(it.x * k, cab.h / 2 + it.y * k, 0.06);
     g.userData.lift = 0;

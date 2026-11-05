@@ -151,7 +151,32 @@ export function airCooledModule(parent, [cx, y, cz], { L = 2.2, W = 1.1, H = 2.0
 }
 
 // ---------- 水冷主机（冷机.glb，外滩源项目模型）：四个接管在 -x 端水室，蒸发器（+z 侧）、冷凝器（-z 侧）下进上出 ----------
-export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e" } = {}) {
+// 机组顶上两个柜子在 chiller.glb 里是整块实体（门只是贴在面上的几条线），打不开。openPanels 时把这两个柜子的三角面从网格里挖掉，
+// 场景里另做能开门的柜子（见 08 main.js）。范围按模型实测（模型坐标）：两个柜门都在 -x 面；底座、支脚、侧面接线盒、顶上通往电机的线槽保留。
+// 挖的范围比柜子略大一圈，把门上的把手、锁、顶上的螺栓一起去掉；按三角形中心判断。
+const PANEL_BOX = { control: [[-10.63, 2.29, -14.94], [-7.27, 10.75, -6.23]], power: [[-10.63, 2.7, -0.62], [-4.19, 12.9, 10.95]] };
+const PANEL_CUTS = [[[-10.7, 2.28, -14.95], [-7.26, 10.76, -6.22]], [[-11.3, 2.71, -0.63], [-4.18, 13.0, 10.96]]];
+const cutCache = new WeakMap();
+function cutPanels(model) {
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const src = o.geometry;
+    if (!cutCache.has(src)) {
+      const pos = src.getAttribute("position"), idx = src.index, keep = [];
+      for (let t = 0; t < idx.count; t += 3) {
+        const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+        const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3, cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
+        if (!PANEL_CUTS.some(([lo, hi]) => cx >= lo[0] && cx <= hi[0] && cy >= lo[1] && cy <= hi[1] && cz >= lo[2] && cz <= hi[2])) keep.push(a, b, c);
+      }
+      const geo = src.clone();
+      geo.setIndex(keep);
+      cutCache.set(src, geo);
+    }
+    o.geometry = cutCache.get(src);
+  });
+}
+
+export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e", openPanels = false } = {}) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   parent.add(g);
@@ -159,6 +184,7 @@ export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e" } =
   const W = (length * 27.49) / 60.72;
   // ready：模型加载后给出机组顶部电控箱顶面的中心（控制柜的通讯线从这里接入）
   const ready = loadModel("chiller.glb").then((model) => {
+    if (openPanels) cutPanels(model);
     model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) m.color?.set(color); });
     const holder = fit(model, length);
     holder.rotation.y = Math.PI / 2; // 模型长边沿 z，转 90° 让长边沿 x、水室（接管端）朝 -x
@@ -167,11 +193,20 @@ export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e" } =
     const b = new THREE.Box3().setFromObject(g);
     return { boxTop: [x + length * 0.06, b.max.y, z] };
   });
-  const px = x - 0.47 * length - 0.04;
+  // 接管口：按 chiller.glb 实测，四个管口端面在 -0.468～-0.470 倍机长处（半径约 0.066）；原来多往外放了 4 厘米，管子和管口之间留了缝，改成插进管口 3～5 毫米
+  const px = x - 0.4685 * length;
   const pz = 0.202 * W;
   const low = y + 0.278 * H;
   const high = y + 0.456 * H;
-  return { g, H, W, ready, ports: { evapIn: [px, low, z + pz], evapOut: [px, high, z + pz], condIn: [px, low, z - pz], condOut: [px, high, z - pz] } };
+  // panels：两个柜子原来的范围（和 ports 同一套坐标；+z 面是柜门外表面）。模型长 60.72（沿模型 z）、底面在模型 y = -12.97，
+  // 模型绕 y 转了 90°：模型 z → +x，模型 -x → +z
+  const s = length / 60.7234;
+  const fromModel = ([mx, my, mz]) => [x + s * mz, y + s * (my + 12.9682), z - s * mx];
+  const span = ([a, b]) => {
+    const p = fromModel(a), q = fromModel(b);
+    return { min: p.map((v, i) => Math.min(v, q[i])), max: p.map((v, i) => Math.max(v, q[i])) };
+  };
+  return { g, H, W, ready, ports: { evapIn: [px, low, z + pz], evapOut: [px, high, z + pz], condIn: [px, low, z - pz], condOut: [px, high, z - pz] }, panels: { control: span(PANEL_BOX.control), power: span(PANEL_BOX.power) } };
 }
 
 // ---------- 横流冷却塔（照外滩源项目的建模）：底座、塔体、两侧进风百叶、顶部风筒和风机 ----------
@@ -194,6 +229,7 @@ export function coolingTower(parent, [x, y, z], { w = 2.0, d = 2.0, h = 2.4 } = 
     for (let yy = lb; yy < lt; yy += 0.07) {
       const s = box(g, [0.06, 0.01, d - 0.2], [face + side * 0.02, yy, 0], slat, { cast: false });
       s.rotation.z = -side * 0.55;
+      s.userData.fade = 0.97; // 透视时百叶几乎全透（片多，叠起来会发白）
     }
     for (const zz of [-(d - 0.2) / 2, 0, (d - 0.2) / 2]) box(g, [0.06, lt - lb, 0.04], [face + side * 0.03, (lb + lt) / 2, zz], frame);
     box(g, [0.12, 0.04, d], [side * (w / 2 + 0.06), baseH + 0.02, 0], frame);
@@ -205,7 +241,64 @@ export function coolingTower(parent, [x, y, z], { w = 2.0, d = 2.0, h = 2.4 } = 
   const rotor = fanStack(g, [0, top + 0.02, 0], Math.min(w, d) * 0.34, 0.55);
   // 布水槽盖板
   for (const side of [-1, 1]) box(g, [0.32, 0.08, d - 0.1], [side * (w / 2 - 0.2), top + 0.06, 0], frame);
-  return { g, rotor, top: y + top, inlet: [x - w / 2 + 0.2, y + top + 0.1, z + d / 2 - 0.05], outlet: [x, y + baseH * 0.6, z + d / 2 + 0.05] };
+  // 塔体每台一份材质（08 场景点塔时要把外壳变透明，共用材质会连带别的塔、别的设备一起变）
+  g.traverse((o) => o.isMesh && (o.material = o.material.clone()));
+  const shell = [];
+  g.traverse((o) => o.isMesh && shell.push(o));
+  // ---------- 内部（平时被塔体挡住，外壳变透明时才看得到）：横流塔，两侧进风百叶后面是淋水填料，热水从顶上布水槽往下淋过填料，落进底部集水盘 ----------
+  const inner = new THREE.Group();
+  g.add(inner);
+  const part = (geo, material, at) => {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(...at);
+    m.userData.inner = true;
+    inner.add(m);
+    return m;
+  };
+  const soft = []; // 透视时半透明的内部件（填料），能看到后面的集水盘
+  const waterMat = (color, opacity) => new THREE.MeshStandardMaterial({ color, transparent: true, opacity, roughness: 0.15, metalness: 0.1, depthWrite: false });
+  // 集水盘：盘底 + 盘里的冷却水（水面比盘沿低一点）
+  part(new THREE.BoxGeometry(w * 0.9, 0.02, d * 0.9), new THREE.MeshStandardMaterial({ color: "#6f787d", roughness: 0.6 }), [0, 0.03, 0]);
+  const waterTop = 0.04 + baseH * 0.62;
+  part(new THREE.BoxGeometry(w * 0.88, waterTop - 0.04, d * 0.88), waterMat("#3f93bf", 0.62), [0, (0.04 + waterTop) / 2, 0]);
+  // 淋水填料：波纹片（贴图画斜纹），两侧各一块；内侧一层收水器
+  const fillTex = canvasTexture(256, 256, (c, W, H) => {
+    c.fillStyle = "#e3e9e6";
+    c.fillRect(0, 0, W, H);
+    c.strokeStyle = "#b9c6c1";
+    c.lineWidth = 3;
+    for (let i = -8; i < 16; i++) {
+      c.beginPath();
+      for (let yy = 0; yy <= H; yy += 8) c.lineTo(i * 22 + yy * 0.35 + Math.sin(yy / 14) * 4, yy);
+      c.stroke();
+    }
+  });
+  const fillH = top - baseH - 0.2, fillY = baseH + 0.08 + fillH / 2;
+  const rainTex = canvasTexture(64, 256, (c, W, H) => {
+    c.clearRect(0, 0, W, H);
+    for (let i = 0; i < 26; i++) {
+      const x0 = Math.random() * W, y0 = Math.random() * H, L = 20 + Math.random() * 40;
+      const gr = c.createLinearGradient(0, y0, 0, y0 + L);
+      gr.addColorStop(0, "rgba(120,190,230,0)");
+      gr.addColorStop(1, "rgba(120,190,230,0.95)");
+      c.fillStyle = gr;
+      c.fillRect(x0, y0, 1.6, L);
+      if (y0 + L > H) c.fillRect(x0, y0 - H, 1.6, L);
+    }
+  });
+  rainTex.wrapS = rainTex.wrapT = THREE.RepeatWrapping;
+  rainTex.repeat.set(4, 1.4);
+  for (const side of [-1, 1]) {
+    soft.push(part(new THREE.BoxGeometry(0.42, fillH, d * 0.86), new THREE.MeshStandardMaterial({ map: fillTex, roughness: 0.85 }), [side * (w / 2 - 0.26), fillY, 0]));
+    soft.push(part(new THREE.BoxGeometry(0.03, fillH, d * 0.86), new THREE.MeshStandardMaterial({ color: "#a9b8b3", roughness: 0.8 }), [side * (w / 2 - 0.5), fillY, 0]));
+    // 填料外侧往下淋的水（贴图往下滚，见 08 main.js）
+    const rain = part(new THREE.PlaneGeometry(d * 0.84, fillH + 0.12), new THREE.MeshBasicMaterial({ map: rainTex, transparent: true, depthWrite: false, side: THREE.DoubleSide }), [side * (w / 2 - 0.04), fillY - 0.06, 0]);
+    rain.rotation.y = Math.PI / 2;
+    // 顶上布水槽里的热水
+    part(new THREE.BoxGeometry(0.28, 0.035, d - 0.16), waterMat("#4da0cc", 0.7), [side * (w / 2 - 0.2), top + 0.035, 0]);
+  }
+  for (const m of soft) m.userData.fade = 0.9;
+  return { g, rotor, top: y + top, shell: [...shell, ...soft], inner, rainTex, waterTop, baseH, w, d, inlet: [x - w / 2 + 0.2, y + top + 0.1, z + d / 2 - 0.05], outlet: [x, y + baseH * 0.6, z + d / 2 + 0.05] };
 }
 
 // ---------- 立式端吸泵（水泵.glb，外滩源项目模型）：进口在 +x 端、出口在泵壳顶部 ----------
@@ -222,7 +315,8 @@ export function pump(parent, [x, y, z], { rotY = Math.PI / 2, length = 1.5, colo
     g.add(holder);
   });
   const k = length / 1.5;
-  return { g, ready, inlet: [x + 0.75 * k, y + 0.44 * k, z], outlet: [x + 0.19 * k, y + 0.7 * k, z - 0.048 * k] };
+  // 进出水口按 pump.glb 实测（08 场景里量的）：进口在端头、朝 +x，半径约 0.044；出口在泵壳顶上、朝上，半径约 0.048，和泵在同一条中线上
+  return { g, ready, inlet: [x + 0.75 * k, y + 0.441 * k, z], outlet: [x + 0.19 * k, y + 0.707 * k, z], r: { inlet: 0.044 * k, outlet: 0.048 * k } };
 }
 
 // ---------- 卧式暗装风机盘管（吊顶内）+ 送风口 / 回风口 + 冷凝水管；返回机身与 LED ----------
