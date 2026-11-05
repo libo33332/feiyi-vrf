@@ -85,24 +85,131 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .fs-top .fs-tools{position:fixed;top:16px;right:22px}
 .toptabs a,.tabs .tab{line-height:1.6;font-size:15px}
 
-/* 09 直膨机控制：右上角看板 */
-.eff-board{position:fixed;top:60px;right:16px;width:310px;z-index:40;background:rgba(255,255,255,.94);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.1);padding:12px 14px;font-size:12px;color:var(--text)}
-.is-thumb .eff-board{display:none}
-.eb-h{font-weight:600;color:var(--strong);margin-bottom:6px}
-.eb-row{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
-.eb-row span{color:var(--muted);white-space:nowrap}
-.eb-row b{font-weight:600;color:var(--strong);text-align:right}
-.eb-find{margin-top:8px;padding:6px 8px;background:#f4f6f8;border-radius:6px;font-size:11px;line-height:1.5}
-.eb-find b{display:block;color:var(--strong)}
-.eb-note{margin-top:6px;font-size:10px;color:var(--muted);text-align:right}
-.dx-table{width:100%;border-collapse:collapse;margin:2px 0 8px;font-size:12px}
-.dx-table th{font-weight:400;color:var(--muted);text-align:left;padding:2px 0}
-.dx-table td{padding:3px 0;border-top:1px solid #eceef0}
-.dx-table td b{font-family:var(--mono);color:var(--strong)}
-.dx-table tr.bad td{color:#d33a2c}
+/* 09 直膨机控制：右上角看板（档案库温湿度：读数、6 小时曲线、机组状态、最近指令） */
+.dx-board{position:fixed;top:60px;right:16px;width:320px;max-height:calc(100vh - 76px);overflow:auto;z-index:40;background:rgba(255,255,255,.95);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.1);padding:12px 14px;font-size:12px;color:var(--text)}
+.is-thumb .dx-board,.is-thumb .dx-pip{display:none}
+.db-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.db-h>span{font-weight:600;color:var(--strong)}
+.db-clock{font-family:var(--mono);font-size:16px;font-weight:700;color:var(--strong)}
+.db-sub{font-size:11px;color:var(--muted);margin:1px 0 6px}
+.db-sub.bad{color:#d33a2c}
+.db-tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px}
+.db-tile{background:#f4f6f8;border-radius:6px;padding:5px 8px;line-height:1.3}
+.db-tile span{display:block;font-size:10px;color:var(--muted)}
+.db-tile b{font-family:var(--mono);font-size:19px;color:var(--strong)}
+.db-tile em{display:block;font-style:normal;font-size:10px;color:var(--muted)}
+.db-tile.bad{background:#fdecea}
+.db-tile.bad b{color:#d33a2c}
+.db-chart{margin:2px 0 0}
+.db-chart svg{display:block;overflow:visible}
+.db-chart text{font-family:var(--mono);font-size:8.5px;fill:#8a8f95}
+.db-chart .ttl{font-family:inherit;font-size:9.5px;fill:#52525b}
+.db-key{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10px;color:var(--muted);margin:2px 0 6px}
+.db-key i{display:inline-block;width:14px;height:0;border-top:2px solid #1f65ff;vertical-align:3px;margin-right:4px}
+.db-key i.base{border-top:2px dashed #9aa0a6}
+.db-key i.band{height:8px;border:0;background:rgba(47,191,113,.18);vertical-align:-1px}
+.db-table{width:100%;border-collapse:collapse;margin:0 0 4px;font-size:12px}
+.db-table td{padding:3px 0;border-top:1px solid #eceef0;vertical-align:top}
+.db-table td:first-child{color:var(--muted);white-space:nowrap;padding-right:8px}
+.db-table td b{font-family:var(--mono);color:var(--strong);font-weight:600}
+.db-table tr.bad td{color:#d33a2c}
+.db-table tr.bad td b{color:#d33a2c}
+.db-log{margin-top:6px;padding:6px 8px;background:#f4f6f8;border-radius:6px;font-size:11px;line-height:1.55}
+.db-log>b{display:block;color:var(--strong);margin-bottom:2px}
+.db-log p{margin:0;color:var(--muted);display:flex;gap:6px}
+.db-log p:first-of-type{color:var(--strong)}
+.db-log p i{flex:none;font-style:normal;font-family:var(--mono)}
+.db-log p.bad{color:#c62f22}
+.db-find{margin-top:6px;padding:6px 8px;background:#f4f6f8;border-radius:6px;font-size:11px;line-height:1.5}
+.db-find b{display:block;color:var(--strong)}
+.db-note{margin-top:6px;font-size:10px;color:var(--muted);text-align:right}
+/* 左侧画中画：检修口里 W03 小配电箱的安装特写（画面由主画布按这个框的位置画进去，框本身透明） */
+.dx-pip{position:fixed;left:18px;top:134px;width:340px;height:214px;z-index:30;border-radius:8px;box-shadow:0 0 0 1.5px #1f65ff,0 6px 18px rgba(0,0,0,.16);cursor:zoom-in;overflow:hidden}
+.dx-pip[hidden]{display:none}
+.dx-pip footer{position:absolute;left:6px;bottom:5px;font-size:10.5px;padding:2px 6px;border-radius:4px;background:rgba(31,31,35,.86);color:#cfd3d6}
+.dx-pip header{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;font-size:11px;padding:3px 8px;background:rgba(31,101,255,.94);color:#fff;font-weight:600}
+.dx-pip header span{font-weight:400;opacity:.85}
+.dx-pip .pl{position:absolute;transform:translate(-50%,-100%);font-style:normal;font-size:10px;line-height:1.25;white-space:nowrap;padding:1px 5px;border-radius:3px;background:rgba(255,255,255,.93);color:#18181b;box-shadow:0 1px 3px rgba(0,0,0,.18);pointer-events:none}
+.dx-pip .pl.hl{background:#1f65ff;color:#fff}
+.dx-pip .pl.lo{transform:translate(-50%,4px)}
+@media (max-height:760px){.dx-pip{width:270px;height:172px}}
+@media (max-width:760px){.dx-pip{display:none}}
 /* 编号徽标 */
 .id-badge{display:none;font-family:var(--mono);font-size:10px;font-weight:700;color:#fff;background:#e8762b;border-radius:3px;padding:0 3px;margin-right:4px}
 .show-ids .id-badge{display:inline-block}
 /* 产品高亮标签：蓝底白字，远看也显示 */
 .tag-hl{background:#1f65ff;color:#fff;box-shadow:0 1px 4px rgba(31,101,255,.35)}
 .tag-hl b{color:#d6e4ff}
+.tag-hl.tag-alarm{background:#e0372b;box-shadow:0 1px 4px rgba(224,55,43,.35);color:#fff}
+.tag-hl.tag-alarm b{color:#ffe1de}
+
+
+/* 09：多选一按钮（天气） */
+.choices{align-items:center}
+.choice-label{font-size:13px;color:var(--text);margin-right:2px}
+.room.choice[aria-pressed="true"]{background:#1f65ff;color:#fff}
+/* 09：四个动作（降温 / 加温 / 加湿 / 除湿）——机组标签里的小块和看板里的大块 */
+.fx i{font-style:normal;font-weight:600;margin-left:4px;padding:0 4px;border-radius:3px;background:rgba(255,255,255,.1);color:#6f767d}
+.fx i.on{color:#fff}
+.fx i.on[data-a=cool],.db-acts i.on[data-a=cool]{background:#2f7fe0}
+.fx i.on[data-a=heat],.db-acts i.on[data-a=heat]{background:#e8622c}
+.fx i.on[data-a=hum],.db-acts i.on[data-a=hum]{background:#13a3b8}
+.fx i.on[data-a=dry],.db-acts i.on[data-a=dry]{background:#8e6bd8}
+.db-acts{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:6px 0 4px}
+.db-acts i{font-style:normal;text-align:center;padding:5px 0 4px;border-radius:6px;background:#eef0f2;color:#a3a8ad;font-weight:700;font-size:13px;line-height:1.2}
+.db-acts i small{display:block;font-weight:400;font-size:9.5px;margin-top:1px;opacity:.85}
+.db-acts i.on{color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.db-now{font-size:11px;color:var(--strong);margin:0 0 6px}
+.db-quad{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:2px 0 8px;font-size:11px}
+.db-quad>b{font-weight:400;color:var(--muted);display:flex;align-items:center;justify-content:center;text-align:center}
+.db-quad>div{background:#f4f6f8;border-radius:5px;padding:4px 6px;line-height:1.3;cursor:pointer;color:var(--text)}
+.db-quad>div em{display:block;font-style:normal;font-size:10px;color:var(--muted)}
+.db-quad>div:hover{background:#e8ecf0}
+.db-quad>div.on{background:#1f65ff;color:#fff}
+.db-quad>div.on em{color:#d6e4ff}
+/* 09：画中画上方两个页签 */
+.dx-pip header button{font:inherit;font-size:11px;border:0;background:transparent;color:#d6e4ff;padding:0 6px 0 0;cursor:pointer}
+.dx-pip header button.on{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.dx-pip .pl.dim{background:rgba(255,255,255,.75);color:#8a9097}
+.db-key i.law{border-top:2px dashed #e0372b}
+.dx-pip .pl.up{transform:translate(-50%,calc(-100% - 20px))}
+.dx-pip .pl.lo2{transform:translate(-50%,24px)}
+/* ---------- 09 第五版（2026-11-04）：B25LG 照 10 号改；讲师演示用，按钮和看板精简 ---------- */
+/* 面板按钮：只写「点了会怎样」；动作按钮（看 W03 怎么装）蓝字 */
+.room.act{color:#1f65ff;font-weight:600}
+.room.solo b,.room.solo[aria-pressed="false"] b{margin-left:0;color:var(--strong)}
+[data-press="cloud"][aria-pressed="false"]{background:#fdecea}
+[data-press="cloud"][aria-pressed="false"] b{color:#c62f22}
+/* 电控盒标签上的「点击开盖 / 点击盖上」 */
+.tag i.hint{font-style:normal;color:#1f65ff;margin-left:4px}
+/* 事件时标签闪一下 */
+@keyframes dx-flash{40%{background:#3fb6ff;color:#fff}}
+.tag.flash{animation:dx-flash .7s ease-out}
+/* 一行字幕：换天气、下发指令、开门、断网、安装步骤，出现几秒就收起（放在特写框和看板之间、底部面板上方） */
+.dx-cap{position:fixed;z-index:42;left:50%;top:70%;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:18px;background:rgba(22,25,29,.86);color:#fff;font-size:14px;line-height:1.35;box-shadow:0 6px 18px rgba(0,0,0,.18);pointer-events:none;opacity:0;transform:translate(-50%,calc(-100% + 6px));transition:opacity .25s,transform .25s}
+.dx-cap.on{opacity:1;transform:translate(-50%,-100%)}
+.dx-cap.bad{background:rgba(176,38,28,.92)}
+.cap-n{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#1f65ff;font-size:12px;font-weight:700}
+.cap-sw{flex:none;width:18px;height:5px;border-radius:3px;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+.is-thumb .dx-cap{display:none}
+@media (max-width:760px){.dx-cap{font-size:12px;padding:6px 12px}}
+/* 看板：窄一点，大数字更大，四个动作块只写动作名，一行状态 */
+.dx-board{width:272px}
+.db-h>span{font-size:14px}
+.db-tile{padding:6px 9px}
+.db-tile span{font-size:11px}
+.db-tile b{font-size:26px}
+.db-tile em{font-size:11px}
+.db-acts{margin:8px 0 6px}
+.db-acts i{padding:8px 0;font-size:14px}
+.db-key{margin:2px 0 4px}
+.db-net{margin-top:4px;padding:7px 10px;border-radius:8px;background:#e8f1ff;color:#1f65ff;line-height:1.4}
+.db-net b{display:block;font-size:13px}
+.db-net span{display:block;font-size:12px}
+.db-net.loc{background:#e6f6ec;color:#1f7a45}
+.db-net.bad{background:#fdecea;color:#c62f22}
+.db-tile b{font-size:24px;white-space:nowrap}
+/* 机组标签只显示正在做的动作（不亮的不占地方）；画中画底部那排去掉了，看板上有大块 */
+.tag .fx i:not(.on){display:none}
+/* 4G 上云弧线上的「4G 无线」小标签（和 10 一样） */
+.tag-4g{background:#fff;color:#1f65ff;font-family:var(--mono);font-weight:700;font-size:11px;padding:1px 6px;box-shadow:0 0 0 1px #3fb6ff}
