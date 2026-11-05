@@ -766,7 +766,7 @@ const BUILDERS = {
   "FQ71A": glb(P("FQ71A"), 190, { back: true }),
   "E90A": glb(P("E90A"), 108.5, { back: true }),
   "E90B": glb(P("E90B"), 125, { back: true }), // 和 E90A 同一套文件单位换算（含天线）
-  "S75G": glb(P("S75G"), 152, { rotX: H, back: true }),
+  "S75G": glb(P("S75G"), 152, { rotX: H, rotZ: Math.PI, order: "ZYX", back: true }), // 文件里平躺：先立起来，再转半圈（字朝上、接线端子和天线在下）
   "R7": glb(P("R7"), 129, { back: true }),
   "FD01G": glb(P("FD01G"), 168, { rotY: Math.PI, back: true }),
   "FD02G": glb(P("FD02G"), 114),
@@ -783,13 +783,13 @@ const BUILDERS = {
   "FQ12": glb(P("FQ12"), 120, { rotY: -H, back: true }),
   "FQ11": glb(P("FQ11"), 140, { rotY: -H, back: true }),
   "蓝牙温度计": btThermometer,
-  "4G温湿度": th4g,
+  "4G温湿度": glb(P("4G温湿度"), 114, { rotX: H }), // 11-05 用户：这个模型叫 4G温湿度传感器；文件里平躺，屏幕立起来朝前，长边沿用原来的 114 mm
   "4G开关": switch4g,
   "热量表": glb("heatmeter.glb", 200),
   "变频器": vfd,
   "电表": meter,
-  // 11-05 第三方配套换成用户给的模型：原文件单位是米的用原尺寸（压力传感器、流量计、电动阀、手阀），温度传感器沿用原来的长边 110 mm
-  "温度传感器": glb(P("温度传感器"), 110, { rotX: H }), // 文件里是平躺的：屏幕立起来朝前
+  // 11-05 第三方配套换成用户给的模型：原文件单位是米的用原尺寸（压力传感器、流量计、电动阀、手阀）
+  "温度传感器": tempSensor,
   "压力传感器": glb(P("压力传感器"), 207),
   "流量计": glb(P("流量计"), 422),
   "电动阀": glb(P("电动阀"), 610),
