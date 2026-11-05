@@ -12,17 +12,16 @@
 //   W03G 按室外温度算供水目标（寒潮 50 ℃ / 回暖 45 ℃；面板「天气补偿」可关，关了固定 48 ℃）；室外温度三种来源：云端天气预报 / 4G 温湿度 / 普通温湿度传感器 + FQ31；
 //   锅炉直供、地源热泵：W03G 直接让主机按目标出水（没有阀可调，不放 FQ23S）；锅炉 + 板换：FQ23S 调板换一次侧阀；市政：FQ23S 调入口流量调节阀。
 //   我们控制的阀门：标签蓝框（tag-ctrl），远了缩成蓝色圆点；阀门外圈一个闪动的蓝环（ctrlRing）。
-// 楼体、管线、阀门、传感器、控制柜照 01 / 14 号的做法；传感器、阀门模型用本目录 waitanyuan-parts.js（从 01 复制）。
+// 楼体、管线、阀门、传感器、控制柜照 01 / 14 号的做法；传感器、阀门、热量表 11-05 起用产品库模型（温度传感器、压力传感器、电动阀、手阀、热量表）。
 // 教学示意参数：室外 −10 ℃ 为满负荷（1F 风柜 50 kW、2F 风盘 40 kW，暖气片楼 30 kW），2 ℃ 时按 (18 − 室外) / 28 折算；屋面空气源热泵分担 30%；
 // 锅炉 + 板换：锅炉 85 ℃ 出水；市政一次网 110 ℃（寒潮）/ 90 ℃；地源热泵 COP 4.5；高温型空气源热泵出水 60 ℃。
 import { createExhibit, modesOf, ease, clamp, THREE } from "./kit/exhibit-kit.js";
-import { sensorModel, valveModel } from "./waitanyuan-parts.js";
-import { M as MAT, CABLE, building, ahu, duct, ceilingFcu, officeDesk, airCooledModule, pump, inlineHeatMeter, tee, pipe, block, cyl, box, ball, mat, label } from "./kit/equipment.js";
+import { M as MAT, CABLE, building, ahu, duct, ceilingFcu, officeDesk, airCooledModule, pump, tee, pipe, block, cyl, box, ball, mat, label } from "./kit/equipment.js";
 
 // ---------- 方案、颜色 ----------
-// 方案清单场景里自己写（矩阵 data/scenarios.json 里还是原来两个方案，已列入待办请主理人改）。
-// 设备以场景为准，卖给谁以用户给的新矩阵为准（2026-11-05 用户定）；FQ31 只在「普通传感器 + FQ31」来源时出现；锅炉直供没有阀可调，不放 FQ23S
-const MODES = [["锅炉直供 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["锅炉 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["市政热网 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["地源热泵 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["暖气片 + 锅炉 + 高温型空气源热泵", ["W03G"]]].map(([name, products], i) => ({ id: i + 1, name, targets: ["B", "C", "F"], products })); // 卖给谁照用户给的新矩阵：节能分包 / 渠道商 / 终端客户
+// 方案清单从矩阵读（2026-11-05 主理人同意，矩阵 data/scenarios.json 已按我们的方案改，场景名改成「供暖场景」）。
+// 设备以场景为准，卖给谁以用户给的新矩阵为准：节能分包 / 渠道商 / 终端客户；FQ31 只在「普通传感器 + FQ31」来源时出现；锅炉直供没有阀可调，不放 FQ23S
+const MODES = modesOf("供暖场景");
 const M_DIRECT = 1, M_BOILER = 2, M_CITY = 3, M_GEO = 4, M_RAD = 5;
 const MAIN_MODES = [M_DIRECT, M_BOILER, M_CITY, M_GEO]; // 主楼的四个方案；方案 5 只显示暖气片楼 // 方案号：以后再调顺序只改上面一行和这里
 const SRC = ["云端天气预报", "4G 温湿度", "普通温湿度传感器 + FQ31"];
@@ -142,29 +141,52 @@ const dedupe = (pts) => pts.filter((p, i) => !i || p.some((v, k) => Math.abs(v -
 const wire = (pts, parent = world) => pipe(parent, dedupe(pts), 0.01, CABLE);
 const cap = (parent, at, axis, color, r = R) => cyl(parent, r * 1.2, 0.04, at, mat(color, { rough: 0.4 }), { axis, segments: 20 }); // 管端封堵
 const Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
-// 传感器（同 01）：返回 { g, exit }，exit 为信号线出线口的世界坐标
+// 传感器：温度、压力用产品库的「温度传感器」「压力传感器」造型（11-05 主理人换的模型，同 14）。
+// at 为管顶安装点：rot 为空时立在管顶、正面朝 +z。返回 { g, exit }，exit 为信号线出线口的世界坐标（温度传感器盒体左上角、压力传感器插头侧面）
+const SENSOR = { temperature: { id: "温度传感器", s: 3.5, exit: [-30, 92, 9] }, pressure: { id: "压力传感器", s: 2.3, exit: [32, 186, 0] } };
 function sensor(kind, at, rot, name, parent = world) {
-  const { g: model, exit } = sensorModel({ sensorKind: kind });
+  const p = SENSOR[kind];
   const g = new THREE.Group();
   parent.add(g);
   g.position.set(...at);
   if (rot) g.quaternion.copy(rot);
-  g.add(model);
+  g.add(X.product(p.id, p.s));
   g.userData.tag = tag(g, name, [0, 0.62, 0], "tag tag-near");
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.4, tag: g.userData.tag });
   g.updateMatrixWorld(true);
-  return { g, exit: g.localToWorld(new THREE.Vector3(...exit)).toArray() };
+  return { g, exit: g.localToWorld(new THREE.Vector3(...p.exit.map((v) => v * 0.001 * p.s))).toArray() };
 }
-// 阀门（同 01）：axis 为管道走向；带开关指示的阀可按状态亮灭
-function valve(at, axis, name, { pipeR = R, indicator = true, parent = world, cls = "tag tag-near", ctrl = false } = {}) {
-  const g = valveModel(pipeR, indicator);
+// 阀门：电动阀 / 调节阀用产品库的「电动阀」，手动关断阀用「手阀」（11-05 主理人换的模型，同 14）。
+// axis 为管道走向；两个模型的管道都沿局部 x，按管径缩放（法兰半径约为管半径的 1.9 倍，同原来画的阀门），管道中心对到 at。
+// 电动阀执行器顶上加一个开关指示（绿灯亮 = 开），setValve 按状态亮灭；stem：竖管上的阀，执行器 / 手轮朝哪边（默认 +z）
+const VALVE = { 电动阀: { r: 146, cy: 146, cz: 4, top: 610 }, 手阀: { r: 139, cy: 144, cz: 6, top: 539 } }; // 模型毫米：法兰半径、管道中心、总高
+function valve(at, axis, name, { pipeR = R, indicator = true, parent = world, cls = "tag tag-near", ctrl = false, stem } = {}) {
+  const kind = indicator ? "电动阀" : "手阀";
+  const v = VALVE[kind], s = (pipeR * 1.9) / (v.r * 0.001);
+  const g = new THREE.Group();
+  const m = X.product(kind, s);
+  m.position.set(0, -v.cy * 0.001 * s, -v.cz * 0.001 * s);
+  g.add(m);
+  let top = (v.top - v.cy) * 0.001 * s;
+  if (indicator) {
+    const lit = new THREE.MeshStandardMaterial({ color: "#39d98a", emissive: "#39d98a", emissiveIntensity: 0.9, roughness: 0.4 });
+    const ind = new THREE.Group();
+    ind.position.set(0, top + 0.01, 0);
+    for (const [geometry, position] of [[new THREE.BoxGeometry(0.2 * s, 0.025 * s, 0.045 * s), [0.06 * s, 0.012 * s, 0]], [new THREE.SphereGeometry(0.03 * s, 12, 8), [0, 0.035 * s, 0]]]) {
+      const mesh = new THREE.Mesh(geometry, lit);
+      mesh.position.set(...position);
+      ind.add(mesh);
+    }
+    g.add(ind);
+    g.userData.indicator = { group: ind, material: lit };
+    top += 0.07 * s;
+  }
   g.position.set(...at);
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const [ax, ay] = { x: [V(1, 0, 0), V(0, 1, 0)], z: [V(0, 0, 1), V(0, 1, 0)], y: [V(0, 1, 0), V(0, 0, 1)] }[axis];
+  const [ax, ay] = { x: [V(1, 0, 0), V(0, 1, 0)], z: [V(0, 0, 1), V(0, 1, 0)], y: [V(0, 1, 0), stem ? V(...stem) : V(0, 0, 1)] }[axis];
   g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, ay, ax.clone().cross(ay)));
-  g.scale.setScalar(pipeR < 0.06 ? 0.6 : 1);
   parent.add(g);
-  const tagObj = tag(g, name, [0, 0.75, 0], ctrl ? "tag tag-near tag-ctrl" : cls);
+  const tagObj = tag(g, name, axis === "y" ? [0.35, 0, 0] : [0, top + 0.15, 0], ctrl ? "tag tag-near tag-ctrl" : cls);
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.6, tag: tagObj });
   g.userData.tag = tagObj;
   if (ctrl) g.userData.ring = ctrlRing(parent, at, axis, pipeR);
@@ -215,8 +237,8 @@ function pumpPair(a, b, dy, color, ca, cb) {
   tee(world, [xo, dy, a.outlet[2]], color, R);
   return [[xi, a.inlet[1], z], [xo, dy, a.outlet[2]]];
 }
-// W03G、FQ23S 还不在产品库里：件名用矩阵写法（方案切换照常装卸），造型先借同系列的 W01G、FQ23（同 14）
-const W03G_MODEL = "W01G", FQ23S_MODEL = "FQ23";
+// FQ23S 还不在产品库里：件名用矩阵写法（方案切换照常装卸），造型先借同系列的 FQ23（同 14）；W03G 11-05 已进产品库，用真模型
+const W03G_MODEL = "W03G", FQ23S_MODEL = "FQ23";
 const borrowed = (cab, name, model, at, opts) => { const g = din(cab, name, at, { id: model, ...opts }); g.userData.pname = name; return g; };
 const put = (cab, name, opts) => { const g = din(cab, name, [0, 0], opts); g.userData.pname = name; return g; };
 // 柜内产品按行排、整行左右居中（同 14）
@@ -492,8 +514,8 @@ const GG = morph([BX, 1.2, -0.4], showGeo);
   pipe(GG, [[0.6, -1.1, 4.0], [0.6, -1.1, 2.2], [0.6, SPm.inlet[1], 2.2], SPm.inlet], 0.06, GEO, { circuit: "geo" });
   pipe(GG, [SPm.outlet, [SPm.outlet[0], 0.75, SPm.outlet[2]], [-7.3, 0.75, SPm.outlet[2]], [-7.3, 0.75, BZ], [XW, 0.75, BZ]], 0.06, GEO, { circuit: "geo" });
   X.flowing("geo", () => true);
-  // 主机口上的电动阀（技术支持意见，我们控制）：地源侧装在主机地源侧出口（往地埋管去的那根），负载侧装在主机负载侧出口（往楼里去的那根，竖管上）
-  GEO_VALVES.push(valve([-6.85, 1.4, BZ], "x", `地源侧电动阀 · 主机出口 <b data-screen="gv"></b>`, { pipeR: 0.06, parent: GG, ctrl: true }));
+  // 主机口上的电动阀（技术支持意见，我们控制；地源侧阀 11-05 换新模型后往西挪到主机外面）：地源侧装在主机地源侧出口（往地埋管去的那根），负载侧装在主机负载侧出口（往楼里去的那根，竖管上）
+  GEO_VALVES.push(valve([-7.25, 1.4, BZ], "x", `地源侧电动阀 · 主机出口 <b data-screen="gv"></b>`, { pipeR: 0.06, parent: GG, ctrl: true }));
   GEO_VALVES.push(valve([BX + 0.5, 2.35, BZ], "y", `负载侧电动阀 · 主机出口 <b data-screen="gv"></b>`, { parent: GG, ctrl: true }));
   IDX.gv = GEO_VALVES[0];
 }
@@ -565,7 +587,13 @@ let CITY_VALVE;
   const dt = label(CG, "除污器", [DX, YS + 0.65, ZS], "tag tag-near");
   focusable(dirt, { dir: [0.3, 0.3, 1], dist: 1.6, tag: dt });
   // 热量表（装在回水上，按热量 / 流量计费）
-  const hm = inlineHeatMeter(CG, [-6.2, YR, ZR], "x", R);
+  // 用产品库「热量表」造型：管道沿局部 x，法兰半径约 58 mm、管道中心在 (10, 58, 5) mm（模型毫米），按管径缩放后管道中心对到回水管
+  const hm = new THREE.Group(), hs = (R * 1.9) / 0.058;
+  hm.position.set(-6.2, YR, ZR);
+  const hmm = X.product("热量表", hs);
+  hmm.position.set(-0.01 * hs, -0.058 * hs, -0.005 * hs);
+  hm.add(hmm);
+  CG.add(hm);
   const hmTag = tag(CG, `热量表 · 计费 <b data-screen="meter"></b>`, [-6.2, YR + 0.55, ZR + 0.1], "tag tag-near");
   focusable(hm, { dir: [0.3, 0.4, 1], dist: 1.6, tag: hmTag });
   toTray([-6.2, YR + 0.3, ZR], 0, CG);
