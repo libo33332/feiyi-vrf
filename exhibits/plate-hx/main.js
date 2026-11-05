@@ -5,13 +5,12 @@
 //   B1 机房只有一路二次侧，一用一备两台循环泵（面对面摆，同 14），定压膨胀罐。
 // 四个方案 = 四种主热源 + 屋面空气源热泵（同一栋楼，切方案只换 B1 机房里的东西）：
 //   锅炉直供：一台锅炉，锅炉水直接进楼（没有板换、没有混水阀）。
-//   锅炉 + 板换：一台锅炉 → 一台板式换热器；板换一次侧一个电动调节阀（FQ71A 控制）。
-//   市政热网 + 板换：没有锅炉，市政一次网从西墙进来（关断阀、除污器、热量表计费），入口电动流量调节阀（FQ71A 控制）；板换一次侧阀全开。
+//   锅炉 + 板换：一台锅炉 → 一台板式换热器；板换一次侧一个电动调节阀（FQ23S 控制）。
+//   市政热网 + 板换：没有锅炉，市政一次网从西墙进来（关断阀、除污器、热量表计费），入口电动流量调节阀（FQ23S 控制）；板换一次侧阀全开。
 //   地源热泵：B1 一台地源热泵主机（负载侧直接进楼，同锅炉直供），地源侧经地源侧循环泵接楼外的竖直地埋管。
 // 矩阵里原来的两个方案（天气补偿；二次侧供水温度自动控制）在每个方案里都体现：
-//   W03G 按室外温度算供水目标（寒潮 50 ℃ / 回暖 45 ℃；面板「天气补偿」可关，关了固定 48 ℃）；室外温度两种来源：云端天气预报 / 普通温湿度传感器 + FQ32（方案 3 按矩阵没有 FQ32，只用天气预报）；
-//   产品按用户给的新矩阵（2026-11-05）：W03G 定目标；FQ71A 管电动阀（板换一次侧阀、市政来水阀、地源主机口阀、锅炉出水电动阀）；
-//   FQ24 管供暖循环泵启停 + 变频器调速；温度 / 压力传感器测供回水；FQ32 把普通温湿度传感器的信号发上云。
+//   W03G 按室外温度算供水目标（寒潮 50 ℃ / 回暖 45 ℃；面板「天气补偿」可关，关了固定 48 ℃）；室外温度三种来源：云端天气预报 / 4G 温湿度 / 普通温湿度传感器 + FQ31；
+//   锅炉直供、地源热泵：W03G 直接让主机按目标出水（没有阀可调，不放 FQ23S）；锅炉 + 板换：FQ23S 调板换一次侧阀；市政：FQ23S 调入口流量调节阀。
 //   我们控制的阀门：标签蓝框（tag-ctrl），远了缩成蓝色圆点；阀门外圈一个闪动的蓝环（ctrlRing）。
 // 楼体、管线、阀门、传感器、控制柜照 01 / 14 号的做法；传感器、阀门模型用本目录 waitanyuan-parts.js（从 01 复制）。
 // 教学示意参数：室外 −10 ℃ 为满负荷（1F 风柜 50 kW、2F 风盘 40 kW，暖气片楼 30 kW），2 ℃ 时按 (18 − 室外) / 28 折算；屋面空气源热泵分担 30%；
@@ -22,13 +21,11 @@ import { M as MAT, CABLE, building, ahu, duct, ceilingFcu, officeDesk, airCooled
 
 // ---------- 方案、颜色 ----------
 // 方案清单场景里自己写（矩阵 data/scenarios.json 里还是原来两个方案，已列入待办请主理人改）。
-// 卖给谁、产品照用户给的新矩阵（2026-11-05）：节能分包 / 渠道商 / 终端客户；方案 3（市政）没有 FQ32
-const BASE = ["W03G", "FQ24", "FQ71A", "FQ32", "变频器", "温度传感器", "压力传感器"];
-const MODES = [["锅炉直供 + 空气源热泵", BASE], ["锅炉 + 板换 + 空气源热泵", BASE], ["市政热网 + 板换 + 空气源热泵", BASE.filter((p) => p !== "FQ32")], ["地源热泵 + 空气源热泵", BASE], ["暖气片 + 锅炉 + 高温型空气源热泵", BASE]].map(([name, products], i) => ({ id: i + 1, name, targets: ["B", "C", "F"], products }));
-const M_DIRECT = 1, M_BOILER = 2, M_CITY = 3, M_GEO = 4, M_RAD = 5; // 方案号：以后再调顺序只改上面一行和这里
-const MAIN_MODES = [M_DIRECT, M_BOILER, M_CITY, M_GEO]; // 主楼的四个方案；方案 5 只显示暖气片楼
-const SRC = ["云端天气预报", "普通温湿度传感器 + FQ32"];
-const srcOf = (st) => (st.mode === M_CITY ? 0 : st.src); // 方案 3 没有 FQ32，只能用天气预报
+// 卖给谁先取矩阵两个方案的并集 B / D / F；FQ31 只在「普通传感器 + FQ31」来源时出现；锅炉直供没有阀可调，不放 FQ23S
+const MODES = [["锅炉直供 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["锅炉 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["市政热网 + 板换 + 空气源热泵", ["W03G", "FQ23S", "4G温湿度", "FQ31"]], ["地源热泵 + 空气源热泵", ["W03G", "4G温湿度", "FQ31"]], ["暖气片 + 锅炉 + 高温型空气源热泵", ["W03G"]]].map(([name, products], i) => ({ id: i + 1, name, targets: ["B", "D", "F"], products }));
+const M_DIRECT = 1, M_BOILER = 2, M_CITY = 3, M_GEO = 4, M_RAD = 5;
+const MAIN_MODES = [M_DIRECT, M_BOILER, M_CITY, M_GEO]; // 主楼的四个方案；方案 5 只显示暖气片楼 // 方案号：以后再调顺序只改上面一行和这里
+const SRC = ["云端天气预报", "4G 温湿度", "普通温湿度传感器 + FQ31"];
 const P_S = "#a8201a", P_R = "#8a5a3c"; // 一次侧（锅炉 / 市政来的水）供、回
 const H_S = "#e0483a", H_R = "#ef8a26"; // 楼里供暖供、回
 const GAS = "#e3b723";
@@ -70,10 +67,9 @@ function solve(st) {
       meter: `${fmt(q)} kW · ${fmt(flow, 1)} m³/h`,
       pres: city ? (st.cold ? "1.05 MPa" : "0.95 MPa") : "0.35 MPa",
       w03: weather ? `室外 ${out} ℃ → 目标 ${fmt(hs)} ℃` : `天气补偿关 · 固定 ${fmt(hs)} ℃`,
-      fq23: city ? `调市政来水阀 → ${fmt(hs)} ℃` : st.mode === M_BOILER ? `调一次侧阀 → ${fmt(hs)} ℃` : st.mode === M_GEO ? "主机进出口阀 · 开" : "锅炉出水阀 · 开",
-      fq24: "循环泵 1# 运行 · 变频 42 Hz",
+      fq23: city ? `调市政来水阀 → ${fmt(hs)} ℃` : `调一次侧阀 → ${fmt(hs)} ℃`,
       vc: `开度 ${fmt(clamp(15 + 60 * f + (hs - 50) * 1.5, 0, 100))}% · ${fmt(flow, 1)} m³/h`,
-      src: SRC[srcOf(st)],
+      src: SRC[st.src],
       t1: `${fmt(room, 1)} ℃`, t2: `${fmt(room, 1)} ℃`, t3: "20.0 ℃",
     },
   };
@@ -81,12 +77,12 @@ function solve(st) {
 
 const X = createExhibit({
   modes: MODES,
-  state: { cold: true, wc: true, src: 1 }, // src：0 云端天气预报 / 1 普通温湿度传感器 + FQ32
+  state: { cold: true, wc: true, src: 1 },
   view: { pos: [32, 17, 46], target: [4, 5.6, 0] },
   inputs: [
     { type: "button", key: "cold", label: "室外天气", on: "寒潮 −10 ℃（点击回暖）", off: "回暖 2 ℃（点击降温）" },
     { type: "button", key: "wc", only: MAIN_MODES, label: "天气补偿", on: "开 · 供水温度跟着室外变（点击关）", off: "关 · 供水固定 48 ℃（点击开）" },
-    { type: "choice", key: "src", label: "室外温度来源", options: SRC, only: [M_DIRECT, M_BOILER, M_GEO] },
+    { type: "choice", key: "src", label: "室外温度来源", options: SRC, only: MAIN_MODES },
   ],
   legend: [["一次侧供水", P_S], ["一次侧回水", P_R], ["供暖供水", H_S], ["供暖回水", H_R], ["地源侧", GEO], "通讯线"],
   solve,
@@ -219,8 +215,8 @@ function pumpPair(a, b, dy, color, ca, cb) {
   tee(world, [xo, dy, a.outlet[2]], color, R);
   return [[xi, a.inlet[1], z], [xo, dy, a.outlet[2]]];
 }
-// W03G 还不在产品库里：件名用矩阵写法（方案切换照常装卸），造型先借同系列的 W01G、FQ23（同 14）
-const W03G_MODEL = "W01G";
+// W03G、FQ23S 还不在产品库里：件名用矩阵写法（方案切换照常装卸），造型先借同系列的 W01G、FQ23（同 14）
+const W03G_MODEL = "W01G", FQ23S_MODEL = "FQ23";
 const borrowed = (cab, name, model, at, opts) => { const g = din(cab, name, at, { id: model, ...opts }); g.userData.pname = name; return g; };
 const put = (cab, name, opts) => { const g = din(cab, name, [0, 0], opts); g.userData.pname = name; return g; };
 // 柜内产品按行排、整行左右居中（同 14）
@@ -308,20 +304,9 @@ const SJ = [PORT(1, true)[0], YHS, ZC], RJ = [PORT(1, false)[0], YHD, ZD]; // �
   tee(world, SJ, H_S, R);
 }
 label(world, "供暖供水 · 上楼", [2.6, YHS + 0.3, ZC], "tag tag-dim");
-toTray(sensor("temperature", [1.2, YHS + R, ZC], null, `供暖供水温度 <b data-screen="hs"></b>`, piece("温度传感器")).exit, -0.2);
-toTray(sensor("pressure", [2.0, YHS + R, ZC], null, "供暖供水压力", piece("压力传感器")).exit, -0.2);
+toTray(sensor("temperature", [1.2, YHS + R, ZC], null, `供暖供水温度 <b data-screen="hs"></b>`).exit, -0.2);
+toTray(sensor("pressure", [2.0, YHS + R, ZC], null, "供暖供水压力").exit, -0.2);
 // 循环泵：一用一备，面对面摆（同 14），两进口中间三通接回水，两出口上来汇成一根去板换
-// 变频器（第三方配套）：挂后墙、控制柜东边，给供暖循环泵调速，FQ24 控制
-{
-  const v = piece("变频器");
-  v.position.set(4.6, 1.15, Z0 + 0.02);
-  v.add(X.product("变频器", 1.6));
-  v.userData.lift = 0.15;
-  const t = tag(v, "变频器 · 循环泵调速", [0, 0.55, 0.15]);
-  focusable(v, { dir: [0, 0.2, 1], dist: 2, tag: t });
-  IDX.vfd = v;
-  wire([[4.6, 1.75, Z0 + 0.1], [4.6, YW, Z0 + 0.1], [4.6, YW, TZ]]);
-}
 const HP = [[2.4, "供暖循环泵 1#"], [4.6, "供暖循环泵 2#（备用）"]].map(([x, n], i) => ({ ...hwPump(world, x, 0, 1.0, n, i > 0, i > 0), on: !i }));
 const [HPI, HPO] = pumpPair(HP[0], HP[1], YHD, H_R, "hp0", "hp1");
 HP.forEach((p, k) => {
@@ -408,7 +393,7 @@ const HX = (() => {
   const t = tag(G, `板式换热器 <b data-screen="hx1"></b>`, [UX, 2.6, -1.3], "tag tag-main");
   focusable(body, { dir: [0.7, 0.35, 1], dist: 3.6, tag: t });
   // 一次侧电动调节阀：装在一次侧回水短管上（市政时全开，流量由入口阀控制）
-  const v = valve([UX - 0.18, 0.45, -0.6], "z", `一次侧调节阀 · FQ71A 控制 <b data-screen="v1"></b>`, { parent: G, ctrl: true });
+  const v = valve([UX - 0.18, 0.45, -0.6], "z", `一次侧调节阀 · FQ23S 控制 <b data-screen="v1"></b>`, { parent: G, ctrl: true });
   wire([[UX - 0.18, 0.95, -0.6], [UX - 0.45, 0.95, -0.6], [UX - 0.45, 0.95, -2.6], [UX - 0.45, YW, -2.6], [UX - 0.45, YW, TZ]], G);
   IDX.hx = body;
   return { G, v };
@@ -456,7 +441,7 @@ const BOILER_LIGHT = new THREE.PointLight("#ff9a4a", 0, 5, 1.6);
 BOILER_LIGHT.position.set(BX, 1.4, BZ + 1.2);
 BG.add(BOILER_LIGHT);
 // 锅炉出水 → 一次侧供水总管；一次侧回水 → 锅炉循环泵 → 锅炉
-valve([BX + 0.5, 2.35, BZ], "y", "锅炉出水电动阀 · FQ71A 控制", { parent: BG, ctrl: true });
+valve([BX + 0.5, 2.35, BZ], "y", "锅炉出水阀", { indicator: false, parent: BG });
 toTray([BX - 0.7, 2.12, BZ + 0.35], 0, BG); // 锅炉控制面板
 // 锅炉 + 板换：锅炉自己一圈（锅炉出水 → 一次侧供水总管；一次侧回水 → 锅炉循环泵 → 锅炉）；锅炉直供时没有这一圈，靠楼里的循环泵带
 const BG2 = morph([BX, 1.2, 0.2], (st) => st.mode === M_BOILER);
@@ -508,8 +493,8 @@ const GG = morph([BX, 1.2, -0.4], showGeo);
   pipe(GG, [SPm.outlet, [SPm.outlet[0], 0.75, SPm.outlet[2]], [-7.3, 0.75, SPm.outlet[2]], [-7.3, 0.75, BZ], [XW, 0.75, BZ]], 0.06, GEO, { circuit: "geo" });
   X.flowing("geo", () => true);
   // 主机口上的电动阀（技术支持意见，我们控制）：地源侧装在主机地源侧出口（往地埋管去的那根），负载侧装在主机负载侧出口（往楼里去的那根，竖管上）
-  GEO_VALVES.push(valve([-6.85, 1.4, BZ], "x", `地源侧电动阀 · FQ71A 控制 <b data-screen="gv"></b>`, { pipeR: 0.06, parent: GG, ctrl: true }));
-  GEO_VALVES.push(valve([BX + 0.5, 2.35, BZ], "y", `负载侧电动阀 · FQ71A 控制 <b data-screen="gv"></b>`, { parent: GG, ctrl: true }));
+  GEO_VALVES.push(valve([-6.85, 1.4, BZ], "x", `地源侧电动阀 · 主机出口 <b data-screen="gv"></b>`, { pipeR: 0.06, parent: GG, ctrl: true }));
+  GEO_VALVES.push(valve([BX + 0.5, 2.35, BZ], "y", `负载侧电动阀 · 主机出口 <b data-screen="gv"></b>`, { parent: GG, ctrl: true }));
   IDX.gv = GEO_VALVES[0];
 }
 // 楼前地下：土层剖面（半透明、分层上色），3 × 4 = 12 口竖井，每口一根 U 形管；中间折断（实际深约 100 米）
@@ -587,7 +572,7 @@ let CITY_VALVE;
   toTray(sensor("temperature", [-6.1, YS + R, ZS], null, `一次网供水温度 <b data-screen="ps"></b>`, CG).exit, 0, CG);
   toTray(sensor("pressure", [-5.6, YS + R, ZS], null, `一次网供水压力 <b data-screen="pres"></b>`, CG).exit, 0, CG);
   // 市政来水电动流量调节阀：我们控制的就是它（开大 / 关小 → 市政来水流量）
-  CITY_VALVE = valve([-4.8, YS, ZS], "x", `市政来水调节阀 · FQ71A 控制 <b data-screen="vc"></b>`, { parent: CG, ctrl: true });
+  CITY_VALVE = valve([-4.8, YS, ZS], "x", `市政来水调节阀 · FQ23S 控制 <b data-screen="vc"></b>`, { parent: CG, ctrl: true });
   wire([[-4.8, YS + 0.5, ZS], [-4.8, YS + 0.5, ZS - 0.3], [-4.8, YW, ZS - 0.3], [-4.8, YW, TZ]], CG);
   label(CG, "市政一次网 · 供水", [-6.8, YS + 0.35, ZS - 0.4], "tag tag-dim");
   label(CG, "市政一次网 · 回水", [-6.8, YR - 0.3, ZR + 0.3], "tag tag-dim");
@@ -597,13 +582,12 @@ let CITY_VALVE;
   label(CG, "市政热网管沟", [X0 - 1.8, GRADE + 0.4, 1.75], "tag tag-dim");
 }
 
-// ---------- 控制柜（挂后墙）：W03G 定目标、FQ71A 调阀门、FQ24 管循环泵（+ 变频器） ----------
+// ---------- 控制柜（挂后墙）：W03G 定目标、FQ23S 调阀门 ----------
 const CAB = cabinet({ at: [3.4, 1.0, Z0 + 0.13], w: 0.78, h: 1.04, d: 0.26, plate: ["机房", "控制柜"], name: "控制柜", interior: "HW-2", fly: true, tagY: 0.25 });
 {
-  const w = borrowed(CAB, "W03G", W03G_MODEL, [0, 0], { scale: 1.4, text: `W03G 主机控制器 · 定供水目标 <b data-screen="w03"></b>`, labelAt: [0, 0.3, 0.15] });
-  const s = put(CAB, "FQ71A", { scale: 1.4, text: `FQ71A · 阀门控制 <b data-screen="fq23"></b>`, labelAt: [0, 0.22, 0.15] });
-  const m = put(CAB, "FQ24", { scale: 1.4, text: `FQ24 · 循环泵启停 <b data-screen="fq24"></b>`, labelAt: [0, 0.22, 0.15] });
-  cabRow(CAB, 170, [w, s, m]);
+  const w = borrowed(CAB, "W03G", W03G_MODEL, [0, 0], { scale: 1.6, text: `W03G 主机控制器 · 定供水目标 <b data-screen="w03"></b>`, labelAt: [0, 0.3, 0.15] });
+  const s = borrowed(CAB, "FQ23S", FQ23S_MODEL, [0, 0], { scale: 1.6, text: `FQ23S · 供水温度控制 <b data-screen="fq23"></b>`, labelAt: [0, 0.22, 0.15] });
+  cabRow(CAB, 170, [w, s]);
   wire([[3.4, 2.04, Z0 + 0.13], [3.4, YW, Z0 + 0.13], [3.4, YW, TZ]]);
 }
 
@@ -622,9 +606,24 @@ const POLE = [-7.0, 1.9];
   sun.position.set(0.75, 0.45, -0.3);
   g.add(sun);
   const t = tag(g, `云端天气预报 → W03G <b data-screen="out"></b>`, [0, 0.95, 0]);
-  addSource(g, (st) => st.wc && srcOf(st) === 0, t);
+  addSource(g, (st) => st.wc && st.src === 0, t);
 }
-// ② 普通温湿度传感器（百叶防辐射罩，不是飞奕产品）+ FQ32 把信号发上云给 W03G（天气补偿关着时也留着测室外温度）
+// ② 4G 温湿度：屋面立杆（天气补偿关着时也留着，测室外温度看）
+{
+  const outer = piece("4G温湿度");
+  outer.position.set(POLE[0], ROOF, POLE[1]);
+  const g = new THREE.Group();
+  outer.add(g);
+  cyl(g, 0.025, 1.4, [0, 0.7, 0], MAT.steel, { segments: 10 });
+  const d = X.product("4G温湿度", 2.4);
+  d.position.set(0, 1.3, 0.05);
+  g.add(d);
+  IDX.pole = outer;
+  outer.userData.tag = tag(g, `4G 温湿度 · 室外 <b data-screen="out"></b>`, [0, 1.8, 0]);
+  focusable(outer, { dir: [1, 0.3, 0.35], dist: 1.4, lift: 0.55, tag: outer.userData.tag });
+  addSource(g, (st) => !st.wc || st.src === 1, outer.userData.tag);
+}
+// ③ 普通温湿度传感器（百叶防辐射罩，不是飞奕产品）+ FQ31 把信号转 4G 发给 W03G
 {
   const g = new THREE.Group();
   g.position.set(POLE[0], ROOF, POLE[1]);
@@ -634,20 +633,19 @@ const POLE = [-7.0, 1.9];
   for (let k = 0; k < 6; k++) cyl(g, 0.11 - k * 0.006, 0.018, [0.14, 1.12 + k * 0.045, 0], white, { segments: 24 });
   block(g, [0.025, 1.3, -0.015], [0.14, 1.33, 0.015], MAT.steel);
   const t = tag(g, `普通温湿度传感器 <b data-screen="out"></b>`, [0.14, 1.65, 0], "tag tag-near");
-  addSource(g, (st) => st.mode !== M_CITY && (!st.wc || st.src === 1), t);
-  const outer = piece("FQ32");
+  addSource(g, (st) => st.wc && st.src === 2, t);
+  const outer = piece("FQ31");
   outer.position.set(POLE[0], ROOF, POLE[1]);
   const f = new THREE.Group();
   outer.add(f);
   block(f, [-0.1, 0.62, 0.03], [0.1, 0.9, 0.12], mat("#d8dcde", { rough: 0.5 }));
-  const m = X.product("FQ32", 1.6);
+  const m = X.product("FQ31", 1.6);
   m.position.set(0, 0.68, 0.12);
   f.add(m);
   pipe(f, [[0.14, 1.12, 0], [0.14, 0.95, 0], [0.04, 0.95, 0], [0.04, 0.9, 0.06]], 0.006, CABLE);
-  outer.userData.tag = tag(f, "FQ32 · 传感器信号上云给 W03G", [0, 0.52, 0.12]);
-  IDX.pole = outer;
+  outer.userData.tag = tag(f, "FQ31 · 转 4G 发给 W03G", [0, 0.52, 0.12]);
   focusable(outer, { dir: [1, 0.3, 0.6], dist: 1.4, lift: 0.3, tag: outer.userData.tag });
-  addSource(f, (st) => st.mode !== M_CITY && (!st.wc || st.src === 1), outer.userData.tag);
+  addSource(f, (st) => st.wc && st.src === 2, outer.userData.tag);
 }
 
 // ================= 楼上三种末端 =================
@@ -790,7 +788,6 @@ const HTP = (() => {
 })();
 IDX.htp = HTP.g;
 // B1 燃气锅炉（同主楼款）：和屋顶高温热泵并联，一起直供暖气片——供水立管、回水立管往下伸到 B1，锅炉出水并进供水立管，回水立管分一路经锅炉循环泵回锅炉
-let RAD_VALVE;
 const RB2 = (() => {
   const bx = 13.0, bz = -1.2;
   block(world, [bx - 1.5, 0, bz - 0.75], [bx + 1.45, 0.15, bz + 0.75], MAT.conc);
@@ -819,7 +816,6 @@ const RB2 = (() => {
   pipe(world, [[XRS, F1 + 1.25, ZW], [XRS, YSB, ZW]], RH, H_S);
   tee(world, [XRS, F1 + 1.25, ZW], H_S, RB);
   pipe(world, [[bx - 0.3, 1.8, bz], [bx - 0.3, YSB, bz], [bx - 0.3, YSB, ZW], [XRS, YSB, ZW]], R, H_S);
-  RAD_VALVE = valve([bx - 0.3, 2.4, bz], "y", "锅炉出水电动阀 · FQ71A 控制", { ctrl: true });
   tee(world, [XRS, YSB, ZW], H_S, R);
   // 回水：回水立管往下伸到 B1 吊顶 → 往前 → 下到锅炉循环泵 → 锅炉东端回水口
   pipe(world, [[XRR, F1 + 0.08, ZW], [XRR, YRB, ZW]], RH, H_R);
@@ -881,7 +877,6 @@ onFrame((dt0, r, st) => {
   FLAME.emissiveIntensity = 2.2 * flicker;
   BOILER_LIGHT.intensity = 4 * flicker;
   setValve(HX.v, true);
-  if (RAD_VALVE) setValve(RAD_VALVE, true);
   for (const v of GEO_VALVES) setValve(v, true);
   setValve(CITY_VALVE, true);
   const pulse = 0.45 + 0.4 * (0.5 + 0.5 * Math.sin(performance.now() / 260));
@@ -905,7 +900,7 @@ onFrame((dt0, r, st) => {
     s.g.visible = s.k > 0.02;
     if (s.tag) s.tag.userData.hidden = s.k < 0.6;
   }
-  srcRow()?.toggleAttribute("hidden", !st.wc || st.mode === M_RAD || st.mode === M_CITY);
+  srcRow()?.toggleAttribute("hidden", !st.wc || st.mode === M_RAD);
 });
 // ---------- 右侧设备索引：一行一个重要设备 / 设备组，点一下镜头从正面飞过去（控制柜会开门）；only = 只在这些方案出现（同 14 / 16） ----------
 {
@@ -927,10 +922,9 @@ onFrame((dt0, r, st) => {
     ["供暖循环泵（一对）", () => fly(spot([(HP[0].x + HP[1].x) / 2, 0.5, HP[0].z], [3.6, 1, 0.8]), 7)],
     ["定压膨胀罐", () => fly(IDX.tank, 5)],
     ["控制柜", () => openCab(CAB), { ours: true }],
-    ["变频器", () => fly(IDX.vfd, 3)],
     ["屋面"],
     ["空气源热泵 · 常开辅助", () => fly(ASHP.g, 9)],
-    ["室外温湿度 · FQ32", () => fly(IDX.pole, 4), { ours: true, only: [M_DIRECT, M_BOILER, M_GEO] }],
+    ["室外 4G 温湿度", () => fly(IDX.pole, 4), { ours: true }],
     ["楼上末端"],
 
     ["2F 风机盘管", () => fly(spot([-2, F2 + 2.6, -1], [9, 0.6, 1.5]), 13)],
