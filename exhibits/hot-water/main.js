@@ -18,11 +18,9 @@ import { createExhibit, modesOf, ease, THREE } from "./kit/exhibit-kit.js";
 import { sensorModel, valveModel } from "./waitanyuan-parts.js";
 import { M as MAT, RET, DRAIN, CABLE, building, airCooledModule, ductedUnit, duct, pump, guestRoom, tee, pipe, block, cyl, ball, mat, label } from "./kit/equipment.js";
 
-// 方案清单：矩阵里方案 1（天气联动）写的是 FQ51，技术支持确认应为 FQ31；B25LG（泳池新风机）三个方案都加上。
-// 已请主理人改 data/scenarios.json，改好后这里直接用 modesOf("生活热水系统") 即可
-// 顺序也和矩阵不同：最全的「整体控制」放第一个，天气联动第二（已请主理人把矩阵顺序一起调）
-const RAW = modesOf("生活热水系统").map((m) => ({ ...m, products: [...new Set([...m.products.map((p) => (p === "FQ51" ? "FQ31" : p)), "B25LG", "FQ31"])] })); // FQ31：集水坑（原 17 号）报警上云，三个方案都有
-const MODES = [RAW[1], RAW[0], RAW[2]].map((m, i) => ({ ...m, id: i + 1 }));
+// 方案清单从矩阵读（2026-11-05 主理人同意，矩阵 data/scenarios.json 已按我们的改）：FQ51 → FQ31（技术支持确认）；三个方案都加 B25LG（泳池新风机）
+// 和 FQ31（集水坑，原 17 号，报警上云）；最全的「整体控制」放第一个，天气联动第二
+const MODES = modesOf("生活热水系统");
 const M_FULL = 1, M_WEATHER = 2, M_LOOP = 3; // 方案号：整体控制 + 辅助热源 / 天气联动 / 水箱温度循环再热
 const WATER = "#58b7e6"; // 自来水补水（同 01）
 const SUP = "#e0483a"; // 热水供水：红（按技术支持手绘图）。回水沿用橙色 RET
@@ -173,29 +171,69 @@ const dedupe = (pts) => pts.filter((p, i) => !i || p.some((v, k) => Math.abs(v -
 const wire = (pts, parent = world) => pipe(parent, dedupe(pts), 0.01, CABLE);
 const cap = (at, axis, color, r = R) => cyl(world, r * 1.2, 0.04, at, mat(color, { rough: 0.4 }), { axis, segments: 20 }); // 管端封堵
 const Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
-// 传感器（同 01）：返回 { g, exit }，exit 为信号线出线口的世界坐标
+// 传感器：温度、压力用产品库的「温度传感器」「压力传感器」造型（11-05 主理人换的模型），水表没有模型，还用 waitanyuan-parts 画的（同 01）。
+// at 为安装点：rot 为空时立在管顶；贴罐壁的传感器 rot 把探头转成水平朝罐里插。返回 { g, exit }，exit 为信号线出线口的世界坐标
+// exit：温度传感器从接线盒侧面的电缆头出线，压力传感器从顶上插头侧面出线（模型毫米坐标，乘缩放倍数）；dip：温度传感器是插入式，探头往下插进管里 100 mm
+const SENSOR = { temperature: { id: "温度传感器", s: 3.0, exit: [29, 93, 0], dip: 100 }, pressure: { id: "压力传感器", s: 2.3, exit: [32, 186, 0], dip: 0 } };
 function sensor(kind, device, at, rot, name) {
-  const { g: model, exit } = sensorModel({ sensorKind: kind, ...device });
   const g = new THREE.Group();
   world.add(g);
   g.position.set(...at);
   if (rot) g.quaternion.copy(rot);
-  g.add(model);
+  const p = SENSOR[kind];
+  let exit;
+  if (p) {
+    const m = X.product(p.id, p.s);
+    m.position.y = -p.dip * 0.001; // 插入式探头：下端插进管里 / 罐里 dip 毫米
+    g.add(m);
+    exit = p.exit.map((v, k) => v * 0.001 * p.s - (k === 1 ? p.dip * 0.001 : 0));
+  } else {
+    const m = sensorModel({ sensorKind: kind, ...device });
+    g.add(m.g);
+    exit = m.exit;
+  }
   g.userData.tag = tag(g, name, [0, 0.62, 0], "tag tag-near");
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.4, tag: g.userData.tag });
   g.updateMatrixWorld(true);
   return { g, exit: g.localToWorld(new THREE.Vector3(...exit)).toArray() };
 }
-// 阀门（同 01）：axis 为管道走向；带开关指示的阀可按状态亮灭
-function valve(at, axis, name, { pipeR = R, indicator = true } = {}) {
-  const g = valveModel(pipeR, indicator);
+// 阀门：电动 / 电磁阀用产品库的「电动阀」，手动阀用「手阀」（11-05 主理人换的模型）；止回阀没有模型，还用 waitanyuan-parts 画的（kind: "check"）。
+// axis 为管道走向；两个模型的管道都沿局部 x，按管径缩放（法兰半径约为管半径的 1.9 倍，同原来画的阀门），管道中心对到 at。
+// 电动阀执行器顶上加一个开关指示（绿灯亮 = 开），setValve 按状态亮灭
+const VALVE = { 电动阀: { r: 146, cy: 146, cz: 4, top: 610 }, 手阀: { r: 139, cy: 144, cz: 6, top: 539 } }; // 模型毫米：法兰半径、管道中心、总高
+function valve(at, axis, name, { pipeR = R, indicator = true, kind = indicator ? "电动阀" : "手阀", stem } = {}) { // stem：竖管上的阀，执行器 / 手轮朝哪边（默认 +z）
+  let g, top;
+  if (kind === "check") {
+    g = valveModel(pipeR, false);
+    g.scale.setScalar(pipeR < 0.06 ? 0.6 : 1);
+    top = 0.75;
+  } else {
+    const v = VALVE[kind], s = (pipeR * 1.9) / (v.r * 0.001);
+    g = new THREE.Group();
+    const m = X.product(kind, s);
+    m.position.set(0, -v.cy * 0.001 * s, -v.cz * 0.001 * s);
+    g.add(m);
+    top = (v.top - v.cy) * 0.001 * s;
+    if (kind === "电动阀" && indicator) {
+      const lit = new THREE.MeshStandardMaterial({ color: "#39d98a", emissive: "#39d98a", emissiveIntensity: 0.9, roughness: 0.4 });
+      const ind = new THREE.Group();
+      ind.position.set(0, top + 0.01, 0);
+      for (const [geometry, position] of [[new THREE.BoxGeometry(0.2 * s, 0.025 * s, 0.045 * s), [0.06 * s, 0.012 * s, 0]], [new THREE.SphereGeometry(0.03 * s, 12, 8), [0, 0.035 * s, 0]]]) {
+        const mesh = new THREE.Mesh(geometry, lit);
+        mesh.position.set(...position);
+        ind.add(mesh);
+      }
+      g.add(ind);
+      g.userData.indicator = { group: ind, material: lit };
+      top += 0.07 * s;
+    }
+  }
   g.position.set(...at);
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const [ax, ay] = { x: [V(1, 0, 0), V(0, 1, 0)], z: [V(0, 0, 1), V(0, 1, 0)], y: [V(0, 1, 0), V(0, 0, 1)] }[axis];
+  const [ax, ay] = { x: [V(1, 0, 0), V(0, 1, 0)], z: [V(0, 0, 1), V(0, 1, 0)], y: [V(0, 1, 0), stem ? V(...stem) : V(0, 0, 1)] }[axis];
   g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, ay, ax.clone().cross(ay)));
-  g.scale.setScalar(pipeR < 0.06 ? 0.6 : 1);
   world.add(g);
-  const tagObj = tag(g, name, [0, 0.75, 0], "tag tag-near");
+  const tagObj = tag(g, name, axis === "y" ? [0.35, 0, 0] : [0, top + 0.15, 0], "tag tag-near");
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.6, tag: tagObj });
   return g;
 }
@@ -221,9 +259,9 @@ function hwPump(x, y, z, name, dim = false, flip = false) {
   focusable(p.g, { dir: [0.4, 0.5, 1], dist: 2.6, tag: t });
   return { ...p, x, z };
 }
-// W03G 还不在产品库里：件名用矩阵写法（方案切换照常装卸），造型先借同系列的 W01G；FQ23S 借 FQ23。
-// 主理人把型号加进 data/products.json 后，把借用的型号换回来即可
-const W03G_MODEL = "W01G", FQ23S_MODEL = "FQ23";
+// FQ23S 还不在产品库里：件名用矩阵写法（方案切换照常装卸），造型先借同系列的 FQ23；主理人把型号加进 data/products.json 后换回来即可。
+// W03G 11-05 已进产品库，用真模型
+const W03G_MODEL = "W03G", FQ23S_MODEL = "FQ23";
 const borrowed = (cab, name, model, at, opts) => { const g = din(cab, name, at, { id: model, ...opts }); g.userData.pname = name; return g; };
 const put = (cab, name, opts) => { const g = din(cab, name, [0, 0], opts); g.userData.pname = name; return g; };
 // 柜内产品按行排：每行坐在一根导轨上（rail 为 HW-1 导轨的图纸毫米标高），按当前方案实际装上的件左右居中
@@ -400,8 +438,8 @@ toTrayR(sensor("temperature", {}, [-0.6, YH + R, ZH], null, "热泵出水温度"
 // 设备控制线：两台热泵电控箱、四台泵、两个电磁阀
 for (const u of HPS) wire([[u.cx + 1.41, u.y0 + 1.17, u.cz + 0.18], [u.cx + 1.41, YWR, u.cz + 0.18], [u.cx + 1.41, YWR, TZR]], RW);
 for (const P of [...HPP, ...SP]) wire([[P.x - 0.45, RF + 0.6, P.z], [P.x - 0.45, YWR, P.z], [P.x - 0.45, YWR, TZR]], RW);
-wire([[4.0, YR + 0.45, RR[1]], [4.0, YR + 0.45, -2.75], [4.0, YWR, -2.75], [4.0, YWR, TZR]], RW);
-wire([[3.6, YF + 0.3, WR[1]], [3.45, YF + 0.3, WR[1]], [3.45, YWR, WR[1]], [3.45, YWR, TZR]], RW);
+wire([[4.0, YR + 0.35, RR[1]], [4.0, YR + 0.35, -2.75], [4.0, YWR, -2.75], [4.0, YWR, TZR]], RW);
+wire([[3.6, YF + 0.15, WR[1]], [3.45, YF + 0.15, WR[1]], [3.45, YWR, WR[1]], [3.45, YWR, TZR]], RW);
 
 // ---------- 方案 2 的室外温度来源（三选一，切换时旧的缩没、新的弹出来） ----------
 const SOURCES = [];
@@ -429,7 +467,7 @@ const POLE = [-7.2, 1.9];
   outer.add(g);
   cyl(g, 0.025, 1.4, [0, 0.7, 0], MAT.steel, { segments: 10 });
   const d = X.product("4G温湿度", 2.4);
-  d.position.set(0, 1.3, 0.05);
+  d.position.set(0, 1.08, 0.025); // 背面贴着立杆（杆半径 25 mm），顶比杆顶低一点
   g.add(d);
   outer.userData.tag = tag(g, `4G 温湿度 · 室外 <b data-screen="out"></b>`, [0, 1.8, 0]);
   focusable(outer, { dir: [1, 0.3, 0.35], dist: 1.4, lift: 0.55, tag: outer.userData.tag });
@@ -570,7 +608,7 @@ pipe(world, [B_W_LO, BP.inlet], R, RET);
 pipe(world, [BP.outlet, [BP.outlet[0], 0.75, BP.outlet[2]], [BX + 1.2, 0.75, BP.outlet[2]]], R, RET);
 pipe(world, [[BX - 0.3, 1.8, BZ], B_W_HI], R, SUP); // 锅炉出水口和盘管进口一样高：一根直管
 X.running(BP.g, () => true, { on: "#2f6fd8" });
-valve([BX - 0.3, 2.05, BZ], "y", "锅炉出水阀", { indicator: false });
+valve([BX - 0.3, 2.05, BZ], "y", "锅炉出水阀", { indicator: false, stem: [1, 0, 0] }); // 手轮朝东，让开锅炉面板
 label(world, "锅炉供水", [-1.6, B_W_HI[1] + 0.3, BZ], "tag tag-dim");
 
 // 两台客房供水泵（1# 运行、2# 备用 / 高峰辅助）：水箱正面出水 → 吸水总管 → 两泵 → 供水总管 → 客房供水立管往上
@@ -642,8 +680,8 @@ const YU = 2.76; // 锅炉、锅炉循环泵的线先走到这个标高再进桥
 wire([[BX - 0.7, 2.12, BZ + 0.35], [BX - 0.7, YU, BZ + 0.35], [BX - 0.7, YU, TZB], [BX - 0.7, YWB, TZB]], BW); // 锅炉面板
 wire([[BP.x - 0.45, 0.6, BP.z + 0.25], [BP.x - 0.45, YU, BP.z + 0.25], [BP.x - 0.45, YU, TZB], [BP.x - 0.45, YWB, TZB]], BW); // 锅炉循环泵
 for (const P of PP) wire([[P.x - 0.45, 0.75, P.z], [P.x - 0.45, YWB, P.z], [P.x - 0.45, YWB, TZB]], BW);
-wire([[4.2, 3.75, -1.6], [4.2, 3.75, -2.75], [4.2, YWB, -2.75], [4.2, YWB, TZB]], BW); // 客房回水电磁阀
-wire([[B_FILL[0] + 0.25, YF_B1 - 0.1, -2.0], [B_FILL[0] + 0.25, YF_B1 - 0.1, -2.6], [B_FILL[0] + 0.25, YWB, -2.6], [B_FILL[0] + 0.25, YWB, TZB]], BW); // 补水电磁阀
+wire([[4.2, 3.65, -1.6], [4.2, 3.65, -2.75], [4.2, YWB, -2.75], [4.2, YWB, TZB]], BW); // 客房回水电磁阀
+wire([[B_FILL[0], YF_B1 + 0.15, -2.0], [B_FILL[0] + 0.25, YF_B1 + 0.15, -2.0], [B_FILL[0] + 0.25, YF_B1 - 0.1, -2.0], [B_FILL[0] + 0.25, YF_B1 - 0.1, -2.6], [B_FILL[0] + 0.25, YWB, -2.6], [B_FILL[0] + 0.25, YWB, TZB]], BW); // 补水电磁阀
 
 // ================= B1 集水坑（原 17 号场景并进来）：两台潜水排水泵一用一备，浮球 + 启停泵是排水泵控制箱自带的逻辑；FQ31 只把超高液位报警报上云 =================
 const SUMP_C = "#7d8a6a"; // 压力排水管
@@ -682,7 +720,7 @@ let SUMP_WATER, SUMP_TAG, SUMP_FX;
     focusable(g, { dir: [0.2, 0.5, 1], dist: 2.2, tag: t });
     pipe(world, [[x, bot + 0.56, zp], [x, YM, zp], [(XS[0] + XS[1]) / 2, YM, zp]], 0.04, SUMP_C, { circuit: `sump${k}` });
     X.flowing(`sump${k}`, () => (k ? SUMP.p2 : SUMP.p1));
-    valve([x, 0.25, zp], "y", `止回阀 ${k + 1}#`, { pipeR: 0.04, indicator: false });
+    valve([x, 0.25, zp], "y", `止回阀 ${k + 1}#`, { pipeR: 0.04, kind: "check" });
     SUMP_PUMPS.push(g);
   });
   const xm = (XS[0] + XS[1]) / 2;
