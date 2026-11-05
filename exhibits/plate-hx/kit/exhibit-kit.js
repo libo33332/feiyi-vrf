@@ -26,7 +26,7 @@ const LEGEND = {
   回水: "#ef8a26",
   冷冻水供水: "#2f7fe0",
   冷冻水回水: "#ef8a26",
-  热水供水: "#2f7fe0",
+  热水供水: "#e0483a",
   热水回水: "#ef8a26",
   地暖供水: "#2f7fe0",
   地暖回水: "#ef8a26",
@@ -36,6 +36,8 @@ const LEGEND = {
   送风: "#a9cdf5",
   冷凝水: "#c9ced2",
   排水管: "#aeb4b8",
+  排水: "#c9ced2",
+  自来水补水: "#58b7e6",
   通讯线: "#2b2f33",
 };
 import logoUrl from "../../../src/assets/feiyi-logo.svg";
@@ -385,7 +387,16 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     if (input.type === "button") {
       box2.insertAdjacentHTML("beforeend", `<button type="button" class="room" data-press="${input.key}">${input.label} <b></b></button>`);
     }
+    // 14 号加的：多选一（options 为各选项文字，st[key] 为选中的序号）
+    if (input.type === "choice") {
+      const html = input.options.map((t, i) => `<button type="button" class="room" data-choice="${input.key}" data-i="${i}">${t}</button>`).join("");
+      box2.insertAdjacentHTML("beforeend", `<div class="rooms choice"><span class="choice-label">${input.label}</span>${html}</div>`);
+    }
   }
+  box2.querySelectorAll("[data-choice]").forEach((b) => b.addEventListener("click", () => {
+    st[b.dataset.choice] = Number(b.dataset.i);
+    syncPanel();
+  }));
   box2.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => {
     const list = st[b.dataset.toggle];
     list[Number(b.dataset.i)] = !list[Number(b.dataset.i)];
@@ -416,8 +427,9 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
         b.setAttribute("aria-pressed", String(st[input.key]));
         b.querySelector("b").textContent = st[input.key] ? input.on : input.off;
       }
+      if (input.type === "choice") box2.querySelectorAll(`[data-choice="${input.key}"]`).forEach((b) => b.setAttribute("aria-pressed", String(st[input.key] === Number(b.dataset.i))));
       if (input.only) {
-        const el = box2.querySelector(`[data-key="${input.key}"],[data-toggle="${input.key}"],[data-press="${input.key}"]`);
+        const el = box2.querySelector(`[data-key="${input.key}"],[data-toggle="${input.key}"],[data-press="${input.key}"],[data-choice="${input.key}"]`);
         (el?.closest(".rooms") ?? el?.closest("label") ?? el)?.toggleAttribute("hidden", !input.only.includes(st.mode));
       }
     }
@@ -473,9 +485,16 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       const far = cls.contains("tag-dim") ? 9 : cls.contains("tag-product") || cls.contains("tag-near") ? 12 : Infinity;
       const near = far === Infinity || camera.position.distanceTo(o.getWorldPosition(tmp)) < far;
       // 说明标签打开时，其余产品小标签都收起，画面只留说明
-      const on = labelsOn && (o.userData.pieceVis ?? true) && near && !o.userData.hidden && !(callout && cls.contains("tag-product"));
-      o.visible = on;
-      o.element.style.opacity = on ? 1 : 0;
+      // 15 号加的：标签所在的组被藏起来了（比如切到暖气片楼时整栋主楼），标签也跟着藏
+      let up = true;
+      for (let p = o.parent; p && up; p = p.parent) up = p.visible;
+      const shown = up && labelsOn && (o.userData.pieceVis ?? true) && !o.userData.hidden && !(callout && cls.contains("tag-product"));
+      const on = shown && near;
+      // 14 号加的：远处的设备 / 产品标签不整个消失，缩成一个小圆点留在原地，看得出这里有东西（点圆点也能飞过去）；次要说明 tag-dim 远了照旧隐藏
+      const dot = shown && !near && !cls.contains("tag-dim");
+      cls.toggle("tag-far", dot);
+      o.visible = on || dot;
+      o.element.style.opacity = on || dot ? 1 : 0;
     });
     cabinetLights.uTime.value = now / 1000;
     for (const cab of CABINETS) {
@@ -515,7 +534,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     requestAnimationFrame(frame);
     window.__scene = { THREE, scene, camera, controls, state: st, setMode, focusOn, FOCUS, pieces, world, modes, PIPES };
   };
-  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, state: st, start, $ };
+  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, focusOn, // 加的：focusOn 给右侧设备索引用（同 16）
+    airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, state: st, start, $ };
 }
 
 // 平滑跟随

@@ -731,8 +731,8 @@ function recon(id, { rotY = 0 } = {}) {
   };
 }
 
-// GLB 模型：放到底面，长边缩到 length 毫米；rot 是绕 y 的转角；back：背面落在 z = 0（导轨产品装进柜里贴着安装板）
-function glb(url, length, { rotY = 0, rotX = 0, back = false } = {}) {
+// GLB 模型：放到底面，长边缩到 length 毫米；rotX / rotY / rotZ 把正面转到 +z（order 是转动顺序，默认 XYZ）；back：背面落在 z = 0（导轨产品装进柜里贴着安装板）
+function glb(url, length, { rotY = 0, rotX = 0, rotZ = 0, order = "XYZ", back = false } = {}) {
   return () => {
     const g = new THREE.Group();
     loadModel(url).then((model) => {
@@ -741,7 +741,7 @@ function glb(url, length, { rotY = 0, rotX = 0, back = false } = {}) {
         for (const m of [].concat(o.material ?? [])) if (m.transparent && m.opacity >= 0.99) Object.assign(m, { transparent: false, depthWrite: true, alphaTest: m.map ? 0.5 : 0 });
       });
       const holder = fit(model, length);
-      holder.rotation.set(rotX, rotY, 0);
+      holder.rotation.set(rotX, rotY, rotZ, order);
       const box = new THREE.Box3().setFromObject(holder);
       holder.position.y -= box.min.y;
       if (back) holder.position.z -= box.min.z;
@@ -756,28 +756,32 @@ function glb(url, length, { rotY = 0, rotX = 0, back = false } = {}) {
 // 产品资料（名称、分类、作用说明、矩阵说明、接口、指示灯、照片、模型来源）只在 data/products.json 里维护，首页和产品展厅读的是同一份。
 // 这里只管每个型号长什么样：键是 data/products.json 的 id（与矩阵表头的型号写法一致）。
 // 新增产品：先在 data/products.json 加一条，再在下面加造型；还没做造型的产品显示成灰色占位块，不会让页面报错。
+// 11-05 换成李书波提供的产品模型（public/models/product/，文件名 = 型号）。原文件单位不一：本来就是米的用原尺寸，其余长边沿用原来定的毫米数。
+const H = Math.PI / 2, P = (id) => `product/${id.replace(/\//g, "_")}.glb`;
 const BUILDERS = {
-  "W01G": glb("cad/W01P.glb", 135, { rotY: Math.PI / 2, back: true }),
-  "F18G": glb("thermostat.glb", 86, { rotY: Math.PI / 2 }),
+  "W01G": glb(P("W01G"), 135, { rotY: H, back: true }),
+  "W03G": glb(P("W03G"), 108, { back: true }), // W03 手册 108×90×68 mm
+  "F18G": glb(P("F18G"), 86, { rotY: Math.PI }),
   "FQ24": () => fqWide("FQ24"),
-  "FQ71A": fq71,
-  "E90A": glb("cad/E90A.glb", 108.5, { back: true }),
-  "S75G": s75,
-  "R7": recon("R7"),
-  "FD01G": recon("FD01G"),
-  "FD02G": () => fd("FD02G"),
-  "A02S/F/EG": a02,
+  "FQ71A": glb(P("FQ71A"), 190, { back: true }),
+  "E90A": glb(P("E90A"), 108.5, { back: true }),
+  "E90B": glb(P("E90B"), 125, { back: true }), // 和 E90A 同一套文件单位换算（含天线）
+  "S75G": glb(P("S75G"), 152, { rotX: H, back: true }),
+  "R7": glb(P("R7"), 129, { back: true }),
+  "FD01G": glb(P("FD01G"), 168, { rotY: Math.PI, back: true }),
+  "FD02G": glb(P("FD02G"), 114),
+  "A02S/F/EG": glb(P("A02S/F/EG"), 142, { back: true }),
   "A13FG": recon("A13FG", { rotY: -Math.PI / 2 }),
   "A03L": recon("A03L", { rotY: -Math.PI / 2 }),
-  "A03FG": glb("cad/A03FG.glb", 130, { rotY: Math.PI / 2, back: true }),
-  "E51": glb("E51.glb", 140, { rotX: -Math.PI / 2 }),
-  "B25LG": recon("B25LG"),
-  "FQ31": () => fqNarrow("FQ31-TX"),
-  "FQ32": glb("cad/FQ32.glb", 128, { back: true }),
-  "FQ22": () => fqNarrow("FQ22-KZ", { rows: ["运行", "蓝牙", "故障"] }),
-  "FQ23": glb("cad/FQ23.glb", 104, { rotY: -Math.PI / 2, back: true }),
-  "FQ12": glb("FQ12.glb", 120, { rotY: Math.PI }),
-  "FQ11": glb("cad/FQ11.glb", 140, { rotY: -Math.PI / 2, back: true }),
+  "A03FG": glb(P("A03FG"), 130, { rotY: H, back: true }),
+  "E51": glb(P("E51"), 140, { rotX: H }),
+  "B25LG": glb(P("B25LG"), 86, { rotY: H, back: true }),
+  "FQ31": glb(P("FQ31"), 140, { rotX: H, rotZ: -H, order: "ZYX", back: true }), // 文件里是平躺的：先立起来，再转成竖装
+  "FQ32": glb(P("FQ32"), 128, { back: true }),
+  "FQ22": glb(P("FQ22"), 140, { rotX: H, rotZ: -H, order: "ZYX", back: true }),
+  "FQ23": glb(P("FQ23"), 104, { rotY: -H, back: true }),
+  "FQ12": glb(P("FQ12"), 120, { rotY: -H, back: true }),
+  "FQ11": glb(P("FQ11"), 140, { rotY: -H, back: true }),
   "蓝牙温度计": btThermometer,
   "4G温湿度": th4g,
   "4G开关": switch4g,

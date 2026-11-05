@@ -1,5 +1,5 @@
 // 产品展厅：左侧产品列表，中间单个产品的 3D 转台（可拖拽旋转），右侧接口、指示灯、参考照片和用到它的方案
-import { THREE, createStage, mat } from "../src/scene-kit.js";
+import { THREE, createStage } from "../src/scene-kit.js";
 import { PRODUCTS, SOURCE_TEXT } from "../src/product-models.js";
 import SCENARIOS from "../data/scenarios.json";
 import BUYERS from "../data/buyers.json";
@@ -15,7 +15,7 @@ camera.fov = 28;
 camera.updateProjectionMatrix();
 controls.minDistance = 0.06;
 controls.maxDistance = 3;
-controls.maxPolarAngle = Math.PI * 0.62;
+controls.maxPolarAngle = Math.PI; // 没有底座了，可以转到下面看底面
 Object.assign(sun.shadow.camera, { left: -0.4, right: 0.4, top: 0.4, bottom: -0.4, near: 1, far: 60 });
 sun.shadow.bias = -0.0002;
 sun.shadow.normalBias = 0.002;
@@ -24,19 +24,12 @@ renderer.toneMappingExposure = 1.1;
 scene.environmentIntensity = 0.8;
 
 // 转台：浅色圆盘 + 一圈刻线
+// 11-05 去掉展示底座（会挡住模型下方）；只留一层看不见的接影子的地面，从下面往上看时它不挡
 const turntable = new THREE.Group();
 scene.add(turntable);
-const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.205, 0.012, 96), mat("#e7e5df", { rough: 0.7 }));
-disc.position.y = -0.006;
-disc.receiveShadow = true;
-turntable.add(disc);
-const ring = new THREE.Mesh(new THREE.RingGeometry(0.188, 0.19, 96), new THREE.MeshBasicMaterial({ color: "#c9c6bf" }));
-ring.rotation.x = -Math.PI / 2;
-ring.position.y = 0.0001;
-turntable.add(ring);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 64), new THREE.ShadowMaterial({ opacity: 0.12 }));
 floor.rotation.x = -Math.PI / 2;
-floor.position.y = -0.012;
+floor.position.y = -0.0005;
 floor.receiveShadow = true;
 scene.add(floor);
 
