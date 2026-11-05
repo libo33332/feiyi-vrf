@@ -148,19 +148,21 @@ const R = 0.065, RS = 0.05; // B1 / 屋面主管、立管半径
 const dedupe = (pts) => pts.filter((p, i) => !i || p.some((v, k) => Math.abs(v - pts[i - 1][k]) > 1e-3));
 const wire = (pts, parent = world) => pipe(parent, dedupe(pts), 0.008, CABLE);
 const cap = (parent, at, axis, color, r = R) => cyl(parent, r * 1.2, 0.04, at, mat(color, { rough: 0.4 }), { axis, segments: 20 }); // 管端封堵
-// 传感器：用产品库的「温度传感器」造型（11-05 主理人换的模型，同 14 / 15），立在管顶、正面朝 +z。返回 { g, exit }，exit 为信号线出线口的世界坐标
-const SENSOR = { temperature: { id: "温度传感器", s: 3.0, exit: [-30, 92, 9] }, pressure: { id: "压力传感器", s: 2.0, exit: [32, 186, 0] } };
+// 传感器：用产品库的「温度传感器」造型（11-05 主理人换的模型，同 14 / 15），立在管顶、探头往下插进管里 dip 毫米。返回 { g, exit }，exit 为信号线出线口的世界坐标
+const SENSOR = { temperature: { id: "温度传感器", s: 2.6, exit: [29, 93, 0], dip: 100 }, pressure: { id: "压力传感器", s: 2.0, exit: [32, 186, 0], dip: 0 } };
 function sensor(kind, at, rot, name, parent = world) {
   const p = SENSOR[kind];
   const g = new THREE.Group();
   parent.add(g);
   g.position.set(...at);
   if (rot) g.quaternion.copy(rot);
-  g.add(X.product(p.id, p.s));
-  g.userData.tag = tag(g, name, [0, 0.55, 0], "tag tag-near");
+  const m = X.product(p.id, p.s);
+  m.position.y = -p.dip * 0.001; // 插入式探头：下端插进管里 dip 毫米
+  g.add(m);
+  g.userData.tag = tag(g, name, [0, 0.62, 0], "tag tag-near");
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.4, tag: g.userData.tag });
   g.updateMatrixWorld(true);
-  return { g, exit: g.localToWorld(new THREE.Vector3(...p.exit.map((v) => v * 0.001 * p.s))).toArray() };
+  return { g, exit: g.localToWorld(new THREE.Vector3(...p.exit.map((v, k) => v * 0.001 * p.s - (k === 1 ? p.dip * 0.001 : 0)))).toArray() };
 }
 // 阀门造型：电动阀用产品库的「电动阀」，手动阀用「手阀」（11-05 主理人换的模型，同 14 / 15）。
 // 两个模型的管道都沿局部 x，按管径缩放（法兰半径约为管半径的 1.9 倍，同原来画的阀门；size 再放大 / 缩小），管道中心对到原点。
