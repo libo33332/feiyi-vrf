@@ -370,8 +370,8 @@ export function wallSplit(parent, [x, y, z], { w = 0.9 } = {}) {
   return { g, led, outlet: [x, y - 0.1, z + 0.22] };
 }
 
-// 风管机（吊顶内机）：扁箱 + 送风口
-export function ductedUnit(parent, [x, yFloor, z], { ceil = 2.55, slabUnder = 2.97 } = {}) {
+// 风管机（吊顶内机）：扁箱 + 送风口；panel = false 时不画机器下面那块半透明吊顶（场景自己统一画整片吊顶，免得两块重叠闪烁）
+export function ductedUnit(parent, [x, yFloor, z], { ceil = 2.55, slabUnder = 2.97, panel = true } = {}) {
   const top = yFloor + slabUnder;
   const g = new THREE.Group();
   g.position.set(x, top - 0.32, z);
@@ -381,9 +381,11 @@ export function ductedUnit(parent, [x, yFloor, z], { ceil = 2.55, slabUnder = 2.
   for (const dx of [-0.55, 0.55]) for (const dz of [-0.3, 0.3]) cyl(g, 0.01, 0.36, [dx, 0.2, dz], M.steel, { segments: 6 });
   block(parent, [x - 0.5, yFloor + ceil, z + 0.36], [x + 0.5, top - 0.16, z + 0.8], M.white);
   block(parent, [x - 0.5, yFloor + ceil - 0.015, z + 0.4], [x + 0.5, yFloor + ceil, z + 0.76], M.dark, { cast: false });
-  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.02, 1.7), new THREE.MeshStandardMaterial({ color: "#ffffff", transparent: true, opacity: 0.35, depthWrite: false }));
-  ceiling.position.set(x, yFloor + ceil - 0.03, z + 0.25);
-  parent.add(ceiling);
+  if (panel) {
+    const ceiling = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.02, 1.7), new THREE.MeshStandardMaterial({ color: "#ffffff", transparent: true, opacity: 0.35, depthWrite: false }));
+    ceiling.position.set(x, yFloor + ceil - 0.03, z + 0.25);
+    parent.add(ceiling);
+  }
   const led = ball(g, 0.015, [0.5, 0.2, 0.37], mat(COLORS.green, { emissive: COLORS.green, emissiveIntensity: 0 }).clone());
   return { g, led, outlet: [x, yFloor + ceil - 0.02, z + 0.58] };
 }

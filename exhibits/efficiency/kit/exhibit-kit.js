@@ -43,7 +43,8 @@ import { SCENES } from "../../../src/scenes.js";
 
 export { THREE, COLORS, mat, box, block, cyl, label, flow };
 
-export function createExhibit({ modes, state, solve, view, inputs = [], baseline = null, baselineLabel = "比方案 01", legend = [] }) {
+// cards（本场景加的）：(方案号) => [{ name, title, thumb, badge, badgeCls, link, go }]，给了就用它画底部产品卡片（点卡片执行 go），不给就按方案的 products 画
+export function createExhibit({ modes, state, solve, view, inputs = [], baseline = null, baselineLabel = "比方案 01", legend = [], cards = null }) {
   const host = document.querySelector(".stage");
   const stage = createStage(host);
   const { renderer, labels, scene, camera, controls } = stage;
@@ -55,6 +56,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   const pieces = {};
   const screens = {};
   const tickers = [];
+  const renderHooks = []; // 主画面画完之后再画的东西（08：左边的热量表安装特写窗）：(renderer, scene, camera) => {}
   const LOOKS = [];
   const FLOWS = [];
   // 支路水流：flowing(支路名, (result, state) => 是否有水流)
@@ -134,7 +136,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     image.onload = () => ((logoImage = image), logoWaiting.splice(0).forEach((draw) => draw()));
     image.src = logoUrl;
   }
-  function doorDecal(plate) {
+  function doorDecal(plate, warn = true, logo = true) {
     const canvas = document.createElement("canvas");
     canvas.width = 512;
     canvas.height = 860;
@@ -150,8 +152,11 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       g.fillStyle = "#1f3f93"; g.fillRect(18, 152, 300, 16);
       g.fillStyle = "#1f3f93"; g.font = 'bold 44px "PingFang SC","Microsoft YaHei",sans-serif'; g.textBaseline = "middle";
       g.fillText(plate[0], 40, 60); g.fillText(plate[1], 40, 108);
-      g.fillStyle = "#f4f6f8"; round(18, 200, 280, 170, 26); g.fill();
-      if (logoImage) g.drawImage(logoImage, 34, 225, 248, 132);
+      if (logo) {
+        g.fillStyle = "#f4f6f8"; round(18, 200, 280, 170, 26); g.fill();
+        if (logoImage) g.drawImage(logoImage, 34, 225, 248, 132);
+      }
+      if (!warn) return (texture.needsUpdate = true);
       const cx = 300, top = 430, side = 290, h = (side * Math.sqrt(3)) / 2;
       const tri = (inset, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(cx, top + inset * 1.6); g.lineTo(cx + side / 2 - inset * 1.4, top + h - inset * 0.8); g.lineTo(cx - side / 2 + inset * 1.4, top + h - inset * 0.8); g.closePath(); g.fill(); };
       tri(0, "#f2d21b"); tri(12, "#1c1c1c"); tri(22, "#f2d21b");
@@ -170,54 +175,69 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   }
   const M_STEEL = mat(COLORS.steel, { rough: 0.45, metal: 0.4 });
   // 柜子局部坐标：宽 x、高 y（底面 0）、深 z（柜门朝 +z）；inside 是安装板，器件装在它上面
-  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false, interior = null }) {
+  // 本场景加的选项（不传就和原来一样）：
+  //   shell / doorMat：柜体、柜门材质；plate: null 不贴飞奕门贴、不装门上两个指示灯和默认把手；warn: false 门贴不带「有电危险」；logo: false 门贴不带飞奕标识（客户原有的柜子）
+  //   hinge: "right" 合页在右边（门往右开）；decorate(pivot, { w, h, ux }) 画门上的东西，ux(0～1) 把「从门左边起的比例」换成门板坐标
+  //   focusY 开门时镜头对准的高度；interior 也可以是函数 (g, { w, h, d, zp }) => {}，自己画柜内（zp 是安装板正面）；plateZ 安装板离后壁的距离；view 开门时镜头离柜门的距离
+  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false, interior = null, shell: shellMat = null, doorMat = null, warn = true, logo = true, hinge = "left", decorate = null, plateZ = 0.03, view = null, focusY = null }) {
     const g = new THREE.Group();
     g.position.set(...at);
     g.rotation.y = rotY;
     parent.add(g);
-    const shell = mat("#c9cdcf", { rough: 0.5, metal: 0.1 });
+    const shell = shellMat ?? mat("#c9cdcf", { rough: 0.5, metal: 0.1 });
     if (stand) for (const x of [-w / 2 + 0.04, w / 2 - 0.04]) for (const z of [-d / 2 + 0.04, d / 2 - 0.04]) box(g, [0.04, stand, 0.04], [x, -stand / 2, z], M_STEEL);
     block(g, [-w / 2, 0, -d / 2], [w / 2, h, -d / 2 + 0.02], shell);
     block(g, [-w / 2, 0, -d / 2], [-w / 2 + 0.02, h, d / 2], shell);
     block(g, [w / 2 - 0.02, 0, -d / 2], [w / 2, h, d / 2], shell);
     block(g, [-w / 2, 0, -d / 2], [w / 2, 0.02, d / 2], shell);
     block(g, [-w / 2 - 0.02, h - 0.02, -d / 2 - 0.02], [w / 2 + 0.02, h + 0.02, d / 2 + 0.03], shell);
-    // interior：外滩源柜内布置的键名（安装板、导轨、线槽、器件、接线都由 cabinet-interior.js 生成），否则画一块空安装板
-    if (interior) {
+    // interior：外滩源柜内布置的键名（安装板、导轨、线槽、器件、接线都由 cabinet-interior.js 生成），或自己画柜内的函数，否则画一块空安装板
+    const zp = -d / 2 + plateZ;
+    if (typeof interior === "function") interior(g, { w, h, d, zp });
+    else if (interior) {
       const inner = buildCabinetInterior([w, h, d], interior);
       inner.position.y = h / 2;
       g.add(inner);
-    } else block(g, [-w / 2 + 0.03, 0.03, -d / 2 + 0.02], [w / 2 - 0.03, h - 0.03, -d / 2 + 0.03], mat("#eef0ee"));
+    } else block(g, [-w / 2 + 0.03, 0.03, zp - 0.01], [w / 2 - 0.03, h - 0.03, zp], mat("#eef0ee"));
     const inside = new THREE.Group();
-    inside.position.set(0, 0, -d / 2 + 0.03);
+    inside.position.set(0, 0, zp);
     g.add(inside);
     for (const y of rails) block(inside, [-w / 2 + 0.06, y, 0], [w / 2 - 0.06, y + 0.03, 0.012], M_STEEL); // 导轨
+    // 柜门：合页在左边时门板从合页往 +x 伸、往左开；在右边时往 -x 伸、往右开
+    const side = hinge === "right" ? -1 : 1;
+    const ux = (f) => f * w - (side > 0 ? 0 : w);
     const pivot = new THREE.Group();
-    pivot.position.set(-w / 2, 0, d / 2);
+    pivot.position.set(-side * w / 2, 0, d / 2);
     g.add(pivot);
-    block(pivot, [0.002, 0.004, 0], [w - 0.002, h - 0.004, 0.02], mat("#d3d6d8", { rough: 0.5, metal: 0.1 }));
-    const decalW = w * 0.62;
-    const decalH = Math.min((decalW * 860) / 512, h * 0.78);
-    const decal = new THREE.Mesh(new THREE.PlaneGeometry((decalH * 512) / 860, decalH), new THREE.MeshStandardMaterial({ map: doorDecal(plate), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    decal.position.set(w * 0.42, h - 0.04 - decalH / 2, 0.0205);
-    pivot.add(decal);
-    block(pivot, [w * 0.92, h * 0.45, 0.02], [w * 0.92 + 0.02, h * 0.45 + 0.07, 0.04], mat("#5a6066", { rough: 0.4 }));
-    for (const px of [w * 0.38, w * 0.65]) cyl(pivot, 0.03, 0.025, [px, h * 0.1, 0.032], mat("#9ea4a8", { rough: 0.4, metal: 0.3 }), { axis: "z", segments: 20 });
-    cyl(pivot, 0.022, 0.02, [w * 0.38, h * 0.1, 0.05], mat(COLORS.green, { emissive: COLORS.green, emissiveIntensity: 1.6 }), { axis: "z", segments: 20 });
-    cyl(pivot, 0.021, 0.02, [w * 0.65, h * 0.1, 0.05], mat("#e0372b", { rough: 0.4 }), { axis: "z", segments: 20 });
+    block(pivot, [ux(0) + 0.002, 0.004, 0], [ux(1) - 0.002, h - 0.004, 0.02], doorMat ?? mat("#d3d6d8", { rough: 0.5, metal: 0.1 }));
+    if (plate) {
+      const decalW = w * 0.62;
+      const decalH = Math.min((decalW * 860) / 512, h * 0.78);
+      const decal = new THREE.Mesh(new THREE.PlaneGeometry((decalH * 512) / 860, decalH), new THREE.MeshStandardMaterial({ map: doorDecal(plate, warn, logo), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      decal.position.set(ux(0.42), h - 0.04 - decalH / 2, 0.0205);
+      pivot.add(decal);
+      block(pivot, [ux(0.92), h * 0.45, 0.02], [ux(0.92) + 0.02, h * 0.45 + 0.07, 0.04], mat("#5a6066", { rough: 0.4 }));
+      for (const f of [0.38, 0.65]) cyl(pivot, 0.03, 0.025, [ux(f), h * 0.1, 0.032], mat("#9ea4a8", { rough: 0.4, metal: 0.3 }), { axis: "z", segments: 20 });
+      cyl(pivot, 0.022, 0.02, [ux(0.38), h * 0.1, 0.05], mat(COLORS.green, { emissive: COLORS.green, emissiveIntensity: 1.6 }), { axis: "z", segments: 20 });
+      cyl(pivot, 0.021, 0.02, [ux(0.65), h * 0.1, 0.05], mat("#e0372b", { rough: 0.4 }), { axis: "z", segments: 20 });
+    }
+    decorate?.(pivot, { w, h, ux, side });
     const t = tag(g, `${name}<span class="hint-open">点击开门</span>`, [0, h + 0.18 + tagY, 0], near ? "tag tag-cabinet tag-near" : "tag tag-cabinet"); // near：拉近了才显示（柜子多的场景）
-    const record = { g, inside, pivot, w, h, d, open: false, t: 0, tag: t, products: new Set() };
+    const record = { g, inside, pivot, w, h, d, open: false, t: 0, tag: t, products: new Set(), side };
     CABINETS.push(record);
     // 点柜子（柜门、柜体或标签）直接开 / 关门；fly：开门时镜头拉到柜门正前方，否则镜头不动
-    // 镜头取景照外滩源（按两边镜头视角之比折算距离）：柜门向左开，镜头对着柜内略偏右，整柜（含开着的门）入画；小箱子拉近些
-    const framing = () => {
+    // 镜头取景照外滩源（按两边镜头视角之比折算距离）：镜头对着柜内、往门开的反方向略偏，整柜（含开着的门）入画；小箱子拉近些
+    const framing = (done) => {
       g.updateMatrixWorld(true);
       const small = w < 0.6;
-      const toTarget = g.localToWorld(new THREE.Vector3(small ? 0.05 : 0.12, h / 2, 0));
-      const toPos = g.localToWorld(new THREE.Vector3(small ? 0.12 : 0.3, h / 2 + h * 0.1, d / 2 + Math.max(small ? 0.95 : 2.1, h * 1.45) * Math.tan(THREE.MathUtils.degToRad(20)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
-      flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos, toTarget };
+      const fy = focusY ?? h / 2; // focusY：开门时镜头对准的高度（柜里要看的东西不在半腰时用）
+      const toTarget = g.localToWorld(new THREE.Vector3(side * (small ? 0.05 : 0.12), fy, 0));
+      const dist = view ?? Math.max(small ? 0.95 : 2.1, h * 1.45) * Math.tan(THREE.MathUtils.degToRad(20)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const toPos = g.localToWorld(new THREE.Vector3(side * (small ? 0.12 : 0.3), fy + Math.min(h * 0.1, 0.15), d / 2 + dist));
+      flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos, toTarget, done };
     };
     const open = () => (toggle(record), fly && record.open && framing());
+    record.reveal = (done) => (toggle(record, true), framing(done)); // 「快速定位」按钮用：开门并把镜头拉到柜门前（已开着就只拉镜头）；done：镜头到了以后
     const entry = focusable(g, { dir: [Math.sin(rotY), 0.22, Math.cos(rotY)], dist: Math.max(1.4, Math.max(w, h) * 1.7), action: open });
     entry.toggleOnly = true;
     t.element.style.pointerEvents = "auto";
@@ -297,7 +317,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     for (const { o, orig, copy } of pulse.swaps) (o.material = orig), copy.forEach((m) => m.dispose());
     pulse = null;
   }
-  function startPulse(name, g) {
+  // html：自己给说明框内容（不给就按产品资料写型号 + 作用）
+  function startPulse(name, g, html = null) {
     if (pulse) endPulse();
     const bounds = new THREE.Box3().setFromObject(g);
     // 只让产品自己的网格发光：把它用到的材质换成可调自发光的副本，闪完再换回去
@@ -305,11 +326,11 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     g.traverse((o) => {
       if (!o.isMesh || !o.material) return;
       const orig = o.material;
+      // 只换本来就能自发光的材质（Standard 这类）；指示灯、电波这些 Basic / Shader 材质没有自发光通道，硬加 emissive 渲染时会报错，不闪就是了
+      if (![].concat(orig).some((m) => m.emissive)) return;
       const copy = [].concat(orig).map((m) => {
         const c = m.clone();
-        if (!c.emissive) c.emissive = new THREE.Color();
-        c.emissive.set("#ff8a1f");
-        c.emissiveIntensity = 0;
+        if (c.emissive) c.emissive.set("#ff8a1f"), (c.emissiveIntensity = 0);
         return c;
       });
       o.material = Array.isArray(orig) ? copy : copy[0];
@@ -321,7 +342,11 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     const cab = g.userData.cabinet;
     if (cab) cab.tag.userData.hidden = true;
     const p = PRODUCTS.find((x) => x.id === name);
-    callout = label(scene, `<button type="button" class="co-x" aria-label="关闭">×</button><b>${p?.third ? p.name : name}</b>${p && !p.third ? ` · ${p.name}` : ""}<br>${ROLES[name] ?? ""}`, [(bounds.min.x + bounds.max.x) / 2, bounds.max.y + 0.12, (bounds.min.z + bounds.max.z) / 2], "tag tag-callout");
+    // 说明框默认在产品头顶；镜头拉得近、头顶出了画面（或顶到上面的标题栏）时，往下挪到产品中间、再不行就放到产品底下
+    const at = new THREE.Vector3((bounds.min.x + bounds.max.x) / 2, bounds.max.y + 0.12, (bounds.min.z + bounds.max.z) / 2);
+    const limit = 1 - (2 * 230) / Math.max(500, host.clientHeight);
+    for (const y of [(bounds.min.y + bounds.max.y) / 2, bounds.min.y - 0.02]) if (at.clone().project(camera).y > limit) at.y = y;
+    callout = label(scene, `<button type="button" class="co-x" aria-label="关闭">×</button>${html ?? `<b>${p?.third ? p.name : name}</b>${p && !p.third ? ` · ${p.name}` : ""}<br>${ROLES[name] ?? ""}`}`, at.toArray(), "tag tag-callout");
     callout.element.style.pointerEvents = "auto";
     callout.userData.cab = cab;
     callout.element.querySelector(".co-x").addEventListener("click", closeCallout);
@@ -399,8 +424,15 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     const mode = modes[st.mode - 1];
     $$(".mode").forEach((b) => b.setAttribute("aria-selected", String(Number(b.dataset.mode) === st.mode)));
     // 本方案的产品：缩略图卡片，点一下镜头飞到场景里这件产品（在柜里的会开柜门）；右上角小箭头进产品详情
-    $("[data-kit]").innerHTML = mode.products.map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="../../thumbs/${name.replace(/\//g, "_")}.png" alt=""><span>${name}</span><a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a></button>`).join("");
-    $$(".pcard").forEach((b) => b.addEventListener("click", (e) => {
+    const list = cards?.(st.mode);
+    if (list) {
+      $("[data-kit]").innerHTML = list.map((c, i) => `<button type="button" class="pcard${c.badgeCls ? ` pc-${c.badgeCls}` : ""}" data-card="${i}" title="${c.title ?? c.name}"><img src="${c.thumb}" alt=""><span>${c.name}</span>${c.badge ? `<em>${c.badge}</em>` : ""}${c.link ? `<a href="${c.link}" aria-label="${c.name} 产品详情">↗</a>` : ""}</button>`).join("");
+      $$(".pcard").forEach((b) => b.addEventListener("click", (e) => {
+        if (e.target.closest("a")) return;
+        list[Number(b.dataset.card)].go();
+      }));
+    } else $("[data-kit]").innerHTML = mode.products.map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="../../thumbs/${name.replace(/\//g, "_")}.png" alt=""><span>${name}</span><a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a></button>`).join("");
+    if (!list) $$(".pcard").forEach((b) => b.addEventListener("click", (e) => {
       if (e.target.closest("a")) return;
       const g = (pieces[b.dataset.product] ?? []).find((x) => !x.userData.only || x.userData.only.includes(st.mode));
       if (g) spotlight(b.dataset.product, g);
@@ -441,7 +473,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   const tmp = new THREE.Vector3();
   let last = performance.now();
   function frame(now) {
-    const dt = Math.min((now - last) / 1000, 1 / 20);
+    const dt = Math.min(Math.max(0, (now - last) / 1000), 1 / 20); // 第一帧的时间戳可能比 last 还早一点，别让 dt 变负
     last = now;
     const result = solve(st);
     // 读数
@@ -453,7 +485,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     for (const [name, groups] of Object.entries(pieces)) {
       for (const g of groups) {
         // userData.only：这一件只在列出的方案里出现（同型号产品在不同位置各管各的方案）
-        const goal = wanted.has(name) && (!g.userData.only || g.userData.only.includes(st.mode)) ? 1 : 0;
+        // userData.gate()：场景自己再加的条件（08：演示里还没装上的产品先不出现）
+        const goal = wanted.has(name) && (!g.userData.only || g.userData.only.includes(st.mode)) && (g.userData.gate?.() ?? true) ? 1 : 0;
         g.userData.s ??= goal;
         g.userData.s += (goal - g.userData.s) * (1 - Math.exp(-dt / 0.18));
         const s = g.userData.s;
@@ -473,14 +506,14 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       const far = cls.contains("tag-dim") ? 9 : cls.contains("tag-product") || cls.contains("tag-near") ? 12 : Infinity;
       const near = far === Infinity || camera.position.distanceTo(o.getWorldPosition(tmp)) < far;
       // 说明标签打开时，其余产品小标签都收起，画面只留说明
-      const on = labelsOn && (o.userData.pieceVis ?? true) && near && !o.userData.hidden && !(callout && cls.contains("tag-product"));
+      const on = labelsOn && (o.userData.pieceVis ?? true) && near && !o.userData.hidden && !o.userData.muted && !(callout && cls.contains("tag-product")); // muted：场景自己压下去的标签（08：看柜内时柜外的标签）
       o.visible = on;
       o.element.style.opacity = on ? 1 : 0;
     });
     cabinetLights.uTime.value = now / 1000;
     for (const cab of CABINETS) {
       cab.t += ((cab.open ? 1 : 0) - cab.t) * (1 - Math.exp(-dt / 0.25));
-      cab.pivot.rotation.y = -cab.t * 1.95;
+      cab.pivot.rotation.y = -cab.t * 1.95 * (cab.side ?? 1);
     }
     if (pulse) {
       pulse.t += dt;
@@ -508,6 +541,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     controls.update();
     renderer.render(scene, camera);
     labels.render(scene, camera);
+    for (const fn of renderHooks) fn(renderer, scene, camera);
     requestAnimationFrame(frame);
   }
   const start = () => {
@@ -515,7 +549,9 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     requestAnimationFrame(frame);
     window.__scene = { THREE, scene, camera, controls, state: st, setMode, focusOn, FOCUS, pieces, world, modes, PIPES };
   };
-  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, state: st, start, $ };
+  // spot(物体, 说明 html)：让这件东西闪两下、头上弹出说明（镜头不动）；unspot() 关掉说明
+  const spot = (g, html) => startPulse(null, g, html);
+  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, focusOn, spot, unspot: () => closeCallout(), airFlow, onFrame: (fn) => tickers.push(fn), onRender: (fn) => renderHooks.push(fn), running, flowing, state: st, start, $ };
 }
 
 // 平滑跟随
