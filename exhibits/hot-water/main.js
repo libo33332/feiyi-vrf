@@ -172,9 +172,9 @@ const wire = (pts, parent = world) => pipe(parent, dedupe(pts), 0.01, CABLE);
 const cap = (at, axis, color, r = R) => cyl(world, r * 1.2, 0.04, at, mat(color, { rough: 0.4 }), { axis, segments: 20 }); // 管端封堵
 const Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
 // 传感器：温度、压力用产品库的「温度传感器」「压力传感器」造型（11-05 主理人换的模型），水表没有模型，还用 waitanyuan-parts 画的（同 01）。
-// at 为安装点：rot 为空时立在管顶、正面朝 +z；贴罐壁的传感器 rot 只转偏航角，背面贴罐、正面朝外。返回 { g, exit }，exit 为信号线出线口的世界坐标
-// exit：温度传感器从盒体左上角出线，压力传感器从顶上插头侧面出线（模型毫米坐标，乘缩放倍数）
-const SENSOR = { temperature: { id: "温度传感器", s: 3.5, exit: [-30, 92, 9] }, pressure: { id: "压力传感器", s: 2.3, exit: [32, 186, 0] } };
+// at 为安装点：rot 为空时立在管顶；贴罐壁的传感器 rot 把探头转成水平朝罐里插。返回 { g, exit }，exit 为信号线出线口的世界坐标
+// exit：温度传感器从接线盒侧面的电缆头出线，压力传感器从顶上插头侧面出线（模型毫米坐标，乘缩放倍数）；dip：温度传感器是插入式，探头往下插进管里 100 mm
+const SENSOR = { temperature: { id: "温度传感器", s: 3.0, exit: [29, 93, 0], dip: 100 }, pressure: { id: "压力传感器", s: 2.3, exit: [32, 186, 0], dip: 0 } };
 function sensor(kind, device, at, rot, name) {
   const g = new THREE.Group();
   world.add(g);
@@ -183,8 +183,10 @@ function sensor(kind, device, at, rot, name) {
   const p = SENSOR[kind];
   let exit;
   if (p) {
-    g.add(X.product(p.id, p.s));
-    exit = p.exit.map((v) => v * 0.001 * p.s);
+    const m = X.product(p.id, p.s);
+    m.position.y = -p.dip * 0.001; // 插入式探头：下端插进管里 / 罐里 dip 毫米
+    g.add(m);
+    exit = p.exit.map((v, k) => v * 0.001 * p.s - (k === 1 ? p.dip * 0.001 : 0));
   } else {
     const m = sensorModel({ sensorKind: kind, ...device });
     g.add(m.g);
@@ -427,8 +429,8 @@ wire([[5.0, RF + 0.45, -2.45], [5.0, YWR, -2.45], [5.0, YWR, TZR]], RW);
 // 屋面传感器
 {
   const a = 0.55;
-  const at = [TX + Math.sin(a) * TR, TY0 + 0.75, TZ + Math.cos(a) * TR];
-  toTrayR(sensor("temperature", {}, at, Q(0, a, 0), `水箱温度 <b data-screen="tank"></b>`).exit, 0.5);
+  const at = [TX + Math.sin(a) * TR, TY0 + 0.9, TZ + Math.cos(a) * TR];
+  toTrayR(sensor("temperature", {}, at, new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, a, 0, "YXZ")), `水箱温度 <b data-screen="tank"></b>`).exit, 0.5);
 }
 for (const [kind, x, name] of [["temperature", 4.6, `泳池供水温度 <b data-screen="sup"></b>`], ["pressure", 5.8, `泳池供水压力 <b data-screen="pres"></b>`]]) toTrayR(sensor(kind, {}, [x, DY + R, RS[1]], null, name).exit);
 toTrayR(sensor("temperature", {}, [5.2, YR + R, RR[1]], null, `泳池回水温度 <b data-screen="ret"></b>`).exit);
@@ -465,7 +467,7 @@ const POLE = [-7.2, 1.9];
   outer.add(g);
   cyl(g, 0.025, 1.4, [0, 0.7, 0], MAT.steel, { segments: 10 });
   const d = X.product("4G温湿度", 2.4);
-  d.position.set(0, 1.3, 0.05);
+  d.position.set(0, 1.08, 0.025); // 背面贴着立杆（杆半径 25 mm），顶比杆顶低一点
   g.add(d);
   outer.userData.tag = tag(g, `4G 温湿度 · 室外 <b data-screen="out"></b>`, [0, 1.8, 0]);
   focusable(outer, { dir: [1, 0.3, 0.35], dist: 1.4, lift: 0.55, tag: outer.userData.tag });
@@ -644,8 +646,8 @@ valve([B_FILL[0], YF_B1, -2.0], "z", "补水电磁阀", { pipeR: 0.035 });
 }
 {
   const a = 0.55;
-  const at = [BTX + Math.sin(a) * BTR, 1.45, BTZ + Math.cos(a) * BTR];
-  toTrayB(sensor("temperature", {}, at, Q(0, a, 0), `罐内热水温度 <b data-screen="ptank"></b>`).exit, 0.5);
+  const at = [BTX + Math.sin(a) * BTR, 1.6, BTZ + Math.cos(a) * BTR];
+  toTrayB(sensor("temperature", {}, at, new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, a, 0, "YXZ")), `罐内热水温度 <b data-screen="ptank"></b>`).exit, 0.5);
 }
 // B1 线缆桥架（同 01）：贴后墙一路，接锅炉控制柜
 function tray([x0, z0], [x1, z1], y = 3.6) {
