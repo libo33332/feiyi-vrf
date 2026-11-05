@@ -5,6 +5,9 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { PRODUCTS } from "../../src/product-models.js";
+import { COLORS } from "../../src/scene-kit.js";
+import { buildCabinetInterior, cabinetLights } from "./kit/cabinet-interior.js";
+import logoUrl from "../../src/assets/feiyi-logo.svg";
 
 // 页面壳（顶栏、箭头、底部面板）由 build-scenes.mjs 统一生成；本场景额外的大屏标题、数据看板、控制面板在这里补上
 document.body.insertAdjacentHTML("beforeend", `
@@ -106,7 +109,7 @@ const S = {
   units: [], odu: [], log: [],
 };
 for (let f = 0; f < NF; f++) {
-  for (let k = 0; k < 2; k++) S.odu.push({ s: S.odu.length, f, k, fault: false, fcode: "E4", finfo: "高压保护", freq: 0, kw: 0, mode: null });
+  for (let k = 0; k < 2; k++) S.odu.push({ s: S.odu.length, f, k, fault: false, fcode: "W1", finfo: "冷凝压力偏高", freq: 0, kw: 0, mode: null });
   for (let j = 0; j < PER; j++) {
     const on = rnd() > 0.3;
     S.units.push({ i: S.units.length, f, j, r: j >> 1, s: f * 2 + (j < 4 ? 0 : 1), no: `${f + 1}0${j + 1}`, name: unitName(f, j),
@@ -115,6 +118,26 @@ for (let f = 0; f < NF; f++) {
   }
 }
 // 商铺用电：照明设备 base + 本铺两台内机分摊的空调电量；today 为 09:00 前已用的示意值
+// 分户计费：多联机只有外机一块总电表，A03FG 读出每台内机的运行和负荷，按内机实际耗电把外机电量分摊到户。
+// 户：1F 每间商铺、2F / 4F 每家公司（两间房）、3F 每套公寓。电价为峰平谷示意价（元 / kWh），非真实合同价。
+const TARIFF = [
+  { name: "谷", price: 0.38, hours: [23, 24, 0, 1, 2, 3, 4, 5, 6] },
+  { name: "峰", price: 1.18, hours: [8, 9, 10, 18, 19, 20, 21, 22] },
+];
+const FLAT = { name: "平", price: 0.72 };
+const tariffAt = (min) => TARIFF.find((t) => t.hours.includes(Math.floor(min / 60))) ?? FLAT;
+S.houses = FLOORS.flatMap((fl, f) =>
+  fl.co.length
+    ? fl.co.map((name, k) => ({ f, rooms: [k * 2, k * 2 + 1], name }))
+    : fl.rooms.map((rm, r) => ({ f, rooms: [r], name: rm.name })),
+).map((h, n) => ({ ...h, n, kw: 0, today: 0, todayCost: 0, month: 0, monthCost: 0 }));
+// 本月 1 日至昨天的示意累计（按户型给一个基数，加一点差异）
+S.houses.forEach((h) => {
+  const base = { 0: 26, 1: 48, 2: 9, 3: 44 }[h.f] * (0.7 + rnd() * 0.6) * h.rooms.length;
+  h.month = base * (new Date().getDate() - 1);
+  h.monthCost = h.month * 0.78;
+});
+const houseOf = (u) => S.houses.find((h) => h.f === u.f && h.rooms.includes(u.r));
 S.shops = FLOORS[SHOP].rooms.map((r, k) => ({ ...r, k, kw: 0, today: [14.8, 21.5, 38.6, 7.9][k] }));
 const oduName = (o) => `${o.f + 1}F-${SYS[o.k].name} 外机`;
 // 某台内机的故障（内机自身优先，其次所属外机）
@@ -132,8 +155,10 @@ S.energy = {
 S.hist = Array.from({ length: 144 }, (_, k) => (k < 54 ? { set: k >= 51 ? 26 : null, room: 28.4 + 0.6 * Math.sin(k / 9) } : null));
 S.faults = [];
 // 故障代码（示意）：外机故障整套系统停机；内机故障只停这一台，关机状态下也照样上报
-const ODU_FAULTS = [["E4", "高压保护"], ["E5", "低压保护"], ["P1", "压缩机过流"], ["E6", "外机通讯故障"]];
-const IDU_FAULTS = [["E1", "室温传感器故障"], ["E2", "盘管传感器故障"], ["EE", "排水泵故障"], ["E9", "内外机通讯故障"]];
+// 预警（示意）：室外温度过高 → 冷凝器散热变差 → 冷凝压力偏高。系统照常运行，平台提前提示，避免发展成高压保护停机
+const ODU_FAULTS = [["W1", "冷凝压力偏高 3.6 MPa（预警值 3.4）"], ["W2", "排气温度偏高 98 ℃（预警值 95）"], ["W3", "冷凝器散热不良，压力持续上升"]];
+const IDU_FAULTS = [["W4", "所属外机冷凝压力偏高，制冷效果下降"], ["W5", "出风温度偏高，室温降不下来"]];
+const WARN_WHY = (t) => `室外 ${t} ℃，温度过高`;
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 function sample() {
   const on = S.units.filter((u) => u.on);
@@ -152,9 +177,8 @@ function sysMode(s) {
   return best ? (best.mode === "heat" ? "heat" : "cool") : null;
 }
 function status(u) {
-  if (u.fault) return "fault";
   if (!u.on) return "off";
-  if (S.odu[u.s].fault) return "fault";
+  if (u.fault || S.odu[u.s].fault) return "fault"; // 预警态：照常运行，只是标出来
   const m = sysMode(u.s);
   if (m && u.mode !== "fan" && (u.mode === "heat") !== (m === "heat")) return "conflict";
   return "run";
@@ -172,6 +196,7 @@ function step(dt) {
     S.energy.days.push({ d: dayAt(S.energy.days.length - 6), kwh: S.energy.today });
     S.energy.days.shift();
     S.energy.today = 0;
+    S.houses.forEach((h) => { h.today = 0; h.todayCost = 0; });
     S.hist = S.hist.map(() => null);
   }
   S.clock = (S.clock + dt) % 1440; // 1 秒 = 1 分钟
@@ -184,12 +209,12 @@ function step(dt) {
     const idle = idle0 + u.gain + wx.sun; // 房间发热 + 日照得热
     u.st = status(u);
     u.demand = 0;
-    if (u.st === "run") {
+    if (u.st === "run" || u.st === "fault") {
       fans[u.s]++;
       if (u.mode !== "fan") {
         const heat = u.mode === "heat";
         const gap = heat ? u.set - u.temp : u.temp - u.set;
-        u.demand = gap < -0.3 ? 0.12 : clamp(gap / 3 + 0.25, 0.2, 1);
+        u.demand = gap < -0.3 ? 0.12 : clamp(gap / 3 + 0.25, 0.2, 1) * (heat ? 1 : clamp(1 + (26 - u.set) * 0.12, 0.7, 1.8)); // 制冷设定越低负荷越大
         const fan = u.fan === "auto" ? (gap > 2 ? "high" : gap > 0.8 ? "mid" : "low") : u.fan;
         if (gap > 0) u.temp += (u.set - u.temp) * FANK[fan] * (u.mode === "dry" ? 0.04 : 0.09) * dt;
         sum[u.s] += u.demand;
@@ -200,15 +225,23 @@ function step(dt) {
   S.odu.forEach((o, s) => {
     const m = sysMode(s);
     const cop = m === "heat" ? clamp(3.3 - 0.05 * (7 - t), 2.2, 3.8) : clamp(4.2 - 0.07 * (t - 27), 2.6, 4.5);
-    const freqT = o.fault || !sum[s] ? 0 : clamp(28 + (62 * sum[s]) / 2.4, 28, 90);
-    const kwT = (o.fault ? 0 : (sum[s] * 2.8) / cop) + fans[s] * 0.04;
+    // 预警时外机仍运行，但冷凝压力高、能效下降约 15%
+    const freqT = !sum[s] ? 0 : clamp(28 + (62 * sum[s]) / 2.4, 28, 90);
+    const kwT = (sum[s] * 2.8) / (o.fault ? cop * 0.85 : cop) + fans[s] * 0.04;
     o.freq += (freqT - o.freq) * Math.min(1, dt * 1.5);
     o.kw += (kwT - o.kw) * Math.min(1, dt * 1.5);
     o.mode = m;
     // 外机电量按需求分摊到各台内机（风机部分平均分）
     const us = S.units.filter((u) => u.s === s);
-    for (const u of us) u.kw = o.fault ? 0 : (sum[s] ? ((o.kw - fans[s] * 0.04) * u.demand) / sum[s] : 0) + (u.st === "run" ? 0.04 : 0);
+    for (const u of us) u.kw = (sum[s] ? ((o.kw - fans[s] * 0.04) * u.demand) / sum[s] : 0) + (u.st === "run" ? 0.04 : 0);
   });
+  const tf = tariffAt(S.clock);
+  for (const h of S.houses) {
+    h.kw = S.units.filter((u) => u.f === h.f && h.rooms.includes(u.r)).reduce((a, u) => a + u.kw, 0);
+    const kwh = (h.kw * dt) / 60;
+    h.today += kwh; h.month += kwh;
+    h.todayCost += kwh * tf.price; h.monthCost += kwh * tf.price;
+  }
   for (const sh of S.shops) {
     const ac = S.units.filter((u) => u.f === SHOP && u.r === sh.k).reduce((a, u) => a + u.kw, 0);
     sh.kw = sh.base * (0.85 + 0.15 * Math.sin(S.clock / 37 + sh.k)) + ac; // 设备负荷有小幅波动
@@ -269,11 +302,11 @@ const MT = {
   oduBody: mat("#eef0f2", { rough: 0.45, metal: 0.1 }), oduPanel: mat("#f7f8fa", { rough: 0.4, metal: 0.05 }), oduCap: mat("#fbfbfc", { rough: 0.35 }),
   oduFrame: mat("#e2e4e7", { rough: 0.5, metal: 0.2 }), oduGrille: mat("#c4c8cd", { rough: 0.5, metal: 0.3 }), oduGrilleBg: mat("#8e949b", { rough: 0.7 }), blade: mat("#8a8f96", { rough: 0.5 }), rail: mat("#9ea3a8", { metal: 0.4, rough: 0.5 }),
   // 与空调无关的家具统一弱化：浅灰、半透明、不投影
-  desk: mat("#dfe4ea", { opacity: 0.55 }), screen: mat("#c9d0d9", { opacity: 0.55 }), chair: mat("#d7dde5", { opacity: 0.55 }), sofa: mat("#d7dde5", { opacity: 0.55 }),
+  desk: mat("#dfe4ea", { opacity: 0.55 }), fleg: mat("#cfd5dc", { opacity: 0.5 }), fwhite: mat("#eef1f4", { opacity: 0.5 }), /* 家具腿、台面也弱化成浅灰半透明 */ screen: mat("#c9d0d9", { opacity: 0.55 }), chair: mat("#d7dde5", { opacity: 0.55 }), sofa: mat("#d7dde5", { opacity: 0.55 }),
   aptWall: mat("#e9edf2", { opacity: 0.28 }), door: mat("#dcd6ce", { opacity: 0.55 }), bed: mat("#dde3ea", { opacity: 0.55 }), corridor: mat("#dfe3e8"),
   skin: mat("#e8c4a0", { rough: 0.6 }), shirt: mat("#ef8a26", { rough: 0.7 }), pants: mat("#3a3f47"), cab: mat("#dcdcd8", { rough: 0.5, metal: 0.2 }),
   gas: mat("#ef8a26", { rough: 0.45 }), liq: mat("#2f7fe0", { rough: 0.45 }), comm: mat("#1f1f23"),
-  pcab: mat("#d5dae0", { rough: 0.5, metal: 0.25 }), pcabDoor: mat("#e4e8ed", { rough: 0.45, metal: 0.2 }), warn: mat("#eda100", { rough: 0.6 }), power: mat("#b03a2e", { rough: 0.6 }),
+  pcab: mat("#d5dae0", { rough: 0.5, metal: 0.25 }), meter: new THREE.MeshStandardMaterial({ color: "#1f3b2c", emissive: "#2fd27a", emissiveIntensity: 0.6 }), pcabDoor: mat("#e4e8ed", { rough: 0.45, metal: 0.2 }), warn: mat("#eda100", { rough: 0.6 }), power: mat("#b03a2e", { rough: 0.6 }),
 };
 
 function box(w, h, d, m, [x, y, z], parent = world) {
@@ -296,7 +329,7 @@ function tag(parent, html, pos, cls = "tag", far = Infinity) {
   return o;
 }
 const FAR = { unit: 24, odu: 30, cab: 30, cloud: 45 };
-const _wp = new THREE.Vector3();
+const _wp = new THREE.Vector3(), _dir = new THREE.Vector3();
 function updateLod() {
   for (const t of LOD) {
     const show = t.always?.() || t.o.getWorldPosition(_wp).distanceTo(camera.position) < t.far;
@@ -322,10 +355,33 @@ function bend(pts, rb) {
 }
 function pipe(pts, r, m, rb = r * 7) {
   const path = bend(pts, rb);
+  if (typeof m === "function") m = m(path.getLength());
   const tube = new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(4, Math.ceil(path.getLength() / 0.05)), r, 10), m);
   tube.castShadow = true;
   world.add(tube);
   return path;
+}
+// 冷媒管流动：每套系统一组 uniform（气管、液管各一个相位 + 开关），每帧推进；管子上画沿管走的亮条纹
+const SYSF = [];
+function flowMat(base, t, on) {
+  return (len) => {
+    const m = base.clone();
+    Object.assign(m, { roughness: 0.38, metalness: 0.15 });
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { uT: t, uOn: on, uLen: { value: len } });
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vAlong;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvAlong = uv.x;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vAlong; uniform float uT, uOn, uLen;")
+        .replace("#include <color_fragment>", `#include <color_fragment>
+        diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * 0.75), diffuseColor.rgb, uOn);`)
+        .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        float phase = fract((vAlong * uLen - uT) / 0.9);
+        float dash = smoothstep(0.0, 0.25, phase) * (1.0 - smoothstep(0.25, 0.42, phase));
+        totalEmissiveRadiance += diffuseColor.rgb * dash * 0.55 * uOn;`);
+    };
+    m.customProgramCacheKey = () => "vrf-flow";
+    return m;
+  };
 }
 function fitting(p, r, m) {
   const s = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), m);
@@ -407,6 +463,8 @@ function applyWeather() {
   const w = WEATHER[S.weather];
   scene.background.set(w.sky);
   sun.intensity = w.light;
+  sun.color.set("#ffffff");
+  hemi.color.set("#ffffff");
   hemi.intensity = S.weather === "rain" ? 0.75 : 0.9;
   MT.ground.color.set(S.weather === "snow" ? "#f4f6f9" : S.weather === "rain" ? "#d5dbe2" : "#e3e8ee");
   FX.set(w.fx);
@@ -416,40 +474,170 @@ for (const [x, z] of [[-W / 2 - 0.1, -D / 2 - 0.1], [W / 2 + 0.1, -D / 2 - 0.1],
 
 // 配电柜：落地柜，柜门朝外（+x），门上警示牌、指示灯、散热百叶；电源线沿地面接到各台外机侧面
 const CABS = [];
-const CAB_ROT = -Math.PI / 2; // 柜门（本地 +x）转到朝 +z
-function powerCab(name, x, y, z, odus, { rotY = 0, route } = {}) {
+const CAB_ROT = 0; // 柜门朝 +z，和屋面外机正面同向
+// 柜门贴纸（照搬仓库 kit/exhibit-kit.js 的 doorDecal）：铭牌 + 飞奕标识 + 有电危险
+let logoImage = null;
+const logoWaiting = [];
+{
+  const image = new Image();
+  image.onload = () => ((logoImage = image), logoWaiting.splice(0).forEach((draw) => draw()));
+  image.src = logoUrl;
+}
+function doorDecal(plate) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 860;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  const draw = () => {
+    const g = canvas.getContext("2d");
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    const round = (x, y, w, h, r) => (g.beginPath(), g.roundRect(x, y, w, h, r));
+    g.fillStyle = "#f4f6f8"; round(18, 24, 300, 150, 10); g.fill();
+    g.fillStyle = "#e8762b"; g.fillRect(18, 140, 300, 12);
+    g.fillStyle = "#1f3f93"; g.fillRect(18, 152, 300, 16);
+    g.fillStyle = "#1f3f93"; g.font = 'bold 44px "PingFang SC","Microsoft YaHei",sans-serif'; g.textBaseline = "middle";
+    g.fillText(plate[0], 40, 60); g.fillText(plate[1], 40, 108);
+    g.fillStyle = "#f4f6f8"; round(18, 200, 280, 170, 26); g.fill();
+    if (logoImage) g.drawImage(logoImage, 34, 225, 248, 132);
+    const cx = 300, top = 430, side = 290, h = (side * Math.sqrt(3)) / 2;
+    const tri = (inset, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(cx, top + inset * 1.6); g.lineTo(cx + side / 2 - inset * 1.4, top + h - inset * 0.8); g.lineTo(cx - side / 2 + inset * 1.4, top + h - inset * 0.8); g.closePath(); g.fill(); };
+    tri(0, "#f2d21b"); tri(12, "#1c1c1c"); tri(22, "#f2d21b");
+    g.fillStyle = "#d8261c"; g.beginPath();
+    [[cx - 6, top + 70], [cx + 22, top + 70], [cx + 8, top + 118], [cx + 24, top + 118], [cx - 4, top + 176], [cx - 2, top + 132], [cx - 16, top + 132]].forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+    g.closePath(); g.fill();
+    g.fillStyle = "#1c1c1c"; g.textAlign = "center";
+    g.font = 'bold 40px "PingFang SC","Microsoft YaHei",sans-serif'; g.fillText("有电危险", cx, top + 196);
+    g.font = "bold 15px sans-serif"; g.fillText("DANGER! ELECTRIC", cx, top + 226);
+    g.textAlign = "start";
+    texture.needsUpdate = true;
+  };
+  draw();
+  if (!logoImage) logoWaiting.push(draw);
+  return texture;
+}
+const blk = (parent, min, max, m) => box(max[0] - min[0], max[1] - min[1], max[2] - min[2], m, [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2], parent);
+function knob(parent, r, len, at, m) {
+  const k = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 20), m);
+  k.rotation.x = Math.PI / 2;
+  k.position.set(...at);
+  parent.add(k);
+  return k;
+}
+// S74G 多联机控制器：产品库还没有这个型号，按 桌面/产品渲染图/S74G-2024 的渲染图在本场景画一个
+function s74g() {
+  const g = new THREE.Group(), W = 94, H = 110, D = 36;
+  const shellM = new THREE.MeshStandardMaterial({ color: "#3b3e42", roughness: 0.55 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), shellM);
+  body.position.set(0, H / 2 + 10, 0);
+  g.add(body);
+  // 正面面板：浅灰面板 + 三个绿灯（4G / DATA / BLE）+ 橙线 + 深灰标签条（电源、空调 X Y、ANT）
+  const cv = document.createElement("canvas");
+  cv.width = 470; cv.height = 550;
+  const x = cv.getContext("2d");
+  x.fillStyle = "#ececec"; x.beginPath(); x.roundRect(0, 0, 470, 550, 26); x.fill();
+  x.fillStyle = "#6f7175"; x.fillRect(0, 410, 470, 140);
+  x.fillStyle = "#f26a21"; x.fillRect(0, 404, 470, 8);
+  x.fillStyle = "#1a9a48";
+  for (const cx of [135, 235, 335]) { x.beginPath(); x.roundRect(cx - 20, 252, 40, 14, 7); x.fill(); }
+  x.fillStyle = "#666"; x.font = "26px sans-serif"; x.textAlign = "center";
+  x.fillText("4G", 135, 300); x.fillText("DATA", 235, 300); x.fillText("BLE", 335, 300);
+  x.fillStyle = "#77797c"; x.fillRect(130, 316, 210, 5);
+  x.fillStyle = "#fff"; x.font = "bold 26px sans-serif";
+  x.fillText("电源", 80, 455); x.fillText("空调", 300, 455); x.fillText("X  Y", 300, 500); x.fillText("ANT", 410, 500);
+  x.fillText("+  −", 110, 500);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(W - 8, H - 8), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
+  face.position.set(0, H / 2 + 10, D / 2 + 0.3);
+  g.add(face);
+  // 底部 8 位接线端子 + 天线头
+  const termM = new THREE.MeshStandardMaterial({ color: "#8a8d90", roughness: 0.6 });
+  const term = new THREE.Mesh(new THREE.BoxGeometry(48, 12, 18), termM);
+  term.position.set(-12, 5, 4);
+  g.add(term);
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 12, 16), new THREE.MeshStandardMaterial({ color: "#c9a33a", metalness: 0.7, roughness: 0.35 }));
+  ant.position.set(33, 4, 6);
+  g.add(ant);
+  return g;
+}
+const PRODUCT_BUILD = { S74G: s74g };
+// 柜内网关：产品库里有的用产品库造型；A02SG 是 A02S/F/EG 的现名
+function gateway(id, mmScale) {
+  const m = PRODUCT_BUILD[id] ? PRODUCT_BUILD[id]() : PRODUCTS.find((p) => p.id === (id === "A02SG" ? "A02S/F/EG" : id)).build();
+  m.scale.setScalar(0.001 * mmScale);
+  return m;
+}
+// 配电柜：仓库控制柜的外壳和柜门（柜子局部坐标宽 x、高 y、深 z，柜门朝 +z），落地支架 stand 高；
+// 柜内用 cabinet-interior.js 的 PAR-1 布置（空开、滤波器、电源、模块、线槽、接线、指示灯）
+const CW = 0.7, CH = 1.2, CD = 0.32, STAND = 0.3;
+function powerCab(name, x, y, z, odus, { rotY = 0, route, gws = [] } = {}) {
   const g = new THREE.Group();
-  g.position.set(x, y, z);
+  g.position.set(x, y + STAND, z);
   g.rotation.y = rotY;
-  box(0.42, 0.1, 0.78, MT.dark, [0, 0.05, 0], g); // 底座
-  box(0.42, 1.55, 0.78, MT.pcab, [0, 0.88, 0], g);
-  box(0.012, 1.42, 0.72, MT.pcabDoor, [0.216, 0.88, 0], g);
-  for (let i = 0; i < 5; i++) box(0.012, 0.018, 0.4, MT.slot, [0.224, 0.32 + i * 0.05, 0], g); // 下部百叶
-  const warn = new THREE.Mesh(new THREE.CircleGeometry(0.07, 3), MT.warn); // 三角警示牌
-  warn.rotation.set(0, Math.PI / 2, Math.PI / 2);
-  warn.position.set(0.226, 1.32, 0);
-  g.add(warn);
-  box(0.012, 0.03, 0.03, MT.slot, [0.226, 1.32, 0], g);
-  box(0.02, 0.14, 0.03, MT.dark, [0.232, 0.9, -0.3], g); // 门把手
-  const leds = [-0.12, 0, 0.12].map((dz, i) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), new THREE.MeshStandardMaterial({ color: ["#22c06b", "#f0a020", "#e0372b"][i], emissive: i ? "#000" : "#22c06b" }));
-    m.position.set(0.228, 1.12, dz);
-    g.add(m);
-    return m;
-  });
   world.add(g);
-  const label = tag(g, `${name} <b></b>`, [0, 1.95, 0], "tag tag-pcab", FAR.odu);
-  odus.forEach((o, i) => {
-    const P = oduPos(o), h = y + 0.22 + i * 0.07, xc = x + 0.6 + i * 0.07;
-    const pts = route ? route(P, i, h) : [[x + 0.22, h, z - 0.2 + i * 0.05], [xc, h, z - 0.2 + i * 0.05], [xc, h, P.z], [P.x + 0.38, h, P.z]];
-    pipe(pts, 0.02, MT.power, 0.15);
+  const steel = mat(COLORS.steel, { rough: 0.45, metal: 0.4 });
+  const shell = mat("#c9cdcf", { rough: 0.5, metal: 0.1 });
+  for (const sx of [-CW / 2 + 0.04, CW / 2 - 0.04]) for (const sz of [-CD / 2 + 0.04, CD / 2 - 0.04]) blk(g, [sx - 0.02, -STAND, sz - 0.02], [sx + 0.02, 0, sz + 0.02], steel);
+  blk(g, [-CW / 2, 0, -CD / 2], [CW / 2, CH, -CD / 2 + 0.02], shell);
+  blk(g, [-CW / 2, 0, -CD / 2], [-CW / 2 + 0.02, CH, CD / 2], shell);
+  blk(g, [CW / 2 - 0.02, 0, -CD / 2], [CW / 2, CH, CD / 2], shell);
+  blk(g, [-CW / 2, 0, -CD / 2], [CW / 2, 0.02, CD / 2], shell);
+  blk(g, [-CW / 2 - 0.02, CH - 0.02, -CD / 2 - 0.02], [CW / 2 + 0.02, CH + 0.02, CD / 2 + 0.03], shell);
+  const inner = buildCabinetInterior([CW, CH, CD], "PAR-VRF", scene.environment);
+  inner.position.y = CH / 2;
+  g.add(inner);
+  // 总电表：产品库「电表」造型（72×100 mm），装在第三排导轨右侧（柜内布置图 y = -185 mm 那排）；读数跟着本柜所带外机累计
+  const k = CW / 600, meterG = PRODUCTS.find((p) => p.id === "电表").build();
+  meterG.scale.setScalar(0.001 * 1.25);
+  meterG.position.set(0.215, CH / 2 - 185 * k - 0.075, -CD / 2 + 0.03); // 端子排右侧空位
+  g.add(meterG);
+  // 网关：装在柜内底部空位（接地排右侧），依次排开
+  // 网关装在第二排导轨（柜内布置图 y = 71 mm）：at 是图纸 x（mm），参考 参考/11.png、12.png
+  //   slot 71：原 FQ31/KZ/II/IO 那组的位置；slot 190：右端空位
+  const gwList = [];
+  gws.forEach(([id, label, at, row = 71]) => {
+    const m = gateway(id, 1.0);
+    m.position.set(at * k, CH / 2 + row * k - 0.06, -CD / 2 + 0.03);
+    g.add(m);
+    const t = tag(g, label, [at * k, CH / 2 + row * k + (at > 150 ? -0.2 : 0.1), 0.06], "tag tag-dim", 6); // 右端那个标在下方，免得和左边重叠
+    // 演示用的检测光框：包住网关，默认隐藏
+    const box3 = new THREE.Box3().setFromObject(m);
+    const ring = new THREE.Mesh(new THREE.BoxGeometry(...box3.getSize(new THREE.Vector3()).addScalar(0.03).toArray()), new THREE.MeshBasicMaterial({ color: "#2a9bff", transparent: true, opacity: 0, depthWrite: false }));
+    ring.position.copy(box3.getCenter(new THREE.Vector3()));
+    g.add(ring);
+    gwList.push({ id, m, t, ring });
   });
-  CABS.push({ odus, label, leds });
+  const meterTag = tag(g, `总电表 <b></b>`, [0.215, CH / 2 - 185 * k + 0.12, 0.05], "tag tag-dim", 6);
+  // 柜门：铰链在左边，开门绕 pivot 转
+  const door = new THREE.Group();
+  door.position.set(-CW / 2, 0, CD / 2);
+  g.add(door);
+  blk(door, [0.002, 0.004, 0], [CW - 0.002, CH - 0.004, 0.02], mat("#d3d6d8", { rough: 0.5, metal: 0.1 }));
+  const decalW = CW * 0.62, decalH = Math.min((decalW * 860) / 512, CH * 0.78);
+  const decal = new THREE.Mesh(new THREE.PlaneGeometry((decalH * 512) / 860, decalH), new THREE.MeshStandardMaterial({ map: doorDecal(["空调", "配电柜"]), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  decal.position.set(CW * 0.42, CH - 0.04 - decalH / 2, 0.0205);
+  door.add(decal);
+  blk(door, [CW * 0.92, CH * 0.45, 0.02], [CW * 0.92 + 0.02, CH * 0.45 + 0.07, 0.04], mat("#5a6066", { rough: 0.4 })); // 门把手
+  for (const px of [CW * 0.38, CW * 0.65]) knob(door, 0.03, 0.025, [px, CH * 0.1, 0.032], mat("#9ea4a8", { rough: 0.4, metal: 0.3 }));
+  knob(door, 0.022, 0.02, [CW * 0.38, CH * 0.1, 0.05], new THREE.MeshStandardMaterial({ color: COLORS.green, emissive: COLORS.green, emissiveIntensity: 1.6 })); // 电源灯
+  const faultLamp = knob(door, 0.021, 0.02, [CW * 0.65, CH * 0.1, 0.05], new THREE.MeshStandardMaterial({ color: "#e0372b", roughness: 0.4 })); // 故障灯
+  g.traverse((o) => (o.userData.pick = { type: "pcab", k: CABS.length }));
+  pickables.push(g);
+  const label = tag(g, `${name} <b></b><span class="hint-open">点击开门</span>`, [0, CH + 0.22, 0], "tag tag-pcab", FAR.odu);
+  // 电源线：从柜背（z = -CD/2）出，沿地面走到各台外机
+  const back = g.localToWorld(new THREE.Vector3(0, 0, -CD / 2));
+  odus.forEach((o, i) => {
+    const P = oduPos(o), h = y + 0.22 + i * 0.07;
+    pipe(route ? route(P, i, h, back) : [[back.x - 0.2 + i * 0.12, h, back.z], [back.x - 0.2 + i * 0.12, h, P.z], [P.x + 0.38, h, P.z]], 0.02, MT.power, 0.15);
+  });
+  CABS.push({ g, odus, label, leds: [null, null, faultLamp], door, open: false, ang: 0, hold: false, meterTag, kwh: 1200 + odus.length * 3400, gwList });
 }
 
 function desk(x, y, z) {
   box(1.2, 0.04, 0.6, MT.desk, [x, y + 0.74, z]);
-  for (const [dx, dz] of [[-0.55, -0.25], [0.55, -0.25], [-0.55, 0.25], [0.55, 0.25]]) box(0.04, 0.72, 0.04, MT.dark, [x + dx, y + 0.36, z + dz]);
+  for (const [dx, dz] of [[-0.55, -0.25], [0.55, -0.25], [-0.55, 0.25], [0.55, 0.25]]) box(0.04, 0.72, 0.04, MT.fleg, [x + dx, y + 0.36, z + dz]);
   box(0.45, 0.28, 0.03, MT.screen, [x, y + 0.92, z - 0.17]);
   box(0.44, 0.45, 0.44, MT.chair, [x, y + 0.23, z + 0.6]);
 }
@@ -464,7 +652,7 @@ const backZ = -D / 2;
 // 会议桌：长桌 + 两侧椅子 + 墙上屏幕
 function meetingTable(cx, y0, len, seats) {
   box(len, 0.05, 1.5, MT.desk, [cx, y0 + 0.74, 0.4]);
-  for (const s of [-1, 1]) box(0.1, 0.72, 1.0, MT.dark, [cx + s * (len / 2 - 0.5), y0 + 0.36, 0.4]);
+  for (const s of [-1, 1]) box(0.1, 0.72, 1.0, MT.fleg, [cx + s * (len / 2 - 0.5), y0 + 0.36, 0.4]);
   for (let i = 0; i < seats; i++) { const x = cx - len / 2 + 0.45 + ((len - 0.9) * i) / Math.max(1, seats - 1); chair(x, y0, -0.75); chair(x, y0, 1.55); }
   box(2.4, 1.3, 0.05, MT.screen, [cx, y0 + 1.5, backZ + 0.05]);
 }
@@ -481,23 +669,23 @@ function furnish(kind, cx, y0) {
       box(0.6, 1.05, 1.8, MT.desk, [cx + 1.3, y0 + 0.53, backZ + 1.5]);
       for (const [dx, dz] of [[-1.6, 0], [0, 0], [1.6, 0.4], [-1.6, 2.4], [0, 2.4], [1.6, 2.6]]) {
         cyl(0.38, 0.04, MT.desk, [cx + dx, y0 + 0.74, dz]);
-        cyl(0.04, 0.72, MT.dark, [cx + dx, y0 + 0.36, dz], 8);
+        cyl(0.04, 0.72, MT.fleg, [cx + dx, y0 + 0.36, dz], 8);
         chair(cx + dx - 0.55, y0, dz); chair(cx + dx + 0.55, y0, dz);
       }
       break;
     case "restaurant": // 餐饮：后厨灶台 + 排烟罩 + 6 张四人桌
-      box(5.0, 0.9, 0.8, MT.white, [cx, y0 + 0.45, backZ + 0.5]);
+      box(5.0, 0.9, 0.8, MT.fwhite, [cx, y0 + 0.45, backZ + 0.5]);
       box(3.0, 0.5, 0.9, MT.screen, [cx, y0 + 2.5, backZ + 0.5]);
       box(5.2, RH, 0.06, MT.part, [cx, y0 + RH / 2, backZ + 1.6]); // 后厨玻璃隔断
       for (const dx of [-1.7, 0, 1.7]) for (const dz of [-0.6, 2.0]) {
         box(1.0, 0.04, 0.8, MT.desk, [cx + dx, y0 + 0.74, dz]);
-        box(0.08, 0.72, 0.5, MT.dark, [cx + dx, y0 + 0.36, dz]);
+        box(0.08, 0.72, 0.5, MT.fleg, [cx + dx, y0 + 0.36, dz]);
         for (const [ox, oz] of [[-0.3, -0.6], [0.3, -0.6], [-0.3, 0.6], [0.3, 0.6]]) chair(cx + dx + ox, y0, dz + oz);
       }
       break;
     case "fashion": // 服装店：两侧挂衣杆 + 中岛 + 试衣间
       for (const s of [-1, 1]) {
-        box(0.04, 0.04, 5.0, MT.dark, [cx + s * 2.2, y0 + 1.6, -0.5]);
+        box(0.04, 0.04, 5.0, MT.fleg, [cx + s * 2.2, y0 + 1.6, -0.5]);
         for (let i = 0; i < 9; i++) box(0.36, 0.9, 0.06, MT.sofa, [cx + s * 2.2, y0 + 1.1, -2.8 + i * 0.55]);
       }
       box(1.6, 0.8, 1.0, MT.desk, [cx, y0 + 0.4, 0.2]);
@@ -511,14 +699,14 @@ function furnish(kind, cx, y0) {
       break;
     case "meetingRound": // 圆桌会议室（8 人）+ 白板
       cyl(1.2, 0.05, MT.desk, [cx, y0 + 0.74, 0.3], 32);
-      cyl(0.3, 0.72, MT.dark, [cx, y0 + 0.36, 0.3], 12);
+      cyl(0.3, 0.72, MT.fleg, [cx, y0 + 0.36, 0.3], 12);
       for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; chair(cx + Math.cos(a) * 1.6, y0, 0.3 + Math.sin(a) * 1.6); }
-      box(2.0, 1.1, 0.04, MT.white, [cx, y0 + 1.5, backZ + 0.05]);
+      box(2.0, 1.1, 0.04, MT.fwhite, [cx, y0 + 1.5, backZ + 0.05]);
       break;
     case "studio": // 设计工作室：两张长工作台 + 绘图板
       for (const dz of [-2.4, 1.0]) {
         box(4.2, 0.05, 1.2, MT.desk, [cx, y0 + 0.9, dz]);
-        for (const s of [-1, 1]) box(0.08, 0.88, 0.9, MT.dark, [cx + s * 1.9, y0 + 0.44, dz]);
+        for (const s of [-1, 1]) box(0.08, 0.88, 0.9, MT.fleg, [cx + s * 1.9, y0 + 0.44, dz]);
         for (const dx of [-1.5, -0.5, 0.5, 1.5]) { chair(dx + cx, y0, dz + 1.0); box(0.6, 0.4, 0.04, MT.screen, [cx + dx, y0 + 1.15, dz - 0.3]); }
       }
       break;
@@ -573,7 +761,7 @@ function floorRooms(f, y0) {
 // 房间悬停高亮（所有楼层）：竖向渐变体，底部不透明度 GLOW_A，向上到 GLOW_H 处渐变为 0；颜色跟随这间房的空调状态
 const GLOW_H = 1.2, GLOW_A = 0.6;
 const GLOW_C = { heat: "#FFD27E", cool: "#7EE3FF", dry: "#7EE3FF", fan: "#69FE62", off: "#cfd4da", alert: "#C9B8FF", fault: "#FE6264", seen: "#FFA4C9" }; // seen：故障已查看、待处理 // 冲突淡紫、故障红，和制热淡黄区分
-const GLOW_N = { heat: "制热", cool: "制冷", dry: "除湿", fan: "送风", off: "关闭", alert: "模式冲突", fault: "故障", seen: "故障（已查看）" };
+const GLOW_N = { heat: "制热", cool: "制冷", dry: "除湿", fan: "送风", off: "关闭", alert: "模式冲突", fault: "预警", seen: "预警（稍后处理）" };
 // 每间房两台内机：取正在运行的那台决定颜色
 const faultSeen = (u) => (u.fault ? !!u.fault.seen : !!S.odu[u.s].fseen);
 function roomState(f, r) {
@@ -640,14 +828,14 @@ function apartments(y0) {
     box(1.6, 0.45, 0.4, MT.desk, [lx, y0 + 0.23, back + 3.2]);
     box(1.3, 0.72, 0.05, MT.screen, [lx, y0 + 0.85, back + 3.2]);
     box(1.1, 0.04, 0.7, MT.desk, [lx, y0 + 0.74, 1.4]);
-    box(0.08, 0.72, 0.5, MT.dark, [lx, y0 + 0.36, 1.4]);
+    box(0.08, 0.72, 0.5, MT.fleg, [lx, y0 + 0.36, 1.4]);
     for (const zz of [0.85, 1.95]) box(0.4, 0.45, 0.4, MT.chair, [lx, y0 + 0.23, zz]);
-    box(1.4, 0.9, 0.6, MT.white, [cx - 2.0, y0 + 0.45, wz - 0.4]);
-    box(1.4, 0.04, 0.62, MT.dark, [cx - 2.0, y0 + 0.92, wz - 0.4]);
+    box(1.4, 0.9, 0.6, MT.fwhite, [cx - 2.0, y0 + 0.45, wz - 0.4]);
+    box(1.4, 0.04, 0.62, MT.fleg, [cx - 2.0, y0 + 0.92, wz - 0.4]);
     // 卧室：双人床 + 床头柜 + 衣柜 + 书桌
     const bx = cx + 1.4;
     box(1.6, 0.45, 2.1, MT.bed, [bx, y0 + 0.23, back + 1.15]);
-    box(1.5, 0.12, 0.5, MT.white, [bx, y0 + 0.51, back + 0.45]);
+    box(1.5, 0.12, 0.5, MT.fwhite, [bx, y0 + 0.51, back + 0.45]);
     box(1.7, 0.9, 0.1, MT.desk, [bx, y0 + 0.45, back + 0.06]);
     for (const s of [-1, 1]) box(0.45, 0.5, 0.4, MT.desk, [bx + s * 1.1, y0 + 0.25, back + 0.3]);
     box(0.6, 2.1, 1.6, MT.desk, [rr - 0.35, y0 + 1.05, -0.6]);
@@ -724,8 +912,9 @@ for (let f = 0; f < NF; f++) {
     for (const z of [-PD / 2 + 0.02, PD / 2 - 0.02]) box(0.04, 1.0, 0.04, MT.rail, [OX, y0 + 0.5, z]);
     // 平台外机门板朝 +x、背面在 x = OX - 0.375：电源线从柜背绕到外机背后再接入
     powerCab(`${f + 1}F 配电柜`, OX, y0, 1.85, [oA, oB], {
+      gws: [["S74G", "S74G 多联机控制器", 71]],
       rotY: CAB_ROT,
-      route: (P, i, h) => [[OX - 0.25 + i * 0.12, h, 1.64], [OX - 0.25 + i * 0.12, h, 1.5], [OX - 0.5 - i * 0.07, h, 1.5], [OX - 0.5 - i * 0.07, h, P.z], [OX - 0.375, h, P.z]],
+      route: (P, i, h, back) => [[back.x - 0.2 + i * 0.12, h, back.z], [back.x - 0.2 + i * 0.12, h, 1.5], [OX - 0.5 - i * 0.07, h, 1.5], [OX - 0.5 - i * 0.07, h, P.z], [OX - 0.375, h, P.z]],
     });
   }
   O3[oA.s] = outdoorUnit(oA);
@@ -749,8 +938,9 @@ tag(world, "屋面 · 3F / 4F 外机", [-W / 2 - 0.4, RY + 0.5, D / 2], "tag tag
   // 外机排西端，前沿与外机门板对齐；电源线从柜背出，沿外机背后走到各台
   const cx = RX - 4.5 - 1.1, cz = ROOF_UZ + 0.15;
   powerCab("屋面配电柜", cx, RY, cz, [5, 4, 7, 6].map((s) => S.odu[s]), {
+    gws: [["A02SG", "A02SG 网关", 71], ["A03FG", "A03FG 网关", 190]],
     rotY: CAB_ROT,
-    route: (P, i, h) => { const zc = cz - 0.75 - i * 0.07; return [[cx - 0.25 + i * 0.12, h, cz - 0.21], [cx - 0.25 + i * 0.12, h, zc], [P.x + 0.3, h, zc], [P.x + 0.3, h, P.z - 0.38]]; },
+    route: (P, i, h, back) => { const zc = cz - 0.75 - i * 0.07; return [[back.x - 0.25 + i * 0.12, h, back.z], [back.x - 0.25 + i * 0.12, h, zc], [P.x + 0.3, h, zc], [P.x + 0.3, h, P.z - 0.38]]; },
   });
 }
 
@@ -771,12 +961,14 @@ function sysPipes(o) {
   const trunk = [...head, ...(jog ? [[xr, yp, z]] : []), [xr, yp, sy.lane], [xFar, yp, sy.lane]];
   const LQ = [0.09, -0.09, 0.09]; // 液管整体平移，和气管并行
   const off = (p) => p.map(([x, y, z]) => [x + LQ[0], y + LQ[1], z + LQ[2]]);
-  pipe(trunk, 0.035, MT.gas);
-  pipe(off(trunk), 0.022, MT.liq);
+  const F = (SYSF[o.s] = { gas: { value: 0 }, liq: { value: 0 }, on: { value: 0 } });
+  const gasM = flowMat(MT.gas, F.gas, F.on), liqM = flowMat(MT.liq, F.liq, F.on);
+  pipe(trunk, 0.035, gasM);
+  pipe(off(trunk), 0.022, liqM);
   return us.map((u) => {
     const cx = unitX(u.j), tee = [cx, yp, sy.lane], end = [cx, yp, endZ];
-    pipe([tee, end], 0.035, MT.gas);
-    pipe(off([tee, end]), 0.022, MT.liq);
+    pipe([tee, end], 0.035, gasM);
+    pipe(off([tee, end]), 0.022, liqM);
     fitting(tee, 0.055, MT.gas); // 分歧管
     fitting(off([tee])[0], 0.036, MT.liq);
     // 光点路线：外机 → 总管 → 分支 → 内机
@@ -937,6 +1129,20 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   setNdc(e);
   const hit = ray.intersectObjects(pickables, true)[0];
   const p = hit?.object.userData.pick;
+  if (p?.type === "pcab") {
+    const cb = CABS[p.k];
+    cb.open = !cb.open;
+    cb.hold = !cb.open; // 手动关门：镜头没离开前不再自动开
+    if (cb.open) {
+      cb.g.updateMatrixWorld(true);
+      const at = cb.g.localToWorld(new THREE.Vector3(0.12, CH / 2, 0));
+      const out = cb.g.localToWorld(new THREE.Vector3(0.3, CH / 2 + CH * 0.1, CD / 2 + Math.max(2.1, CH * 1.45) * Math.tan(THREE.MathUtils.degToRad(20)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
+      fly(at, out);
+    }
+    log(`${cb.label.element.firstChild.textContent.trim()}${cb.open ? "已打开" : "已关闭"}`);
+    render();
+    return;
+  }
   if (!p) {
     // 点在房间里：选中这间房的第一台内机
     if (!hover) return;
@@ -972,30 +1178,56 @@ resize();
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const ledColor = { run: "#22c06b", conflict: "#f0a020", fault: "#e0372b", off: "#888888" };
 let blink = 0;
-const FAULT_C = new THREE.Color("#FE6264"), SEEN_C = new THREE.Color("#FFA4C9");
+const FAULT_C = new THREE.Color("#FE6264"), SEEN_C = new THREE.Color("#FFA4C9"), HEAT_C = new THREE.Color("#ff8a3d");
+const SMS_PHONE = "138****6721"; // 示意号码
+const DEMO = { on: false, s: -1, heat: 0, tick: null }; // s：演示中的外机；heat：0～1 发热程度
 const pulse = () => 0.5 + 0.5 * Math.sin(blink * 7); // 约 1.1 次/秒
 const _uc = new THREE.Color(), _white = new THREE.Color("#ffffff");
 function frame(dt) {
+  DEMO.tick?.(dt);
   blink += dt;
+  cabinetLights.uTime.value = performance.now() / 1000;
+  for (const cb of CABS) {
+    cb.kwh += (cb.odus.reduce((a, o) => a + o.kw, 0) * dt) / 60; // 1 秒 = 1 分钟
+    // 和镜头联动：镜头来到柜门正前方 4 m 以内自动开门，离开 8 m 以外自动关门；
+    // 在柜前手动关了门就不再自动打开，直到镜头离开后再回来
+    cb.g.getWorldPosition(_wp);
+    const dist = _wp.distanceTo(camera.position);
+    _dir.set(0, 0, 1).applyQuaternion(cb.g.quaternion); // 柜门朝向
+    const front = _dir.dot(camera.position.clone().sub(_wp).normalize()) > 0.45;
+    if (cb.lock) {} else if (dist > 8) { cb.open = false; cb.hold = false; }
+    else if (dist < 4 && front && !cb.open && !cb.hold) cb.open = true;
+    cb.ang += ((cb.open ? 1 : 0) - cb.ang) * (1 - Math.exp(-dt / 0.25));
+    cb.door.rotation.y = -cb.ang * 1.95; // 约 112°，柜门向左推开
+  }
+  S.odu.forEach((o, s) => {
+    const F = SYSF[s];
+    if (!F) return;
+    const run = o.freq > 1, sp = run ? 0.9 * (0.6 + o.freq / 45) : 0, heat = o.mode === "heat";
+    F.on.value += ((run ? 1 : 0) - F.on.value) * Math.min(1, dt * 3);
+    F.liq.value += dt * sp * (heat ? -1 : 1);
+    F.gas.value += dt * sp * (heat ? 1 : -1);
+  });
   person.update(dt);
   FX.update(dt);
   for (const a of APTS) {
     a.on += ((hover && a.f === hover.f && a.r === hover.r ? 1 : 0) - a.on) * Math.min(1, dt * 10); // 淡入淡出
     // 故障房间：不用悬停，渐变一直亮并闪烁
-    a.m.material.uniforms.uOn.value = ["fault", "seen"].includes(roomState(a.f, a.r)) ? Math.max(a.on, 0.25 + 0.75 * pulse()) : a.on;
+    a.m.material.uniforms.uOn.value = roomState(a.f, a.r) === "fault" ? Math.max(a.on, 0.25 + 0.75 * pulse()) : roomState(a.f, a.r) === "seen" ? 1 : a.on; // 稍后处理的常亮
     a.col.set(GLOW_C[roomState(a.f, a.r)]);
     a.m.material.uniforms.uColor.value.lerp(a.col, Math.min(1, dt * 8)); // 状态切换时颜色平滑过渡
   }
   S.units.forEach((u, i) => {
     const o = U3[i], run = u.st === "run";
-    const c = u.st === "fault" && blink % 1 > 0.5 ? "#550000" : ledColor[u.st];
+    const c = u.st === "fault" && !faultSeen(u) && blink % 1 > 0.5 ? "#550000" : ledColor[u.st];
     o.led.material.color.set(c);
     o.led.material.emissive.set(u.st === "off" ? "#000" : c);
     o.frame.visible = S.sel === i && !thumb;
     // 机身颜色：制热淡红、制冷/除湿淡蓝、送风淡绿、关闭淡灰、冲突或故障淡黄；面板取同色的更浅一档
     _uc.set(GLOW_C[u.st === "run" ? u.mode : u.st === "off" ? "off" : u.st === "fault" ? (faultSeen(u) ? "seen" : "fault") : "alert"]);
-    if (u.st === "fault") _uc.lerp(_white, 0.65 * pulse()); // 故障：红白交替闪烁
+    if (u.st === "fault" && !faultSeen(u)) _uc.lerp(_white, 0.65 * pulse()); // 未处理：红白交替闪烁；稍后处理：常亮
     o.body.color.lerp(_uc, Math.min(1, dt * 6));
+    o.body.emissive.copy(o.body.color).multiplyScalar(u.st === "off" ? 0 : 0.28); // 运行中的内机带一点自发光，在弱化的室内里更醒目
     o.face.color.lerp(_uc.lerp(_white, 0.45), Math.min(1, dt * 6));
     o.air.visible = run;
     if (run) {
@@ -1026,13 +1258,14 @@ function frame(dt) {
     t.rotors.forEach((r) => (r.rotation.z -= t.spin * dt));
     const c = o.fault ? (blink % 1 > 0.5 ? "#550000" : "#e0372b") : o.freq > 1 ? "#22c06b" : "#888888";
     // 外机故障：机身整体在原色和 #FE6264 之间闪烁
-    const fk = o.fault ? 0.25 + 0.75 * pulse() : 0;
-    t.mats.forEach(([m, base]) => m.color.copy(base).lerp(o.fseen ? SEEN_C : FAULT_C, fk));
+    const fk = o.fault ? (o.fseen ? 1 : 0.25 + 0.75 * pulse()) : 0; // 稍后处理：常亮
+    const hk = DEMO.s === s && !o.fault ? DEMO.heat * 0.75 : 0; // 演示升温：外机机身逐渐泛橙
+    t.mats.forEach(([m, base]) => m.color.copy(base).lerp(HEAT_C, hk).lerp(o.fseen ? SEEN_C : FAULT_C, fk));
     t.led.material.color.set(c);
     t.led.material.emissive.set(c === "#888888" ? "#000" : c);
   });
   BUS.forEach((b, f) => {
-    b.pts.visible = !(S.odu[f * 2].fault && S.odu[f * 2 + 1].fault);
+    b.pts.visible = true;
     b.update(dt, 1.2, false);
   });
   if (anim) {
@@ -1045,7 +1278,7 @@ function frame(dt) {
 }
 
 // ---------- 面板 ----------
-const stText = (u) => (u.st === "fault" ? `${faultOf(u)?.by ?? "外机"}故障 ${faultOf(u)?.code ?? ""}` : { off: "关机", run: MODES[u.mode], conflict: "模式冲突" }[u.st]);
+const stText = (u) => (u.st === "fault" ? `${faultOf(u)?.by ?? "外机"}预警 ${faultOf(u)?.code ?? ""}` : { off: "关机", run: MODES[u.mode], conflict: "模式冲突" }[u.st]);
 function liveValues() {
   const L = { clock: hhmm(S.clock), outdoorT: `${S.outdoorT} ℃` };
   L.date = `${DAY0.getFullYear()}年${DAY0.getMonth() + 1}月${DAY0.getDate()}日 星期${WEEK[DAY0.getDay()]} ${L.clock}`;
@@ -1057,7 +1290,7 @@ function liveValues() {
     L[`o${s}.freq`] = `${Math.round(o.freq)}`;
     L[`o${s}.kw`] = o.kw.toFixed(2);
     L[`o${s}.n`] = `${S.units.filter((u) => u.s === s && u.st === "run").length}/4`;
-    L[`o${s}.p`] = o.fault ? "—" : o.mode === "heat" ? "2.6 / 0.7" : o.freq > 1 ? "2.8 / 0.9" : "1.6 / 1.6";
+    L[`o${s}.p`] = o.fault ? "3.6 / 1.1" : o.mode === "heat" ? "2.6 / 0.7" : o.freq > 1 ? "2.8 / 0.9" : "1.6 / 1.6";
   });
   S.shops.forEach((sh, i) => { L[`sh${i}.kw`] = sh.kw.toFixed(1); L[`sh${i}.kwh`] = sh.today.toFixed(1); });
   return L;
@@ -1073,7 +1306,7 @@ function live() {
   });
   S.odu.forEach((o, s) => {
     const el = O3[s].label.element;
-    el.querySelector("b").textContent = o.fault ? `故障 ${o.fcode}` : o.freq > 1 ? `${MODES[o.mode]} ${Math.round(o.freq)} Hz` : "待机";
+    el.querySelector("b").textContent = o.fault ? `预警 ${o.fcode}` : o.freq > 1 ? `${MODES[o.mode]} ${Math.round(o.freq)} Hz` : "待机";
     el.className = `tag ${o.fault ? "tag-alarm" : "tag-main"}`;
   });
   S.shops.forEach((sh, k) => (SHOP3[k].element.querySelector("b").textContent = `${sh.today.toFixed(0)} kWh`));
@@ -1081,8 +1314,11 @@ function live() {
   for (const c of CABS) {
     const kw = c.odus.reduce((a, o) => a + o.kw, 0), bad = c.odus.some((o) => o.fault);
     c.label.element.querySelector("b").textContent = `${kw.toFixed(1)} kW`;
+    c.meterTag.element.querySelector("b").textContent = `${c.kwh.toFixed(1)} kWh · ${kw.toFixed(1)} kW`;
+    c.label.element.querySelector(".hint-open").textContent = c.open ? "点击关门" : "点击开门";
     c.label.element.classList.toggle("tag-alarm", bad);
     c.leds[2].material.emissive.set(bad ? "#e0372b" : "#000");
+    c.leds[2].material.emissiveIntensity = bad ? 1.6 : 0;
   }
   APT_TAGS.forEach((t, r) => {
     const st = aptState(r);
@@ -1111,7 +1347,7 @@ const k = (key, L) => `<b data-k="${key}">${L[key]}</b>`;
 const pressed = (b) => `aria-pressed="${b}"`;
 function unitCard(x, L) {
   return `
-    <div class="uc" role="button" tabindex="0" data-act="sel" data-i="${x.i}" data-s="${x.st}" ${pressed(S.sel === x.i)}>
+    <div class="uc" role="button" tabindex="0" data-act="sel" data-pop="1" data-i="${x.i}" data-s="${x.st}" ${pressed(S.sel === x.i)}>
       <span class="uc-top"><span class="uc-no">${x.no}</span><span class="uc-name">${x.name}</span></span>
       <span class="uc-temp">${k(`u${x.i}.temp`, L)} ℃ <span class="pill" data-s="${x.st === "run" ? (x.mode === "heat" ? "heat" : "cool") : x.st}" data-k="u${x.i}.st">${L[`u${x.i}.st`]}</span></span>
       <span class="uc-set">设定 ${x.set} ℃ · 风速 ${FANS[x.fan]}</span>
@@ -1170,7 +1406,7 @@ function unitDetail(u, L, part) {
     <div class="tiles4">${FAN_TILES.map(([v, n, s]) => `<button class="tile tile-speed" data-act="d-fan" data-v="${v}" aria-pressed="${d.fan === v}">${v === "auto" ? icon("auto", 18) : icon("fan", s)}<span>${n}</span></button>`).join("")}</div>
     <div class="cc-foot">${chk("d-swing", d.swing, "扫风")}<span class="cc-hint">室温 ${k(`u${u.i}.temp`, L)} ℃${sDirty(u, d) ? ' · <b class="dirty">有未生效的修改</b>' : ""}</span></div>
     ${u.st === "conflict" ? `<p class="note note-warn">模式冲突：${oduName(o)}正在${MODES[sysMode(u.s)]}，同一套系统不能同时制冷和制热，这台先待机。改成同模式或送风即可运行。</p>` : ""}
-    ${u.st === "fault" ? `<p class="note note-alarm">${u.fault ? `本机报 ${u.fault.code} ${u.fault.info}，已停机${u.fault.seen ? "，已查看待处理" : "，平台已推送报警"}。` : `${oduName(o)}报 ${o.fcode} ${o.finfo}，这套系统停机${o.fseen ? "，已查看待处理" : "，平台已推送报警"}。`}<span class="fixacts">${faultSeen(u) ? "" : `<button class="laterbtn" data-act="flater" data-i="${u.i}">稍后处理</button>`}<button class="fixbtn" data-act="${u.fault ? "ufix" : "fault"}" data-i="${u.i}" data-s="${o.s}">已处理</button></span></p>` : ""}
+    ${u.st === "fault" ? `<p class="note note-alarm">${u.fault ? `本机预警 ${u.fault.code} ${u.fault.info}，仍在运行${u.fault.seen ? "，已查看待处理" : "，平台已推送预警"}。` : `${oduName(o)}预警 ${o.fcode} ${o.finfo}，系统仍在运行${o.fseen ? "，已查看待处理" : "，平台已推送预警"}。`}<span class="fixacts">${faultSeen(u) ? "" : `<button class="laterbtn" data-act="flater" data-i="${u.i}">稍后处理</button>`}<button class="fixbtn" data-act="${u.fault ? "ufix" : "fault"}" data-i="${u.i}" data-s="${o.s}">已处理</button></span></p>` : ""}
   </section>`;
   if (part === "status") return status;
   return `
@@ -1181,17 +1417,53 @@ function unitDetail(u, L, part) {
     <div class="lk-row"><span class="lk-l">开关锁定</span><button class="gbtn" data-act="l-noStart" aria-pressed="${ld.noStart}">禁止启动</button><button class="gbtn" data-act="l-noStop" aria-pressed="${ld.noStop}">禁止关机</button></div>
     <div class="lk-sim"><span>模拟现场操作</span><button class="gbtn" data-act="rm-set">遥控器调 18 ℃</button><button class="gbtn" data-act="rm-mode">遥控器切制热</button><button class="gbtn" data-act="rm-power">遥控器${u.on ? "关机" : "开机"}</button></div>
   </section>
-  <section class="cc">
-    <header class="cc-h"><h3>详细信息</h3></header>
-    <div class="dt-box"><div><span>空调名称</span><b>${u.no} · ${u.name}</b></div><div><span>空调位置</span><b>多联机大厦 · ${fl} · ${u.name.split(" · ")[0]}</b></div></div>
-    <dl class="dt-grid">
-      <div><dt>空调品牌</dt><dd>模拟器</dd></div><div><dt>空调地址</dt><dd>${u.f + 1}-${u.s}-${u.j + 1}-0</dd></div>
-      <div><dt>空调容量</dt><dd>2.8 kW（天花机）</dd></div><div><dt>故障代码</dt><dd class="${faultOf(u) ? "fcode" : ""}">${faultOf(u)?.code ?? "--"}</dd></div>
-      <div><dt>所属系统</dt><dd>${oduName(o)}${onRoof(o) ? "（屋面）" : ""}</dd></div><div><dt>网关</dt><dd>A03FG · X${u.f + 1}Y${u.f + 1}</dd></div>
-    </dl>
-    <div class="dt-id"><span>主机编号</span><code>${hexId(u)}</code><button class="lnk" data-act="copy-id" data-v="${hexId(u)}">复制</button></div>
-  </section>`;
+`;
 }
+// ---------- 房间详细信息弹窗 ----------
+const pop = document.createElement("aside");
+pop.className = "room-pop";
+pop.setAttribute("role", "dialog");
+document.body.append(pop);
+const FLOOR_CN = ["一层", "二层", "三层", "四层"];
+function roomPopHtml(i) {
+  const u = S.units[i], o = S.odu[u.s], room = roomName(u.f, u.r);
+  const st = u.st === "fault" ? (faultSeen(u) ? "seen" : "fault") : u.st === "run" ? u.mode : u.st === "off" ? "off" : "alert"; // 只看点中的这一台
+  const row = (x) => {
+    const fo = faultOf(x);
+    return `<div class="rp-unit ${x.i === u.i ? "is-sel" : ""}">
+      <div class="rp-unit-h"><b>${x.no}</b><span>${x.name.split(" · ").slice(1).join(" · ") || x.name}</span><i class="pill" data-s="${x.st === "run" ? (x.mode === "heat" ? "heat" : "cool") : x.st}">${stText(x)}</i></div>
+      <dl class="rp-grid">
+        <div><dt>室温</dt><dd>${x.temp.toFixed(1)} ℃</dd></div><div><dt>设定</dt><dd>${x.on ? `${x.set} ℃ · ${MODES[x.mode]}` : "--"}</dd></div>
+        <div><dt>风速</dt><dd>${FANS[x.fan]}${x.swing ? " · 扫风" : ""}</dd></div><div><dt>空调地址</dt><dd>${x.f + 1}-${x.s}-${x.j + 1}-0</dd></div>
+        <div><dt>预警代码</dt><dd class="${fo ? "fcode" : ""}">${fo ? `${fo.code} ${fo.info}` : "--"}</dd></div><div><dt>耗电</dt><dd>${x.kw.toFixed(2)} kW</dd></div>
+      </dl>
+      <div class="dt-id"><span>主机编号</span><code>${hexId(x)}</code><button class="lnk" data-act="copy-id" data-i="${x.i}" data-v="${hexId(x)}">复制</button></div>
+    </div>`;
+  };
+  return `<header class="rp-h"><div><small>${u.f + 1}F · ${room}</small><h3>${u.no} ${u.name.split(" · ").slice(1).join(" · ") || ""}</h3></div><i class="rp-st" style="--c:${GLOW_C[st]}">${GLOW_N[st]}</i><button type="button" class="rp-x" data-act="pop-close" aria-label="关闭">×</button></header>
+    <div class="dt-box"><div><span>空调位置</span><b>多联机大厦 · ${FLOOR_CN[u.f]} · ${room}</b></div><div><span>所属系统</span><b>${oduName(o)}${onRoof(o) ? "（屋面）" : ""} · A03FG X${u.f + 1}Y${u.f + 1}</b></div>
+    <div><span>空调品牌</span><b>模拟器 · 天花机 2.8 kW</b></div></div>
+    ${(() => { const h = houseOf(u); return `<div class="rp-bill"><div><small>计费户</small><b>${h.name}</b></div><div><small>本月</small><b>${h.month.toFixed(0)} kWh</b></div><div><small>电费</small><b>${h.monthCost.toFixed(0)} 元</b></div></div>`; })()}
+    ${row(u)}`;
+}
+// 点开：先定位到点中的卡片旁边，再加 .open 触发过渡（透明度 + 轻微位移 + 缩放）
+function openPop(i, anchor) {
+  S.pop = i;
+  pop.innerHTML = roomPopHtml(i);
+  const r = anchor?.getBoundingClientRect(), h = pop.offsetHeight;
+  pop.style.top = `${clamp((r ? r.top + r.height / 2 : innerHeight / 2) - h / 2, 76, innerHeight - h - 16)}px`;
+  pop.classList.remove("open");
+  void pop.offsetWidth; // 强制回流：让「未打开」的样式先生效，再加 .open 才有过渡
+  pop.classList.add("open");
+  document.body.classList.add("pop-open");
+}
+function closePop() {
+  S.pop = null;
+  pop.classList.remove("open");
+  document.body.classList.remove("pop-open");
+}
+addEventListener("keydown", (e) => e.key === "Escape" && closePop());
+document.addEventListener("pointerdown", (e) => { if (S.pop != null && !pop.contains(e.target) && !e.target.closest(".cc-pick .uc")) closePop(); });
 // 现场操作校验：全楼锁遥控器 > 单台锁定 > 节能限温
 function remoteOp(u, kind) {
   const lk = u.lk;
@@ -1229,17 +1501,26 @@ function render() {
   const alarmF = (ff) => S.odu.some((o) => o.f === ff && o.fault) || S.units.some((x) => x.f === ff && (x.st === "conflict" || x.st === "fault"));
   const group = (o) => `
   <div class="odu" ${o.fault ? "data-fault" : ""}>
-    <div class="odu-h">${oduName(o)}<small>${onRoof(o) ? "屋面 · " : ""}${SYS[o.k].side}${S.units.filter((x) => x.s === o.s).map((x) => x.no).join("、")}</small><span class="pill" data-s="${o.fault ? "fault" : o.mode ?? "off"}">${o.fault ? `故障 ${o.fcode}` : o.mode ? `${MODES[o.mode]}运行` : "待机"}</span></div>
+    <div class="odu-h">${oduName(o)}<small>${onRoof(o) ? "屋面 · " : ""}${SYS[o.k].side}${S.units.filter((x) => x.s === o.s).map((x) => x.no).join("、")}</small><span class="pill" data-s="${o.fault ? "fault" : o.mode ?? "off"}">${o.fault ? `预警 ${o.fcode}` : o.mode ? `${MODES[o.mode]}运行` : "待机"}</span></div>
     <dl>
       <div><dt>压缩机</dt><dd>${k(`o${o.s}.freq`, L)} Hz</dd></div>
       <div><dt>功率</dt><dd>${k(`o${o.s}.kw`, L)} kW</dd></div>
       <div><dt>运行内机</dt><dd>${k(`o${o.s}.n`, L)}</dd></div>
       <div><dt>高/低压</dt><dd>${k(`o${o.s}.p`, L)}</dd></div>
     </dl>
-    <div class="vp-row"><button class="gbtn gbtn-warn" data-act="fault" data-s="${o.s}" ${pressed(o.fault)}>${o.fault ? "已处理" : "模拟外机故障"}</button></div>
+    <div class="vp-row"><button class="gbtn gbtn-warn" data-act="fault" data-s="${o.s}" ${pressed(o.fault)}>${o.fault ? "已处理" : "模拟外机预警"}</button></div>
   </div>
-  <div class="units">${S.units.filter((x) => x.s === o.s).map((x) => unitCard(x, L)).join("")}</div>
   ${u.s === o.s ? unitDetail(u, L) : ""}`;
+  if (S.pageSel !== S.sel) { S.page = u.j >= 4 ? 1 : 0; S.pageSel = S.sel; }
+  const page = S.units.filter((x) => x.f === f).slice(S.page * 4, S.page * 4 + 4);
+  const no = (j) => `${f + 1}0${j + 1}`;
+  const picker = () => `
+  <section class="cc cc-pick">
+    <header class="cc-h"><h3>选择房间<small>${f + 1}F · ${floorName(f)}</small></h3>
+      <span class="pager">${[0, 1].map((p) => `<button data-act="page" data-v="${p}" aria-pressed="${S.page === p}">${no(p * 4)}–${no(p * 4 + 3)}</button>`).join("")}</span></header>
+    ${tabs}
+    <div class="units">${page.map((x) => unitCard(x, L)).join("")}</div>
+  </section>`;
   const tabs = `<nav class="ftabs">${[0, 1, 2, 3].map((ff) => `<button data-act="floor" data-f="${ff}" aria-selected="${ff === f}" ${alarmF(ff) ? "data-alarm" : ""}>${ff + 1}F</button>`).join("")}</nav>`;
   const batchCard = () => `
   <section class="cc">
@@ -1257,20 +1538,19 @@ function render() {
     ${tabs}
     <div class="cc-foot">${chk("lock", S.lock, "锁遥控器")}${chk("limit", S.limit, "节能限温")}</div>
   </section>`;
-  dyn.innerHTML = `
+  dyn.innerHTML = `${S.billDemo ? S.billDemo() : ""}
   <dl class="vp-stats">
     <div><dt>在线</dt><dd>${S.units.length}/${S.units.length}</dd></div>
     <div><dt>运行台数</dt><dd>${k("run", L)}</dd></div>
     <div><dt>总功率 kW</dt><dd>${k("kw", L)}</dd></div>
     <div><dt>平均室温</dt><dd>${k("avg", L)}</dd></div>
   </dl>
-  ${S.ctlView === "batch" ? batchCard() : unitDetail(u, L, "status")}
+  ${S.ctlView === "batch" ? batchCard() : picker() + unitDetail(u, L, "status")}
   <section class="cc">
     <header class="cc-h"><h3>天气联动<small>${S.wxLink ? "已开启 · 天气变化自动调整" : "未开启"}</small></h3><button class="pbtn ${S.wxLink ? "" : "pbtn-ghost"}" data-act="wx-link" ${pressed(S.wxLink)}>${S.wxLink ? "联动中" : "开启联动"}</button></header>
     <div class="tiles4">${Object.entries(WEATHER).map(([v, w]) => `<button class="tile tile-wx" data-act="wx" data-v="${v}" aria-pressed="${S.weather === v}">${WX_ICON[v].replace(/width="18" height="18"/, 'width="22" height="22"')}<span>${w.name} ${w.t} ℃</span></button>`).join("")}</div>
     <p class="note">建议工况：${wxPlan(S.weather, S.outdoorT).why}</p>
   </section>
-  ${S.ctlView === "batch" ? "" : tabs}
   ${f === SHOP ? `<section><h3>商铺用电<small>今日 · 照明设备 + 空调分摊</small></h3><table class="ft"><thead><tr><th>商铺</th><th>实时 kW</th><th>今日 kWh</th></tr></thead><tbody>${S.shops.map((sh, i) => `<tr><td>${sh.name}</td><td>${k(`sh${i}.kw`, L)}</td><td>${k(`sh${i}.kwh`, L)}</td></tr>`).join("")}</tbody></table></section>` : ""}
   ${S.odu.filter((o) => o.f === f).map(group).join("")}
   <section class="cc">
@@ -1279,18 +1559,20 @@ function render() {
   </section>`;
   renderBottom();
   live();
+  if (S.pop != null) pop.innerHTML = roomPopHtml(S.pop);
 }
 
 function pushFault(info, code) {
   S.faults.unshift({ t: S.clock, info, code });
   S.faults.length = Math.min(S.faults.length, 6);
 }
-function oduFault(o, [code, info]) {
+function oduFault(o, [code, info], { quiet = false } = {}) {
   Object.assign(o, { fault: true, fseen: false, fcode: code, finfo: info });
-  log(`${oduName(o)}故障 ${code} ${info}，系统停机`, "alarm");
+  log(`${oduName(o)}预警 ${code} ${info}（${WARN_WHY(S.outdoorT)}），已短信通知 ${SMS_PHONE}`, "warn");
   pushFault(`${oduName(o)} ${info}`, code);
-  toast({ kind: "odu", s: o.s }, `${o.f + 1}F · ${onRoof(o) ? "屋面" : "外机平台"}`, `${oduName(o)}故障`, `${code} ${info}，整套系统停机`);
+  if (!quiet) oduToast(o);
 }
+const oduToast = (o) => toast({ kind: "odu", s: o.s }, `${o.f + 1}F · ${onRoof(o) ? "屋面" : "外机平台"}`, `${oduName(o)}预警`, `${WARN_WHY(S.outdoorT)}，${o.finfo}，A03FG / A02SG 检测上报，系统仍在运行`);
 // 故障模式：每次随机出一处故障；kind 指定外机 / 内机，不指定就随机（外机约三成）
 function nextFault(kind = rnd() < 0.3 ? "odu" : "unit") {
   const okO = S.odu.filter((o) => !o.fault);
@@ -1299,9 +1581,9 @@ function nextFault(kind = rnd() < 0.3 ? "odu" : "unit") {
   if (!okU.length) return;
   const x = pick(okU), [code, info] = pick(IDU_FAULTS);
   x.fault = { code, info, seen: false };
-  log(`${x.no} ${x.name} 内机故障 ${code} ${info}`, "alarm");
+  log(`${x.no} ${x.name} 内机预警 ${code} ${info}`, "warn");
   pushFault(`${x.no} ${info}`, code);
-  toast({ kind: "unit", i: x.i }, `${x.f + 1}F · ${x.name}`, `${x.no} 内机故障`, `${code} ${info}`);
+  toast({ kind: "unit", i: x.i }, `${x.f + 1}F · ${x.name}`, `${x.no} 内机预警`, `${WARN_WHY(S.outdoorT)}，${info}`);
 }
 // ---------- 故障消息弹窗（右侧滑入） ----------
 const toastBox = document.createElement("div");
@@ -1311,7 +1593,7 @@ const TOASTS = [];
 function toast(ref, where, title, text) {
   const el = document.createElement("div");
   el.className = "toast";
-  el.innerHTML = `<i aria-hidden="true">!</i><div class="toast-b"><b>${title}</b><span>${where}</span><span>${text}</span><small>${hhmm(S.clock)} · 点击定位</small>
+  el.innerHTML = `<i aria-hidden="true">!</i><div class="toast-b"><b>${title}</b><span>${where}</span><span>${text}</span><small class="toast-sms">✉ 已通过短信发送到值班手机 ${SMS_PHONE}</small><small>${hhmm(S.clock)} · 点击定位</small>
     <div class="toast-acts"><button type="button" class="toast-later">稍后处理</button><button type="button" class="toast-done">已处理</button></div></div><button type="button" class="toast-x" aria-label="关闭">×</button>`;
   toastBox.prepend(el);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("in"))); // 先落位再触发过渡
@@ -1355,12 +1637,12 @@ function locateFault(ref) {
 function handleFault(ref, how) {
   if (ref.kind === "odu") {
     const o = S.odu[ref.s];
-    if (o.fault && how === "later") { o.fseen = true; log(`${oduName(o)}故障 ${o.fcode} 稍后处理`, "warn"); }
-    if (o.fault && how === "done") { o.fault = false; log(`${oduName(o)}故障已处理，系统恢复`); }
+    if (o.fault && how === "later") { o.fseen = true; log(`${oduName(o)}预警 ${o.fcode} 稍后处理`, "warn"); }
+    if (o.fault && how === "done") { o.fault = false; log(`${oduName(o)}预警已处理（已清洗冷凝器 / 加强散热）`); }
   } else {
     const u = S.units[ref.i];
-    if (u.fault && how === "later") { u.fault.seen = true; log(`${u.no} 内机故障 ${u.fault.code} 稍后处理`, "warn"); }
-    if (u.fault && how === "done") { u.fault = null; log(`${u.no} 内机故障已处理，恢复正常`); }
+    if (u.fault && how === "later") { u.fault.seen = true; log(`${u.no} 内机预警 ${u.fault.code} 稍后处理`, "warn"); }
+    if (u.fault && how === "done") { u.fault = null; log(`${u.no} 内机预警已处理`); }
   }
   dropToastsOf(ref);
   render();
@@ -1377,6 +1659,7 @@ function act(a, d) {
     case "ctl-view": S.ctlView = d.v; break;
     case "sel": S.sel = +d.i; S.ctlView = "unit"; focusUnit(S.sel); break;
     case "floor": S.floor = +d.f; S.sel = S.floor * PER; focusFloor(S.floor); break;
+    case "page": S.page = +d.v; S.sel = S.units.find((x) => x.f === S.floor && x.j === S.page * 4).i; S.pageSel = S.sel; S.ctlView = "unit"; break;
     case "power": powerOn(u, !u.on); log(`${u.no} ${u.on ? "开机" : "关机"}（平台）`); break;
     case "mode": u.mode = d.v; limitSet(u); log(`${u.no} 模式 → ${MODES[u.mode]}`); break;
     case "set": u.set += +d.v; if (limitSet(u) && S.limit) log(`${u.no} 已到限温边界 ${u.set} ℃`, "warn"); break;
@@ -1426,6 +1709,9 @@ function act(a, d) {
       break;
     }
     case "l-unlock": u.lk = newLock(); S.ldraft = null; log(`${u.no} 一键解锁`); break;
+    case "pop-close": closePop(); return;
+    case "bill-open": setSide("dash", true); requestAnimationFrame(() => document.querySelector(".bill")?.scrollIntoView({ block: "center", behavior: "smooth" })); return;
+    case "bill-floor": S.billFloor = +d.v; renderDash(); return;
     case "copy-id":
       navigator.clipboard?.writeText(d.v).catch(() => {});
       log(`已复制 ${u.no} 主机编号`);
@@ -1444,18 +1730,18 @@ function act(a, d) {
     case "limit": S.limit = !S.limit; if (S.limit) S.units.forEach(limitSet); log(S.limit ? "开启节能限温：制冷 ≥ 26 ℃，制热 ≤ 20 ℃" : "关闭节能限温"); break;
     case "fault": {
       const o = S.odu[+d.s];
-      if (o.fault) { o.fault = false; dropToastsOf({ kind: "odu", s: o.s }); log(`${oduName(o)}故障已处理，系统恢复`); break; }
-      oduFault(o, ["E4", "高压保护"]);
+      if (o.fault) { o.fault = false; dropToastsOf({ kind: "odu", s: o.s }); log(`${oduName(o)}预警已处理（已清洗冷凝器 / 加强散热）`); break; }
+      oduFault(o, ODU_FAULTS[0]); // 冷凝压力偏高
       break;
     }
-    case "ufix": { const x = S.units[+d.i]; x.fault = null; dropToastsOf({ kind: "unit", i: x.i }); log(`${x.no} 内机故障已处理，恢复正常`); break; }
+    case "ufix": { const x = S.units[+d.i]; x.fault = null; dropToastsOf({ kind: "unit", i: x.i }); log(`${x.no} 内机预警已处理`); break; }
     case "fault-random": nextFault(); break;
     case "flater": { const x = S.units[+d.i]; handleFault(x.fault ? { kind: "unit", i: x.i } : { kind: "odu", s: x.s }, "later"); return; }
     case "fault-clear":
       S.odu.forEach((o) => (o.fault = false));
       S.units.forEach((x) => (x.fault = null));
       [...TOASTS].forEach(dropToast);
-      log("已处理全部故障");
+      log("已处理全部预警");
       break;
     case "focus-cab": {
       const p = cab.position.clone();
@@ -1491,7 +1777,10 @@ function act(a, d) {
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");
-  if (b) { e.stopPropagation(); act(b.dataset.act, b.dataset); }
+  if (!b) return;
+  e.stopPropagation();
+  act(b.dataset.act, b.dataset);
+  if (b.dataset.pop) openPop(+b.dataset.i, document.querySelector(`.cc-pick .uc[data-i="${b.dataset.i}"]`));
 });
 const slider = $("[data-outdoor]");
 slider.value = S.outdoorT;
@@ -1504,10 +1793,11 @@ slider.addEventListener("input", () => {
 
 // ---------- 底部方案栏 ----------
 const STRATEGIES = [
-  { name: "集中监控 + 远程控制", rule: "A03FG 的 X1Y1～X4Y4 各接一层的通讯总线，每层 2 台外机串在同一条总线上，共 8 套多联机、32 台内机；开关、模式、温度、风速、频率、故障都上云，能单台、整层或全楼控制" },
+  { name: "集中监控 + 远程控制", rule: "A03FG 的 X1Y1～X4Y4 各接一层的通讯总线，每层 2 台外机串在同一条总线上，共 8 套多联机、32 台内机；开关、模式、温度、风速、频率、预警都上云，能单台、整层或全楼控制" },
   { name: "定时启停", rule: "按上下班时间自动开关机，下班忘关的空调统一关掉；上班前按室外温度自动选择制冷或制热", acts: [["sched-on", "模拟 08:30 上班开机"], ["sched-off", "模拟 18:30 下班关机"]] },
   { name: "节能限温 + 锁遥控器", rule: "平台限定制冷不低于 26 ℃、制热不高于 20 ℃；锁定遥控器后现场改不了，避免温度被调得过低", acts: [["limit", "节能限温"], ["lock", "锁遥控器"]] },
-  { name: "故障告警", rule: "内外机故障实时上报：外机故障整套系统停机，内机故障只停这一台；故障设备和所在房间以 #FE6264 持续闪烁，并推送到最近故障列表", acts: [["fault-random", "随机一处故障"], ["fault-clear", "处理全部故障"]] },
+  { name: "高温预警", rule: "夏季室外温度过高时冷凝器散热变差、冷凝压力上升：平台按压力和排气温度提前预警，系统继续运行；预警设备和所在房间以 #FE6264 闪烁，推送到右侧消息，可选稍后处理或已处理", acts: [["fault-random", "模拟一条预警"], ["fault-clear", "处理全部预警"]] },
+  { name: "分户计费", rule: "多联机只装一块外机总电表：A03FG 采集每台内机的开机时长和负荷，把外机电量按实际耗电分摊到各户，再按峰平谷电价算电费，月底自动出账单；在左侧数据看板看各户账单", acts: [["bill-open", "打开分户账单"]] },
   { name: "天气联动", rule: "平台接入天气数据：晴天高温提前降温、雨天转除湿、20～26 ℃ 转送风、下雪或低于 14 ℃ 转制热；在右侧面板切换天气看效果", acts: [["wx-link", "天气联动"]] },
 ];
 const ACT_ON = { limit: () => S.limit, lock: () => S.lock, "wx-link": () => S.wxLink };
@@ -1652,6 +1942,19 @@ function shopBars() {
   }).join("");
   return `<svg class="chart" viewBox="0 0 ${W} ${S.shops.length * rowH + 6}" role="img" aria-label="商铺今日用电">${rows}</svg>`;
 }
+// 分户计费：按楼层分组，每户本月空调电量和电费；表头显示当前电价时段
+function billCard() {
+  const tf = tariffAt(S.clock), F = S.billFloor ?? 0;
+  const hs = S.houses.filter((h) => h.f === F), mx = Math.max(...hs.map((h) => h.monthCost), 1);
+  const total = S.houses.reduce((a, h) => a + h.monthCost, 0);
+  return `<section class="dc bill"><h3>分户计费<small>本月合计 ${total.toFixed(0)} 元</small></h3>
+    <div class="bill-tf"><span class="tf tf-${tf.name}">${tf.name}时</span> 当前电价 <b>${tf.price.toFixed(2)}</b> 元/kWh <small>峰 1.18 · 平 0.72 · 谷 0.38（示意）</small></div>
+    <nav class="bill-tabs">${FLOORS.map((fl, f) => `<button data-act="bill-floor" data-v="${f}" aria-pressed="${f === F}">${f + 1}F${fl.co.length ? "" : ""}</button>`).join("")}</nav>
+    <table class="bill-t"><thead><tr><th>户</th><th>本月 kWh</th><th>本月电费</th></tr></thead><tbody>${hs.map((h) => `
+      <tr><td><b>${h.name}</b><small>今日 ${h.today.toFixed(1)} kWh · ${h.todayCost.toFixed(1)} 元</small></td><td>${h.month.toFixed(0)}</td>
+      <td><span class="bill-bar"><i style="width:${((h.monthCost / mx) * 100).toFixed(0)}%"></i></span>${h.monthCost.toFixed(0)} 元</td></tr>`).join("")}</tbody></table>
+    <p class="bill-note">外机总电表电量按各内机实际耗电分摊到户，A03FG 实时采集，月底自动出账单</p></section>`;
+}
 const dashEl = $("[data-dash]"), tipEl = $("[data-tipbox]");
 let hoverK = null;
 function renderDash() {
@@ -1667,14 +1970,15 @@ function renderDash() {
   <section class="dc"><h3>温度概览</h3><div class="gauges">${gauge(avgSet, "平均设定温度", C.aqua)}${gauge(avgRoom, "平均室内温度", C.blue)}</div></section>
   <section class="dc"><h3>空调状态总览<small>${S.odu.length} 套系统 · A03FG 4 路总线</small></h3>
     <div class="st-wrap">${donut(parts, S.units.length)}<ul class="lg">${parts.map((p) => `<li><i style="background:${p.c}"></i>${p.name}<b>${p.n}</b></li>`).join("")}</ul></div>
-    <div class="tiles">${tile("all", "总数", S.units.length, "t-all")}${tile("off", "关机", cnt("off"), "t-off")}${tile("warn", "模式冲突", cnt("conflict"), cnt("conflict") ? "t-warn" : "t-off")}${tile("fault", "故障", cnt("fault"), cnt("fault") ? "t-crit" : "t-off")}</div></section>
+    <div class="tiles">${tile("all", "总数", S.units.length, "t-all")}${tile("off", "关机", cnt("off"), "t-off")}${tile("warn", "模式冲突", cnt("conflict"), cnt("conflict") ? "t-warn" : "t-off")}${tile("fault", "预警", cnt("fault"), cnt("fault") ? "t-crit" : "t-off")}</div></section>
   <section class="dc"><h3>能耗</h3>
     <div class="kpis"><div><span>今日累计能耗</span><b>${e.today.toFixed(0)}<small>kWh</small></b></div><div><span>本月累计能耗</span><b>${month.toFixed(0)}<small>kWh</small></b></div></div>
     <div class="kpi-rt"><div><span>空调实时负荷</span><b>${kw.toFixed(1)}<small>kW</small></b></div>${spark(e.kwHist)}</div></section>
   <section class="dc"><h3>1F 商铺用电<small>今日 · kWh</small></h3>${shopBars()}</section>
+  ${billCard()}
   <section class="dc"><h3>能耗趋势<small>近 7 天 · kWh</small></h3>${bars([...e.days, { d: now, kwh: e.today, today: true }])}</section>
   <section class="dc"><h3>日使用详情<small>今天 · ℃</small></h3><ul class="lg lg-row"><li><i style="background:${C.aqua}"></i>平均设定温度</li><li><i style="background:${C.blue}"></i>平均室内温度</li></ul>${lineChart(S.hist, hoverK)}</section>
-  <section class="dc"><h3>最近故障</h3><table class="ft"><thead><tr><th>故障信息</th><th>故障码</th><th>发生时间</th></tr></thead><tbody>${S.faults.map((f) => `<tr><td>${f.info}</td><td><span class="fcode">${f.code}</span></td><td>${hhmm(f.t)}</td></tr>`).join("") || `<tr><td colspan="3" class="empty">暂无故障</td></tr>`}</tbody></table></section>`;
+  <section class="dc"><h3>最近预警</h3><table class="ft"><thead><tr><th>预警信息</th><th>预警码</th><th>发生时间</th></tr></thead><tbody>${S.faults.map((f) => `<tr><td>${f.info}</td><td><span class="fcode">${f.code}</span></td><td>${hhmm(f.t)}</td></tr>`).join("") || `<tr><td colspan="3" class="empty">暂无预警</td></tr>`}</tbody></table></section>`;
 }
 // 悬停提示：柱、环段用 data-tip；折线图按横坐标找最近的采样点
 dashEl.addEventListener("mousemove", (ev) => {
@@ -1716,7 +2020,311 @@ applyWeather();
 log(`系统上线：A03FG 接入 8 套多联机，${S.units.length} 台内机在线`);
 render();
 renderDash();
-if (!thumb) ["unit", "odu", "unit"].forEach((kind, k) => setTimeout(() => { nextFault(kind); render(); }, 8000 + k * 12000));
+window.__vrf = { S, CABS, camera, controls }; // 调试用（同其他场景的 window.__scene）
+// 进页自动弹预警：先关掉（AUTO_WARN 改成 true 恢复）。演示动画和「模拟一条预警」按钮照常可用
+const AUTO_WARN = false;
+if (AUTO_WARN && !thumb) ["unit", "odu", "unit"].forEach((kind, k) => setTimeout(() => { if (!DEMO.on) { nextFault(kind); render(); } }, 8000 + k * 12000));
+
+// ---------- 预警演示动画 ----------
+// ① 室外持续升温 → ② 外机发热、冷凝压力上升 → ③ 超过预警值触发预警 → ④ 平台短信发到值班手机
+const demoBtn = document.createElement("button");
+demoBtn.type = "button";
+demoBtn.className = "demo-btn";
+demoBtn.innerHTML = "▶ 播放演示";
+const demoWrap = document.createElement("span");
+demoWrap.className = "demo-wrap";
+demoWrap.innerHTML = `<span class="demo-menu"><button type="button" data-demo="warn">⚠ 预警动画</button><button type="button" data-demo="bill">¥ 分户计费动画</button></span>`;
+demoWrap.prepend(demoBtn);
+$(".fs-tools").prepend(demoWrap);
+const cap = document.createElement("div");
+cap.className = "demo-cap";
+document.body.append(cap);
+const phone = document.createElement("div");
+phone.className = "phone";
+phone.innerHTML = `<div class="ph-notch"></div><div class="ph-time">${"09:41"}</div><div class="ph-body"></div>`;
+document.body.append(phone);
+// 外机顶部的热浪粒子
+const heatFx = (() => {
+  const N = 90, pos = new Float32Array(N * 3), seed = Array.from({ length: N }, () => [rnd() - 0.5, rnd(), rnd() - 0.5]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: "#ff8a3d", size: 0.09, transparent: true, opacity: 0, depthWrite: false }));
+  pts.frustumCulled = false;
+  world.add(pts);
+  let t = 0;
+  return (dt, at, k) => {
+    t += dt;
+    pts.material.opacity = 0.85 * k;
+    if (!k) return;
+    seed.forEach(([x, p, z], i) => {
+      const y = (p + t * 0.45) % 1;
+      pos.set([at.x + x * 1.0 + Math.sin(t * 3 + i) * 0.05, at.y + 1.4 + y * 1.6, at.z + z * 0.7], i * 3);
+    });
+    geo.attributes.position.needsUpdate = true;
+  };
+})();
+// 环境升温：天空转暖黄、阳光更强更暖、地面发烫，屏幕四周一圈热浪光晕（k：0～1）
+const veil = document.createElement("div");
+veil.className = "heat-veil";
+document.body.append(veil);
+const HOT = { sky: new THREE.Color("#ffe2b8"), sun: new THREE.Color("#ffc47a"), hemi: new THREE.Color("#ffe6c4"), ground: new THREE.Color("#f1dcc0") };
+const COOL = { sky: new THREE.Color(), ground: new THREE.Color() };
+function heatEnv(k) {
+  if (!heatEnv.base) { COOL.sky.set(WEATHER.sunny.sky); COOL.ground.set("#e3e8ee"); heatEnv.base = true; }
+  scene.background.copy(COOL.sky).lerp(HOT.sky, k);
+  sun.color.set("#ffffff").lerp(HOT.sun, k);
+  sun.intensity = WEATHER.sunny.light * (1 + 0.45 * k);
+  hemi.color.set("#ffffff").lerp(HOT.hemi, k);
+  MT.ground.color.copy(COOL.ground).lerp(HOT.ground, k);
+  veil.style.opacity = (0.9 * k).toFixed(3);
+}
+const CLOUD_AT = new THREE.Vector3(-W / 2 + 0.9, RY + 3.2, -D / 2 + 0.2);
+const uplink = (() => {
+  const N = 14, pos = new Float32Array(N * 3), geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: "#2a9bff", size: 0.32, transparent: true, opacity: 0, depthWrite: false }));
+  pts.frustumCulled = false;
+  world.add(pts);
+  const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(), new THREE.Vector3(), CLOUD_AT.clone());
+  let t = 0, on = 0;
+  return {
+    from(v) { curve.v0.copy(v); curve.v1.copy(v).lerp(CLOUD_AT, 0.5).add(new THREE.Vector3(0, 5, 0)); },
+    set(v) { on = v; },
+    tick(dt) {
+      pts.material.opacity += ((on ? 1 : 0) - pts.material.opacity) * Math.min(1, dt * 4);
+      if (pts.material.opacity < 0.01) return;
+      t += dt;
+      for (let i = 0; i < N; i++) curve.getPoint(((t * 0.45 + i / N) % 1), _wp), pos.set([_wp.x, _wp.y, _wp.z], i * 3);
+      geo.attributes.position.needsUpdate = true;
+    },
+  };
+})();
+function gwGlow(cb, on) {
+  for (const x of cb.gwList) {
+    const b = 0.5 + 0.5 * Math.sin(performance.now() / 120);
+    x.ring.material.opacity = on ? 0.15 + 0.45 * b : 0;
+    x.m.traverse((m) => { if (m.isMesh && m.material?.emissive) { m.material.emissive.set(on ? "#2a9bff" : "#000000"); m.material.emissiveIntensity = on ? 0.6 * b : 0; } });
+    x.t.element.classList.toggle("tag-main", on);
+    x.t.element.classList.toggle("tag-dim", !on);
+  }
+}
+let demoRun = 0; // 每次播放 +1，停止 / 重播时旧的计时自动作废
+const wait = (ms, id) => new Promise((res, rej) => setTimeout(() => (id === demoRun ? res() : rej("stop")), ms));
+const tween = (ms, id, fn) => new Promise((res, rej) => {
+  const t0 = performance.now();
+  const step = () => {
+    if (id !== demoRun) return rej("stop");
+    const k = Math.min(1, (performance.now() - t0) / ms);
+    fn(k * k * (3 - 2 * k)); // 缓入缓出
+    k < 1 ? requestAnimationFrame(step) : res();
+  };
+  step();
+});
+function caption(step, title, body = "") {
+  cap.innerHTML = `<span class="dc-step">${step}</span><b>${title}</b>${body}`;
+  cap.classList.add("show");
+}
+const gaugeHtml = (t, p) => `<div class="dc-meters">
+  <div><small>室外温度</small><b>${t.toFixed(1)} ℃</b></div>
+  <div class="dc-p ${p >= 3.4 ? "over" : ""}"><small>冷凝压力</small><b>${p.toFixed(2)} MPa</b><span class="dc-bar"><i style="width:${(((p - 2.4) / 1.4) * 100).toFixed(0)}%"></i><em style="left:${(((3.4 - 2.4) / 1.4) * 100).toFixed(0)}%">预警 3.4</em></span></div></div>`;
+function stopDemo(reset = true) {
+  demoRun++;
+  DEMO.on = false;
+  DEMO.tick = null;
+  heatFx(0, new THREE.Vector3(), 0);
+  DEMO.heat = 0;
+  DEMO.s = -1;
+  cap.classList.remove("show", "right");
+  phone.classList.remove("in", "buzz", "sms");
+  veil.style.opacity = "0";
+  billBadges.splice(0).forEach((b) => b.o.removeFromParent());
+  S.billDemo = null;
+  uplink.set(false);
+  for (const cb of CABS) { gwGlow(cb, false); cb.lock = false; }
+  applyWeather(); // 环境恢复成当前天气
+  demoBtn.innerHTML = "▶ 播放演示";
+  demoBtn.setAttribute("aria-pressed", "false");
+  if (reset) render();
+}
+async function playDemo() {
+  const id = ++demoRun;
+  DEMO.on = true;
+  demoBtn.innerHTML = "■ 停止演示";
+  demoBtn.setAttribute("aria-pressed", "true");
+  const roofCab0 = CABS[CABS.length - 1], cabAt = roofCab0.g.getWorldPosition(new THREE.Vector3());
+  const o = S.odu.filter(onRoof).reduce((a, b) => (oduPos(a).x - cabAt.x) ** 2 + (oduPos(a).z - cabAt.z) ** 2 <= (oduPos(b).x - cabAt.x) ** 2 + (oduPos(b).z - cabAt.z) ** 2 ? a : b);
+  const at = oduPos(o); // 离屋面配电柜最近的外机
+  o.fault = false;
+  DEMO.s = o.s;
+  const roofCab = CABS[CABS.length - 1];
+  let glow = false;
+  DEMO.tick = (dt) => { heatFx(dt, new THREE.Vector3(at.x, at.y, at.z), DEMO.heat); uplink.tick(dt); gwGlow(roofCab, glow); };
+  setSide("vp", false); setSide("dash", false); closePop();
+  S.weather = "sunny"; applyWeather();
+  try {
+    // ① 室外持续升温
+    fly(HOME.target.clone(), HOME.pos.clone());
+    const t0 = 30, t1 = 39;
+    caption("① 天气", "室外气温持续升高", gaugeHtml(t0, 2.8));
+    await tween(2600, id, (k) => {
+      heatEnv(k);
+      S.outdoorT = Math.round(t0 + (t1 - t0) * k);
+      slider.value = S.outdoorT;
+      caption("① 天气", "室外气温持续升高", gaugeHtml(t0 + (t1 - t0) * k, 2.8 + 0.15 * k));
+    });
+    live();
+    // ② 镜头到屋面外机：机身发热、冷凝压力上升
+    const p0 = new THREE.Vector3(at.x, at.y + 0.8, at.z);
+    fly(p0, p0.clone().add(new THREE.Vector3(3.2, 2.2, 5.2)));
+    await wait(900, id);
+    let p = 2.95, fired = false;
+    await tween(3000, id, (k) => {
+      DEMO.heat = k;
+      p = 2.95 + 0.65 * k;
+      caption("② 外机", `${oduName(o)} 散热变差，冷凝压力升高`, gaugeHtml(t1, p));
+      // ③ 越过预警值：触发预警（机身转为预警红闪烁、推送消息）
+      if (!fired && p >= 3.4) {
+        fired = true;
+        oduFault(o, ["W1", "冷凝压力超过预警值 3.4 MPa，仍在上升"], { quiet: true }); // 消息等短信发出后再弹
+        render();
+      }
+    });
+    // ③ A03FG / A02SG 检测：镜头到屋面配电柜，柜门打开，两台网关高亮
+    roofCab.g.updateMatrixWorld(true);
+    const ca = roofCab.g.localToWorld(new THREE.Vector3(0.05, CH / 2 + 0.25, 0));
+    fly(ca, roofCab.g.localToWorld(new THREE.Vector3(0.25, CH / 2 + 0.4, 1.9))); // 柜门正前方 1.9 m，网关看得清
+    roofCab.open = true;
+    roofCab.lock = true; // 演示中不受镜头远近自动开关门影响
+    glow = true;
+    caption("③ 检测", "A03FG、A02SG 检测到冷凝压力过高", gaugeHtml(t1, p) + `<p class="dc-note">两台网关实时读取多联机外机总线：冷凝压力 ${p.toFixed(2)} MPa，超过预警值 3.4 MPa</p>`);
+    await wait(3800, id);
+    // ④ 上传云端：数据光点从配电柜飞到云平台
+    uplink.from(roofCab.g.localToWorld(new THREE.Vector3(0, CH + 0.1, 0)));
+    const mid = roofCab.g.getWorldPosition(new THREE.Vector3()).lerp(CLOUD_AT, 0.5);
+    fly(mid.clone().add(new THREE.Vector3(0, 1.5, 0)), mid.clone().add(new THREE.Vector3(6, 7, 18)));
+    uplink.set(true);
+    caption("④ 上传", "A03FG、A02SG 将预警数据上传到飞奕云平台", `<div class="dc-up"><figure><img src="../../thumbs/A03FG.png" alt=""><figcaption>A03FG</figcaption></figure><figure><img src="../../thumbs/A02S_F_EG.png" alt=""><figcaption>A02SG</figcaption></figure><div class="dc-flow dc-flow-h"><i></i><i></i><i></i><i></i></div><figure class="dc-cloud"><span>☁</span><figcaption>飞奕云平台</figcaption></figure></div><p class="dc-note">4G / LAN 上行 · 冷凝压力、排气温度、室外温度一并上报</p>`);
+    await wait(4200, id);
+    // ⑤ 云端下发短信到值班手机
+    caption("⑤ 短信", "云平台下发预警短信到值班人员手机", `<p class="dc-note">飞奕云平台 → 短信网关 → ${SMS_PHONE}</p><div class="dc-flow"><i></i><i></i><i></i><i></i></div>`);
+    phone.querySelector(".ph-body").innerHTML = `<div class="ph-msg"><div class="ph-from">106900 · 飞奕云平台</div>
+      <p>【飞奕】预警：A03FG / A02SG 检测到多联机大厦 ${oduName(o)}冷凝压力 ${p.toFixed(1)} MPa，超过预警值 3.4 MPa（室外 ${t1} ℃）。系统仍在运行，请尽快清洗冷凝器、加强散热。</p><small>刚刚</small></div>`;
+    phone.classList.add("in");
+    cap.classList.add("right"); // 手机在左，字幕挪到右边
+    await wait(900, id);
+    phone.classList.add("buzz", "sms");
+    await wait(600, id);
+    phone.classList.remove("buzz");
+    await wait(3500, id);
+    // ⑥ 平台弹出预警信息
+    uplink.set(false);
+    roofCab.lock = false;
+    oduToast(o);
+    render();
+    caption("⑥ 预警", "平台弹出预警信息", `<p class="dc-note">系统继续运行，提前提醒处理，避免发展成高压保护停机</p>`);
+    await wait(4500, id);
+    caption("完成", "演示结束", `<p class="dc-note">预警仍保留在场景里，可在右侧消息里选「稍后处理」或「已处理」</p>`);
+    await wait(3500, id);
+    stopDemo(false);
+  } catch (e) {
+    if (e !== "stop") throw e;
+  }
+}
+demoBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (DEMO.on) return stopDemo();
+  demoWrap.classList.toggle("open");
+});
+demoWrap.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("click", (e) => {
+  e.stopPropagation();
+  demoWrap.classList.remove("open");
+  (b.dataset.demo === "warn" ? playDemo : playBill)();
+}));
+document.addEventListener("pointerdown", (e) => { if (!demoWrap.contains(e.target)) demoWrap.classList.remove("open"); });
+
+// ---------- 分户计费动画 ----------
+// 305 制冷、306 关闭、307 送风、308 制冷且设定更低 → 各内机头顶显示实时用电 → S74G 分户计量（高亮）→ 云端按房间出电费
+const billBadges = [];
+function badge(u) {
+  const el = document.createElement("div");
+  el.className = "kwh-badge";
+  const o = new CSS2DObject(el);
+  o.position.set(0, 0.75, 0);
+  U3[u.i].g.add(o);
+  billBadges.push({ u, o, el, kwh: 0 });
+}
+async function playBill() {
+  const id = ++demoRun;
+  DEMO.on = true;
+  demoBtn.innerHTML = "■ 停止演示";
+  demoBtn.setAttribute("aria-pressed", "true");
+  setSide("vp", false); setSide("dash", false); closePop();
+  const us = [4, 5, 6, 7].map((j) => S.units.find((u) => u.f === APT && u.j === j)); // 305～308
+  const plan = [["cool", 26, "开 · 制冷 26 ℃"], [null, 0, "关闭"], ["fan", 26, "开 · 送风"], ["cool", 20, "开 · 制冷 20 ℃（更低）"]];
+  const roofCab = CABS[CABS.length - 1];
+  let glow = false;
+  DEMO.tick = (dt) => {
+    const tot = billBadges.reduce((a, b) => a + b.u.kw, 0) || 1, mx = Math.max(...billBadges.map((b) => b.u.kw), 0.01);
+    for (const b of billBadges) {
+      b.kwh += (b.u.kw * dt * 6) / 60; // 演示加速：1 秒 ≈ 6 分钟用电
+      const kw = b.u.kw, lv = !b.u.on ? "off" : kw >= mx * 0.8 ? "fast" : kw >= mx * 0.3 ? "mid" : "slow";
+      const word = { off: "不用电", fast: "用电最快", mid: "用电中等", slow: "用电很慢" }[lv];
+      b.el.className = `kwh-badge lv-${lv}`;
+      b.el.innerHTML = `<div class="kb-h"><b>${b.u.no}</b><i>${word}</i></div><span>${kw.toFixed(2)}<small> kW</small></span>
+        <div class="kb-bar"><s style="width:${((kw / tot) * 100).toFixed(0)}%"></s></div><em>累计 ${b.kwh.toFixed(2)} kWh · 占 ${((kw / tot) * 100).toFixed(0)}%</em>`;
+    }
+    gwGlow(roofCab, glow);
+  };
+  try {
+    // ① 设置四个房间
+    S.floor = APT;
+    const c3 = new THREE.Vector3((unitX(4) + unitX(7)) / 2, ceil(APT) - 0.4, CZ);
+    fly(c3, c3.clone().add(new THREE.Vector3(0.5, 6, 13.5)));
+    caption("① 设置", "3F 公寓 305～308 按不同方式使用空调", `<ul class="dc-list">${us.map((u, k) => `<li><b>${u.no}</b>${plan[k][2]}</li>`).join("")}</ul>`);
+    us.forEach((u, k) => {
+      const [m, set] = plan[k];
+      powerOn(u, !!m);
+      if (m) Object.assign(u, { mode: m, set, fan: m === "cool" && set < 24 ? "high" : "auto", temp: [28.4, 28, 28.8, 29.6][k] });
+      u.fault = null;
+      badge(u);
+    });
+    render();
+    await wait(4500, id);
+    // ② 内机头顶的用电读数
+    caption("② 用电", "每台内机头顶实时显示用电量", `<p class="dc-note">制冷温度设得越低、压缩机分配给它的负荷越大，用电越多；关闭的 306 不用电</p>`);
+    await wait(5500, id);
+    // ③ S74G 分户计量（高亮）
+    roofCab.g.updateMatrixWorld(true);
+    roofCab.open = true; roofCab.lock = true;
+    glow = true;
+    const ca = roofCab.g.localToWorld(new THREE.Vector3(0.05, CH / 2 + 0.25, 0));
+    fly(ca, roofCab.g.localToWorld(new THREE.Vector3(0.25, CH / 2 + 0.4, 1.9)));
+    caption("③ 计量", "A03FG、A02SG 监测每个房间内机的用电量", `<p class="dc-note">两台网关读取多联机总线上每台内机的运行和负荷，把外机总电量按实际耗电分摊到各房间</p>`);
+    await wait(5000, id);
+    // ④ 云端账单
+    uplink.from(roofCab.g.localToWorld(new THREE.Vector3(0, CH + 0.1, 0)));
+    uplink.set(true);
+    fly(c3, c3.clone().add(new THREE.Vector3(0.5, 6, 13.5)));
+    const tf = tariffAt(S.clock);
+    const rows = () => billBadges.map((b) => `<tr><td><b>${b.u.no}</b> ${b.u.name.split(" · ")[0]}</td><td>${b.u.on ? (MODES[b.u.mode] + (b.u.mode !== "fan" ? ` ${b.u.set} ℃` : "")) : "关闭"}</td><td>${b.kwh.toFixed(2)} kWh</td><td><b>${(b.kwh * tf.price).toFixed(2)} 元</b></td></tr>`).join("");
+    caption("④ 云端", "飞奕云平台按房间出电费账单", `<p class="dc-note">账单显示在右侧「分户计费 · 云端账单」，每个房间按自己的用电量单独计费</p>`);
+    S.billDemo = () => `<section class="cc demo-billcard"><header class="cc-h"><h3>分户计费 · 云端账单<small>3F 公寓 305～308</small></h3></header>
+      <table class="dc-bill"><thead><tr><th>房间</th><th>状态</th><th>电量</th><th>电费</th></tr></thead><tbody>${rows()}</tbody></table>
+      <p class="note">${tf.name}时电价 ${tf.price.toFixed(2)} 元/kWh（示意）· A03FG / A02SG 采集 → 飞奕云平台按房间计费</p></section>`;
+    setSide("vp", true);
+    for (let n = 0; n < 16; n++) {
+      render();
+      $(".vp")?.scrollTo({ top: 0, behavior: "smooth" });
+      await wait(500, id);
+    }
+    uplink.set(false);
+    caption("完成", "演示结束", `<p class="dc-note">左侧数据看板「分户计费」里可以看各户本月账单</p>`);
+    await wait(3500, id);
+    stopDemo(false);
+  } catch (e) {
+    if (e !== "stop") throw e;
+  }
+}
 
 const clock = new THREE.Clock();
 let acc = 0, lastDash = performance.now();
