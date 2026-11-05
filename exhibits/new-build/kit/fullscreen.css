@@ -84,3 +84,69 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .fs-top{padding-top:64px!important}
 .fs-top .fs-tools{position:fixed;top:16px;right:22px}
 .toptabs a,.tabs .tab{line-height:1.6;font-size:15px}
+
+/* ---------- 方案演示：右侧群控界面（照「中央空调群控系统」大屏的深蓝风格） ---------- */
+.demo-hud { position: fixed; top: 76px; right: 20px; width: 268px; z-index: 30; padding: 14px 14px 12px; border-radius: 10px;
+  background: linear-gradient(180deg, rgba(14, 30, 72, 0.94), rgba(9, 18, 46, 0.94)); border: 1px solid rgba(80, 150, 255, 0.45);
+  box-shadow: 0 8px 30px rgba(10, 30, 80, 0.35), inset 0 0 24px rgba(60, 130, 255, 0.12); color: #dbe8ff; font-size: 12px;
+  opacity: 0; transform: translateX(16px); pointer-events: none; transition: opacity 0.35s, transform 0.35s; }
+.demo-hud.on { opacity: 1; transform: none; pointer-events: auto; }
+.demo-hud-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; margin-bottom: 10px;
+  border-bottom: 1px solid rgba(90, 160, 255, 0.35); font-size: 15px; letter-spacing: 0.18em; color: #fff; }
+.demo-hud-head i { font-style: normal; font-size: 12px; letter-spacing: 0; color: #8fb3ff; font-variant-numeric: tabular-nums; }
+.demo-hud-sec { margin-bottom: 6px; color: #8fb3ff; }
+.demo-hud-ops { display: grid; gap: 6px; }
+.demo-hud-ops button { height: 32px; border-radius: 4px; border: 1px solid rgba(110, 160, 230, 0.4); background: rgba(40, 60, 100, 0.7);
+  color: #dbe8ff; font-size: 13px; letter-spacing: 0.1em; cursor: pointer; }
+.demo-hud-ops button:hover { border-color: #5fa0ff; }
+.demo-hud-ops button.active { background: #2a62e6; border-color: #5b8cff; color: #fff; box-shadow: 0 0 12px rgba(60, 120, 255, 0.6); }
+.demo-hud-step { margin: 10px 0; padding: 7px 9px; border-radius: 4px; background: rgba(40, 200, 120, 0.14); color: #7ff0b0; min-height: 16px; }
+.demo-hud-step[data-busy="true"] { background: rgba(255, 190, 40, 0.16); color: #ffd56a; animation: demo-blink 0.9s infinite alternate; }
+@keyframes demo-blink { to { opacity: 0.55; } }
+.demo-hud-card { margin-top: 8px; padding: 9px; border-radius: 6px; background: rgba(30, 55, 110, 0.45); border: 1px solid rgba(80, 140, 230, 0.25); }
+.demo-hud-name { margin-bottom: 7px; color: #fff; font-size: 13px; }
+.demo-hud-name em { float: right; font-style: normal; font-size: 11px; color: #8fb3ff; }
+.demo-hud-chips { display: flex; gap: 5px; margin-bottom: 6px; }
+.demo-hud-chips b { flex: 1; padding: 3px 0; text-align: center; font-weight: 500; border-radius: 3px; font-variant-numeric: tabular-nums;
+  background: rgba(30, 150, 170, 0.25); border: 1px solid rgba(80, 210, 230, 0.5); color: #bff4ff; }
+.demo-hud-chips b:nth-child(2) { background: rgba(170, 90, 30, 0.25); border-color: rgba(240, 150, 70, 0.6); color: #ffd2a6; }
+.demo-hud-row { display: flex; justify-content: space-between; padding: 2px 0; color: #a9c2ee; font-variant-numeric: tabular-nums; }
+.demo-hud-row span:last-child { color: #fff; }
+.demo-hud-note { margin-top: 10px; color: #7f97c4; line-height: 1.6; font-size: 11px; }
+.tag.demo-badge { font-size: 13px; }
+.tag.demo-run { background: #16a35a; color: #fff; }
+.tag.demo-move { background: #e8a317; color: #1a1300; animation: demo-blink 0.6s infinite alternate; }
+.tag.demo-off { background: #6b7178; color: #fff; }
+.demo-play { width: 100%; height: 34px; margin-bottom: 12px; border-radius: 4px; border: 1px solid #3fd0ff; background: linear-gradient(90deg, #1a8fd8, #2a62e6);
+  color: #fff; font-size: 14px; letter-spacing: 0.12em; cursor: pointer; box-shadow: 0 0 14px rgba(60, 180, 255, 0.45); }
+.demo-hand { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; opacity: 0; transition: transform 0.85s cubic-bezier(.4,.1,.2,1), opacity 0.3s; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+.demo-hand.on { opacity: 1; }
+.demo-hand svg { display: block; transition: transform 0.15s; }
+.demo-hand.tap svg { transform: scale(0.82); }
+.demo-hand i { position: absolute; left: 6px; top: -2px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #ffd54a; opacity: 0; }
+.demo-hand.tap i { animation: demo-ripple 0.45s ease-out; }
+@keyframes demo-ripple { from { opacity: 1; transform: scale(0.4); } to { opacity: 0; transform: scale(2.2); } }
+.tag.demo-callout { background: rgba(14, 30, 72, 0.94); color: #fff; border: 1px solid #3fd0ff; font-size: 14px; line-height: 1.5; padding: 8px 12px; text-align: left; box-shadow: 0 0 16px rgba(60, 180, 255, 0.5); }
+.tag.demo-callout small { color: #a9d8ff; font-size: 12px; }
+.tag.demo-hidden { display: none !important; }
+.tag.demo-cmd { font-size: 15px; }
+.tag.demo-cmd b { display: block; font-size: 13px; margin-bottom: 2px; }
+.demo-cmd-in { color: #7fd8ff; }
+.demo-cmd-out { color: #ffd56a; }
+.demo-caption { position: fixed; left: 50%; top: 18px; transform: translate(-50%, -8px); z-index: 30; max-width: 640px; padding: 10px 18px; border-radius: 8px;
+  background: rgba(14, 30, 72, 0.92); border: 1px solid rgba(80, 150, 255, 0.5); color: #dbe8ff; font-size: 14px; text-align: center; line-height: 1.6;
+  opacity: 0; pointer-events: none; transition: opacity 0.35s, transform 0.35s; }
+.demo-caption.on { opacity: 1; transform: translate(-50%, 0); }
+.demo-caption b { display: block; color: #fff; font-size: 17px; letter-spacing: 0.06em; }
+.demo-banner { position: fixed; left: 50%; top: 110px; transform: translateX(-50%) scale(0.96); z-index: 30; padding: 12px 22px; border-radius: 8px;
+  background: linear-gradient(90deg, #138a52, #1fa36a); color: #fff; font-size: 17px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.5s, transform 0.5s; }
+.demo-banner.on { opacity: 1; transform: translateX(-50%) scale(1); }
+.demo-banner small { margin-left: 8px; font-size: 12px; font-weight: 400; opacity: 0.8; }
+.tag.demo-pin { background: rgba(14, 30, 72, 0.9); color: #fff; border: 1px solid #3fd0ff; font-size: 13px; }
+.tag.demo-temp.demo-hot { background: #d93a2f; border-color: #ff8a80; animation: demo-blink 0.6s infinite alternate; }
+.demo-red { color: #ff8a80 !important; }
+.demo-hud .demo-play + .demo-play { margin-top: -4px; }
+.demo-alarm { display: none; margin: 4px 0 8px; padding: 9px 10px; border-radius: 6px; background: rgba(220, 50, 40, 0.9); color: #fff; font-size: 13px; line-height: 1.5; animation: demo-blink 0.6s infinite alternate; }
+.demo-alarm.on { display: block; }
+.demo-alarm b { display: block; font-size: 14px; }
+.demo-alarm small { float: right; opacity: 0.85; }

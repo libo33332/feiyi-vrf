@@ -87,7 +87,7 @@ const warnTex = canvasTexture(128, 128, (g, w) => {
 // 一台风机：导风圈 + 防护网 + 三叶转子；返回转子
 export function fanStack(parent, [x, y, z], r = 0.44, h = 0.4) {
   cyl(parent, r, h, [x, y + h / 2, z], M.white, { segments: 48, open: true });
-  cyl(parent, r, 0.02, [x, y + 0.01, z], M.dark, { segments: 48 });
+  cyl(parent, r * 0.97, 0.02, [x, y + 0.012, z], M.dark, { segments: 48 }); // 底盘比导风圈小一圈、离机顶 2 毫米，免得和导风圈侧面、机顶面重合闪烁
   const guard = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshStandardMaterial({ map: guardTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }));
   guard.rotation.x = -Math.PI / 2;
   guard.position.set(x, y + h, z);
