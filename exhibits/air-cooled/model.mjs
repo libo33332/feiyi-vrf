@@ -1,4 +1,4 @@
-// 风冷模块小机房的教学模型：一台 130 kW 风冷模块 + 一台冷冻水泵 + 三个房间（每间一台风机盘管）。
+// 风冷模块小机房的教学模型：8 台 65 kW 风冷模块 + 冷冻水泵（一用一备）+ 三层客房（每层按 130 kW 冷负荷算）。
 // 五种方案共用这一套设备，只是接入的控制器不同、控制规则不同。
 // 依据（数字取常见值，用于教学示意，不代表某台机组的实测曲线）：
 //  - 供回水设计 7/12 ℃，温差 5 ℃；水的比热 4.18 kJ/(kg·K)
@@ -7,25 +7,25 @@
 //  - 水泵功率 ∝ 转速³（相似定律），变频下限 30 Hz
 //  - 风机盘管要除湿，出水温度上限取 12 ℃
 
-export const MODULE_KW = 130;
-export const MODULES = 1;
+export const MODULE_KW = 65;
+export const MODULES = 8;
 export const ROOMS = 3;
-export const ROOM_DESIGN_KW = 38; // 每间在室外 35 ℃ 时的冷负荷
-export const PUMP_KW = 3; // 50 Hz 时的轴功率
+export const ROOM_DESIGN_KW = 130; // 每层在室外 35 ℃ 时的冷负荷
+export const PUMP_KW = 11; // 50 Hz 时的轴功率（25 L/s 左右的冷冻泵）
 export const DESIGN_DT = 5;
-export const FLOW_DESIGN = (MODULE_KW * MODULES) / (4.18 * DESIGN_DT); // L/s，约 6.2
+export const FLOW_DESIGN = (MODULE_KW * MODULES) / (4.18 * DESIGN_DT); // L/s，约 24.9
 export const LWT_MIN = 7;
 export const LWT_MAX = 12;
 export const HZ_MIN = 30;
 export const ROOM_SET = 26;
 
-// 产品组合按《飞奕产品解决方案矩阵（群控+氟机）》风冷模块类小机房一行
+// 产品组合、卖给谁按《解决方案矩阵（群控）-1031_v3》风冷模块类小机房一行
 export const MODES = [
-  { id: 1, name: "主机 + 水泵", targets: ["A","C","D","F"], products: ["W01G", "FQ24", "FQ22", "FQ23"], rule: "主机按 7 ℃ 出水，水泵跟主机连锁启停，一直 50 Hz" },
+  { id: 1, name: "主机 + 水泵", targets: ["C","D","F"], products: ["W01G", "FQ24"], rule: "W01G 直接接主机、FQ24 装进原有水泵柜：一键开机先开泵、再开主机，一键关机先停主机、再停泵" },
   { id: 2, name: "主机 + 末端温控器，精准风水联动", targets: ["C","F"], products: ["W01G", "F18G"], rule: "按开着的风机盘管算负荷，主机跟着卸载；末端全关就停主机和水泵" },
   { id: 3, name: "主机 + 典型末端温度", targets: ["F"], products: ["W01G", "4G温湿度"], rule: "看代表房间的温度：房间偏凉就把出水温度往上调，最高 12 ℃" },
   { id: 4, name: "主机 + 天气联动", targets: ["C","F"], products: ["W01G"], rule: "按室外温度重设出水温度：35 ℃ 时 7 ℃，每凉 1 ℃ 升 0.4 ℃，最高 12 ℃" },
-  { id: 5, name: "主机 + 电动阀 + 水泵变频", targets: ["A"], products: ["W01G", "FQ24", "FQ71A", "FQ31", "FQ32", "FQ22", "FQ23", "变频器", "温度传感器"], rule: "房间关了就关电动阀；水泵按供回水温差 5 ℃ 变频，最低 30 Hz" },
+  { id: 5, name: "主机 + 电动阀 + 水泵变频", targets: ["A"], products: ["W01G", "FQ24", "FQ71A", "FQ31", "变频器", "温度传感器"], rule: "房间关了就关电动阀；水泵按供回水温差 5 ℃ 变频，最低 30 Hz" },
 ];
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
