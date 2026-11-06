@@ -202,3 +202,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .cx-relay:hover rect:first-child { fill: rgba(50, 85, 160, 0.85); }
 .cx-relay.off { cursor: not-allowed; }
 .cx-relay .cx-tip { font-size: 10px; }
+
+/* ---------- 方案 5 控制系统并存：流程图面板放到页面右侧（2026-11-06 用户：「控制权切换面板统一放到页面右侧」） ---------- */
+.cx-card { left: auto; right: 20px; transform: translateX(12px); }
+.cx-card.on { transform: none; }

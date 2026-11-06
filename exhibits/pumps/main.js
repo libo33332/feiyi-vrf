@@ -8,6 +8,8 @@ import { sensorModel, meterRow } from "./waitanyuan-parts.js";
 import { eValve } from "./valve-glb.js";
 import { mountRetrofit } from "./retrofit.js";
 import { mountCoexist } from "./coexist.js";
+import { pumpStation, hmiDoor } from "./ctrl-parts.js";
+import { controlPanel, powerPanel, powerDoor } from "./chiller-panels.js";
 import { M as MAT, SUP, RET, COOL_S, COOL_R, DRAIN, CABLE, building, chiller, pump, coolingTower, ceilingFcu, guestRoom, ahu, duct, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "./kit/equipment.js";
 
 // 方案名、卖给谁、规则沿用原来的水泵控制三种方案；产品清单再加上 A 楼里摆着的产品，A 楼整栋照搬过来都能显示
@@ -17,7 +19,7 @@ const MODES = [
   { id: 1, name: "根据温差自动变频调节", targets: ["C","F"], products: withA(["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "变频器", "温度传感器"]), rule: "测供回水温差，温差小于 5 ℃ 就降频、大于 5 ℃ 就升频，最低 30 Hz" },
   { id: 2, name: "根据压差自动变频调节", targets: ["C","F"], products: withA(["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "变频器", "压力传感器"]), rule: "末端阀门关小时管网压差升高，水泵降频把供回水压差稳在 150 kPa" },
   { id: 3, name: "台数控制、故障切换", targets: ["C","F"], products: withA(["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"]), rule: "负荷低于 55% 只开一台泵；运行泵故障时自动停掉它、启动备用泵并报警" },
-  { id: 4, name: "定频泵改变频泵", targets: ["C","F"], products: withA(["FQ24", "变频器"]), rule: "原定频启动柜整柜对位换成飞奕变频柜（柜内侧板装 FQ24），电源进线改从柜底接入，水泵改为变频运行" },
+  { id: 4, name: "定频泵改变频泵", targets: ["C","F"], products: withA(["FQ24", "变频器"]), rule: "原定频启动柜整柜对位换成新变频柜（两台变频器，柜内侧板装 FQ24），电源进线改从柜底接入，电机改接到变频器输出，调试后水泵变频运行" },
   { id: 5, name: "控制系统并存", targets: ["C","F"], products: withA(["FQ24", "变频器"]), rule: "柜门转换开关选本地 / 远程；远程时由切换继电器在原有老集控和飞奕集控之间切换，本地优先级最高" },
 ];
 const fmt = (v, d = 1) => v.toFixed(d);
@@ -142,11 +144,11 @@ const CHL_Z = -1.3;
 const CHLS = [[-9.0, "1#"], [-15.0, "2#（备用）"]].map(([gx, n], i) => {
   block(world, [gx - 0.85, 0, CHL_Z - 1.7], [gx + 0.85, 0.15, CHL_Z + 1.45], MAT.conc);
   const grp = turned(gx, CHL_Z);
-  const c = chiller(grp, [0, 0.15, 0]);
+  const c = chiller(grp, [0, 0.15, 0], { openPanels: true }); // 照 08：顶上两个柜子从模型里挖掉，下面另做能开门的
   const p = Object.fromEntries(Object.entries(c.ports).map(([k, v]) => [k, ROT(v, [gx, CHL_Z])]));
   const tagObj = label(world, `离心式冷水机组 ${n}`, [gx, 2.0, CHL_Z], i ? "tag tag-dim" : "tag tag-main");
   focusable(grp, { dir: [0.5, 0.4, 1], dist: 6, tag: tagObj });
-  return { g: grp, ready: c.ready, gx, n: i + 1, p, W: c.W };
+  return { g: grp, ready: c.ready, gx, n: i + 1, p, W: c.W, panels: c.panels };
 });
 const PZ = 3.1;
 const PUMPS = [[-4.6, "冷冻水泵 1#"], [-6.2, "冷冻水泵 2#"], [-7.8, "冷冻水泵 3#（备用）"], [-10.2, "冷却水泵 1#"], [-11.8, "冷却水泵 2#"], [-13.4, "冷却水泵 3#（备用）"]].map(([gx, name]) => {
@@ -166,7 +168,17 @@ const hi = C1.evapOut[1], lo = C1.evapIn[1];
 const E1 = C1.evapIn[0], E2 = C2.evapIn[0], K1 = C1.condIn[0], K2 = C2.condIn[0]; // 两台机组蒸发器、冷凝器接管的 x
 const ZA = 0.9; // 蒸发器进水竖管的位置（在供水总管和冷却塔出水管之间，竖管只到 2.25 m）
 // 六根总管都是两头封堵的直管，机组、水泵一律从总管上三通接支管；每段支管挂在自己设备的支路上，设备停机（备用）时这段支管变灰、不流动
-const CHL_ON = (i) => !i, PUMP_ON = (k) => k % 3 < 2; // 2# 冷机、两组 3# 泵备用
+// 方案 5「控制系统并存」的现场状态（coexist.js 改、这里读）：
+// sys 集控方式 old 原有集控 / both 一起工作 / fy 飞奕集控；chl 两台冷机触摸屏 local 本地 / remote 远程；
+// sa 六台泵柜门转换开关 hand 手动 / stop 停止 / auto 自动；hand 手动时柜门按钮启停的结果；hold 变频泵切换控制源时先停机的剩余秒数
+const CS = { sys: "both", chl: ["remote", "remote"], sa: Array(6).fill("auto"), hand: [true, true, false, true, true, false], hold: Array(6).fill(0) };
+const CHL_ON = (i) => !i; // 2# 冷机、两组 3# 泵备用
+const PUMP_ON = (k) => {
+  if (X.state.mode !== 5) return k % 3 < 2;
+  if (CS.sa[k] === "stop") return false;
+  if (CS.sa[k] === "hand") return CS.hand[k];
+  return k % 3 < 2 && !(CS.hold[k] > performance.now() / 1000); // hold：变频泵切换控制源时先停机到这个时刻（秒）
+};
 const cap = (at, axis, color, r = R) => cyl(world, r * 1.2, 0.04, at, mat(color, { rough: 0.4 }), { axis, segments: 20 });
 function branch(pts, color, name, at = pts[pts.length - 1]) {
   pipe(world, pts, RC, color, { circuit: name });
@@ -252,6 +264,38 @@ tray([TX_DUTY, TZ_MID], [-3.2, TZ_MID]);
 label(world, "控制线缆桥架", [-12.3, 3.95, TZ_MID], "tag tag-dim");
 const toTray = (x, z, from, zt) => wire([from, [x, YT, z], [x, YT, zt]]);
 
+// ---------- 冷机自带的控制柜、配电柜（2026-11-06 用户：主机参考 08 能效检测的建模，触控板装在电箱柜门上） ----------
+// 照 08：chiller() 的 openPanels 把模型里两块实心柜子挖掉，按原位置、原大小重做成能开门的柜子，柜门朝东（+x）。柜内布置用 08 的 chiller-panels.js。
+// 控制柜：原厂主控板，485 通讯口出线上桥架，经 1# 智能模块控制柜里的 WTEE 同时接原有集控和 W01G；柜门上是机组触摸屏（点屏切本地 / 远程）和急停。
+// 配电柜：主进线 → 主断路器 → 铜排 → 去电机。08 里加装的 W01G、E90A / E90B 那一套（Kit）这里不要，整组藏掉。
+const SHELL_G = mat("#c9cdcf", { rough: 0.5, metal: 0.1 }), DOOR_G = mat("#d3d6d8", { rough: 0.5, metal: 0.1 });
+const INNER_TAGS = []; // [标签, 柜]：开了门、走近才显示
+CHLS.forEach((c) => {
+  const place = (b) => {
+    const [x0, y0, z0] = b.min, [x1, y1, z1] = b.max, zf = z1 - 0.02; // 门板 2 厘米，柜体前面退进去
+    return { at: ROT([(x0 + x1) / 2, y0, (z0 + zf) / 2], [c.gx, CHL_Z]), w: x1 - x0, h: y1 - y0, d: zf - z0 };
+  };
+  let ctl, pw;
+  c.cc = cabinet({ ...place(c.panels.control), rotY: Math.PI / 2, name: `冷机 ${c.n}# 控制柜`, plate: null, shell: SHELL_G, doorMat: DOOR_G, fly: true, near: true, tagY: 0.1, view: 1.2, interior: (g, o) => (ctl = controlPanel(g, o)), decorate: (pivot, o) => (c.hmi = hmiDoor(pivot, o)) });
+  c.pc = cabinet({ ...place(c.panels.power), rotY: Math.PI / 2, name: `冷机 ${c.n}# 配电柜`, plate: null, shell: SHELL_G, doorMat: DOOR_G, fly: true, near: true, tagY: 0.02, plateZ: 0.06, view: 1.45, interior: (g, o) => (pw = powerPanel(g, o)), decorate: powerDoor });
+  ctl.addon.visible = pw.addon.visible = false;
+  c.ctl = ctl;
+  // 柜门上的触摸屏：点它切本地 / 远程（方案 5 里由 coexist.js 接管点击）
+  const sp = c.hmi.screen.position;
+  c.hmi.g = c.hmi.screen;
+  c.hmi.tag = tag(c.cc.pivot, `${c.n}# 冷机触摸屏 · 本地 / 远程`, [sp.x, sp.y + 0.14, 0.03], "tag tag-near");
+  c.hmi.entry = focusable(c.hmi.screen, { dir: [1, 0.12, 0.15], dist: 0.7, tag: c.hmi.tag });
+  c.hmi.set({ n: c.n, run: CHL_ON(c.n - 1), mode: "remote", who: "原有集控 + 飞奕", whoColor: "#7fe0d0" });
+  INNER_TAGS.push([tag(c.cc.g, "主机控制板（原厂）· 485 口 → WTEE", ctl.labelAt.port, "tag tag-near"), c.cc]);
+  INNER_TAGS.push([tag(c.pc.g, "主断路器 · 主机总开关", pw.labelAt.breaker, "tag tag-near"), c.pc]);
+  // 485 通讯线：主控板 485 口 → 竖线槽盖上 → 柜顶穿出 → 上桥架（后墙那路）→ 1# 智能模块控制柜的 WTEE
+  const zb = ctl.labelAt.port[2] - 0.03, zp = -c.cc.d / 2 + 0.03, zc = zp + 0.034;
+  pipe(c.cc.g, [[-0.064, 0.322, zb + 0.0045], [-0.058, 0.322, zb + 0.0045], [-0.058, 0.322, zc], [-0.043, 0.322, zc], [-0.043, c.cc.h + 0.025, zc]], 0.0026, CABLE);
+  c.cc.g.updateMatrixWorld(true);
+  const top = c.cc.g.localToWorld(new THREE.Vector3(-0.043, c.cc.h + 0.025, zc)).toArray();
+  wire([top, [top[0], YT, top[2]], [top[0], YT, TZ_BACK]]);
+});
+
 // ---------- 机房里的传感器（模型照搬外滩源：按实物照片建的程序模型） ----------
 // 插在总管上的温度 / 压力传感器（产品件）、插入式超声波流量计（两支探头 + 挂墙表头）、冷机机壳侧面的振动 / 噪声传感器、
 // 水泵底座上的振动传感器和正对墙上的噪声传感器、集水井液位
@@ -288,7 +332,7 @@ for (const [k, x, kind, name] of [["CS", -5.0, "temperature", "冷冻供水 温�
 const ray = new THREE.Raycaster();
 CHLS.forEach((c) => {
   const z = CHL_Z - 0.4;
-  c.ready.then(({ boxTop: [, by] }) => {
+  c.ready.then(() => {
     c.g.updateMatrixWorld(true);
     for (const [side, kind, name] of [[1, "vibration", "振动"], [-1, "noise", "噪声"]]) {
       ray.set(new THREE.Vector3(c.gx + side * 2, 0.75, z), new THREE.Vector3(-side, 0, 0));
@@ -298,10 +342,6 @@ CHLS.forEach((c) => {
       const out = [exit[0] + side * 0.05, exit[1], exit[2]];
       wire([exit, out, [out[0], YT, out[2]], [out[0], YT, TZ_BACK]]);
     }
-    // 冷机通讯接线盒出线：盒顶引出，上桥架接 1# 智能模块控制柜
-    const bz = CHL_Z - 0.06 * 3.2;
-    block(world, [c.gx - 0.035, by, bz - 0.035], [c.gx + 0.035, by + 0.05, bz + 0.035], MAT.dark);
-    toTray(c.gx, bz, [c.gx, by + 0.05, bz], TZ_BACK);
   });
 });
 // 水泵：振动传感器在底座一侧（泵和电机旁边的混凝土基础上），噪声传感器挂在正对的前墙上；信号线都往上走到顶板下的桥架，回 3 台智能模块控制柜
@@ -322,11 +362,20 @@ PUMPS.forEach((P) => {
 
 // ---------- 后墙东段：一期 1#～3# 智能模块控制柜（挂墙，1000×600×200，柜内按一期制冷图纸 1～3） ----------
 const CTRL_X = [-5.0, -5.85, -6.7];
-CTRL_X.forEach((x, i) => {
+const P1C = CTRL_X.map((x, i) => {
   const cab = cabinet({ fly: true, at: [x, 1.0, -3 + 0.13], w: 0.78, h: 1.3, d: 0.26, name: `${i + 1}# 智能模块控制柜`, near: true, tagY: i * 0.24, interior: `P1C-${i + 1}` });
   markProducts(X, cab, `P1C-${i + 1}`, i ? {} : { W01G: `W01G 水机控制器 × 2 <b data-screen="w01"></b>`, FQ12: `FQ12 边缘终端 <b data-screen="fq11"></b>` });
   wire([[x, 2.32, -2.85], [x, YT, -2.85]]);
+  return cab;
 });
+// 1# 柜顶排两个 WTEE 三通转换器（柜内布置见 cabinet-interior.js P1C-1）：不是产品库型号，标签自己管，开门、走近了才显示
+const WTEE_TAG = tag(P1C[0].inside, "WTEE 三通转换器 × 2<br><small>冷机 485 同时接原有集控和 W01G</small>", [-0.226, 0.65 + 0.39 + 0.1, 0.08], "tag tag-product");
+WTEE_TAG.userData.hidden = true;
+
+// ---------- 后墙：原有集控箱（2026-11-06 用户给的现场照片：DDC 主控制器 + 两台 IO 模块 + 16 只中间继电器 + 控制变压器） ----------
+// 挂在 1# 冷机和飞奕 3 台智能模块控制柜之间，700 × 800 × 220；门上没有飞奕标识。出线上桥架，接冷机（经 WTEE）和配电室各泵柜
+const DDC = cabinet({ fly: true, at: [-7.72, 1.0, -3 + 0.11], w: 0.7, h: 0.8, d: 0.22, name: "原有集控箱 · DDC", near: true, interior: "DDC-OLD", face: false, shellColor: "#d6d8d4", plate: [] });
+wire([[-7.72, 1.8, -2.85], [-7.72, YT, -2.85]]);
 // 1# 冷机西侧：冷机配电柜 + 冷机电表柜（门上一块电表）
 const SHELL = mat("#c9cdcf", { rough: 0.5, metal: 0.1 }), DOOR = mat("#d3d6d8", { rough: 0.5, metal: 0.1 });
 function shellCabinet([x0, z0], [x1, z1], h, face, name, at) {
@@ -364,7 +413,7 @@ DUTY_Z.forEach((z, i) => {
     g.add(meterRow(3));
     g.userData.tag = tag(g, `电表 · 两栋楼总功率 <b data-screen="kw"></b>`, [0, 0.22, 0.05]);
   } else {
-    shellCabinet([AX0, z - 0.475], [AX0 + 0.65, z + 0.475], 2.2, "x", `配电室 ${n}# 柜`, [AX0 + 0.35, 2.45, z]);
+    shellCabinet([AX0, z - 0.475], [AX0 + 0.65, z + 0.475], 2.2, "x", `配电室 ${n}# 柜${{ 3: " · 冷冻 / 冷却水泵 2#", 5: " · 冷冻 / 冷却水泵 3#" }[n] ?? ""}`, [AX0 + 0.35, 2.45, z]);
     if (n === 5) {
       const g = piece("电表");
       g.position.set(AX0 + 0.665, 2.2 * 0.42, z);
@@ -375,6 +424,24 @@ DUTY_Z.forEach((z, i) => {
   }
   wire([[AX0 + 0.33, 2.2, z], [AX0 + 0.33, YT, z], [TX_DUTY, YT, z]]);
 });
+// 每台泵一套柜门操作单元（工程师：「泵的柜子外面是机械的，每个泵都有一个切换的」）：4# 柜管冷冻 / 冷却水泵 1#（变频），3# 柜管 2#，5# 柜管 3#（备用）。
+// 面朝东看，左边冷冻、右边冷却。4# 柜门上半截有铭牌、中间三块电表，操作单元放在电表下面；3# / 5# 老柜放在 1.35 米高
+const STATIONS = [];
+{
+  const { cab } = DUTY4;
+  [[0, 0.3], [3, 0.68]].forEach(([k, u]) => (STATIONS[k] = pumpStation(cab.pivot, [cab.w * u, 0.58, 0.02], PUMPS[k].name)));
+  [[DUTY_Z[2], [1, 4]], [DUTY_Z[4], [2, 5]]].forEach(([z, ks]) => {
+    const door = new THREE.Group();
+    door.position.set(AX0 + 0.665, 0, z);
+    door.rotation.y = Math.PI / 2;
+    world.add(door);
+    ks.forEach((k, j) => (STATIONS[k] = pumpStation(door, [j ? 0.21 : -0.21, 1.35, 0], PUMPS[k].name)));
+  });
+  STATIONS.forEach((S, k) => {
+    S.tag = tag(S.g, `${PUMPS[k].name} · 柜门转换开关`, [0, 0.21, 0.02], "tag tag-near");
+    S.entry = focusable(S.g, { dir: [0, 0.1, 1], dist: 0.75, tag: S.tag });
+  });
+}
 block(world, [AX0, 0, -1.325], [AX0 + 0.65, 1.1, -0.375], SHELL); // 6# 半高柜
 block(world, [AX0 + 0.65, 0.05, -1.295], [AX0 + 0.665, 1.05, -0.405], DOOR);
 label(world, "配电室 6# 柜", [AX0 + 0.35, 1.35, -0.85], "tag tag-dim");
@@ -593,18 +660,33 @@ drainRiser(world, [-3.15, -2.2], FLOORS[3] + 2.6);
   focusable(g, { dir: [1, 0.3, 0.35], dist: 1.4, lift: 0.55, tag: g.userData.tag });
 }
 
-// 方案 4：配电室 4# 柜由定频启动柜换成飞奕变频柜的演示（retrofit.js）
+// 方案 4：配电室 4# 柜由定频启动柜换成新变频柜的演示（retrofit.js）
 mountRetrofit(X, { ...DUTY4, rotY: Math.PI / 2, MODE: 4, PUMP_TAGS: [CHWP[0], CWP[0]].map((P) => [world, [P.gx, 2.1, PZ + 0.2]]) });
-// 方案 5：本地 / 老集控 / 飞奕集控三套控制并存的切换逻辑（coexist.js），转换开关装在 4# 柜门上
-mountCoexist(X, { cab: DUTY4.cab, MODE: 5 });
+// 方案 5：本地 / 原有集控 / 飞奕集控三套控制并存（coexist.js 的流程图）；切换时镜头跳到 4# 柜门、原有集控箱或 1# 智能模块控制柜
+mountCoexist(X, { MODE: 5, CS, CHLS, PUMPS, STATIONS, PUMP_ON, CHL_ON, DDC, P1C1: P1C[0], DUTY4: DUTY4.cab, WTEE_TAG });
 
 // ---------- 动画 ----------
+const TMPV = new THREE.Vector3();
+let CLOCK = 0;
 onFrame((dt, r, st) => {
   for (const w of DROP_WALLS) {
     const goal = w.facing(X.camera.position) ? w.low : w.top;
     if (Math.abs(w.h - goal) > 0.002) (w.h = ease(w.h, goal, dt, 0.25)), layoutDropWall(w);
     for (const [o, y] of w.attached) o.visible = w.h > y;
   }
+  STATIONS.forEach((S, k) => {
+    if (st.mode !== 5) S.sa = "auto";
+    S.update(dt, { running: PUMP_ON(k) });
+  });
+  // 柜里的说明标签（WTEE、冷机主控板、主断路器）：柜门开着、镜头走近了才显示
+  for (const [t, cab] of [[WTEE_TAG, P1C[0]], ...INNER_TAGS]) t.userData.hidden = !(cab.t > 0.85 && X.camera.position.distanceTo(cab.g.getWorldPosition(TMPV)) < 4.5);
+  // 冷机主控板指示灯：一列灯慢闪（运行的机组），开关电源、电流模块灯常亮
+  CHLS.forEach((c, i) => {
+    const on = CHL_ON(i);
+    c.ctl.boardLeds.forEach((set, k) => set(k === 4 ? 0 : on && Math.sin(CLOCK * 3 + k * 1.7) > 0 ? 1 : 0.2));
+    c.ctl.cmLed(1), c.ctl.psuLed(1);
+  });
+  CLOCK += dt;
   TOWERS.forEach((t) => (t.rotor.rotation.y += 9 * dt));
   AHUS.forEach((A) => (A.wheel.rotation.z += 10 * dt));
   AIRS.forEach((air) => air(dt, true));

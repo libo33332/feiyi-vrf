@@ -1,10 +1,13 @@
 // 方案 4「定频泵改变频泵」：配电室 4# 柜对位替换的演示。
 // 改造前的 4# 柜（按现场照片）：上部一台塑壳空开 + 两组端子，下部蓝色框架里一排 4 个接触器、一排热继电器 / 时间继电器，两台水泵定频启动；电源进线从柜底上来接在空开上口。
-// 改造：断电后把电源进线从原空开上拆下来 → 拆走老柜子 → 飞奕变频柜（两台变频器，FQ24 装在柜内右侧板上）对位就位 → 电源进线从柜底接进新柜的进线开关 → 通电，水泵改为变频运行。
+// 改造：断电后把电源进线从原空开上拆下来 → 拆走老柜子（接触器、热继电器一起拆走）→ 新变频柜（两台变频器，FQ24 装在柜内右侧板上）对位就位 → 电源进线从柜底接进新柜的进线开关
+// → 电机线改接到变频器输出（星三角启动的电机在接线盒改成三角形接法）→ 装 FQ24 → 调试（电机铭牌参数、转向、上下限频率、加减速）→ 通电，水泵改为变频运行。
+// 2026-11-06：「飞奕变频柜」改叫「新变频柜」（产品库没有飞奕变频柜，变频器是第三方配套）；补电机改接线、调试两步；老柜门上也有每台泵一套操作单元。
 // 方案 1～3 里 4# 柜一直是改造后的变频柜；进入方案 4 先摆回改造前的样子，点「播放演示」走一遍。
 import { THREE, ease } from "./kit/exhibit-kit.js";
 import { block, cyl, mat } from "./kit/equipment.js";
 import { makeSpot } from "./spot.js";
+import { pumpStation } from "./ctrl-parts.js";
 
 // 组的整体淡入淡出：每个网格临时换成透明的材质副本，完全显示时换回原材质（原材质是共用的缓存材质，不能直接改）
 function fader(group) {
@@ -223,6 +226,7 @@ export function mountRetrofit(X, { cab, at, rotY, MODE, PUMP_TAGS }) {
   block(oldPivot, [0.002, 0.004, 0], [w - 0.002, h - 0.004, 0.02], mat("#ddd8c8", { rough: 0.55 }));
   block(oldPivot, [w * 0.3, h * 0.72, 0.02], [w * 0.7, h * 0.8, 0.024], mat("#f1efe6", { rough: 0.5 }));
   block(oldPivot, [w * 0.92, h * 0.45, 0.02], [w * 0.92 + 0.02, h * 0.45 + 0.07, 0.04], mat("#5a6066", { rough: 0.4 }));
+  const OLD_ST = [[w * 0.3, "冷冻水泵 1#"], [w * 0.68, "冷却水泵 1#"]].map(([x, name]) => pumpStation(oldPivot, [x, 1.3, 0.02], name)); // 老柜门上每台泵一套操作单元
   const oldTag = tag(OLD, "配电室 4# 柜 · 原定频启动柜", [0, h + 0.18, 0], "tag tag-cabinet tag-near");
   oldTag.element.style.pointerEvents = "none";
 
@@ -245,7 +249,7 @@ export function mountRetrofit(X, { cab, at, rotY, MODE, PUMP_TAGS }) {
     tube(NEW, [[x0, NY + 0.082, NZC], [x0, y, NZC], [x0, y, -0.25], [x, y, -0.25], [x, 1.278, -0.25]], 0.008, PW, 0.04);
   });
   const fq24 = X.piece("FQ24", NEW);
-  fq24.userData.only = [MODE];
+  fq24.userData.only = [MODE, 5]; // 方案 5 里 FQ24 负责改写变频器控制源，也要看得见
   fq24.userData.lift = 0;
   fq24.userData.cabinet = cab; // 关门时标签收起
   fq24.position.set(w / 2 - 0.06, 1.45, -0.05);
@@ -317,7 +321,7 @@ export function mountRetrofit(X, { cab, at, rotY, MODE, PUMP_TAGS }) {
       <div class="demo-hud-name">▸ 冷冻水泵 1# / 冷却水泵 1#</div>
       <div class="demo-hud-chips"><b data-mode></b><b data-hz></b></div>
     </div>
-    <div class="demo-hud-note">原柜：空开 + 接触器 + 热继电器，水泵只能定频 50 Hz 运行<br>新柜：飞奕变频柜 + FQ24，按负荷调频率</div>`;
+    <div class="demo-hud-note">原柜：空开 + 接触器 + 热继电器 + 时间继电器，水泵只能定频 50 Hz 运行<br>新柜：两台变频器 + FQ24，电机改接变频器输出，按负荷调频率（30～50 Hz）</div>`;
   document.body.appendChild(hud);
   const $ = (k) => hud.querySelector(`[${k}]`);
   const put = (k, v) => { const el = $(k); if (el.textContent !== v) el.textContent = v; };
@@ -382,22 +386,28 @@ export function mountRetrofit(X, { cab, at, rotY, MODE, PUMP_TAGS }) {
       step = "② 拆除老柜子";
       S.oldDoorGoal = 0; fly("out"); await sleep(1400, id);
       spot(OLD);
-      say(C_CAB, "② 拆除原定频启动柜<br><small>进线留在柜底的进线孔里</small>");
+      say(C_CAB, "② 拆除原定频启动柜<br><small>接触器、热继电器随柜拆走；进线留在柜底的进线孔里</small>");
       await to("oldX", 0.9, 2.0, id); await to("oldA", 0, 1.0, id); hush(C_CAB); await sleep(300, id);
-      step = "③ 飞奕变频柜对位就位";
+      step = "③ 新变频柜对位就位";
       S.newX = 0.9; await to("newA", 1, 1.0, id);
-      say(C_CAB, "③ 飞奕变频柜对位安装<br><small>两台变频器，尺寸和原柜一样，直接放回原位</small>");
+      say(C_CAB, "③ 新变频柜对位安装<br><small>两台变频器，尺寸和原柜一样，直接放回原位</small>");
       await to("newX", 0, 2.0, id); spot(NEW); await sleep(2200, id); hush(C_CAB);
       step = "④ 电源进线从柜底接入";
       X.toggle(cab, true); fly("low"); await sleep(1500, id);
       say(C_LOW, "④ 电源进线从柜底进线，接到新柜进线开关下口");
       await to("cable", NEW_TOP, 1.6, id); spot(NMCCB); await sleep(2600, id); hush(C_LOW);
-      step = "⑤ FQ24 装在柜内侧板";
-      fly("fq24"); await sleep(1500, id);
+      step = "⑤ 电机改接到变频器输出";
+      X.toggle(cab, false); fly(PUMP_VIEW); await sleep(1500, id);
+      say(C_PUMP[0], "⑤ 电机线改接到变频器 U / V / W 输出<br><small>星三角启动的电机，在接线盒按铭牌改成三角形接法；过载保护交给变频器</small>");
+      say(C_PUMP[1], "⑤ 同样改接"); await sleep(4200, id); hush(...C_PUMP);
+      step = "⑥ FQ24 装在柜内侧板";
+      X.toggle(cab, true); fly("fq24"); await sleep(1500, id);
       spot(fq24);
-      say(C_FQ, "⑤ FQ24 电机控制器装在柜内侧板<br><small>控制两台变频器启停、调频，读运行频率和电流，接入群控</small>"); await sleep(3600, id); hush(C_FQ);
-      step = "⑥ 通电，水泵改为变频运行";
+      say(C_FQ, "⑥ FQ24 电机控制器装在柜内侧板<br><small>485 接两台变频器：控制启停、调频，读运行频率、电流和故障，接入群控</small>"); await sleep(3600, id); hush(C_FQ);
+      step = "⑦ 调试变频器";
       fly("vfd"); await sleep(1300, id);
+      say(C_FQ, "⑦ 调试变频器<br><small>输入电机铭牌参数、点动确认转向；频率下限 30 Hz、上限 50 Hz；加减速放慢，防水锤</small>"); await sleep(4200, id); hush(C_FQ);
+      step = "⑧ 通电，水泵改为变频运行";
       S.vfd = true; await sleep(800, id);
       X.toggle(cab, false); await sleep(600, id);
       fly(PUMP_VIEW); await sleep(1500, id);
@@ -426,6 +436,7 @@ export function mountRetrofit(X, { cab, at, rotY, MODE, PUMP_TAGS }) {
       lastMode = st.mode;
     }
     if (!fitted) fitted = fit();
+    OLD_ST.forEach((s) => s.update(dt, { running: S.stage === "old" && S.oldA > 0.5 }));
     // 柜子位置、透明度
     OLD.position.set(at[0] + S.oldX, at[1], at[2]);
     NEW.position.set(at[0] + S.newX, at[1], at[2]);
@@ -446,7 +457,7 @@ export function mountRetrofit(X, { cab, at, rotY, MODE, PUMP_TAGS }) {
     const vfdOn = S.newA > 0.99 && S.cable < 1 && S.cable >= NEW_TOP - 0.001 && S.vfd;
     put("data-step", step);
     $("data-step").dataset.busy = String(!!step && !step.startsWith("✓") && !step.startsWith("改造前"));
-    put("data-cab", S.stage === "old" && S.oldA > 0.5 ? "原定频启动柜" : S.newA > 0.5 ? "飞奕变频柜" : "更换中…");
+    put("data-cab", S.stage === "old" && S.oldA > 0.5 ? "原定频启动柜" : S.newA > 0.5 ? "新变频柜" : "更换中…");
     put("data-feed", S.cable >= OLD_TOP - 0.001 ? "柜顶 → 原空开上口" : S.cable <= STUB + 0.01 ? "已拆下" : S.cable >= NEW_TOP - 0.001 && S.cable < 1 && S.newA > 0.99 ? "柜底 → 进线开关" : "…");
     put("data-ctl", S.newA > 0.99 ? "FQ24 电机控制器" : "无（接触器直接启动）");
     const fixed = S.stage === "old" && !vfdOn;
