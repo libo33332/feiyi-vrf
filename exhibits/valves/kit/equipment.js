@@ -1,7 +1,10 @@
+import { createBuilding } from "../architecture.js";
 // 本场景自己的一份设备零件库，可以随意改，不影响其他场景。
 // 场景里共用的暖通设备：剖开的楼体、风冷模块、水冷主机、冷却塔、水泵、风机盘管、组合式空调箱、多联机 / 分体机 / 风管机、阀门、传感器。
 // 单位：米，y 向上。每个函数返回设备的 Group，必要时附带接口坐标或动画句柄。
-import { THREE, COLORS, mat, box, block, cyl, ball, pipe, flange, loadModel, fit, canvasTexture, label } from "../../../src/scene-kit.js";
+import { THREE, COLORS, mat, box, block, cyl, ball, flange, loadModel, fit, canvasTexture, label } from "../../../src/scene-kit.js";
+import { pipe } from "./fitted-pipe.js";
+import { equipmentAsset, detailedValveBody, detailedActuator } from "./detailed-equipment.js";
 
 export const M = {
   wall: mat(COLORS.wall, { rough: 0.95 }),
@@ -30,29 +33,8 @@ export const tee = (parent, at, color, r = 0.09) => ball(parent, r * 1.35, at, m
 
 // ---------- 剖开的楼体 ----------
 // floors: [{ y, label }]（楼面标高，从低到高）；b1：是否有地下一层（地下室底面为 0，室外地坪 grade）
-export function building(parent, { x0 = -6, x1 = 6, z0 = -3, z1 = 3, floors, roof, grade = 3.8, b1 = true, b1Label = "B1 · 机房", roofLabel = "屋面", back = true }) {
-  // back = false：不画后墙（连同地下室后墙外的土层），由调用方自己做会落下的后墙
-  const slab = 0.25;
-  block(parent, [x0 - 3.6, -0.55, z0 - 2.8], [x1 + 1.4, -0.1, z1 + 0.8], M.base);
-  if (b1) {
-    block(parent, [x0 - 3.6, -0.1, z0 - 2.8], [x0 - 0.2, grade, z1], M.soil);
-    if (back) block(parent, [x0 - 0.2, -0.1, z0 - 2.8], [x1, grade, z0 - 0.2], M.soil);
-    block(parent, [x0 - 3.6, grade, z0 - 2.8], [x0 - 0.2, grade + 0.06, z1], M.grass);
-    if (back) block(parent, [x0 - 0.2, grade, z0 - 2.8], [x1, grade + 0.06, z0 - 0.2], M.grass);
-    block(parent, [x0 - 0.2, -0.1, z0 - 0.2], [x1, 0, z1], M.slab);
-    if (back) block(parent, [x0 - 0.2, 0, z0 - 0.2], [x1, grade, z0], M.conc);
-    block(parent, [x0 - 0.2, 0, z0], [x0, grade, z1], M.conc);
-  } else {
-    block(parent, [x0 - 3.6, -0.1, z0 - 2.8], [x1 + 1.4, 0, z1 + 0.8], M.grass);
-  }
-  const g0 = b1 ? grade : 0;
-  if (back) block(parent, [x0 - 0.2, g0, z0 - 0.2], [x1, roof + 0.9, z0], M.wall);
-  block(parent, [x0 - 0.2, g0, z0], [x0, roof + 0.9, z1], M.wall);
-  for (const f of floors) if (f.y > 0.01) block(parent, [x0, f.y - slab, z0], [x1, f.y, z1], M.slab);
-  block(parent, [x0, roof - slab, z0], [x1, roof, z1], M.slab);
-  for (let x = x0 + 0.4; x < x1; x += 2.6) cyl(parent, 0.03, 0.9, [x, roof + 0.45, z1 - 0.1], M.steel, { segments: 8 });
-  block(parent, [x0, roof + 0.86, z1 - 0.14], [x1, roof + 0.92, z1 - 0.06], M.steel);
-  return { slab, b1Label, roofLabel };
+export function building(parent, options) {
+  return createBuilding(parent, options);
 }
 
 // ---------- 风冷模块（冷水主机）：按用户给的参考图，上半截 V 形冷凝盘管罩网罩，下半截钣金，顶部两台风机 ----------
@@ -228,20 +210,18 @@ export function pump(parent, [x, y, z], { rotY = Math.PI / 2, length = 1.5, colo
 // ---------- 卧式暗装风机盘管（吊顶内）+ 送风口 / 回风口 + 冷凝水管；返回机身与 LED ----------
 export function ceilingFcu(parent, [x, yFloor, z], { ceil = 2.55, slabUnder = 2.97 } = {}) {
   const top = yFloor + slabUnder;
-  const g = new THREE.Group();
-  g.position.set(x, top - 0.3, z);
-  parent.add(g);
-  box(g, [1.1, 0.28, 0.6], [0, 0.14, 0], M.white);
-  box(g, [0.9, 0.04, 0.5], [0, -0.02, 0], mat("#d5d8d8"), { cast: false });
-  for (const dx of [-0.5, 0.5]) for (const dz of [-0.25, 0.25]) cyl(g, 0.01, 0.26, [dx, 0.23, dz], M.steel, { segments: 6 });
-  block(parent, [x - 0.5, yFloor + ceil, z + 0.3], [x + 0.5, top - 0.1, z + 0.7], M.white);
-  block(parent, [x - 0.5, yFloor + ceil - 0.015, z + 0.33], [x + 0.5, yFloor + ceil, z + 0.67], M.dark, { cast: false });
-  block(parent, [x - 0.5, yFloor + ceil - 0.015, z - 0.3], [x + 0.5, yFloor + ceil, z + 0.05], mat("#c8ccce"), { cast: false });
-  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.02, 1.6), new THREE.MeshStandardMaterial({ color: "#ffffff", transparent: true, opacity: 0.35, roughness: 0.9, depthWrite: false }));
+  const detail = equipmentAsset(parent, "fcu", [x, top - 0.3, z]);
+  const g = detail.group;
+  const outlet = new THREE.Group();
+  parent.add(outlet);
+  box(outlet, [1.0, 0.13, 0.33], [x, yFloor + ceil + 0.065, z + 0.47], M.white);
+  box(outlet, [0.91, 0.012, 0.28], [x, yFloor + ceil, z + 0.47], M.dark);
+  for (let index = 0; index < 12; index++) box(outlet, [0.012, 0.018, 0.26], [x - 0.43 + index * 0.078, yFloor + ceil - 0.008, z + 0.47], M.white);
+  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.02, 1.6), new THREE.MeshStandardMaterial({ color: "#ffffff", transparent: true, opacity: 0.15, roughness: 0.9, depthWrite: false }));
   ceiling.position.set(x, yFloor + ceil - 0.03, z + 0.2);
   parent.add(ceiling);
-  const led = ball(g, 0.02, [0.5, 0.06, 0.301], mat(COLORS.green, { emissive: COLORS.green, emissiveIntensity: 0 }).clone());
-  return { g, led, outlet: [x, yFloor + ceil - 0.02, z + 0.5], supPort: [x + 0.55, top - 0.18, z - 0.15], retPort: [x + 0.55, top - 0.18, z + 0.15], drain: [x + 0.5, top - 0.32, z - 0.05] };
+  const led = ball(g, 0.012, [-0.57, 0.14, 0.16], mat(COLORS.green, { emissive: COLORS.green, emissiveIntensity: 0 }).clone());
+  return { g, detail, ceiling, led, outlet: [x, yFloor + ceil - 0.02, z + 0.5], supPort: [x + 0.55, top - 0.18, z - 0.15], retPort: [x + 0.55, top - 0.18, z + 0.15], drain: [x + 0.56, top - 0.32, z + 0.05] };
 }
 
 // ---------- 客房家具 ----------
@@ -266,42 +246,10 @@ export function officeDesk(parent, x, y, z) {
 
 // ---------- 组合式空调箱（组空）：进风段、过滤段（滤网）、表冷段、风机段、送风段；返回风机叶轮 ----------
 export function ahu(parent, [x, y, z], { L = 4.2, W = 1.4, H = 1.6 } = {}) {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  parent.add(g);
-  const sections = [0.6, 0.6, 0.8, 1.4, 0.8];
-  const names = ["新回风混合段", "初效过滤段", "表冷段", "风机段", "送风段"];
-  let at = -L / 2;
-  const doors = [];
-  sections.forEach((len, i) => {
-    const s = (len / sections.reduce((a, b) => a + b, 0)) * L;
-    box(g, [s - 0.02, H, W], [at + s / 2, H / 2 + 0.15, 0], mat(i % 2 ? "#e9ebea" : "#e2e5e4", { rough: 0.5 }));
-    box(g, [s - 0.16, H - 0.25, 0.02], [at + s / 2, H / 2 + 0.15, W / 2 + 0.01], mat("#d7dbdb", { rough: 0.5 }));
-    box(g, [0.04, 0.12, 0.04], [at + s - 0.14, H / 2 + 0.15, W / 2 + 0.04], M.dark);
-    doors.push({ name: names[i], x: at + s / 2 });
-    at += s;
-  });
-  box(g, [L, 0.15, W], [0, 0.075, 0], M.steel);
-  // 风机段内的离心风机叶轮（侧板开窗，看得见）
-  const fanX = doors[3].x;
-  const win = new THREE.Mesh(new THREE.CircleGeometry(0.45, 40), new THREE.MeshStandardMaterial({ color: "#2a2e33", roughness: 0.6 }));
-  win.position.set(fanX, H / 2 + 0.15, W / 2 + 0.025);
-  g.add(win);
-  const wheel = new THREE.Group();
-  wheel.position.set(fanX, H / 2 + 0.15, W / 2 + 0.03);
-  g.add(wheel);
-  for (let i = 0; i < 12; i++) {
-    const blade = box(wheel, [0.32, 0.03, 0.01], [0, 0, 0], mat("#aeb4b8", { metal: 0.5, rough: 0.4 }));
-    blade.geometry.translate(0.22, 0, 0);
-    blade.rotation.z = (i / 12) * Math.PI * 2;
-  }
-  // 过滤段窗口里的滤网
-  const filter = new THREE.Mesh(new THREE.PlaneGeometry(0.4, H - 0.4), new THREE.MeshStandardMaterial({ color: "#efe6c9", roughness: 1 }));
-  filter.position.set(doors[1].x, H / 2 + 0.15, W / 2 + 0.025);
-  g.add(filter);
-  // 表冷段接管
-  const coilX = x + doors[2].x;
-  return { g, wheel, filter, doors, coil: { sup: [coilX - 0.15, y + 0.6, z + W / 2 + 0.01], ret: [coilX + 0.15, y + 1.2, z + W / 2 + 0.01] }, supplyAir: [x + L / 2, y + 1.1, z], returnAir: [x - L / 2, y + 1.1, z] };
+  const detail = equipmentAsset(parent, "ahu", [x, y, z]);
+  detail.group.scale.set(L / 4.2, H / 1.6, W / 1.4);
+  const coilX = x - L * 0.5 / 4.2;
+  return { g: detail.group, detail, coil: { sup: [coilX - 0.15, y + 0.6, z + W / 2 + 0.01], ret: [coilX + 0.15, y + 1.2, z + W / 2 + 0.01] }, supplyAir: [x + L / 2, y + 1.1, z], returnAir: [x - L / 2, y + 1.1, z] };
 }
 
 // 方形风管（送风 / 回风）
@@ -402,30 +350,10 @@ export function cassette(parent, [x, yFloor, z], { ceil = 2.55 } = {}) {
 }
 
 // ---------- 阀门：鼓形阀身 + 阀颈 + 安装盘；返回安装盘顶面（执行器装在上面） ----------
-export function valveBody(parent, [x, y, z], { r = 0.075, along = "z" } = {}) {
-  const body = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), mat("#9aa1a6", { rough: 0.35, metal: 0.6 }));
-  body.scale.set(along === "x" ? 1.4 : 1, 1, along === "z" ? 1.4 : 1);
-  body.position.set(x, y, z);
-  body.castShadow = true;
-  parent.add(body);
-  cyl(parent, r * 0.27, r * 1.2, [x, y + r * 1.45, z], M.steel, { segments: 12 });
-  cyl(parent, r * 0.66, 0.015, [x, y + r * 2.15, z], M.steel, { segments: 20 });
-  return [x, y + r * 2.25, z];
-}
+export const valveBody = detailedValveBody;
 
 // 电动执行器（开度指针）：返回 { g, pointer }
-export function actuator(parent, [x, y, z]) {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  parent.add(g);
-  box(g, [0.16, 0.13, 0.16], [0, 0.065, 0], mat("#f2f3f1", { rough: 0.5 }));
-  box(g, [0.13, 0.01, 0.13], [0, 0.135, 0], mat("#d74e3b", { rough: 0.5 }));
-  const pointer = new THREE.Group();
-  pointer.position.set(0, 0.142, 0);
-  g.add(pointer);
-  box(pointer, [0.012, 0.008, 0.1], [0, 0, 0], M.dark);
-  return { g, pointer };
-}
+export const actuator = detailedActuator;
 
 // 管道上的插入式温度传感器 / 压力传感器（简化尺寸，便于在楼体比例下看见）
 export function pipeSensor(parent, [x, y, z], { kind = "temp", r = 0.09, dir = [0, 1, 0] } = {}) {

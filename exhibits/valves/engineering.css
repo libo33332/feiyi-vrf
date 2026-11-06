@@ -1,0 +1,45 @@
+.engineering{--paper:#eef1f1;--strong:#183339;--text:#475e62;--ret:#157d86;--line:#dbe3e4}
+.engineering .fs-panel{left:auto;right:18px;top:78px;bottom:18px;transform:none;width:342px;max-height:none;display:flex;flex-direction:column;gap:12px;padding:19px;border:1px solid #d7e0df;background:rgba(253,254,252,.97);box-shadow:0 12px 35px #1f474712;border-radius:16px;scrollbar-width:thin}
+.engineering .fs-top{padding:72px 24px 0!important}
+.engineering .fs-title h1{font-size:27px;letter-spacing:-.04em}
+.engineering .fs-tools span{display:none}
+.engineering .fs-arrow{display:none}
+.engineering .review-head{display:grid;gap:3px}
+.engineering .review-head>span,.node-kicker{color:#15808a;font:600 11px var(--mono);letter-spacing:.12em}
+.engineering .review-head strong{font-size:23px;line-height:1.25;color:var(--strong)}
+.engineering .review-head small{font-size:11px;color:#789093}
+.engineering .view-pills{display:flex;flex-wrap:wrap;gap:5px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.engineering .view-pills button,.review-actions button{border:1px solid var(--line);background:#f6f8f6;border-radius:7px;padding:6px 9px;font:inherit;font-size:12px;color:var(--text);cursor:pointer}
+.engineering .view-pills button[aria-pressed=true]{background:#18676f;border-color:#18676f;color:white}
+.engineering .review-field{display:grid;gap:5px;color:#60787c;font-size:11px;font-weight:600}
+.engineering select{font:inherit;font-size:12px;width:100%;color:#21454b;border:1px solid #cbd9d9;border-radius:7px;padding:9px 5px;background:white}
+.engineering .review-rule{font-size:12px;line-height:1.7;margin:0;color:#597176}
+.engineering .controls{display:flex;flex-direction:column;align-items:stretch;gap:7px}
+.engineering .outdoor{display:grid;grid-template-columns:82px 1fr 48px;font-size:11px;gap:4px}
+.engineering .outdoor input{width:100%;min-width:0;accent-color:#167e87}
+.engineering .outdoor b{min-width:0;text-align:right;font-size:11px}
+.engineering .room{font-size:11px;background:#edf2f1;padding:5px 7px;border:1px solid #dae4e3}
+.engineering .review-status{padding:10px 12px;border-left:3px solid #269686;background:#eef7f2;border-radius:0 7px 7px 0;font-size:12px;color:#316257}
+.engineering .review-status[data-alarm=true]{border-color:#d69b3b;background:#fff7e8;color:#856223}
+.engineering .review-stats{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0}
+.engineering .review-stats div{padding:9px 0;border-top:1px solid var(--line)}
+.engineering .review-stats dt{font-size:10px;color:#789093;margin-bottom:4px}
+.engineering .review-stats dd{font:600 13px/1.55 var(--mono);color:#214b51;margin:0}
+.engineering .node-note{padding:12px;background:#f0f4f3;border-radius:9px}
+.engineering .node-note h2{font-size:15px;margin:4px 0 7px;color:#254c51}
+.engineering .node-note p,.engineering .node-note li{font-size:11px;line-height:1.7}
+.engineering .node-note p{margin:0}.engineering .node-note ul{padding-left:17px;margin:7px 0}
+.engineering .node-note small{font-size:10px;color:#829494}
+.engineering .review-actions{display:flex;gap:7px}.engineering .review-actions button{flex:1}
+.engineering .review-boundary{margin:0;font-size:10px;line-height:1.7;color:#869396}
+.engineering .product-details summary{font-size:12px;cursor:pointer;color:#4e6d70}
+.engineering .product-details .kit{padding-top:9px;gap:5px}
+.engineering .pcard{width:67px}.engineering .pcard img{width:56px;height:43px}
+.engineering .legend{font-size:10px;border-top:1px solid var(--line);padding-top:10px}
+.engineering .tag-main{background:#244e54;font-size:10px}.engineering .tag-main b{color:#b6e7dd}
+.engineering .tag-node{border:1px solid #d0aa5a;color:#6f592e;font-size:10px}
+.engineering button:focus-visible,.engineering select:focus-visible{outline:2px solid #178491;outline-offset:3px}
+.engineering [hidden]{display:none!important}
+body[data-building-view=plant] .floor-control,body[data-building-view=plant] .presentation-head,body[data-building-view=plant] .story-field,body[data-building-view=plant] .story-primary,body[data-building-view=plant] .story-progress,body[data-building-view=plant] .story-feedback,body[data-building-view=plant] .story-transport,body[data-building-view=plant] .diagnostic-card{display:none!important}
+body:not([data-building-view=plant]) [data-plant-isolation],body:not([data-building-view=plant]) .valve-type-card:has([data-valve-purpose=switch][aria-pressed=true]) [data-valve-purpose-note]{display:none!important}
+@media(max-width:699px){.engineering .fs-panel{left:10px;right:10px;top:auto;bottom:10px;width:auto;max-height:43vh;padding:13px;border-radius:12px}.engineering .fs-title h1{font-size:22px}.engineering .review-head{display:none}.engineering .view-pills{padding-bottom:8px}.engineering .fs-top{padding-top:68px!important}.engineering .fs-tools{max-width:48%}.engineering .fs-tools button{font-size:10px}}

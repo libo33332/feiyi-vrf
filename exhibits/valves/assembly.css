@@ -1,0 +1,31 @@
+.installation-panel .installation-animate{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:10px 0 14px;padding:13px 14px;border-radius:11px;background:#236d65;color:white;border-color:#236d65;text-align:left;font-weight:650}
+.installation-animate span{font-size:10px;opacity:.78;font-weight:400}
+.installation-animate[hidden],.assembly-controller[hidden],.assembly-caption[hidden]{display:none!important}
+.assembly-active .installation-diagram,.assembly-active .installation-reading,.assembly-active .installation-note,.assembly-active .installation-checks,.assembly-active .installation-panel>details,.assembly-active .installation-intro,.assembly-active .installation-animate,.assembly-active .labels{display:none!important}
+.assembly-active [data-legend],.assembly-active .exhibit-caption,.assembly-active .scene-note{visibility:hidden}
+.assembly-controller{padding:6px 0 0;min-width:0}.assembly-active .installation-panel{overflow-x:hidden}
+.assembly-kicker{font-size:10px;color:#738f86;letter-spacing:.1em}
+.assembly-controller h3{font-size:22px;font-weight:650;line-height:1.45;margin:7px 0;color:#244f4d}
+.assembly-controller [data-assembly-description]{font-size:12px;color:#6b837b;margin:0 0 15px}
+.assembly-status{display:flex;gap:8px;align-items:center;font-size:11px;color:#96703b;padding:10px 12px;background:#efe4cc66;border:1px solid #e1cfb47a;border-radius:9px}
+.assembly-status i{width:7px;height:7px;border-radius:50%;background:#d69b47}
+.assembly-status.is-complete{color:#2d7667;background:#d3e9db7a;border-color:#a9cdb7}
+.assembly-status.is-complete i{background:#3b9d78}
+.assembly-transport{display:flex;gap:7px;align-items:center;margin:17px 0 11px}
+.assembly-transport [data-assembly-play]{background:#236d65;color:white;border-color:#236d65;min-width:88px}
+.assembly-transport label{display:flex;gap:4px;align-items:center;margin-left:auto;font-size:10px;white-space:nowrap;color:#688379}
+.assembly-transport select{width:64px;min-width:0;font:inherit;color:#39675c;border:1px solid #bfd1c9;border-radius:6px;padding:6px;background:#ffffffa6}
+.assembly-progress{display:block;font-size:10px;color:#688379}
+.assembly-progress output{float:right;font-variant-numeric:tabular-nums}
+.assembly-progress input{width:100%;margin:8px 0 12px;accent-color:#2e7c6a;cursor:pointer}
+.assembly-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.assembly-steps button{padding:8px 3px!important;font-size:10px!important;display:flex;gap:6px;justify-content:center;align-items:center}
+.assembly-steps b{font-size:9px;font-weight:500;opacity:.62}
+.assembly-instruction{min-height:40px;margin:14px 0 12px;padding-left:11px;border-left:2px solid #72a58d;font-size:12px;line-height:1.8;color:#476e5e}
+.assembly-controller [data-assembly-return]{width:100%;font-size:11px}
+.assembly-boundary{display:block;margin-top:13px;font-size:10px;line-height:1.7;color:#84948c}
+.assembly-caption{position:fixed;left:32px;top:150px;z-index:20;color:#365b56;pointer-events:none}
+.assembly-caption small{display:block;font:10px/1.5 system-ui;letter-spacing:.18em;color:#7d938a}
+.assembly-caption strong{display:block;font:500 29px/1.8 system-ui;letter-spacing:-.02em}
+.assembly-caption span{display:block;font:11px/1.6 system-ui;color:#7a8c83}
+@media(max-width:699px){.assembly-active .installation-panel{max-height:42dvh}.assembly-controller h3{font-size:17px}.assembly-transport{margin:9px 0}.assembly-controller [data-assembly-description],.assembly-boundary{display:none}.assembly-caption{top:92px;left:18px}.assembly-caption strong{font-size:21px}.assembly-instruction{margin:9px 0}.assembly-steps button{padding:5px 2px!important}}
