@@ -122,6 +122,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       let node = hit.object;
       let shown = true;
       while (node && !node.userData.focus) (shown &&= node.visible), (node = node.parent);
+      // 再往上查一遍：整栋楼被藏起来时（01 号园区只看一栋楼），藏起来的楼里的东西点不中
+      for (let up = node?.parent; up; up = up.parent) shown &&= up.visible;
       if (node && shown && node.visible) return node.userData.focus.toggleOnly ? node.userData.focus.action() : focusOn(node.userData.focus);
     }
   });
@@ -170,7 +172,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   }
   const M_STEEL = mat(COLORS.steel, { rough: 0.45, metal: 0.4 });
   // 柜子局部坐标：宽 x、高 y（底面 0）、深 z（柜门朝 +z）；inside 是安装板，器件装在它上面
-  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false, interior = null }) {
+  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false, interior = null, face = true }) {
+    // face = false：门上不贴标识牌、不装把手和指示灯（门面由场景自己布置，比如 D 楼电动阀柜的按钮灯，照 03）
     const g = new THREE.Group();
     g.position.set(...at);
     g.rotation.y = rotY;
@@ -196,6 +199,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     pivot.position.set(-w / 2, 0, d / 2);
     g.add(pivot);
     block(pivot, [0.002, 0.004, 0], [w - 0.002, h - 0.004, 0.02], mat("#d3d6d8", { rough: 0.5, metal: 0.1 }));
+    if (face) {
     const decalW = w * 0.62;
     const decalH = Math.min((decalW * 860) / 512, h * 0.78);
     const decal = new THREE.Mesh(new THREE.PlaneGeometry((decalH * 512) / 860, decalH), new THREE.MeshStandardMaterial({ map: doorDecal(plate), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
@@ -205,6 +209,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     for (const px of [w * 0.38, w * 0.65]) cyl(pivot, 0.03, 0.025, [px, h * 0.1, 0.032], mat("#9ea4a8", { rough: 0.4, metal: 0.3 }), { axis: "z", segments: 20 });
     cyl(pivot, 0.022, 0.02, [w * 0.38, h * 0.1, 0.05], mat(COLORS.green, { emissive: COLORS.green, emissiveIntensity: 1.6 }), { axis: "z", segments: 20 });
     cyl(pivot, 0.021, 0.02, [w * 0.65, h * 0.1, 0.05], mat("#e0372b", { rough: 0.4 }), { axis: "z", segments: 20 });
+    }
     const t = tag(g, `${name}<span class="hint-open">点击开门</span>`, [0, h + 0.18 + tagY, 0], near ? "tag tag-cabinet tag-near" : "tag tag-cabinet"); // near：拉近了才显示（柜子多的场景）
     const record = { g, inside, pivot, w, h, d, open: false, t: 0, tag: t, products: new Set() };
     CABINETS.push(record);
@@ -271,9 +276,13 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       lines.push(material);
     }
     let level = 0;
-    return (dt, on) => {
-      level += ((on ? 1 : 0) - level) * (1 - Math.exp(-dt / 0.5));
-      for (const m of lines) m.uniforms.uOn.value = level;
+    // on：true / false，或 0～1 的强弱；rgb：给了就换送风颜色（01 号 F 楼恒温恒湿：降温蓝、加温橙、加湿青、除湿紫，照 09）
+    return (dt, on, rgb) => {
+      level += ((typeof on === "number" ? on : on ? 1 : 0) - level) * (1 - Math.exp(-dt / 0.5));
+      for (const m of lines) {
+        m.uniforms.uOn.value = level;
+        if (rgb) m.uniforms.uColor.value.set(rgb[0], rgb[1], rgb[2]);
+      }
     };
   }
 
@@ -395,6 +404,12 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     st[b.dataset.press] = !st[b.dataset.press];
     syncPanel();
   }));
+  // cardFilter(型号)：返回 false 的产品卡片不显示（01 号园区只看一栋楼时，只列这栋楼里的产品）
+  let cardFilter = null;
+  const inView = (g) => {
+    for (let o = g.parent; o; o = o.parent) if (!o.visible) return false;
+    return true;
+  };
   function syncPanel() {
     const mode = modes[st.mode - 1];
     $$(".mode").forEach((b) => b.setAttribute("aria-selected", String(Number(b.dataset.mode) === st.mode)));
@@ -402,9 +417,11 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     $("[data-kit]").innerHTML = mode.products.map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="../../thumbs/${name.replace(/\//g, "_")}.png" alt=""><span>${name}</span><a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a></button>`).join("");
     $$(".pcard").forEach((b) => b.addEventListener("click", (e) => {
       if (e.target.closest("a")) return;
-      const g = (pieces[b.dataset.product] ?? []).find((x) => !x.userData.only || x.userData.only.includes(st.mode));
+      const list = (pieces[b.dataset.product] ?? []).filter((x) => !x.userData.only || x.userData.only.includes(st.mode));
+      const g = list.find(inView) ?? list[0]; // 同型号放了好几处：先找当前看得见的那件
       if (g) spotlight(b.dataset.product, g);
     }));
+    if (cardFilter) $$(".pcard").forEach((b) => (b.style.display = cardFilter(b.dataset.product) ? "" : "none"));
     for (const input of inputs) {
       if (input.type === "toggles") box2.querySelectorAll(`[data-toggle="${input.key}"]`).forEach((b) => {
         const on = st[input.key][Number(b.dataset.i)];
@@ -441,7 +458,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   const tmp = new THREE.Vector3();
   let last = performance.now();
   function frame(now) {
-    const dt = Math.min((now - last) / 1000, 1 / 20);
+    const dt = Math.max(0, Math.min((now - last) / 1000, 1 / 20)); // 第一帧的时间戳可能早于建场景时记的 last，间隔会是负数（同 09）
     last = now;
     const result = solve(st);
     // 读数
@@ -517,7 +534,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   };
   // 镜头飞到指定位置（场景自己的演示动画用）
   const flyTo = (pos, target) => (flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...pos), toTarget: new THREE.Vector3(...target) });
-  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, flyTo, state: st, start, $ };
+  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, flyTo, state: st, start, $, setCardFilter: (fn) => ((cardFilter = fn), syncPanel()) };
 }
 
 // 平滑跟随

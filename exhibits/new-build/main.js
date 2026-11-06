@@ -6,6 +6,10 @@
 // 屋面一台控制柜：电源（空开、防雷、24V 电源、插座）+ 两台 A02 + 一台 A03FG + 8 块电表 + 底部接线端子排。
 // C 楼（分体机）：1F、2F 各一台柜机（FD01G 装在柜机前面板里），3F、4F 各一台挂机（墙上插座插 FD02G，挂机插头插在 FD02G 上）；
 // 外机都放在西墙外的空调外机平台上。
+// D / E / F 楼（2026-11-05 用户：把 03 风冷模块类小机房、09 直膨机控制、10 风管机控制合进 01，表现全场景，不要那么细；又说不用排成一排，E、F 各做 3 个场景）：
+// 园区排成前后两排，前排 A / B / C，后排 D / E / F（11-06 用户定），中间一条园区大道。D 楼 3 层客房 + 屋面 6 台风冷模块和两台水泵（W01G、FQ24、F18G、FQ71A）；
+// E 楼三层：1F 门店、2F 办公室按日程开关，3F 机房两台风管机互为备用（每台旁边 B25LG，机房 FQ12）；F 楼三层恒温恒湿：1F 医药阴凉库、2F 档案库、3F 精密仪器室
+// （每层一台直膨机 + 电箱里的 W03G、4G 温湿度，1F FQ12 本地控制箱）。三栋都写在 campus-east.js。
 // 能耗参数为教学示意：主机 COP 5.2（室外 32 ℃），每升 1 ℃ 约降 2%；多联机 COP 3.2；泵、塔、组空风机按定频估算。
 import { createExhibit, ease, clamp, THREE } from "./kit/exhibit-kit.js";
 import { markProducts } from "./p1-cabinets.js";
@@ -13,14 +17,17 @@ import { mountSensorDemo } from "./sensor-demo.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { sensorModel, meterRow } from "./waitanyuan-parts.js";
 import { eValve } from "./valve-glb.js";
+import { mountEast, EAST_X1, DEF_Z0 } from "./campus-east.js";
+import { mountCampus } from "./campus.js";
 import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, outdoorUnit, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, ahu, duct, cassette, fanStack, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "./kit/equipment.js";
 
-const ALL = ["W01G", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "S75G", "A02S/F/EG", "A03FG", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器", "FD01G", "FD02G"];
+const ALL = ["W01G", "FQ11", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "FQ71A", "S75G", "A02S/F/EG", "A03FG", "B25LG", "W03G", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器", "FD01G", "FD02G"];
 const MODES = [
-  { id: 1, name: "全品类空调主机采集 + 末端温控 + 能源管理", targets: ["A","B","C","D"], products: ALL, rule: "A 楼水冷主机、组合式空调箱、风盘，B 楼 10 台多联机外机全部接进一个平台；1F、2F 外机里的 S75G 直接上云，屋面控制柜里 A02 / A03FG 汇总外机和内机，8 块电表计屋面外机用电；A 楼机房照外滩源一期：3 台智能模块控制柜（FQ12 + W01G + FQ31 / FQ22 模块）做机房群控，冷却塔 2 台控制柜" },
+  { id: 1, name: "全品类空调主机采集 + 末端温控 + 能源管理", targets: ["A","B","C","D"], products: ALL, rule: "A 楼水冷主机、组合式空调箱、风盘，B 楼 10 台多联机外机全部接进一个平台；1F、2F 外机里的 S75G 直接上云，屋面控制柜里 A02 / A03FG 汇总外机和内机，8 块电表计屋面外机用电；A 楼机房照外滩源一期：3 台智能模块控制柜（FQ12 + W01G + FQ31 / FQ22 模块）做机房群控，冷却塔 2 台控制柜；D 楼风冷模块类小机房 W01G + FQ24 管模块和水泵、客房 F18G + FQ71A；E 楼门店 / 办公室 / 机房风管机每台一台 B25LG、机房 FQ12 主备；F 楼阴凉库 / 档案库 / 精密仪器室恒温恒湿直膨机各一台 W03G + 4G 温湿度，FQ12 本地闭环" },
   { id: 2, name: "空调状态检测 + 故障统计", targets: ["B","E"], products: ["W01G", "E51", "FQ22"], rule: "W01G 读主机运行和故障码，FQ22 IO 单元（KZ + NO / NC / YY 子模块）读各设备运行 / 故障干接点；出现故障自动计数，维修人员带 E51 到现场读冷媒压力、温度定位原因" },
 ];
 const fmt = (v, d = 1) => v.toFixed(d);
+let EASTR = null; // D / E / F 楼（campus-east.js），读数和功率并进来
 const DEVICES = [["水冷主机", 2], ["冷冻水泵", 3], ["冷却水泵", 3], ["冷却塔", 4], ["组合式空调箱", 2], ["风机盘管", 2], ["多联机外机", 10], ["多联机内机", 8], ["分体机", 4]];
 
 function solve(st) {
@@ -29,15 +36,19 @@ function solve(st) {
   const chillerKw = plantQ / cop, auxKw = 2 * 4 + 2 * 5.5 + 4 * 1.5 + 2 * 5.5; // 两台冷冻泵、两台冷却泵、四台冷却塔风机、两台组空风机
   const dxCop = 3.2 * (1 - 0.03 * (st.outdoor - 35));
   const roofKw = (8 * 12.5 * k) / dxCop, dxKw = roofKw + (2 * 10 * k) / dxCop;
-  const total = chillerKw + auxKw + dxKw;
+  const total = chillerKw + auxKw + dxKw + (EASTR ? EASTR.kw({ k }) : 0);
   const faults = st.fault ? 1 : 0;
   return { k, plantQ, cop, chillerKw, auxKw, roofKw, dxKw, total, plantCop: plantQ / (chillerKw + auxKw), faults, online: DEVICES.reduce((n, [, c]) => n + c, 0) };
 }
 
+// 默认镜头：园区全景，前排 A / B / C、后排 D / E / F 落在右侧园区面板左边、底部方案面板上方（俯角约 38°，后排楼的上面几层和屋面越过前排露出来；园区边缘出画）
+const VIEW = new URLSearchParams(location.search).has("thumb")
+  ? { pos: [17.9, 69.7, 71.0], target: [5, 3, -13] } // 首页缩略图（?thumb，760×534，不带面板）：六栋楼放画面正中
+  : { pos: [40.1, 124.1, 115.2], target: [20.6, 23.4, -11.6] };
 const X = createExhibit({
   modes: MODES,
   state: { outdoor: 32, fault: false },
-  view: { pos: [12, 34, 86], target: [2.4, 9.6, 0] },
+  view: VIEW,
   inputs: [
     { type: "range", key: "outdoor", label: "室外温度", min: 24, max: 38, unit: " ℃" },
     { type: "button", key: "fault", label: "B 楼屋面 2 号外机", on: "缺氟故障（点击修复）", off: "正常（点击模拟故障）", only: [2] },
@@ -49,7 +60,7 @@ const X = createExhibit({
       ...r,
       flowSpeed: 0.5 + 0.5 * r.k,
       stats: st.mode === 1
-        ? [["接入设备", `${r.online} 台 · ${DEVICES.length} 类`], ["A 楼机房 COP", fmt(r.plantCop, 2)], ["两栋楼空调电功率", `${fmt(r.total, 0)} kW`]]
+        ? [["接入设备", `${r.online} 台 · ${DEVICES.length} 类`], ["A 楼机房 COP", fmt(r.plantCop, 2)], ["全园区空调电功率", `${fmt(r.total, 0)} kW`]]
         : [["当前故障", st.fault ? "B 楼 2 号外机 · 缺氟" : "无"], ["本月故障", `${2 + r.faults} 次`], ["E51 诊断", st.fault ? "低压偏低，检漏补氟" : "—"]],
       screens: {
         w01: `${fmt(r.plantQ, 0)} kW · COP ${fmt(r.cop, 2)}`,
@@ -62,28 +73,44 @@ const X = createExhibit({
         odu: st.mode === 2 && st.fault ? "故障 · 低压保护" : "运行",
         f18: CARD.in ? "开 · 26 ℃" : "关",
         card: CARD.in ? "已插卡 · 风盘开" : "已拔卡 · 风盘关",
+        ...(EASTR ? EASTR.screens(r) : {}),
       },
     };
   },
 });
 const { world, piece, tag, din, cabinet, focusable, airFlow, onFrame } = X;
+// 默认镜头离园区约 141 米，比公共底层的最远拉远距离（120 米）远：本场景放宽到 180 米，再按默认镜头摆一次（建场景时已经被限到 120 米）
+X.controls.maxDistance = 180;
+// 地面忽闪（11-06 用户：「地面在移动角度的时候会忽闪」）：公共底层的镜头近平面固定 0.1 米，园区全景镜头离目标一百多米，那么远的地方深度精度只剩 1～2 厘米，
+// 草地、路面、楼底座这几层只差几毫米到几厘米，转角度时就抢着显示。近平面改成跟着「镜头到目标的距离」走（距离的 1%，0.05～2 米）：
+// 远看时深度精度提高到 1 毫米以内；拉近看柜里、端子时近平面还是 5 厘米左右，不会把近处的东西切掉
+onFrame(() => {
+  const near = clamp(X.camera.position.distanceTo(X.controls.target) * 0.01, 0.05, 2);
+  if (Math.abs(near - X.camera.near) > near * 0.05) {
+    X.camera.near = near;
+    X.camera.updateProjectionMatrix();
+  }
+});
+X.camera.position.set(...VIEW.pos);
+X.controls.target.set(...VIEW.target);
+X.controls.update();
 
 const FLOORS = [4.25, 7.55, 10.85, 14.15];
 const ROOF = 17.45;
 const GRADE = 3.8; // 室外地坪
 const R = 0.11, RB = 0.07;
 const AIRS = [];
-// 两栋楼加起来横跨 x -24～17，默认的阴影范围（±14 米）罩不全：A 楼西半边没有阴影、边界上一道明暗分界。
+// 园区六栋楼排成前后两排（前排 A～C 横跨 x -24～27，后排 D～F 到 z -32，停车场到 x 42），默认的阴影范围（±14 米）罩不全：边上的楼没有阴影、边界上一道明暗分界。
 // 太阳方向不变，阴影相机对准两栋楼中心，范围按整个场景的包围盒算
 {
   const { sun, scene } = X;
-  const C = new THREE.Vector3(-3.5, 9, 0);
+  const C = new THREE.Vector3((-24.5 + 42) / 2, 9, (DEF_Z0 + 6.5) / 2); // 东头到停车场（x 42）
   sun.target.position.copy(C);
   scene.add(sun.target);
   sun.position.copy(C).add(new THREE.Vector3(-8, 22, 14).multiplyScalar(1.6));
   const view = new THREE.Matrix4().lookAt(sun.position, C, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert();
   const lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate();
-  for (const x of [-24.5, 27.5]) for (const y of [-0.6, 22]) for (const z of [-6.5, 6.5]) {
+  for (const x of [-24.5, Math.max(EAST_X1 + 1.5, 42)]) for (const y of [-0.6, 22]) for (const z of [DEF_Z0 - 0.5, 6.5]) {
     const p = new THREE.Vector3(x, y, z).applyMatrix4(view);
     lo.min(p), hi.max(p);
   }
@@ -115,9 +142,10 @@ block(CG, [CX0, 0, -3], [CX1, 0.2, 3], MAT.conc);
 block(world, [15, -0.54, -5.79], [CX1 + 1.39, GRADE - 0.55, 3.81], MAT.soil);
 block(world, [15, -0.54, 3.8], [CX1 + 1.39, GRADE - 0.1, AZ1 + 0.79], MAT.soil);
 block(world, [15, GRADE - 0.1, 3.8], [CX1 + 1.39, GRADE, AZ1 + 0.79], MAT.grass); // B 楼 1F 楼板下的基础 // B 楼底下的土层，同时封上 A 楼地下室东侧剖面
-label(world, "A 楼 · 水机系统", [-11, ROOF + 4.4, 1.5], "tag tag-main");
-label(world, "B 楼 · 多联机", [7.6, ROOF + 2.9, 1.5], "tag tag-main");
-label(world, "C 楼 · 分体机", [21.8, ROOF + 1.6, 1.5], "tag tag-main");
+// 楼名：campus.js 让它们能点（点了只看这栋楼）
+const LBL_A = label(world, "A 楼 · 水机系统", [-11, ROOF + 4.4, 1.5], "tag tag-main");
+const LBL_B = label(world, "B 楼 · 多联机", [7.6, ROOF + 2.9, 1.5], "tag tag-main");
+const LBL_C = label(world, "C 楼 · 分体机", [21.8, ROOF + 1.6, 1.5], "tag tag-main");
 [["1F · 柜机", FLOORS[0]], ["2F · 柜机", FLOORS[1]], ["3F · 挂机", FLOORS[2]], ["4F · 挂机", FLOORS[3]]].forEach(([t, y]) => label(world, t, [CX1 + 0.3, y + 0.35, 3.1], "tag tag-floor"));
 [["B1 · 制冷机房", 0], ["1F · 组合式空调箱", FLOORS[0]], ["2F · 组合式空调箱", FLOORS[1]], ["3F · 客房（风机盘管）", FLOORS[2]], ["4F · 客房（风机盘管）", FLOORS[3]], ["屋面 · 4 台冷却塔", ROOF]].forEach(([t, y]) => label(world, t, [AX0 - 0.2, y + 0.35, AZ1 + 0.1], "tag tag-floor"));
 [["1F · 本层外机供", FLOORS[0]], ["2F · 本层外机供", FLOORS[1]], ["3F · 楼顶外机供", FLOORS[2]], ["4F · 楼顶外机供", FLOORS[3]], ["屋面 · 8 台外机", ROOF]].forEach(([t, y]) => label(world, t, [1.4, y + 0.35, 3.1], "tag tag-floor"));
@@ -1096,5 +1124,49 @@ AHUS.forEach((A) => X.running(A.g, () => true));
 FCUS.forEach((F, k) => X.running(F.g, () => FCU_ON(k + 2)));
 ODUS.forEach((o) => X.running(o.g, (r, st) => !(st.mode === 2 && st.fault && o === FAULTY)));
 SPLIT_ODUS.forEach((o) => X.running(o.g, () => true));
+EASTR = mountEast(X, { FLOORS, GRADE, dropWall });
+DEVICES.push(...EASTR.devices);
 mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3 });
+
+// ---------- 园区：底座 + 点楼号只看一栋楼（campus.js）。A / B / C 楼的演示面板在这里写，D / E / F 楼的在 campus-east.js ----------
+// 物体按包围盒中心归楼：后排（z < -12）按 x 分 D / E / F，前排分 A / B / C
+const zone = (x, z) => (z < -12 ? (x < -1.0 ? "D" : x < 13.35 ? "E" : "F") : x < -1.0 ? "A" : x < 15.7 ? "B" : "C");
+const SHORT = {
+  A: "冷水机组 + 冷却塔，组空 / 风盘 · W01G、FQ12",
+  B: "屋面 8 台外机 + 天花机 · 门窗磁、人在传感器",
+  C: "柜机 / 挂机 · FD01G、FD02G",
+  D: "8 台风冷模块 + 水泵 + 四台柜 · W01G、FQ24",
+  E: "门店 / 办公室 / 机房 · B25LG、FQ12",
+  F: "阴凉库 / 档案库 / 仪器室 · W03G",
+};
+const BUILDINGS = [
+  {
+    id: "A", label: LBL_A, title: "A 楼 · 水机系统", dir: [0.3, 0.26, 1],
+    sys: "B1 制冷机房（照外滩源一期：2 台离心机、冷冻 / 冷却泵各 3 台），屋面 4 台冷却塔；1–2F 组合式空调箱，3–4F 客房风机盘管 + F18G。3 台智能模块控制柜里 W01G + FQ12 做机房群控。",
+    ops: [
+      ["看 B1 制冷机房", () => X.flyTo([-7.5, 6.0, 13.0], [-10.5, 1.2, 0.8])],
+      ["看屋面冷却塔", () => X.flyTo([-4.5, 25.0, 11.5], [-9.3, 18.3, 0.6])],
+      ["看组合式空调箱", () => X.flyTo([-6.0, 7.2, 6.0], [-9.0, 5.2, -1.0])],
+      ["看 4F 客房插卡取电（风盘跟着开关）", () => X.flyTo([-6.15, 15.65, -2.15], [-6.4, 15.45, -3.0])],
+    ],
+    rows: (r) => [["冷量", `${fmt(r.plantQ, 0)} kW`], ["机房 COP", fmt(r.plantCop, 2)], ["冷水机组", "1# 运行 · 2# 备用"], ["4F 客房", CARD.in ? "已插卡 · 风盘开" : "已拔卡 · 风盘关"]],
+  },
+  { id: "B", label: LBL_B, title: "B 楼 · 多联机" }, // B 楼用 sensor-demo.js 原来的「智能传感」面板
+  {
+    id: "C", label: LBL_C, title: "C 楼 · 分体机", dir: [-0.45, 0.36, 1], // 从西南角看：西墙外的外机平台也看得见
+    sys: "1F、2F 柜机，FD01G 装在柜机前面板里；3F、4F 挂机，墙上插座插 FD02G、挂机插头插在 FD02G 上；外机在西墙外的空调平台上。",
+    ops: [
+      ["看柜机里的 FD01G（打开前面板）", () => ((CAB_DOORS[0].open = true), X.flyTo([18.95, 5.55, -1.35], [18.5, 5.0, -2.6]))],
+      ["看插座上的 FD02G", () => X.flyTo([19.65, 13.25, -2.25], [19.92, 13.09, -2.99])],
+      ["看西墙外的外机平台", () => X.flyTo([13.8, 9.2, 4.5], [17.0, 6.4, -1.6])],
+    ],
+    rows: () => [["1F / 2F", "柜机 · FD01G 在面板里"], ["3F / 4F", "挂机 · FD02G 在插座上"], ["外机", "4 台 · 西墙外平台"]],
+  },
+  ...EASTR.huds,
+].map((b) => ({ ...b, short: SHORT[b.id] }));
+mountCampus(X, {
+  GRADE, home: VIEW, zone, buildings: BUILDINGS,
+  bHud: document.querySelector(".demo-hud"),
+  totals: (r) => [["接入设备", `${r.online} 台 · ${DEVICES.length} 类`], ["A 楼机房 COP", fmt(r.plantCop, 2)], ["全园区空调电功率", `${fmt(r.total, 0)} kW`]],
+});
 X.start();
