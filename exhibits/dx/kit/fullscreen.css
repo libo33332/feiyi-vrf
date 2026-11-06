@@ -213,3 +213,74 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .tag .fx i:not(.on){display:none}
 /* 4G 上云弧线上的「4G 无线」小标签（和 10 一样） */
 .tag-4g{background:#fff;color:#1f65ff;font-family:var(--mono);font-weight:700;font-size:11px;padding:1px 6px;box-shadow:0 0 0 1px #3fb6ff}
+/* ---------- 09 第七版（2026-11-06）：照 10 风管机控制的五章演示——页面中上方毛玻璃引导框、右侧演示卡片；平时的字幕也挪到页面中上方 ---------- */
+.dx-board[hidden]{display:none}
+.dx-cap{top:64px;bottom:auto;padding:10px 18px;border-radius:14px;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);border:1px solid rgba(255,255,255,.8);box-shadow:0 8px 28px rgba(20,30,45,.14);color:#16191d;font-size:15px;font-weight:500;transform:translate(-50%,-6px)}
+.dx-cap.on{transform:translate(-50%,0)}
+.dx-cap.bad{background:rgba(253,236,234,.82);border-color:rgba(224,55,43,.25);color:#c62f22}
+.dx-cap .cap-n{color:#fff}
+.dx-guide{position:fixed;z-index:43;top:60px;left:50%;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(700px,calc(100vw - 340px));padding:12px 14px 12px 16px;border-radius:16px;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border:1px solid rgba(255,255,255,.85);box-shadow:0 10px 32px rgba(20,30,45,.16);color:#16191d;opacity:0;pointer-events:none;transform:translate(-50%,-8px);transition:opacity .25s,transform .25s}
+.dx-guide.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.dx-guide .cap-n{flex:none;width:26px;height:26px;font-size:14px;color:#fff}
+.g-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.g-txt small{display:flex;gap:10px;font-size:11px;color:#6b737d}
+.g-txt small i{font-style:normal;font-family:var(--mono)}
+.g-txt span{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:600;line-height:1.4}
+.g-btns{flex:none;display:flex;gap:6px;margin-left:6px}
+.g-btns button{border:1px solid rgba(31,101,255,.35);border-radius:999px;background:rgba(255,255,255,.7);color:#1f65ff;font:inherit;font-size:13px;font-weight:600;padding:6px 12px;cursor:pointer;white-space:nowrap}
+.g-btns button:disabled{opacity:.35;cursor:default}
+.g-btns button.ready{background:#1f65ff;border-color:#1f65ff;color:#fff;animation:g-pulse 1.4s ease-in-out infinite}
+@keyframes g-pulse{0%,100%{box-shadow:0 0 0 0 rgba(31,101,255,.45)}50%{box-shadow:0 0 0 6px rgba(31,101,255,0)}}
+.g-btns .g-auto{display:inline-flex;align-items:center;gap:5px;border-color:rgba(22,25,29,.15);color:#3f4650}
+.g-btns .g-auto.on{background:#16191d;border-color:#16191d;color:#fff}
+.is-thumb .dx-guide,.is-thumb .dx-story{display:none}
+@media (max-width:760px){.dx-guide{max-width:calc(100vw - 24px);top:96px;flex-wrap:wrap}.g-txt span{font-size:14px}}
+/* 右侧演示卡片：和看板同一种白卡片；章节条、原来 / 需要 / 产品 / 安装步骤（样式照 10） */
+/* 卡片顶上那条灰底（照 10）：左边谁在看，右边场景时间 */
+.ph-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:5px 8px;border-radius:6px;background:#f2f4f6;font-size:11px;color:var(--strong)}
+.ph-head .ph-who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600}
+.ph-clock{flex:none;font-size:10px;color:var(--muted);white-space:nowrap}
+.ph-clock b{font-family:var(--mono);font-size:11px;color:var(--strong)}
+.ph-title{position:relative;font-size:15px;font-weight:700;color:#16191d;margin:2px 0 8px}
+.ph-title small{display:block;font-size:10px;font-weight:500;color:var(--muted);margin-bottom:1px}
+.ph-step{display:flex;align-items:center;gap:6px;margin:6px 0;padding:8px 10px;border-radius:10px;background:#f6f7f8;font-size:11.5px;color:#9aa1a9}
+.ph-step::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#d3d8dd}
+.ph-step.ok{color:#16191d}
+.ph-step.ok::before{background:#2fbf71}
+.ph-step.run{color:#1f65ff}
+.ph-step.run::before{background:#1f65ff;animation:ph-blink .8s infinite}
+@keyframes ph-blink{50%{opacity:.25}}
+.st-chips{display:flex;gap:3px;margin:0 0 8px}
+.st-chips button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0 3px;border:0;border-radius:6px;background:#f2f4f6;color:var(--muted);font:inherit;font-size:10px;cursor:pointer;white-space:nowrap}
+.st-chips button b{display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#dfe3e8;color:#fff;font-size:10px}
+.st-chips button.done b{background:#9fb6d9}
+.st-chips button.on{background:#e5eeff;color:#1f65ff;font-weight:600}
+.st-chips button.on b{background:#1f65ff}
+.st-big{margin:4px 0 6px;padding:10px;border-radius:10px;background:#f6f7f8;text-align:center}
+.st-big b{display:block;font-family:var(--mono);font-size:20px;color:#16191d}
+.st-big span{font-size:11px;color:#7a828c}
+.st-big.bad{background:#fdecea}
+.st-big.bad b{color:#c62f22}
+.st-waste{margin:0 0 6px;font-size:12px;color:#c62f22;text-align:center}
+.st-waste[hidden]{display:none}
+.st-waste b{font-family:var(--mono);font-size:14px}
+.st-note{font-size:11px;line-height:1.5;color:#6b737d}
+.st-need{position:relative;margin:6px 0;padding:8px 10px 8px 28px;border-radius:10px;background:#f6f7f8;font-size:12px;color:#16191d;animation:st-in .35s ease both}
+.st-need::before{content:"✓";position:absolute;left:10px;top:8px;color:#1f65ff;font-weight:700}
+@keyframes st-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.st-prod{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:8px;border-radius:10px;background:#f6f7f8}
+.st-prod img{width:58px;height:58px;object-fit:contain;border-radius:8px;background:#fff}
+.st-prod small{display:block;font-size:10px;color:var(--muted)}
+.st-prod b{display:block;font-family:var(--mono);font-size:17px;color:#16191d}
+.st-prod span{font-size:12px;color:#3f4650}
+.st-fns{animation:st-in .35s ease both}
+.st-fn{display:flex;align-items:center;gap:8px;margin:4px 0;padding:6px 8px;border-radius:8px;background:#f6f7f8}
+.st-fn b{flex:none;padding:1px 6px;border-radius:5px;background:#e5eeff;color:#1f65ff;font-size:11px;font-weight:600}
+.st-fn span{min-width:0;font-size:11.5px;color:#3f4650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-end{display:block;margin:10px 0 0 auto;border:0;background:none;color:var(--muted);font:inherit;font-size:11px;cursor:pointer;text-decoration:underline}
+.st-end:hover{color:var(--strong)}
+/* 报警时标签闪红（演示第 ① 章：GSP 测点） */
+@keyframes dx-flash-bad{40%{background:#e0372b;color:#fff}}
+.tag.flash-bad{animation:dx-flash-bad .8s ease-out 2}
+/* 弹出的产品说明压在所有标签上面 */
+.tag-callout{z-index:1000!important}
