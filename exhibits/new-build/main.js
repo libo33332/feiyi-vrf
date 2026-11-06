@@ -2,21 +2,33 @@
 // A 楼（水机）：B1 制冷机房复刻外滩源一期制冷机房（2 台离心机、3 台冷冻泵、3 台冷却泵，各留一台备用；回水先进冷冻泵、再进主机，
 // 主机出水上供水立管），1F～2F 组合式空调箱，3F～4F 风机盘管客房，屋面 4 台冷却塔（塔出水 → 冷却泵 → 冷凝器下进上出 → 回塔顶布水槽）。
 // B 楼（多联机，无地下室）：每层隔出一间会议室，会议室里一台天花机、外面大开间一台；1F、2F 各自一台外机放在本层西头靠外的角落，
-// 3F、4F 由屋面 8 台外机供（前排 1～4 号组合供 3F、后排 5～8 号组合供 4F）；每台外机电控舱里装 S75G（舱门可开）；
+// 3F、4F 由屋面 8 台外机供（前排 1～4 号组合供 3F、后排 5～8 号组合供 4F）；1F、2F 外机电控舱里装 S75G（舱门可开），屋面外机不开舱；
 // 屋面一台控制柜：电源（空开、防雷、24V 电源、插座）+ 两台 A02 + 一台 A03FG + 8 块电表 + 底部接线端子排。
+// C 楼（分体机）：1F、2F 各一台柜机（FD01G 装在柜机前面板里），3F、4F 各一台挂机（墙上插座插 FD02G，挂机插头插在 FD02G 上）；
+// 外机都放在西墙外的空调外机平台上。
+// D / E / F 楼（2026-11-05 用户：把 03 风冷模块类小机房、09 直膨机控制、10 风管机控制合进 01，表现全场景，不要那么细；又说不用排成一排，E、F 各做 3 个场景）：
+// 园区排成前后两排，前排 A / B / C，后排 D / E / F（11-06 用户定），中间一条园区大道。D 楼 3 层客房 + 屋面 6 台风冷模块和两台水泵（W01G、FQ24、F18G、FQ71A）；
+// E 楼三层：1F 门店、2F 办公室按日程开关，3F 机房两台风管机互为备用（每台旁边 B25LG，机房 FQ12）；F 楼三层恒温恒湿：1F 医药阴凉库、2F 档案库、3F 精密仪器室
+// （每层一台直膨机 + 电箱里的 W03G、4G 温湿度，1F FQ12 本地控制箱）。三栋都写在 campus-east.js。
 // 能耗参数为教学示意：主机 COP 5.2（室外 32 ℃），每升 1 ℃ 约降 2%；多联机 COP 3.2；泵、塔、组空风机按定频估算。
 import { createExhibit, ease, clamp, THREE } from "./kit/exhibit-kit.js";
 import { markProducts } from "./p1-cabinets.js";
-import { sensorModel, meterRow, valveModel } from "./waitanyuan-parts.js";
-import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, ahu, duct, cassette, fanStack, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "./kit/equipment.js";
+import { mountSensorDemo } from "./sensor-demo.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { sensorModel, meterRow } from "./waitanyuan-parts.js";
+import { eValve } from "./valve-glb.js";
+import { mountEast, EAST_X1, DEF_Z0 } from "./campus-east.js";
+import { mountCampus } from "./campus.js";
+import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, outdoorUnit, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, ahu, duct, cassette, fanStack, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "./kit/equipment.js";
 
-const ALL = ["W01G", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "S75G", "A02S/F/EG", "A03FG", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器"];
+const ALL = ["W01G", "FQ11", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "FQ71A", "S75G", "A02S/F/EG", "A03FG", "B25LG", "W03G", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器", "FD01G", "FD02G"];
 const MODES = [
-  { id: 1, name: "全品类空调主机采集 + 末端温控 + 能源管理", targets: ["A","B","C","D"], products: ALL, rule: "A 楼水冷主机、组合式空调箱、风盘，B 楼 10 台多联机外机全部接进一个平台；每台外机里的 S75G 直接上云，屋面控制柜里 A02 / A03FG 汇总外机和内机，8 块电表计屋面外机用电；A 楼机房照外滩源一期：3 台智能模块控制柜（FQ12 + W01G + FQ31 / FQ22 模块）做机房群控，冷却塔 2 台控制柜" },
+  { id: 1, name: "全品类空调主机采集 + 末端温控 + 能源管理", targets: ["A","B","C","D"], products: ALL, rule: "A 楼水冷主机、组合式空调箱、风盘，B 楼 10 台多联机外机全部接进一个平台；1F、2F 外机里的 S75G 直接上云，屋面控制柜里 A02 / A03FG 汇总外机和内机，8 块电表计屋面外机用电；A 楼机房照外滩源一期：3 台智能模块控制柜（FQ12 + W01G + FQ31 / FQ22 模块）做机房群控，冷却塔 2 台控制柜；D 楼风冷模块类小机房 W01G + FQ24 管模块和水泵、客房 F18G + FQ71A；E 楼门店 / 办公室 / 机房风管机每台一台 B25LG、机房 FQ12 主备；F 楼阴凉库 / 档案库 / 精密仪器室恒温恒湿直膨机各一台 W03G + 4G 温湿度，FQ12 本地闭环" },
   { id: 2, name: "空调状态检测 + 故障统计", targets: ["B","E"], products: ["W01G", "E51", "FQ22"], rule: "W01G 读主机运行和故障码，FQ22 IO 单元（KZ + NO / NC / YY 子模块）读各设备运行 / 故障干接点；出现故障自动计数，维修人员带 E51 到现场读冷媒压力、温度定位原因" },
 ];
 const fmt = (v, d = 1) => v.toFixed(d);
-const DEVICES = [["水冷主机", 2], ["冷冻水泵", 3], ["冷却水泵", 3], ["冷却塔", 4], ["组合式空调箱", 2], ["风机盘管", 2], ["多联机外机", 10], ["多联机内机", 8]];
+let EASTR = null; // D / E / F 楼（campus-east.js），读数和功率并进来
+const DEVICES = [["水冷主机", 2], ["冷冻水泵", 3], ["冷却水泵", 3], ["冷却塔", 4], ["组合式空调箱", 2], ["风机盘管", 2], ["多联机外机", 10], ["多联机内机", 8], ["分体机", 4]];
 
 function solve(st) {
   const k = clamp(0.3 + (0.7 * (st.outdoor - 20)) / 15, 0.2, 1.1);
@@ -24,15 +36,19 @@ function solve(st) {
   const chillerKw = plantQ / cop, auxKw = 2 * 4 + 2 * 5.5 + 4 * 1.5 + 2 * 5.5; // 两台冷冻泵、两台冷却泵、四台冷却塔风机、两台组空风机
   const dxCop = 3.2 * (1 - 0.03 * (st.outdoor - 35));
   const roofKw = (8 * 12.5 * k) / dxCop, dxKw = roofKw + (2 * 10 * k) / dxCop;
-  const total = chillerKw + auxKw + dxKw;
+  const total = chillerKw + auxKw + dxKw + (EASTR ? EASTR.kw({ k }) : 0);
   const faults = st.fault ? 1 : 0;
   return { k, plantQ, cop, chillerKw, auxKw, roofKw, dxKw, total, plantCop: plantQ / (chillerKw + auxKw), faults, online: DEVICES.reduce((n, [, c]) => n + c, 0) };
 }
 
+// 默认镜头：园区全景，前排 A / B / C、后排 D / E / F 落在右侧园区面板左边、底部方案面板上方（俯角约 38°，后排楼的上面几层和屋面越过前排露出来；园区边缘出画）
+const VIEW = new URLSearchParams(location.search).has("thumb")
+  ? { pos: [17.9, 69.7, 71.0], target: [5, 3, -13] } // 首页缩略图（?thumb，760×534，不带面板）：六栋楼放画面正中
+  : { pos: [40.1, 124.1, 115.2], target: [20.6, 23.4, -11.6] };
 const X = createExhibit({
   modes: MODES,
   state: { outdoor: 32, fault: false },
-  view: { pos: [6, 32, 74], target: [-3.2, 9.6, 0] },
+  view: VIEW,
   inputs: [
     { type: "range", key: "outdoor", label: "室外温度", min: 24, max: 38, unit: " ℃" },
     { type: "button", key: "fault", label: "B 楼屋面 2 号外机", on: "缺氟故障（点击修复）", off: "正常（点击模拟故障）", only: [2] },
@@ -44,7 +60,7 @@ const X = createExhibit({
       ...r,
       flowSpeed: 0.5 + 0.5 * r.k,
       stats: st.mode === 1
-        ? [["接入设备", `${r.online} 台 · ${DEVICES.length} 类`], ["A 楼机房 COP", fmt(r.plantCop, 2)], ["两栋楼空调电功率", `${fmt(r.total, 0)} kW`]]
+        ? [["接入设备", `${r.online} 台 · ${DEVICES.length} 类`], ["A 楼机房 COP", fmt(r.plantCop, 2)], ["全园区空调电功率", `${fmt(r.total, 0)} kW`]]
         : [["当前故障", st.fault ? "B 楼 2 号外机 · 缺氟" : "无"], ["本月故障", `${2 + r.faults} 次`], ["E51 诊断", st.fault ? "低压偏低，检漏补氟" : "—"]],
       screens: {
         w01: `${fmt(r.plantQ, 0)} kW · COP ${fmt(r.cop, 2)}`,
@@ -55,28 +71,46 @@ const X = createExhibit({
         fq11: `${r.online} 台在线`,
         e51: st.fault ? "低压 0.38 MPa · 缺氟" : "低压 0.92 MPa · 正常",
         odu: st.mode === 2 && st.fault ? "故障 · 低压保护" : "运行",
+        f18: CARD.in ? "开 · 26 ℃" : "关",
+        card: CARD.in ? "已插卡 · 风盘开" : "已拔卡 · 风盘关",
+        ...(EASTR ? EASTR.screens(r) : {}),
       },
     };
   },
 });
 const { world, piece, tag, din, cabinet, focusable, airFlow, onFrame } = X;
+// 默认镜头离园区约 141 米，比公共底层的最远拉远距离（120 米）远：本场景放宽到 180 米，再按默认镜头摆一次（建场景时已经被限到 120 米）
+X.controls.maxDistance = 180;
+// 地面忽闪（11-06 用户：「地面在移动角度的时候会忽闪」）：公共底层的镜头近平面固定 0.1 米，园区全景镜头离目标一百多米，那么远的地方深度精度只剩 1～2 厘米，
+// 草地、路面、楼底座这几层只差几毫米到几厘米，转角度时就抢着显示。近平面改成跟着「镜头到目标的距离」走（距离的 1%，0.05～2 米）：
+// 远看时深度精度提高到 1 毫米以内；拉近看柜里、端子时近平面还是 5 厘米左右，不会把近处的东西切掉
+onFrame(() => {
+  const near = clamp(X.camera.position.distanceTo(X.controls.target) * 0.01, 0.05, 2);
+  if (Math.abs(near - X.camera.near) > near * 0.05) {
+    X.camera.near = near;
+    X.camera.updateProjectionMatrix();
+  }
+});
+X.camera.position.set(...VIEW.pos);
+X.controls.target.set(...VIEW.target);
+X.controls.update();
 
 const FLOORS = [4.25, 7.55, 10.85, 14.15];
 const ROOF = 17.45;
 const GRADE = 3.8; // 室外地坪
 const R = 0.11, RB = 0.07;
 const AIRS = [];
-// 两栋楼加起来横跨 x -24～17，默认的阴影范围（±14 米）罩不全：A 楼西半边没有阴影、边界上一道明暗分界。
+// 园区六栋楼排成前后两排（前排 A～C 横跨 x -24～27，后排 D～F 到 z -32，停车场到 x 42），默认的阴影范围（±14 米）罩不全：边上的楼没有阴影、边界上一道明暗分界。
 // 太阳方向不变，阴影相机对准两栋楼中心，范围按整个场景的包围盒算
 {
   const { sun, scene } = X;
-  const C = new THREE.Vector3(-3.5, 9, 0);
+  const C = new THREE.Vector3((-24.5 + 42) / 2, 9, (DEF_Z0 + 6.5) / 2); // 东头到停车场（x 42）
   sun.target.position.copy(C);
   scene.add(sun.target);
   sun.position.copy(C).add(new THREE.Vector3(-8, 22, 14).multiplyScalar(1.6));
   const view = new THREE.Matrix4().lookAt(sun.position, C, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert();
   const lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate();
-  for (const x of [-24.5, 17]) for (const y of [-0.6, 22]) for (const z of [-6.5, 6.5]) {
+  for (const x of [-24.5, Math.max(EAST_X1 + 1.5, 42)]) for (const y of [-0.6, 22]) for (const z of [DEF_Z0 - 0.5, 6.5]) {
     const p = new THREE.Vector3(x, y, z).applyMatrix4(view);
     lo.min(p), hi.max(p);
   }
@@ -87,6 +121,7 @@ const AIRS = [];
 
 // ---------- 楼体：A 楼带地下室（往西、往前加大，给机房留够地方）；B 楼没有地下室，整栋落在室外地坪上，楼层标高和 A 楼对齐 ----------
 const AX0 = -20, AZ1 = 4.8; // A 楼西墙、前沿
+const CX0 = 17.8, CX1 = 25.8; // C 楼西墙、东沿
 building(world, { x0: AX0, x1: -2, z1: AZ1, floors: FLOORS.map((y) => ({ y })), roof: ROOF, back: false }); // 后墙在下面做成会落下的墙
 const BG = new THREE.Group();
 BG.position.y = GRADE;
@@ -97,9 +132,21 @@ block(world, [-2, -0.54, -5.79], [15, GRADE - 0.55, 3.81], MAT.soil); // 底面�
 block(world, [-2, -0.54, 3.8], [15, GRADE - 0.1, AZ1 + 0.79], MAT.soil);
 block(world, [-2, GRADE - 0.1, 3.8], [15, GRADE, AZ1 + 0.79], MAT.grass);
 block(world, [-2.2, GRADE - 0.55, -3.0], [-2, FLOORS[0] - 0.25, AZ1], MAT.conc); // A 楼东侧地坪到 1F 楼板之间的外墙（从后墙内皮起，不和后墙的面重合）
-block(BG, [1.6, 0, -3], [13.6, 0.2, 3], MAT.conc); // B 楼 1F 楼板下的基础 // B 楼底下的土层，同时封上 A 楼地下室东侧剖面
-label(world, "A 楼 · 水机系统", [-11, ROOF + 4.4, 1.5], "tag tag-main");
-label(world, "B 楼 · 多联机", [7.6, ROOF + 2.9, 1.5], "tag tag-main");
+block(BG, [1.6, 0, -3], [13.6, 0.2, 3], MAT.conc);
+// C 楼（分体机，无地下室）：同 B 楼落在室外地坪上；底座比 B 楼抬 3 毫米，两栋楼底座重叠的那一截不会面重合闪烁
+const CG = new THREE.Group();
+CG.position.y = GRADE + 0.003;
+world.add(CG);
+building(CG, { x0: CX0, x1: CX1, floors: FLOORS.map((y) => ({ y: y - GRADE })), roof: ROOF - GRADE, b1: false, back: false });
+block(CG, [CX0, 0, -3], [CX1, 0.2, 3], MAT.conc);
+block(world, [15, -0.54, -5.79], [CX1 + 1.39, GRADE - 0.55, 3.81], MAT.soil);
+block(world, [15, -0.54, 3.8], [CX1 + 1.39, GRADE - 0.1, AZ1 + 0.79], MAT.soil);
+block(world, [15, GRADE - 0.1, 3.8], [CX1 + 1.39, GRADE, AZ1 + 0.79], MAT.grass); // B 楼 1F 楼板下的基础 // B 楼底下的土层，同时封上 A 楼地下室东侧剖面
+// 楼名：campus.js 让它们能点（点了只看这栋楼）
+const LBL_A = label(world, "A 楼 · 水机系统", [-11, ROOF + 4.4, 1.5], "tag tag-main");
+const LBL_B = label(world, "B 楼 · 多联机", [7.6, ROOF + 2.9, 1.5], "tag tag-main");
+const LBL_C = label(world, "C 楼 · 分体机", [21.8, ROOF + 1.6, 1.5], "tag tag-main");
+[["1F · 柜机", FLOORS[0]], ["2F · 柜机", FLOORS[1]], ["3F · 挂机", FLOORS[2]], ["4F · 挂机", FLOORS[3]]].forEach(([t, y]) => label(world, t, [CX1 + 0.3, y + 0.35, 3.1], "tag tag-floor"));
 [["B1 · 制冷机房", 0], ["1F · 组合式空调箱", FLOORS[0]], ["2F · 组合式空调箱", FLOORS[1]], ["3F · 客房（风机盘管）", FLOORS[2]], ["4F · 客房（风机盘管）", FLOORS[3]], ["屋面 · 4 台冷却塔", ROOF]].forEach(([t, y]) => label(world, t, [AX0 - 0.2, y + 0.35, AZ1 + 0.1], "tag tag-floor"));
 [["1F · 本层外机供", FLOORS[0]], ["2F · 本层外机供", FLOORS[1]], ["3F · 楼顶外机供", FLOORS[2]], ["4F · 楼顶外机供", FLOORS[3]], ["屋面 · 8 台外机", ROOF]].forEach(([t, y]) => label(world, t, [1.4, y + 0.35, 3.1], "tag tag-floor"));
 
@@ -143,13 +190,13 @@ function layoutDropWall(rec) {
     m.position.set((a[0] + b[0]) / 2, (a[1] + top) / 2, (a[2] + b[2]) / 2);
   }
 }
-const FRONT = dropWall([[[AX0, 0, AZ1 - 0.2], [-2, 4.0, AZ1]]], (cam) => cam.z > AZ1); // 机房前墙（水泵噪声传感器挂在上面，墙落下时跟着藏起来）
+const FRONT = dropWall([[[AX0, 0, AZ1 - 0.2], [-2, 4.0, AZ1]]], (cam) => cam.z > AZ1); // 机房前墙（墙落下后水泵噪声传感器留在原处）
 // 两栋楼的后墙：镜头转到楼后面时逐层落到本层楼板；地下室后墙连同墙外的土层、草皮一起落到底
 {
   const behind = (cam) => cam.z < -3.2;
   dropWall([[[AX0 - 0.2, -0.1, -5.8], [-2, GRADE, -3.2], MAT.soil], [[AX0 - 0.2, GRADE, -5.8], [-2, GRADE + 0.06, -3.2], MAT.grass], [[AX0 - 0.2, 0, -3.2], [-2, GRADE, -3], MAT.conc]], behind, MAT.wall, -0.1);
   const LV = [GRADE, ...FLOORS, ROOF, ROOF + 0.9];
-  for (let k = 0; k < LV.length - 1; k++) dropWall([[AX0 - 0.2, -2], [1.4, 13.6]].map(([x0, x1]) => [[x0, LV[k], -3.2], [x1, LV[k + 1], -3]]), behind, MAT.wall, LV[k]);
+  for (let k = 0; k < LV.length - 1; k++) dropWall([[AX0 - 0.2, -2], [1.4, 13.6], [CX0 - 0.2, CX1]].map(([x0, x1]) => [[x0, LV[k], -3.2], [x1, LV[k + 1], -3]]), behind, MAT.wall, LV[k]);
 }
 const CHL_Z = -1.3;
 const CHLS = [[-9.0, "1#"], [-15.0, "2#（备用）"]].map(([gx, n], i) => {
@@ -224,18 +271,13 @@ for (const P of CWP) {
 PUMPS.forEach((P, k) => X.flowing(P_ID(P), () => PUMP_ON(k)));
 // 阀门：机组冷冻阀、冷却阀装在下行竖管上（执行器朝前），旁通阀、冷冻出水总管电动阀装在横管上
 // 阀门模型照搬外滩源：axis 为管道走向；竖管上的阀执行器朝前（+z）。切换阀（冷机冷冻 / 冷却阀、旁通阀）带开关指示，关着的指示灯灭、手柄转 90°
-function valve(at, axis, name, { pipeR = RC, open = true, indicator = true } = {}) {
-  const g = valveModel(pipeR, indicator);
+// 阀门模型统一用飞奕百宝箱电动蝶阀（valve-glb.js）；axis 为管道走向，竖管上执行器朝前（+z）；关着的阀指针、阀片转 90°
+function valve(at, axis, name, { pipeR = RC, open = true } = {}) {
+  const g = new THREE.Group();
   g.position.set(...at);
-  const X3 = (x, y, z) => new THREE.Vector3(x, y, z);
-  const [ax, ay] = { x: [X3(1, 0, 0), X3(0, 1, 0)], z: [X3(0, 0, 1), X3(0, 1, 0)], y: [X3(0, 1, 0), X3(0, 0, 1)] }[axis];
-  g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, ay, ax.clone().cross(ay)));
   world.add(g);
-  if (g.userData.indicator && !open) {
-    g.userData.indicator.group.rotation.y = Math.PI / 2;
-    Object.assign(g.userData.indicator.material, { emissiveIntensity: 0 }).color.set("#6b7279");
-  }
-  const tagObj = tag(g, name, [0, 0.75, 0], "tag tag-near");
+  eValve(g, [0, 0, 0], axis, pipeR).set(open ? 1 : 0);
+  const tagObj = tag(g, name, [0, 0.5, 0], "tag tag-near");
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.6, tag: tagObj });
 }
 CHLS.forEach((c, i) => {
@@ -243,7 +285,7 @@ CHLS.forEach((c, i) => {
   valve([[K1, K2][i], 1.45, Z.CD], "y", `冷机 ${c.n}# 冷却阀${i ? "（关）" : ""}`, { open: !i });
 });
 valve([XB, 3.35, 1.73], "z", "冷机旁通阀（单供时关）", { open: false });
-valve([-4.4, HY, Z.CS], "x", "冷冻出水总管电动阀", { pipeR: R, indicator: false });
+valve([-4.4, HY, Z.CS], "x", "冷冻出水总管电动阀", { pipeR: R });
 [["冷冻水供水总管", -12.0, "CS"], ["冷却塔出水管", -12.6, "TW"], ["冷却回水管", -10.8, "CW"], ["冷却泵出水管", -11.4, "CD"], ["冷冻泵进水管", -7.0, "CR"], ["冷冻水回水总管", -9.6, "EV"]].forEach(([t, x, k]) => label(world, t, [x, 3.2, Z[k]], "tag tag-dim"));
 
 // ---------- 线缆桥架：后墙一路（控制柜、冷机）、配电室一路、总管上方一路（总管传感器、流量计） ----------
@@ -299,7 +341,7 @@ for (const [k, x, kind, name] of [["CS", -5.0, "temperature", "冷冻供水 温�
   const { exit } = sensor("flow", { flowStyle: "ultrasonic", pipeRadius: R }, at, rot, `${name}计（超声波探头）`);
   const head = sensor("flowHead", {}, [-2.0, 1.6, hz], Q(0, -Math.PI / 2, 0), `${name}计表头`);
   const wx = -2.06 - i * 0.04, wz = i ? 1.09 : exit[2]; // 冷却供水那根先往前让到冷却塔出水管和冷却回水管之间，再往上走
-  wire([exit, [exit[0], exit[1], wz], [exit[0], YT - 0.04, wz], [wx, YT - 0.04, wz]]);
+  wire([exit, [exit[0], exit[1], wz], [exit[0], YT - 0.04, wz], [wx, YT - 0.04, wz], [wx, YT - 0.04, head.exit[2]]]); // 探头线接到表头那根竖线上
   wire([head.exit, [wx, head.exit[1], head.exit[2]], [wx, YT, head.exit[2]], [wx, YT, TZ_MID - i * 0.04], [-3.2, YT, TZ_MID - i * 0.04]]);
 });
 // 冷机：振动传感器贴在 +x 侧机壳、噪声传感器贴在 -x 侧机壳（躺平、顺着机组长边），模型加载后水平求交找到机壳表面
@@ -334,9 +376,7 @@ PUMPS.forEach((P) => {
     toTray(v.exit[0], v.exit[2], v.exit, TZ_MID); // 往上走到顶板下的桥架，沿桥架回 3 台智能模块控制柜
   });
   const n = sensor("noise", { mount: "wall" }, [P.gx + 0.25, 0.6, AZ1 - 0.2], Q(0, Math.PI, 0), `${P.name} 噪声`);
-  FRONT.attached.push([n.g, 0.75], [n.g.userData.tag, 0.75]);
-  const nw = wire([n.exit, [n.exit[0], YT, n.exit[2]], [n.exit[0], YT, TZ_MID]]); // 贴墙往上到顶板下，再进桥架
-  FRONT.attached.push([nw, 0.75]);
+  wire([n.exit, [n.exit[0], YT, n.exit[2]], [n.exit[0], YT, TZ_MID]]); // 贴墙往上到顶板下，再进桥架
 
 });
 
@@ -443,12 +483,12 @@ const TOWERS = [-5.4, -8.0, -10.6, -13.2].map((tx, i) => {
   pipe(world, [[rx, YTOP, TGZ + bz], [rx, drop, TGZ + bz]], RT, COOL_R);
   tee(world, [rx, YIN, ZIN], COOL_R, R);
   tee(world, [rx, YTOP, TGZ + bz], COOL_R, RT);
-  valve([rx, ROOF + 1.2, ZIN], "y", `冷却塔 ${i + 1}# 进水阀`, { pipeR: RT, indicator: false });
+  valve([rx, ROOF + 1.2, ZIN], "y", `冷却塔 ${i + 1}# 进水阀`, { pipeR: RT });
   const ox = tx + TWID / 2 + 0.22;
   pipe(world, [[tx + TWID / 2 + 0.05, YOUT, TGZ], [ox, YOUT, TGZ], [ox, YOUT, ZOUT]], RT, COOL_S);
   tee(world, [ox, YOUT, ZOUT], COOL_S, R);
   // 风机电源线：屋面桥架 → 塔底
-  wire([[tx, YR, ROOF_TRAY_Z], [tx, YR, TGZ - 1.12], [tx, ROOF + 0.3, TGZ - 1.12]]);
+  wire([[tx, YR, ROOF_TRAY_Z], [tx, YR, TGZ - 1.12], [tx, ROOF + 0.3, TGZ - 1.12], [tx, ROOF + 0.3, TGZ - TWID / 2 + 0.01]]); // 接进塔底侧板
   return { ...t, g: grp, tx, ox };
 });
 [[1, "1#2# 冷却塔集水盘温度"], [3, "3#4# 冷却塔集水盘温度"]].forEach(([i, name]) => {
@@ -507,24 +547,95 @@ const AHUS = [0, 1].map((i) => {
 });
 
 // ---------- 3F、4F：客房风机盘管 + F18G ----------
+// 4F 客房：F18G 旁边一个酒店插卡取电开关。演示循环：插卡 → 风盘开、F18G 屏幕亮；拔卡 → 风盘停、屏幕灭（点卡槽也能手动插 / 拔）
+const CARD = { in: true, t: 1, timer: 0, period: 5 };
+const FCU_ON = (i) => i === 2 || CARD.in;
 const FCUS = [2, 3].map((i) => {
   const y = FLOORS[i];
   guestRoom(world, -11.2, y);
   const F = ceilingFcu(world, [-5.55, y, -2.65]);
   F.led.material.emissiveIntensity = 2;
-  AIRS.push(airFlow(F.outlet));
-  const yp = F.supPort[1];
-  // 接管朝 +x：供水沿后墙 z = -2.8 直通供水立管；回水在 z = -2.5，往前绕到回水立管
-  pipe(world, [F.supPort, [RS[0], yp, F.supPort[2]]], 0.05, SUP);
-  pipe(world, [F.retPort, [-4.5, yp, F.retPort[2]], [-4.5, yp, RR[1]], [RR[0], yp, RR[1]]], 0.05, RET);
+  const air = airFlow(F.outlet);
+  F.air = air;
+  const yp = F.supPort[1], circuit = `fcu-${i}`;
+  // 接管朝 +x：供水沿后墙 z = -2.8 直通供水立管；回水在 z = -2.5，往前绕到回水立管。风盘停了这两段支管变灰、不流动
+  pipe(world, [F.supPort, [RS[0], yp, F.supPort[2]]], 0.05, SUP, { circuit });
+  pipe(world, [F.retPort, [-4.5, yp, F.retPort[2]], [-4.5, yp, RR[1]], [RR[0], yp, RR[1]]], 0.05, RET, { circuit });
+  X.flowing(circuit, () => FCU_ON(i));
   tee(world, [RS[0], yp, RS[1]], SUP, R);
   tee(world, [RR[0], yp, RR[1]], RET, R);
   pipe(world, [F.drain, [-4.85, y + 2.6, -2.7], [-4.85, y + 2.6, -2.2], [-3.15, y + 2.6, -2.2]], 0.025, DRAIN);
   tee(world, [-3.15, y + 2.6, -2.2], DRAIN, 0.035);
   const g = piece("F18G");
   g.position.set(-6.5, y + 1.3, -2.99);
-  g.add(X.product("F18G", 1.6));
-  if (i === 3) g.userData.tag = tag(g, "F18G", [0, 0.32, 0.05]);
+  if (i !== 3) g.add(X.product("F18G", 1.6));
+  if (i === 3) {
+    g.userData.tag = tag(g, `F18G <b data-screen="f18"></b>`, [0, 0.32, 0.05]);
+    // 温控器屏幕：盖住模型上印的液晶区，亮屏时背光 + 读数，灭屏时整块暗下去
+    const cv = document.createElement("canvas");
+    cv.width = 360, cv.height = 252;
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const model = X.product("F18G", 1.6);
+    g.add(model);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    scr.visible = false;
+    g.add(scr);
+    // 模型是异步加载的：加载完后量出正面，屏幕贴在正面上，盖住模型上印的液晶区（液晶区约占宽 88%、高 62%，中心在离顶 35% 处）
+    F.fitScreen = () => {
+      g.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(model);
+      if (b.isEmpty()) return false;
+      b.translate(g.position.clone().negate());
+      const W = b.max.x - b.min.x, H = b.max.y - b.min.y;
+      scr.scale.set(W * 0.88, H * 0.62, 1);
+      scr.position.set((b.min.x + b.max.x) / 2, b.max.y - H * 0.353, b.max.z + 0.0008);
+      scr.visible = true;
+      F.card.k.position.y = g.position.y + (b.min.y + b.max.y) / 2; // 卡槽和温控器并排、中心同高
+      return true;
+    };
+    F.screen = (on) => {
+      const c = cv.getContext("2d");
+      c.fillStyle = on ? "#d9f1ff" : "#3a3f43";
+      c.fillRect(0, 0, 360, 252);
+      if (on) {
+        c.fillStyle = "#16242e";
+        c.textBaseline = "alphabetic";
+        c.font = "26px sans-serif";
+        c.fillText("空调", 16, 38);
+        c.fillText("室内温度 29℃", 196, 38);
+        c.fillText("设定", 16, 120);
+        c.font = "bold 120px sans-serif";
+        c.fillText("26", 92, 172);
+        c.font = "bold 48px sans-serif";
+        c.fillText("℃", 244, 172);
+        c.font = "26px sans-serif";
+        c.fillText("❄ 制冷    风速 自动", 16, 232);
+      }
+      tex.needsUpdate = true;
+    };
+    F.screen(true);
+    // 插卡取电开关：白色面板 + 卡槽，房卡从上往下插进去
+    const k = new THREE.Group();
+    k.position.set(-6.36, y + 1.3, -2.99);
+    world.add(k);
+    // 面板下半截厚、上半截薄：卡从下半截顶上的槽口插进去，下半截挡住插进去的部分，上半截前面露出卡头
+    const PLATE = mat("#f4f4f1", { rough: 0.4 });
+    block(k, [-0.043, -0.043, 0], [0.043, 0.012, 0.012], PLATE);
+    block(k, [-0.043, 0.012, 0], [0.043, 0.043, 0.003], PLATE);
+    block(k, [-0.03, 0.011, 0.003], [0.03, 0.0125, 0.0115], MAT.dark); // 卡槽口
+    const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.004, 16), new THREE.MeshStandardMaterial({ color: "#3fd27a", emissive: "#3fd27a", emissiveIntensity: 1.5 }));
+    lamp.position.set(0, -0.028, 0.0125);
+    k.add(lamp);
+    const card = new THREE.Group();
+    k.add(card);
+    // 卡片贴在面板表面后面（z 比面板正面浅），插进去的部分被面板挡住，只露出上面一截
+    block(card, [-0.027, 0, 0.004], [0.027, 0.085, 0.006], mat("#ffffff", { rough: 0.35 }));
+    block(card, [-0.027, 0.06, 0.0061], [0.027, 0.085, 0.0063], mat("#b8892f", { rough: 0.4 })); // 卡面的酒店标识条
+    F.card = { card, lamp, k };
+    const cardTag = tag(k, `插卡取电 <b data-screen="card"></b>`, [0, 0.16, 0.05]);
+    focusable(k, { dir: [0.15, 0.1, 1], dist: 0.7, tag: cardTag, action: () => ((CARD.in = !CARD.in), (CARD.timer = 0)) });
+  }
   focusable(g, { dir: [0.15, 0.1, 1], dist: 0.9, tag: g.userData.tag });
   return F;
 });
@@ -543,11 +654,19 @@ drainRiser(world, [-3.15, -2.2], FLOORS[3] + 2.6);
 // ================= B 楼 =================
 // ---------- 多联机外机：顶出风；正面下部是电控舱，S75G 装在里面，舱门铰在左边（点外机开 / 关舱门） ----------
 const ODUS = [];
-const FIN = mat("#5b6166", { rough: 0.6 });
+// 翅片贴在机身外面只隔几毫米，离远了会和机身的面抢深度、闪花：自建材质（不用 mat() 的缓存）加 polygonOffset 让翅片总画在前面
+const FIN = new THREE.MeshStandardMaterial({ color: "#5b6166", roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
 const LID = mat("#f3f4f2", { rough: 0.45 });
-function vrfOdu([cx, y, cz], { w = 1.0, h = 1.7, d = 0.8, name, s75Tag } = {}) {
+// door = false：舱门封死、里面不装 S75G，点外机只拉近镜头
+// rotY：整台外机绕自身中心转（屋面那 8 台转 180°，冷凝器翅片朝前）
+function vrfOdu([cx, y, cz], { w = 1.0, h = 1.7, d = 0.8, name, s75Tag, door = true, rotY = 0 } = {}) {
+  const root = new THREE.Group();
+  root.position.set(cx, 0, cz);
+  root.rotation.y = rotY;
+  world.add(root);
   const g = new THREE.Group();
-  world.add(g);
+  g.position.set(-cx, 0, -cz);
+  root.add(g);
   const x0 = cx - w / 2, x1 = cx + w / 2, zb = cz - d / 2, zf = cz + d / 2, zc = zf - 0.22, b0 = y + 0.18, b1 = y + 0.93;
   for (const z of [zb + 0.1, zf - 0.1]) block(g, [x0 + 0.05, y, z - 0.04], [x1 - 0.05, y + 0.1, z + 0.04], MAT.steel);
   block(g, [x0, y + 0.1, zb], [x1, y + h, zc], MAT.white); // 机身
@@ -564,16 +683,81 @@ function vrfOdu([cx, y, cz], { w = 1.0, h = 1.7, d = 0.8, name, s75Tag } = {}) {
   g.add(lid);
   block(lid, [0.004, 0.004, 0], [w - 0.004, b1 - b0 - 0.004, 0.018], LID);
   block(lid, [w - 0.12, (b1 - b0) / 2 - 0.05, 0.018], [w - 0.09, (b1 - b0) / 2 + 0.05, 0.035], MAT.dark); // 把手
-  const s = piece("S75G");
-  s.position.set(cx, b0 + 0.2, zc + 0.006);
-  s.userData.lift = 0.12;
-  s.add(X.product("S75G", 1.8));
-  if (s75Tag) s.userData.label = tag(s, s75Tag, [0, 0.32, 0.2]);
   const rec = { g, rotor, lid, open: false, t: 0, v: 0, tagObj: label(g, name, [cx, y + h + 0.55, cz], "tag tag-dim") };
+  if (!door) {
+    focusable(g, { dir: [0.2, 0.35, 1], dist: 3 });
+    ODUS.push(rec);
+    return rec;
+  }
+  oduBoard(g, [x0 + 0.06, b0, zc + 0.006], [x1 - 0.06, b1]);
+  // S75G 装在电控舱底部（照现场照片的位置），外形照 S74G 渲染图
+  const s = piece("S75G");
+  s.position.set(cx + w * 0.16, b0 + 0.026, zc + 0.006);
+  s.userData.lift = 0.06;
+  s.add(s74g());
+  if (s75Tag) s.userData.label = tag(s, s75Tag, [0, 0.16, 0.05]);
   // 点外机：关着时镜头拉到电控舱前再开舱门；开着时只关门、镜头不动
   const entry = focusable(g, { dir: [0.15, 0.2, 1], dist: 2.8, lift: (b0 + b1) / 2 - (y + h / 2), action: () => ((rec.open = !rec.open), (entry.toggleOnly = rec.open)) });
   ODUS.push(rec);
   return rec;
+}
+
+// 多联机外机电控板（照现场照片）：蓝色主板，左上 4 位数码管、黄色按键，中间一排白色插座、黑色电解电容、蓝色继电器，
+// 右下绿 / 黄接线端子；主板左边一束红蓝信号线、右边一排强电端子。[xa, ya, z] 为安装板左下角（z 为安装板正面），[xb, yb] 右上角
+const PCB = mat("#1c4f9c", { rough: 0.55 }), PCB_W = mat("#e9ebea", { rough: 0.5 }), PCB_K = mat("#22262a", { rough: 0.5 });
+const PCB_Y = mat("#f1c232", { rough: 0.45 }), PCB_G = mat("#3aa35a", { rough: 0.5 }), PCB_B = mat("#2a62c9", { rough: 0.45 }), PCB_R = mat("#c83a2c", { rough: 0.5 });
+const SEG = new THREE.MeshStandardMaterial({ color: "#3a0b0b", emissive: "#ff3a2a", emissiveIntensity: 0.9 });
+function oduBoard(g, [xa, ya, z], [xb, yb]) {
+  const W = xb - xa, H = yb - ya, u = (fx, fy) => [xa + W * fx, ya + H * fy];
+  const at = (fx0, fy0, fx1, fy1, z0, z1, m) => { const [x0, y0] = u(fx0, fy0), [x1, y1] = u(fx1, fy1); block(g, [x0, y0, z + z0], [x1, y1, z + z1], m); };
+  at(0.12, 0.33, 0.97, 0.98, 0.008, 0.012, PCB); // 主板（立柱撑开 8 毫米）
+  at(0.17, 0.85, 0.32, 0.94, 0.012, 0.02, PCB_K); // 数码管
+  for (let k = 0; k < 4; k++) at(0.18 + k * 0.035, 0.865, 0.205 + k * 0.035, 0.925, 0.02, 0.021, SEG);
+  for (let k = 0; k < 3; k++) at(0.2 + k * 0.06, 0.74, 0.235 + k * 0.06, 0.79, 0.012, 0.024, PCB_Y); // 按键
+  for (let k = 0; k < 6; k++) at(0.4 + k * 0.08, 0.88, 0.46 + k * 0.08, 0.95, 0.012, 0.03, PCB_W); // 上排插座
+  for (let k = 0; k < 4; k++) { const [cx, cy] = u(0.42 + k * 0.1, 0.7); cyl(g, 0.018, 0.04, [cx, cy, z + 0.032], PCB_K, { axis: "z", segments: 16 }); } // 电解电容
+  at(0.4, 0.5, 0.62, 0.62, 0.012, 0.016, PCB_K); // 主控芯片区
+  for (let k = 0; k < 3; k++) at(0.7 + k * 0.08, 0.5, 0.76 + k * 0.08, 0.64, 0.012, 0.04, PCB_B); // 继电器
+  for (let k = 0; k < 5; k++) at(0.68 + k * 0.055, 0.36, 0.72 + k * 0.055, 0.44, 0.012, 0.03, k % 2 ? PCB_Y : PCB_G); // 接线端子
+  for (let k = 0; k < 8; k++) at(0.16 + k * 0.03, 0.36, 0.18 + k * 0.03, 0.42, 0.012, 0.022, PCB_W); // 下排插针
+  // 左边信号线束、右边强电端子排
+  for (let k = 0; k < 5; k++) { const [lx] = u(0.03 + k * 0.016, 0); pipe(g, [[lx, ya + H * 0.3, z + 0.02], [lx, yb - 0.02, z + 0.02]], 0.0035, k % 2 ? "#d33a2c" : "#2f6fd8"); }
+  for (let k = 0; k < 6; k++) at(0.86, 0.06 + k * 0.04, 0.97, 0.095 + k * 0.04, 0, 0.03, k % 2 ? PCB_W : mat("#b9bec2"));
+  at(0.03, 0.02, 0.3, 0.05, 0, 0.012, PCB_K); // 舱底支架
+}
+// S74G（照产品渲染图）：深灰圆角外壳，正面一块浅灰白面板（中间 4G / DATA / BLE 三颗绿灯和下划线），
+// 面板下沿一条橙线、下面深灰标签条（电源 ±、空调 X Y、ANT）；底边一排 8 位灰色插拔端子，右下角金色 SMA 天线座；
+// 右侧面两道竖向凹槽。约 105 × 120 × 38 毫米，原点在背面底边中点
+function s74g() {
+  const g = new THREE.Group(), W = 0.105, H = 0.12, D = 0.038;
+  const shell = new THREE.Mesh(new RoundedBoxGeometry(W, H, D, 4, 0.009), new THREE.MeshStandardMaterial({ color: "#2c2f33", roughness: 0.45 }));
+  shell.position.set(0, H / 2, D / 2);
+  g.add(shell);
+  const cv = document.createElement("canvas");
+  cv.width = 384, cv.height = 432;
+  const c = cv.getContext("2d");
+  c.fillStyle = "#eeeff0"; c.fillRect(0, 0, 384, 330);
+  c.fillStyle = "#e8692a"; c.fillRect(0, 330, 384, 6);
+  c.fillStyle = "#6d7176"; c.fillRect(0, 336, 384, 96);
+  c.fillStyle = "#5a5e62"; c.font = "24px sans-serif"; c.textAlign = "center";
+  [["4G", 100], ["DATA", 192], ["BLE", 284]].forEach(([t, x]) => c.fillText(t, x, 244));
+  c.fillRect(82, 262, 222, 4);
+  c.fillStyle = "#f4f4f4"; c.font = "22px sans-serif";
+  c.fillText("电源", 76, 368); c.fillText("空调", 230, 368);
+  c.font = "20px sans-serif"; c.fillText("±◎  + −", 76, 406); c.fillText("X  Y", 230, 406); c.fillText("ANT", 336, 406);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.008, (W - 0.008) * 432 / 384), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }));
+  face.position.set(0, H / 2 + 0.002, D + 0.0006);
+  g.add(face);
+  for (const x of [-0.024, 0, 0.024]) block(g, [x - 0.0045, 0.0665, D + 0.0007], [x + 0.0045, 0.0685, D + 0.0012], new THREE.MeshStandardMaterial({ color: "#2fa05a", emissive: "#3fe07a", emissiveIntensity: 1.2 })); // 三颗绿灯
+  // 底边 8 位插拔端子
+  block(g, [-0.044, -0.014, D * 0.2], [0.03, 0.001, D * 0.85], mat("#7c8085", { rough: 0.5 }));
+  for (let k = 0; k < 8; k++) cyl(g, 0.0028, 0.001, [-0.04 + k * 0.0096, -0.0065, D * 0.85 + 0.0005], mat("#55595d"), { axis: "z", segments: 12 });
+  // 右下角 SMA 天线座
+  cyl(g, 0.0035, 0.014, [0.04, -0.007, D * 0.5], mat("#c9a13b", { rough: 0.3, metal: 0.8 }), { segments: 12 });
+  for (const z of [D * 0.3, D * 0.7]) block(g, [W / 2 - 0.0005, 0.015, z - 0.0025], [W / 2 + 0.0003, H - 0.015, z + 0.0025], mat("#202326")); // 侧面凹槽
+  return g;
 }
 
 // 冷媒管：气管（粗）走 pts，液管（细）整体错开 OFF，任何走向上两根都不重叠
@@ -586,6 +770,7 @@ function refrig(pts) {
 const refTee = (at) => (tee(world, at, REFRIG, 0.03), tee(world, shift(at), REFRIG, 0.018));
 // 每层：主管沿后墙 zm 走到会议室天花机，途中三通分一路去大开间天花机
 const CAS_MAIN = [5.5, -0.4], CAS_MEET = [11.1, -1.6];
+let MEET3 = null, PIR3 = null, DOOR3 = null; // 3F 会议室的天花机、人在传感器、门（演示用）
 function floorRefrig(i, from, zm = -2.6) {
   const yc = FLOORS[i] + 2.95, yt = FLOORS[i] + 2.85; // 主管在吊顶上方，到天花机背后再落到机顶接口
   refrig([...from, [CAS_MEET[0], yc, zm], [CAS_MEET[0], yc, CAS_MEET[1] - 0.3], [CAS_MEET[0], yt, CAS_MEET[1] - 0.3]]);
@@ -603,8 +788,13 @@ FLOORS.forEach((y, i) => {
   for (const x of [8.65, 9.65, 10.3, 12.0]) block(world, [x, y, -0.25], [x + 0.04, top, -0.15], MAT.steel);
   block(world, [8.69, y + 2.1, -0.25], [9.65, y + 2.15, -0.15], MAT.steel); // 门头横框
   // 会议室门：木门扇，两面拉手
-  block(world, [8.71, y + 0.05, -0.225], [9.63, y + 2.09, -0.175], MAT.wood);
-  for (const z of [-0.245, -0.155]) box(world, [0.025, 0.2, 0.025], [9.5, y + 1.02, z], MAT.steel);
+  // 门扇挂在铰链组上（铰链在 x = 8.71），3F 那扇在人在传感器演示里会开关
+  const door = new THREE.Group();
+  door.position.set(8.71, y, -0.2);
+  world.add(door);
+  block(door, [0, 0.05, -0.025], [0.92, 2.09, 0.025], MAT.wood);
+  for (const z of [-0.045, 0.045]) box(door, [0.025, 0.2, 0.025], [0.79, 1.02, z], MAT.steel);
+  if (i === 2) DOOR3 = door;
   for (const [y0, y1] of [[y, y + 0.05], [top - 0.05, top]]) block(world, [8.65, y0, -0.25], [13.6, y1, -0.15], MAT.steel); // 地轨、顶轨
   const ceil = new THREE.Mesh(new THREE.BoxGeometry(4.95, 0.02, 2.76), new THREE.MeshStandardMaterial({ color: "#ffffff", transparent: true, opacity: 0.6, roughness: 0.9, depthWrite: false }));
   ceil.position.set(11.125, y + 2.54, -1.62);
@@ -621,13 +811,17 @@ FLOORS.forEach((y, i) => {
     cyl(g, 0.07, 0.03, [0, 0.025, 0], MAT.white, { segments: 20 });
     cyl(g, 0.035, 0.02, [0, 0, 0], mat("#cfd3d5", { rough: 0.3 }), { segments: 16 });
     focusable(g, { dir: [0.3, -0.45, 1], dist: 1.2, tag: tag(g, "人在传感器", [0, -0.22, 0]) });
+    if (i === 2) PIR3 = g;
   }
   // 大开间办公
   for (const x of [3.6, 5.8]) officeDesk(world, x, y, 0.4);
   for (const [cx, cz] of [CAS_MAIN, CAS_MEET]) {
     const c = cassette(world, [cx, y, cz]);
     c.led.material.emissiveIntensity = 2;
-    for (const [ox, oy, oz, dir] of c.outlets.slice(0, 2)) AIRS.push(airFlow([ox, oy, oz], { width: 0.55, dir, drop: 1.3, count: 6 }));
+    const airs = c.outlets.slice(0, 2).map(([ox, oy, oz, dir]) => airFlow([ox, oy, oz], { width: 0.55, dir, drop: 1.3, count: 6 }));
+    // 3F 会议室那台交给人在传感器演示控制开关，其余照常一直吹
+    if (i === 2 && cx === CAS_MEET[0]) MEET3 = { c, airs, on: true, t: 1 };
+    else AIRS.push(...airs);
   }
   if (i === 0) label(world, "多联机内机（天花机）", [CAS_MAIN[0], y + 3.0, CAS_MAIN[1]], "tag tag-dim");
 });
@@ -636,7 +830,7 @@ FLOORS.forEach((y, i) => {
 // 接管从外机东侧出（先沿 +x），上到吊顶，沿 x = 2.95 往后走到后墙，再沿后墙往东去两台天花机
 [0, 1].forEach((i) => {
   const y = FLOORS[i];
-  vrfOdu([2.15, y, 2.5], { w: 0.9, h: 1.3, d: 0.7, name: `${i + 1}F 外机（西头角落）` });
+  vrfOdu([2.15, y, 2.5], { w: 0.9, h: 1.3, d: 0.7, name: `${i + 1}F 外机（西头角落）`, s75Tag: i ? null : "S75G" });
   floorRefrig(i, [[2.6, y + 0.35, 2.35], [2.95, y + 0.35, 2.35], [2.95, y + 2.95, 2.35], [2.95, y + 2.95, -2.6]]);
 });
 
@@ -646,7 +840,7 @@ const YH = ROOF + 0.35; // 屋面冷媒集管标高
 [[0.2, -0.45], [-2.1, -2.75]].forEach(([cz, zh], row) => {
   ODX.forEach((cx, k) => {
     const n = row * 4 + k + 1;
-    vrfOdu([cx, ROOF, cz], { name: n === 1 ? `多联机外机 ${n} 号` : `${n} 号`, s75Tag: n === 1 ? "S75G" : null });
+    vrfOdu([cx, ROOF, cz], { name: n === 1 ? `多联机外机 ${n} 号` : `${n} 号`, door: false, rotY: Math.PI });
     if (k < 3) (refrig([[cx, YH, cz - 0.3], [cx, YH, zh]]), refTee([cx, YH, zh])); // 背面接管 → 集管
   });
 });
@@ -707,6 +901,187 @@ for (const [z0, z1] of [[0.75, 0.57], [-1.55, -1.73]]) for (const cx of ODX) pip
 }
 FAULTY.tagObj.element.innerHTML = `2 号 <b data-screen="odu"></b>`;
 
+// ================= C 楼 =================
+// 分体机外机都放在西墙外每层一个的空调外机平台上（混凝土板 + 栏杆），冷媒管穿西墙进室内
+const SPLIT_ODUS = [], SPLITS = [];
+const CAB_DOORS = [];
+const CREAM = mat("#efe8d6", { rough: 0.5 }), IVORY = mat("#f6f3ea", { rough: 0.45 });
+function splitOdu(y, cz) {
+  const px0 = CX0 - 0.2 - 0.85, px1 = CX0 - 0.2;
+  block(world, [px0, y - 0.1, cz - 0.6], [px1, y, cz + 0.6], MAT.conc); // 外机平台
+  for (const z of [cz - 0.58, cz + 0.58]) block(world, [px0, y, z - 0.02], [px0 + 0.03, y + 0.9, z + 0.02], MAT.steel);
+  block(world, [px0, y + 0.88, cz - 0.6], [px0 + 0.03, y + 0.92, cz + 0.6], MAT.steel); // 栏杆
+  const o = outdoorUnit(world, [px1 - 0.3, y + 0.06, cz], { w: 0.8, h: 0.55, d: 0.3, rotY: -Math.PI / 2 });
+  SPLIT_ODUS.push(o);
+  return [px1 - 0.3, y + 0.28, cz + 0.42]; // 外机接管口（+z 侧板）
+}
+// 1F、2F 柜机：上段出风百叶 + 显示窗，下段奶白色前面板（可开，里面装 FD01G 和主板）
+function floorCabinetAc([x, y, z], i) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  world.add(g);
+  const W = 0.5, D = 0.32, H = 1.75, ys = 1.05;
+  // 机身：上段实心；下段是空腔（背板、两侧、底板），开了前面板能看到里面
+  block(g, [-W / 2, ys, -D / 2], [W / 2, H, D / 2 - 0.02], IVORY);
+  block(g, [-W / 2, 0, -D / 2], [W / 2, 0.04, D / 2 - 0.02], IVORY);
+  for (const x of [-W / 2, W / 2 - 0.015]) block(g, [x, 0, -D / 2], [x + 0.015, ys, D / 2 - 0.02], IVORY);
+  block(g, [-W / 2 + 0.03, 1.38, D / 2 - 0.02], [W / 2 - 0.03, H - 0.05, D / 2 - 0.005], mat("#2a2e33")); // 出风口
+  for (let k = 0; k < 3; k++) block(g, [-W / 2 + 0.035, 1.42 + k * 0.1, D / 2 - 0.01], [W / 2 - 0.035, 1.47 + k * 0.1, D / 2 + 0.02], IVORY); // 导风百叶
+  block(g, [-W / 2, ys, D / 2 - 0.02], [W / 2, 1.38, D / 2], IVORY); // 上段面板
+  block(g, [-0.09, 1.22, D / 2], [0.09, 1.27, D / 2 + 0.004], new THREE.MeshStandardMaterial({ color: "#10233a", emissive: "#ff7a2a", emissiveIntensity: 0.25 })); // 显示窗
+  block(g, [-W / 2, 0, -D / 2], [W / 2, ys, -D / 2 + 0.02], mat("#2c3034")); // 下段背板（深色内衬，原来和奶白背板的正面重合会闪）
+  // 下段里（照现场照片）：上沿一块奶白色塑料托板，FD01G 横装在上面，4 个插座在底边；下面一只灰色钣金电控盒：
+  // 左边米白色主板（一排黑色继电器、白 / 红插座、电解电容、黄色变压器），右边黑色接线端子排和接触器，左下黑色风机电容（4μF 450V）；
+  // 线都收进底部黑色线槽
+  const zb = -D / 2 + 0.022; // 背板正面再往前 2 毫米，器件底面不和背板重合
+  const at = (x0, y0, x1, y1, z0, z1, m) => block(g, [x0, y0, zb + z0], [x1, y1, zb + z1], m);
+  at(-W / 2 + 0.015, ys - 0.2, W / 2 - 0.015, ys - 0.02, 0, 0.03, CREAM); // FD01G 托板
+  const f = piece("FD01G", g);
+  f.position.set(0.03, ys - 0.175, zb + 0.03);
+  f.userData.lift = 0;
+  f.add(X.product("FD01G", 1.6));
+  if (!i) f.userData.label = tag(f, "FD01G 分体空调智能控制器", [0, 0.12, 0.08]);
+  const GREY = mat("#9ea4a8", { rough: 0.5, metal: 0.4 }), PCBC = mat("#ece6d2", { rough: 0.6 }), BLK = mat("#1d2023", { rough: 0.5 });
+  at(-0.21, 0.24, 0.21, 0.74, 0, 0.012, GREY); // 电控盒底板
+  for (const x of [-0.21, 0.2]) at(x, 0.24, x + 0.01, 0.74, 0, 0.05, GREY); // 两侧翻边
+  at(-0.18, 0.5, 0.04, 0.72, 0.012, 0.018, PCBC); // 主板
+  for (let k = 0; k < 6; k++) at(-0.12 + k * 0.026, 0.65, -0.1 + k * 0.026, 0.69, 0.018, 0.045, BLK); // 继电器
+  at(-0.12, 0.7, -0.05, 0.715, 0.018, 0.03, mat("#f1f1ee")); // 白色排插
+  at(-0.03, 0.695, -0.015, 0.715, 0.018, 0.03, mat("#b8423a")); // 红色插座
+  for (const [x0, y0] of [[-0.075, 0.535], [-0.055, 0.535]]) at(x0, y0, x0 + 0.014, y0 + 0.012, 0.018, 0.028, mat("#d24a3c"));
+  at(-0.17, 0.66, -0.14, 0.7, 0.018, 0.05, mat("#3a3e42")); // 左上电源座
+  at(-0.165, 0.57, -0.14, 0.6, 0.018, 0.04, mat("#d9b03a")); // 变压器
+  for (const [cx, cy, r] of [[-0.11, 0.6, 0.009], [-0.08, 0.6, 0.007], [-0.04, 0.57, 0.007], [0.0, 0.56, 0.006], [0.02, 0.6, 0.005]]) cyl(g, r, 0.025, [cx, cy, zb + 0.031], BLK, { axis: "z", segments: 14 });
+  at(-0.03, 0.62, 0.02, 0.645, 0.018, 0.024, mat("#3a3e42")); // 主控芯片
+  at(0.06, 0.64, 0.19, 0.69, 0.012, 0.035, BLK); // 接线端子排
+  for (let k = 0; k < 7; k++) at(0.068 + k * 0.017, 0.665, 0.078 + k * 0.017, 0.7, 0.035, 0.038, mat("#c9a13b", { metal: 0.6 }));
+  at(0.07, 0.5, 0.13, 0.58, 0.012, 0.05, BLK); // 接触器
+  at(0.14, 0.45, 0.19, 0.51, 0.012, 0.04, BLK);
+  at(0.15, 0.462, 0.18, 0.478, 0.04, 0.042, mat("#efe6c6")); // 白色接线座
+  at(-0.17, 0.33, -0.08, 0.38, 0.012, 0.04, BLK); // 风机电容
+  at(-0.15, 0.35, -0.1, 0.36, 0.04, 0.041, mat("#e8e8e4"));
+  at(-0.2, 0.25, 0.2, 0.29, 0.012, 0.045, BLK); // 底部线槽
+  // 主板 → 端子 / 电容 / 线槽的线束
+  const w = (pts, c) => pipe(g, pts.map(([x, y, z]) => [x, y, zb + z]), 0.0025, c);
+  w([[-0.1, 0.65, 0.05], [-0.1, 0.6, 0.06], [-0.15, 0.5, 0.06], [-0.15, 0.38, 0.06]], "#e07a2a");
+  w([[-0.07, 0.65, 0.05], [-0.07, 0.48, 0.06], [-0.07, 0.29, 0.06]], "#c83a2c");
+  w([[-0.04, 0.65, 0.05], [-0.04, 0.47, 0.065], [-0.04, 0.29, 0.065]], "#2f6fd8");
+  w([[0.0, 0.7, 0.05], [0.0, 0.72, 0.055], [0.12, 0.72, 0.055], [0.12, 0.7, 0.04]], "#c83a2c");
+  w([[-0.02, 0.72, 0.05], [0.16, 0.72, 0.06], [0.16, 0.7, 0.04]], "#d9dbdc");
+  w([[0.02, 0.55, 0.05], [0.04, 0.5, 0.06], [0.04, 0.29, 0.06]], "#1d2023");
+  w([[0.1, 0.64, 0.05], [0.1, 0.58, 0.055]], "#1d2023");
+  w([[0.17, 0.64, 0.05], [0.17, 0.51, 0.05]], "#3aa35a");
+  // FD01G 接线：底边 4 个插座出线，沿托板下沿往左并成一束，过左边白色线卡往下进主板左上角
+  const fy = ys - 0.18, fz = 0.04;
+  [[0.09, "#d8a428"], [0.07, "#f2f2ee"], [0.05, "#c83a2c"], [0.12, "#1d2023"]].forEach(([fx, c], k) => {
+    const yy = fy - 0.008 - k * 0.004;
+    w([[fx, fy + 0.01, fz], [fx, yy, fz + 0.004 * k], [-0.17 + k * 0.004, yy, fz + 0.004 * k], [-0.17 + k * 0.004, 0.72, fz], [-0.155, 0.68, 0.05]], c);
+  });
+  at(-0.185, fy - 0.035, -0.145, fy - 0.025, 0.035, 0.06, mat("#f4f4f1")); // 线卡
+  const lid = new THREE.Group();
+  lid.position.set(-W / 2, 0.04, D / 2 - 0.02);
+  g.add(lid);
+  block(lid, [0.004, 0, 0], [W - 0.004, ys - 0.045, 0.02], CREAM);
+  const rec = { g, lid, open: false, t: 0 };
+  CAB_DOORS.push(rec);
+  const entry = focusable(g, { dir: [0.25, 0.12, 1], dist: 1.4, lift: -0.05, action: () => ((rec.open = !rec.open), (entry.toggleOnly = rec.open)) });
+  label(g, `${i + 1}F 柜机`, [0, H + 0.25, 0], "tag tag-dim");
+  SPLITS.push({ led: null, air: airFlow([x, y + 1.5, z + D / 2 + 0.02], { width: 0.36, dir: [0, 0, 1], drop: 0.35, count: 4 }) });
+  return g;
+}
+// 分体挂机（照参考图）：圆角长方体白色机身，正面平整，右侧圆形黑色显示屏（亮着显示 26℃），左下角小标；
+// 底部一条灰色出风口和导风板。原点在背面中线，宽 0.9、高 0.3、深 0.2
+function wallUnit([x, y, z]) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  world.add(g);
+  const W = 0.9, H = 0.3, D = 0.2;
+  const body = new THREE.Mesh(new RoundedBoxGeometry(W, H, D, 6, 0.045), mat("#f7f7f5", { rough: 0.35 }));
+  body.position.set(0, 0.02, D / 2);
+  body.castShadow = true;
+  g.add(body);
+  block(g, [-W / 2 + 0.03, -H / 2 + 0.02, D * 0.35], [W / 2 - 0.03, -H / 2 + 0.06, D + 0.002], mat("#4a4f54", { rough: 0.6 })); // 出风口
+  const vane = block(g, [-W / 2 + 0.035, -0.012, 0], [W / 2 - 0.035, 0.012, 0.008], mat("#c9ccce", { rough: 0.4 })); // 导风板
+  vane.position.set(0, -H / 2 + 0.05, D + 0.01);
+  vane.rotation.x = -0.9;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 128;
+  const c = cv.getContext("2d");
+  c.fillStyle = "#0d0f12"; c.beginPath(); c.arc(64, 64, 62, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#f2f2f2"; c.font = "bold 50px sans-serif"; c.textAlign = "center"; c.fillText("26", 58, 80);
+  c.font = "18px sans-serif"; c.fillText("℃", 96, 62);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const disp = new THREE.Mesh(new THREE.CircleGeometry(0.03, 40), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  disp.position.set(W * 0.3, 0.06, D + 0.0015);
+  g.add(disp);
+  block(g, [-W / 2 + 0.05, -0.04, D], [-W / 2 + 0.06, -0.03, D + 0.001], mat("#b9bdc0")); // 小标
+  return { g, outlet: [x, y - H / 2 + 0.04, z + D + 0.02] };
+}
+
+// FD02G（照产品介绍页的渲染图）：竖向圆角机身，背部插脚插进墙面插座；正面上半白色、带一个三孔插座（挂机插头插这里），
+// 下半一块黑色亮面小面板（红外发射窗），其余壳体白色，右侧一个小按键和指示灯。约 62 × 108 × 38 毫米，原点在背面中心
+const FD_W = 0.062, FD_H = 0.108, FD_D = 0.038;
+function fd02Plug(parent) {
+  const g = new THREE.Group();
+  parent.add(g);
+  const shell = new THREE.Mesh(new RoundedBoxGeometry(FD_W, FD_H, FD_D, 4, 0.01), new THREE.MeshStandardMaterial({ color: "#f6f6f4", roughness: 0.4 }));
+  shell.position.z = FD_D / 2;
+  g.add(shell);
+  // 正面：上半白色面板（含插座区），下半黑色亮面
+  // 正面下半的黑色亮面小面板（红外窗），其余壳体都是白色
+  const glass = new THREE.Mesh(new RoundedBoxGeometry(FD_W - 0.008, FD_H * 0.4, 0.002, 3, 0.004), new THREE.MeshStandardMaterial({ color: "#0b0c0e", roughness: 0.08, metalness: 0.3 }));
+  glass.position.set(0, -FD_H * 0.265, FD_D);
+  g.add(glass);
+  // 三孔插座：浅灰方形凹位 + 三个插孔
+  block(g, [-0.019, 0.018, FD_D + 0.0025], [0.019, 0.05, FD_D + 0.003], mat("#eeeeec", { rough: 0.5 }));
+  const hole = MAT.dark;
+  block(g, [-0.001, 0.037, FD_D + 0.003], [0.001, 0.045, FD_D + 0.0032], hole);
+  for (const s of [-1, 1]) {
+    const h = block(g, [-0.001, -0.004, 0], [0.001, 0.004, 0.0002], hole);
+    h.position.set(s * 0.008, 0.026, FD_D + 0.003);
+    h.rotation.z = s * 0.6;
+  }
+  // 右侧按键和指示灯
+  block(g, [FD_W / 2, 0.0, FD_D * 0.45], [FD_W / 2 + 0.0008, 0.012, FD_D * 0.62], mat("#b9bdc0"));
+  block(g, [FD_W / 2, -0.008, FD_D * 0.5], [FD_W / 2 + 0.0008, -0.006, FD_D * 0.55], new THREE.MeshStandardMaterial({ color: "#3fd27a", emissive: "#3fd27a", emissiveIntensity: 1.4 }));
+  return g;
+}
+[0, 1, 2, 3].forEach((i) => {
+  const y = FLOORS[i];
+  // 住宿房间：双人床 + 床头柜（靠后墙）、小茶几和两把椅子
+  guestRoom(world, 21.6, y);
+  block(world, [19.6, y, 0.2], [20.4, y + 0.45, 0.8], MAT.wood); // 茶几
+  for (const x of [19.25, 20.75]) box(world, [0.5, 0.45, 0.5], [x, y + 0.22, 0.5], MAT.fabric);
+  if (i < 2) {
+    floorCabinetAc([18.5, y, -2.7], i);
+    const port = splitOdu(y, -1.6);
+    // 柜机背面下部出管，贴后墙往西穿西墙，到平台上再接外机侧面
+    // 气管贴后墙走（z = -2.95），液管错开 6 厘米后仍在柜机背板后面
+    refrig([[18.5, y + 0.25, -2.95], [17.45, y + 0.25, -2.95], [17.45, y + 0.25, -0.95], [port[0], y + 0.25, -0.95], [port[0], y + 0.25, port[2]]]);
+  } else {
+    const ws = wallUnit([19.3, y + 2.35, -3.0]);
+    SPLITS.push({ air: airFlow(ws.outlet, { width: 0.7, dir: [0, 0, 1], drop: 1.4, count: 7 }) });
+    focusable(ws.g, { dir: [0.2, -0.1, 1], dist: 2.2 });
+    label(ws.g, `${i + 1}F 挂机`, [0, 0.4, 0.1], "tag tag-dim");
+    const port = splitOdu(y, -1.6);
+    refrig([[18.86, y + 2.3, -2.94], [17.45, y + 2.3, -2.9], [17.45, y + 0.25, -2.9], [17.45, y + 0.25, -0.95], [port[0], y + 0.25, -0.95], [port[0], y + 0.25, port[2]]]);
+    // 墙上五孔插座 → 插着 FD02G → 挂机电源线插头插在 FD02G 上
+    const sx = 19.92, sy = y + 2.24; // 插座就在挂机右侧旁边
+    block(world, [sx - 0.043, sy - 0.043, -3.0], [sx + 0.043, sy + 0.043, -2.988], mat("#f4f4f1", { rough: 0.4 }));
+    const fd = piece("FD02G");
+    fd.position.set(sx, sy, -2.988);
+    fd.userData.lift = 0;
+    fd02Plug(fd);
+    if (i === 3) fd.userData.label = tag(fd, "FD02G 分体空调智能控制器（插座上）", [0, 0.14, 0.05]);
+    focusable(fd, { dir: [0.2, 0.15, 1], dist: 0.7, tag: fd.userData.label });
+    // 挂机插头：白色插头插在 FD02G 正面插座上，电源线从插头往下绕一个弯再沿墙上到挂机右端
+    const pz = -2.988 + FD_D;
+    block(world, [sx - 0.013, sy + 0.017, pz + 0.003], [sx + 0.013, sy + 0.047, pz + 0.03], mat("#f2f2ef", { rough: 0.5 }));
+    pipe(world, [[sx, sy + 0.032, pz + 0.03], [sx, sy + 0.032, pz + 0.045], [sx, sy - 0.09, pz + 0.045], [19.81, sy - 0.09, pz + 0.045], [19.81, y + 2.3, pz + 0.045], [19.74, y + 2.3, pz + 0.045]], 0.004, "#f2f2ef");
+  }
+});
+
 // ---------- 动画 ----------
 onFrame((dt, r, st) => {
   for (const w of DROP_WALLS) {
@@ -717,6 +1092,22 @@ onFrame((dt, r, st) => {
   TOWERS.forEach((t) => (t.rotor.rotation.y += 9 * dt));
   AHUS.forEach((A) => (A.wheel.rotation.z += 10 * dt));
   AIRS.forEach((air) => air(dt, true));
+  SPLITS.forEach((sp) => sp.air(dt, true));
+  SPLIT_ODUS.forEach((o) => o.rotors.forEach((r) => (r.rotation.z += 10 * dt)));
+  CAB_DOORS.forEach((c) => ((c.t = ease(c.t, c.open ? 1 : 0, dt, 0.25)), (c.lid.rotation.y = -c.t * 1.7)));
+  // 4F 房卡：每 5 秒自动插 / 拔一次；卡平滑滑进滑出（插到底后露出 2 厘米）
+  if ((CARD.timer += dt) > CARD.period) (CARD.in = !CARD.in), (CARD.timer = 0);
+  CARD.t = ease(CARD.t, CARD.in ? 1 : 0, dt, 0.18);
+  FCUS.forEach((F, k) => {
+    const on = FCU_ON(k + 2);
+    F.air(dt, on);
+    F.led.material.emissiveIntensity = on ? 2 : 0;
+    if (!F.card) return;
+    if (!F.fitted) F.fitted = F.fitScreen();
+    F.card.card.position.y = -0.035 + (1 - CARD.t) * 0.09; // 插到底：槽口上露出约 3 厘米；拔出：整张卡悬在槽口上方
+    F.card.lamp.material.emissiveIntensity = on ? 1.5 : 0;
+    if (F.lit !== on) F.screen(on), (F.lit = on);
+  });
   ODUS.forEach((o) => {
     const bad = st.mode === 2 && st.fault && o === FAULTY;
     o.v = ease(o.v, bad ? 0 : 10, dt, 1.2);
@@ -730,6 +1121,52 @@ CHLS.forEach((c, i) => X.running(c.g, () => CHL_ON(i), { on: "#35b56e" }));
 PUMPS.forEach((p, k) => X.running(p.g, () => PUMP_ON(k), { on: "#2f6fd8" }));
 TOWERS.forEach((t) => X.running(t.g, () => true));
 AHUS.forEach((A) => X.running(A.g, () => true));
-FCUS.forEach((F) => X.running(F.g, () => true));
+FCUS.forEach((F, k) => X.running(F.g, () => FCU_ON(k + 2)));
 ODUS.forEach((o) => X.running(o.g, (r, st) => !(st.mode === 2 && st.fault && o === FAULTY)));
+SPLIT_ODUS.forEach((o) => X.running(o.g, () => true));
+EASTR = mountEast(X, { FLOORS, GRADE, dropWall });
+DEVICES.push(...EASTR.devices);
+mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3 });
+
+// ---------- 园区：底座 + 点楼号只看一栋楼（campus.js）。A / B / C 楼的演示面板在这里写，D / E / F 楼的在 campus-east.js ----------
+// 物体按包围盒中心归楼：后排（z < -12）按 x 分 D / E / F，前排分 A / B / C
+const zone = (x, z) => (z < -12 ? (x < -1.0 ? "D" : x < 13.35 ? "E" : "F") : x < -1.0 ? "A" : x < 15.7 ? "B" : "C");
+const SHORT = {
+  A: "冷水机组 + 冷却塔，组空 / 风盘 · W01G、FQ12",
+  B: "屋面 8 台外机 + 天花机 · 门窗磁、人在传感器",
+  C: "柜机 / 挂机 · FD01G、FD02G",
+  D: "8 台风冷模块 + 水泵 + 四台柜 · W01G、FQ24",
+  E: "门店 / 办公室 / 机房 · B25LG、FQ12",
+  F: "阴凉库 / 档案库 / 仪器室 · W03G",
+};
+const BUILDINGS = [
+  {
+    id: "A", label: LBL_A, title: "A 楼 · 水机系统", dir: [0.3, 0.26, 1],
+    sys: "B1 制冷机房（照外滩源一期：2 台离心机、冷冻 / 冷却泵各 3 台），屋面 4 台冷却塔；1–2F 组合式空调箱，3–4F 客房风机盘管 + F18G。3 台智能模块控制柜里 W01G + FQ12 做机房群控。",
+    ops: [
+      ["看 B1 制冷机房", () => X.flyTo([-7.5, 6.0, 13.0], [-10.5, 1.2, 0.8])],
+      ["看屋面冷却塔", () => X.flyTo([-4.5, 25.0, 11.5], [-9.3, 18.3, 0.6])],
+      ["看组合式空调箱", () => X.flyTo([-6.0, 7.2, 6.0], [-9.0, 5.2, -1.0])],
+      ["看 4F 客房插卡取电（风盘跟着开关）", () => X.flyTo([-6.15, 15.65, -2.15], [-6.4, 15.45, -3.0])],
+    ],
+    rows: (r) => [["冷量", `${fmt(r.plantQ, 0)} kW`], ["机房 COP", fmt(r.plantCop, 2)], ["冷水机组", "1# 运行 · 2# 备用"], ["4F 客房", CARD.in ? "已插卡 · 风盘开" : "已拔卡 · 风盘关"]],
+  },
+  { id: "B", label: LBL_B, title: "B 楼 · 多联机" }, // B 楼用 sensor-demo.js 原来的「智能传感」面板
+  {
+    id: "C", label: LBL_C, title: "C 楼 · 分体机", dir: [-0.45, 0.36, 1], // 从西南角看：西墙外的外机平台也看得见
+    sys: "1F、2F 柜机，FD01G 装在柜机前面板里；3F、4F 挂机，墙上插座插 FD02G、挂机插头插在 FD02G 上；外机在西墙外的空调平台上。",
+    ops: [
+      ["看柜机里的 FD01G（打开前面板）", () => ((CAB_DOORS[0].open = true), X.flyTo([18.95, 5.55, -1.35], [18.5, 5.0, -2.6]))],
+      ["看插座上的 FD02G", () => X.flyTo([19.65, 13.25, -2.25], [19.92, 13.09, -2.99])],
+      ["看西墙外的外机平台", () => X.flyTo([13.8, 9.2, 4.5], [17.0, 6.4, -1.6])],
+    ],
+    rows: () => [["1F / 2F", "柜机 · FD01G 在面板里"], ["3F / 4F", "挂机 · FD02G 在插座上"], ["外机", "4 台 · 西墙外平台"]],
+  },
+  ...EASTR.huds,
+].map((b) => ({ ...b, short: SHORT[b.id] }));
+mountCampus(X, {
+  GRADE, home: VIEW, zone, buildings: BUILDINGS,
+  bHud: document.querySelector(".demo-hud"),
+  totals: (r) => [["接入设备", `${r.online} 台 · ${DEVICES.length} 类`], ["A 楼机房 COP", fmt(r.plantCop, 2)], ["全园区空调电功率", `${fmt(r.total, 0)} kW`]],
+});
 X.start();

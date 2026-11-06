@@ -1,0 +1,59 @@
+.engineering .fs-panel{top:82px;width:344px;max-height:calc(100dvh - 98px);gap:10px;padding:17px 18px;background:linear-gradient(135deg,rgba(255,255,255,.5),rgba(218,238,239,.22) 55%,rgba(255,255,255,.35));backdrop-filter:blur(19px) saturate(145%);-webkit-backdrop-filter:blur(19px) saturate(145%);border-color:#ffffffc9;box-shadow:inset 0 1px 1px #ffffffed,inset 0 -1px 1px #668e9829,0 14px 40px #3152631b}
+.engineering .presentation-head{gap:3px}
+.engineering .fs-panel>*{flex-shrink:0}
+.engineering .presentation-head strong{font-size:18px}
+.engineering .presentation-head span{font-size:9px}
+.engineering .story-field{gap:4px;font-size:10px}
+.engineering .story-field select{padding:9px 8px;font-size:12px;background:#ffffff70}
+.engineering .story-primary{min-height:36px;font-size:12px;padding:8px}
+.engineering .story-progress{display:none}
+.engineering .story-feedback{min-height:0;padding:8px 0 0}
+.engineering .story-feedback>span{font-size:9px}
+.engineering .story-feedback p{font-size:13px;line-height:1.65;margin:5px 0 0}
+.engineering .story-transport button{min-height:28px;font-size:11px;padding:4px 10px}
+.engineering .presentation-details,.engineering .tower-products{padding-top:9px}
+.engineering .tower-products summary,.engineering .presentation-details>summary{font-size:11px}
+.tower-dashboard{display:grid;gap:5px}
+.dashboard-caption{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#2a5058;margin-bottom:2px}
+.dashboard-caption small{font-size:9px;color:#6e868c}
+.tower-metric{--tower-color:#327fc0;display:grid;grid-template-columns:36px 1fr 1fr 1.12fr;gap:2px 8px;align-items:center;width:100%;padding:7px 10px 6px;text-align:left;border:1px solid #ffffffa8;border-radius:13px;background:linear-gradient(135deg,#f7ffff55,#d7e6ea4f);box-shadow:inset 1px 2px 5px #486c7d12,inset -1px -1px 3px #ffffffb5,0 1px 1px #31526308;color:#294b56;font:inherit;line-height:1.1;cursor:pointer;font-variant-numeric:tabular-nums}
+.tower-metric:hover{background:#ffffff8c;border-color:#ffffff}
+.frequency-ring{grid-row:1/4;position:relative;display:grid;place-items:center;width:35px;height:35px;border-radius:50%;background:conic-gradient(var(--tower-color) var(--frequency-fill),#9cbbc629 0);box-shadow:inset 0 0 0 1px #ffffff9c}
+.frequency-ring::before{content:"";position:absolute;inset:3px;border-radius:50%;background:#e7f1f2}
+.fan-symbol{position:relative;width:24px;height:24px;color:var(--tower-color);transform:rotate(var(--fan-angle))}
+.fan-symbol svg{display:block;width:100%;height:100%}
+.tower-metric-title{grid-column:2/5;display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10px;line-height:1.2}
+.tower-metric-title strong{font-size:10px;font-weight:650;letter-spacing:.04em}
+.tower-metric-title>span{font-size:9px;color:var(--tower-color)}
+.frequency-value{display:flex;gap:3px;align-items:baseline}
+.frequency-value b{font-size:20px;font-weight:550;letter-spacing:-.05em;color:var(--tower-color)}
+.tower-metric small{font-size:8px;font-weight:400;color:#667e86;white-space:nowrap}
+.power-value,.efficiency-value{display:grid;gap:1px;font-size:11px;line-height:1.1}
+.power-value>span{color:#4c748a}
+.efficiency-value>span{color:#427d6c}
+.power-value b,.efficiency-value b{font-size:13px;font-weight:600}
+.tower-power-track{grid-column:2/5;height:3px;border-radius:3px;background:#688e9b17;overflow:hidden}
+.tower-power-track i{display:block;height:100%;border-radius:3px;background:var(--tower-color)}
+.state-key{display:flex;justify-content:space-between;font-size:8px;color:#617c86;padding:1px 4px 0}
+.state-key .low{color:#198d77}.state-key .normal{color:#327fc0}.state-key .high{color:#a77424}.state-key .idle{color:#82929a}
+.edge-link-strip{display:flex;justify-content:space-between;align-items:center;font-size:9px;color:#4a7776;padding:3px 2px;gap:4px}
+.edge-link-strip i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#2d9d80;margin-right:3px}
+.edge-link-strip button{font:inherit;color:#56859b;border:0;background:transparent;padding:2px;cursor:pointer}
+.edge-link-strip[data-online=false] button{color:#9a7b43}
+.quick-cabinet-controls{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:5px}
+.quick-cabinet-controls button{font:inherit;font-size:9px;color:#426974;background:#ffffff4d;border:1px solid #ffffffa0;border-radius:8px;padding:6px 3px;cursor:pointer}
+.quick-cabinet-controls button:hover{background:#ffffffe0}
+.manual-frequency{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr auto;gap:7px;align-items:center;font-size:10px}
+.manual-frequency input{width:100%;accent-color:#328b96}
+.room-thermostat-controls{border-top:1px solid #6b999329;padding-top:10px;color:#315650}
+.room-thermostat-controls summary{font-size:12px;cursor:pointer}
+.room-thermostat-row{display:grid;grid-template-columns:1fr 32px 27px 42px 27px;align-items:center;gap:5px;padding-top:10px;font-size:11px}
+.room-thermostat-row button{font:inherit;font-size:10px;min-height:29px;border:1px solid #ffffffa0;border-radius:6px;background:#ffffff80;color:#38696d;cursor:pointer}
+.room-thermostat-row button[aria-pressed=false]{color:#919a9f;background:#d5dddd70}
+.room-thermostat-controls small,.metric-definition{font-size:10px;line-height:1.65;color:#69858a}
+.room-thermostat-controls small{display:block;padding-top:10px}
+@media(max-height:780px) and (min-width:700px){.engineering .fs-panel{top:66px;max-height:calc(100dvh - 80px);gap:8px;padding:14px 16px}.engineering .presentation-head span{display:none}.tower-metric{padding:7px 9px 6px}.engineering .story-feedback p{font-size:12px}.engineering .story-feedback>span{display:none}}
+@media(max-width:699px){.engineering .fs-panel{top:auto;left:10px;right:10px;bottom:10px;width:auto;max-height:55dvh;padding:12px 14px;gap:8px}.tower-dashboard{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.dashboard-caption,.state-key{grid-column:1/-1}.tower-metric{grid-template-columns:1fr;gap:5px;padding:7px}.frequency-ring{display:none}.tower-metric-title,.tower-power-track{grid-column:auto}.tower-metric-title>span{display:none}.power-value,.efficiency-value{font-size:10px}.frequency-value b{font-size:19px}.power-value small,.efficiency-value small{font-size:8px}.engineering .story-feedback p{font-size:12px}.quick-cabinet-controls button{min-height:29px}}
+@media(prefers-reduced-transparency:reduce){.engineering .fs-panel{background:#edf4f3;backdrop-filter:none}.tower-metric{background:#f3f7f7}}
+.weather-feedback{font-size:10px;line-height:1.7;color:#3e7774;padding:4px 8px 9px;font-variant-numeric:tabular-nums}
+.weather-feedback[hidden]{display:none}

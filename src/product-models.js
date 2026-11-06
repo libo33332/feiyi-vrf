@@ -647,6 +647,56 @@ function switch4g() {
   dinClip(g, W);
   return g;
 }
+// 外夹式超声波流量计（11-06 用户改名，只放一只）：探头用不锈钢绑带夹在管道外壁；带一截示意管道（DN100）才看得出怎么装。实际成对使用（V 法同侧、Z 法两侧）。
+// 管道沿 x，管中心 y = R（底面 y = 0），探头装在 +z 一侧；线从两头的格兰头引出去接表头
+function clampUltrasonic() {
+  const g = new THREE.Group();
+  const R = 57, L = 260, yc = R; // DN100 钢管外径 114 mm
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(R, R, L, 64), mat("#aaa496", { rough: 0.4, metal: 0.45 }));
+  pipe.rotation.z = Math.PI / 2;
+  pipe.position.set(0, yc, 0);
+  pipe.castShadow = pipe.receiveShadow = true;
+  g.add(pipe);
+  const blue = mat("#1f56a8", { rough: 0.5 }), steelBand = new THREE.MeshStandardMaterial({ color: "#c3c8cc", roughness: 0.3, metalness: 0.85, side: THREE.DoubleSide });
+  const BL = 58, BH = 38, BD = 32, z0 = R - 2; // 探头：沿管长、沿圆周、离管壁的尺寸（mm），底面压在管壁上
+  // 绑带：从探头外表面两角切到管壁上，绕到背后一圈；做成一条有宽度的带子（沿 x 拉开）
+  const band = (xc, w = 12) => {
+    const rb = R + 0.8, vo = z0 + BD + 0.6, h = BH / 2, d = Math.hypot(h, vo);
+    const th = Math.atan2(h, vo) + Math.acos(rb / d);
+    const pts = [[h, vo]];
+    for (let i = 0; i <= 48; i++) { const t = th + ((2 * Math.PI - 2 * th) * i) / 48; pts.push([rb * Math.sin(t), rb * Math.cos(t)]); }
+    pts.push([-h, vo], [h, vo]);
+    const pos = [], idx = [];
+    pts.forEach(([u, v]) => pos.push(xc - w / 2, yc + u, v, xc + w / 2, yc + u, v));
+    for (let i = 0; i < pts.length - 1; i++) { const a = 2 * i; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, steelBand);
+    m.castShadow = true;
+    g.add(m);
+    for (let k = -2; k <= 2; k++) rbox(g, [w - 4, 2.2, 0.6], [xc, yc + k * 6, vo + 0.4], M.black(), 0.2); // 绑带上的方孔
+  };
+  const probe = (xc, s) => {
+    rbox(g, [BL - 12, BH - 4, BD - 4], [xc, yc, z0 + (BD - 4) / 2], M.steel(), 2.5); // 铝合金壳
+    for (const e of [-1, 1]) rbox(g, [7, BH, BD], [xc + e * (BL / 2 - 3.5), yc, z0 + BD / 2], blue, 2.5); // 两头蓝色端盖
+    rbox(g, [BL - 12, BH + 1, 4], [xc, yc, z0 + BD - 2], blue, 1.5); // 外侧蓝色盖板
+    cylinder(g, 2, 1.2, [xc - s * 14, yc + 12, z0 + BD + 0.6], M.dark(), { axis: "z", segments: 12 }); // 盖板螺钉
+    rbox(g, [12, 7, 0.6], [xc + s * 14, yc - 11, z0 + BD + 0.3], M.black(), 0.4); // 铭牌
+    const gx = xc + s * (BL / 2 + 5), zg = z0 + BD / 2;
+    cylinder(g, 6, 10, [gx, yc, zg], M.rubber(), { axis: "x", segments: 6 }); // 格兰头
+    cylinder(g, 4.2, 8, [gx + s * 8, yc, zg], M.rubber(), { axis: "x", segments: 16 });
+    const curve = new THREE.CatmullRomCurve3([[gx + s * 10, yc, zg], [gx + s * 34, yc + 6, zg - 4], [gx + s * 46, yc + 60, zg - 18], [gx + s * 24, yc + 150, zg - 40], [s * 40, yc + 205, 0]].map((q) => new THREE.Vector3(...q)));
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 3, 10, false), M.rubber());
+    cable.castShadow = true;
+    g.add(cable);
+    cylinder(g, 4.5, 14, [s * 40, yc + 212, 0], M.brass(), { segments: 16 }); // 线头接表头（BNC）
+    band(xc);
+  };
+  probe(0, 1);
+  return g;
+}
 function vfd() {
   const g = new THREE.Group();
   rbox(g, [140, 220, 150], [0, 110, 75], mat("#30353a", { rough: 0.55 }), 5);
@@ -731,8 +781,8 @@ function recon(id, { rotY = 0 } = {}) {
   };
 }
 
-// GLB 模型：放到底面，长边缩到 length 毫米；rot 是绕 y 的转角；back：背面落在 z = 0（导轨产品装进柜里贴着安装板）
-function glb(url, length, { rotY = 0, rotX = 0, back = false } = {}) {
+// GLB 模型：放到底面，长边缩到 length 毫米；rotX / rotY / rotZ 把正面转到 +z（order 是转动顺序，默认 XYZ）；back：背面落在 z = 0（导轨产品装进柜里贴着安装板）
+function glb(url, length, { rotY = 0, rotX = 0, rotZ = 0, order = "XYZ", back = false } = {}) {
   return () => {
     const g = new THREE.Group();
     loadModel(url).then((model) => {
@@ -741,7 +791,7 @@ function glb(url, length, { rotY = 0, rotX = 0, back = false } = {}) {
         for (const m of [].concat(o.material ?? [])) if (m.transparent && m.opacity >= 0.99) Object.assign(m, { transparent: false, depthWrite: true, alphaTest: m.map ? 0.5 : 0 });
       });
       const holder = fit(model, length);
-      holder.rotation.set(rotX, rotY, 0);
+      holder.rotation.set(rotX, rotY, rotZ, order);
       const box = new THREE.Box3().setFromObject(holder);
       holder.position.y -= box.min.y;
       if (back) holder.position.z -= box.min.z;
@@ -756,36 +806,56 @@ function glb(url, length, { rotY = 0, rotX = 0, back = false } = {}) {
 // 产品资料（名称、分类、作用说明、矩阵说明、接口、指示灯、照片、模型来源）只在 data/products.json 里维护，首页和产品展厅读的是同一份。
 // 这里只管每个型号长什么样：键是 data/products.json 的 id（与矩阵表头的型号写法一致）。
 // 新增产品：先在 data/products.json 加一条，再在下面加造型；还没做造型的产品显示成灰色占位块，不会让页面报错。
+// 11-05 换成李书波提供的产品模型（public/models/product/，文件名 = 型号）。原文件单位不一：本来就是米的用原尺寸，其余长边沿用原来定的毫米数。
+const H = Math.PI / 2, P = (id) => `product/${id.replace(/\//g, "_")}.glb`;
 const BUILDERS = {
-  "W01G": glb("cad/W01P.glb", 135, { rotY: Math.PI / 2, back: true }),
-  "F18G": glb("thermostat.glb", 86, { rotY: Math.PI / 2 }),
+  "W01G": glb(P("W01G"), 135, { rotY: H, back: true }),
+  "W03G": glb(P("W03G"), 108, { back: true }), // W03 手册 108×90×68 mm
+  "F18G": glb(P("F18G"), 86, { rotY: Math.PI }),
   "FQ24": () => fqWide("FQ24"),
-  "FQ71A": fq71,
-  "E90A": glb("cad/E90A.glb", 108.5, { back: true }),
-  "S75G": s75,
-  "R7": recon("R7"),
-  "FD01G": recon("FD01G"),
-  "FD02G": () => fd("FD02G"),
-  "A02S/F/EG": a02,
+  "FQ71A": glb(P("FQ71A"), 190, { back: true }),
+  "E90A": glb(P("E90A"), 108.5, { back: true }),
+  "E90B": glb(P("E90B"), 125, { back: true }), // 和 E90A 同一套文件单位换算（含天线）
+  "S75G": glb(P("S75G"), 152, { rotX: H, rotZ: Math.PI, order: "ZYX", back: true }), // 文件里平躺：先立起来，再转半圈（字朝上、接线端子和天线在下）
+  "R7": glb(P("R7"), 129, { back: true }),
+  "FD01G": glb(P("FD01G"), 168, { rotY: Math.PI, back: true }),
+  "FD02G": glb(P("FD02G"), 114),
+  "A02S/F/EG": glb(P("A02S/F/EG"), 142, { back: true }),
   "A13FG": recon("A13FG", { rotY: -Math.PI / 2 }),
   "A03L": recon("A03L", { rotY: -Math.PI / 2 }),
-  "A03FG": glb("cad/A03FG.glb", 130, { rotY: Math.PI / 2, back: true }),
-  "E51": glb("E51.glb", 140, { rotX: -Math.PI / 2 }),
-  "B25LG": recon("B25LG"),
-  "FQ31": () => fqNarrow("FQ31-TX"),
-  "FQ32": glb("cad/FQ32.glb", 128, { back: true }),
-  "FQ22": () => fqNarrow("FQ22-KZ", { rows: ["运行", "蓝牙", "故障"] }),
-  "FQ23": glb("cad/FQ23.glb", 104, { rotY: -Math.PI / 2, back: true }),
-  "FQ12": glb("FQ12.glb", 120, { rotY: Math.PI }),
-  "FQ11": glb("cad/FQ11.glb", 140, { rotY: -Math.PI / 2, back: true }),
+  "A03FG": glb(P("A03FG"), 130, { rotY: H, back: true }),
+  "E51": glb(P("E51"), 140, { rotX: H }),
+  "B25LG": glb(P("B25LG"), 86, { rotY: H, back: true }),
+  "FQ31": glb(P("FQ31"), 140, { rotX: H, rotZ: -H, order: "ZYX", back: true }), // 文件里是平躺的：先立起来，再转成竖装
+  "FQ32": glb(P("FQ32"), 128, { back: true }),
+  "FQ22": glb(P("FQ22"), 140, { rotX: H, rotZ: -H, order: "ZYX", back: true }),
+  "FQ23": glb(P("FQ23"), 104, { rotY: -H, back: true }),
+  "FQ12": glb(P("FQ12"), 120, { rotY: -H, back: true }),
+  "FQ11": glb(P("FQ11"), 140, { rotY: -H, back: true }),
   "蓝牙温度计": btThermometer,
-  "4G温湿度": th4g,
-  "4G开关": switch4g,
+  "4G温湿度": glb(P("4G温湿度"), 114, { rotX: H }), // 11-05 用户：这个模型叫 4G温湿度传感器；文件里平躺，屏幕立起来朝前，长边沿用原来的 114 mm
+  "4G开关": glb(P("4G开关"), 79.5, { back: true }), // 11-05 用户给的空开模型（原文件是米，原尺寸）
   "热量表": glb("heatmeter.glb", 200),
   "变频器": vfd,
-  "电表": meter,
+  "电表": glb(P("电表"), 103.5, { back: true }), // 11-05 用户给的模型，长边沿用原来的 103.5 mm
+  // 11-05 第三方配套换成用户给的模型：原文件单位是米的用原尺寸（压力传感器、流量计、电动阀、手阀）
   "温度传感器": tempSensor,
-  "压力传感器": pressureSensor,
+  "风道温度传感器": glb(P("风道温度传感器"), 245, { rotY: Math.PI, back: true }), // 原文件是米，原尺寸；正面在 -z，转半圈
+  "压力传感器": glb(P("压力传感器"), 207),
+  "液位传感器": glb(P("液位传感器"), 150), // 原文件单位不清楚，按常见投入式液位计长 150 mm 估算
+  "流量计": glb(P("流量计"), 422),
+  "外夹式超声波流量计": clampUltrasonic,
+  "电动阀": glb(P("电动阀"), 610),
+  "手阀": glb(P("手阀"), 539, { rotY: -H }), // 管子转成左右走向，正面看阀体侧面
+  // 11-06 第三方配套第三批（用户给的模型）：原文件是米的用原尺寸，单位不清楚的按同类常见尺寸估（标了「估」）
+  "电动蝶阀": glb(P("电动蝶阀"), 660),
+  "手柄蝶阀": glb(P("手柄蝶阀"), 612),
+  "风阀": glb(P("风阀"), 300, { rotY: -H }), // 估；圆口转到正面
+  "室外温湿度传感器": glb(P("室外温湿度传感器"), 344, { rotX: H }), // 文件里平躺：立起来，天线朝上
+  "人体存在传感器": glb(P("人体存在传感器"), 86), // 估
+  "门磁": glb(P("门磁"), 50), // 估
+  "表头": glb(P("表头"), 120, { rotX: H, back: true }), // 估；文件里平躺：面板立起来朝前
+  "插入式超声波流量计": glb(P("插入式超声波流量计"), 350), // 估
 };
 
 // 占位造型：一个灰色圆角盒，正面印型号

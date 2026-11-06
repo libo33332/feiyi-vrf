@@ -30,15 +30,15 @@
 
 | 编号 | 场景 | 文件夹 | 编号 | 场景 | 文件夹 |
 | --- | --- | --- | --- | --- | --- |
-| 01 | 新建项目群控 | `new-build` | 10 | 风管机控制 | `fan-coil` |
-| 02 | 高效机房改造/搭建 | `efficiency-room` | 11 | 多联机控制 | `vrf` |
-| 03 | 风冷模块类小机房 | `air-cooled` | 12 | 分体机控制 | `split-ac` |
-| 04 | 水泵控制 | `pumps` | 13 | 风机控制 | `fans` |
-| 05 | 冷却塔控制 | `tower` | 14 | 生活热水系统 | `hot-water` |
-| 06 | 末端控制 | `terminal` | 15 | 板式换热器 | `plate-hx` |
-| 07 | 阀门控制 | `valves` | 16 | 地暖系统 | `floor-heat` |
-| 08 | 能效检测 | `efficiency` | 17 | 集水坑 | `sump-pit` |
-| 09 | 直膨机控制 | `dx` | | | |
+| 01 | 新建项目群控 | `new-build` | 09 | 直膨机控制 | `dx` |
+| 02 | 高效机房改造/搭建 | `efficiency-room` | 10 | 风管机控制 | `fan-coil` |
+| 03 | 风冷模块类小机房 | `air-cooled` | 11 | 多联机控制 | `vrf` |
+| 04 | 水泵控制 | `pumps` | 12 | 分体机控制 | `split-ac` |
+| 05 | 冷却塔控制 | `tower` | 13 | 风机控制 | `fans` |
+| 06 | 末端控制 | `terminal` | 14 | 生活热水系统 | `hot-water` |
+| 07 | 阀门控制 | `valves` | 15 | 供暖场景 | `plate-hx` |
+| 08 | 能效检测 | `efficiency` | 16 | 地暖系统 | `floor-heat` |
+| | | | 17 | 蒸发冷系统 | `evaporative` |
 
 ## 规矩（只有这几条）
 
