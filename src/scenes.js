@@ -35,4 +35,5 @@ export const SCENES = [
   { slug: "plate-hx", name: "供暖场景", hint: "锅炉 / 市政热网 / 地源热泵 + 空气源热泵供暖：W03G 天气补偿 + FQ23S 调阀" },
   // 16
   { slug: "floor-heat", name: "地暖系统", hint: "地暖分集水器：分区温控阀 + W03G 控制器" },
+  { slug: "evaporative", name: "蒸发冷系统", hint: "多联机外机湿帘预冷：A02FG 通信、FQ11 本地联动与双泵变频" },
 ];
