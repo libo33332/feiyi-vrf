@@ -150,3 +150,33 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .demo-alarm.on { display: block; }
 .demo-alarm b { display: block; font-size: 14px; }
 .demo-alarm small { float: right; opacity: 0.85; }
+
+/* ---------- 01 号园区：左上楼号条、右侧园区面板 / 单楼演示面板、楼名上的「进入 ›」（campus.js） ---------- */
+.campus-bar { position: fixed; left: 22px; top: 132px; z-index: 25; display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100vw - 340px); }
+.campus-bar button { height: 30px; padding: 0 11px; border-radius: 15px; border: 1px solid rgba(20, 40, 80, 0.18); background: rgba(255, 255, 255, 0.92);
+  color: #1f2a3a; font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; box-shadow: 0 2px 8px rgba(20, 40, 80, 0.08); }
+.campus-bar button:hover { border-color: #2a62e6; color: #2a62e6; }
+.campus-bar button[aria-pressed="true"] { background: #2a62e6; border-color: #2a62e6; color: #fff; }
+.campus-hud { max-height: calc(100vh - 400px); overflow: auto; }
+.campus-bld { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 5px; padding: 6px 9px; border-radius: 6px; text-align: left; cursor: pointer;
+  border: 1px solid rgba(80, 140, 230, 0.3); background: rgba(30, 55, 110, 0.45); color: #dbe8ff; font: inherit; font-size: 13px; }
+.campus-bld:hover { border-color: #5fa0ff; background: rgba(42, 98, 230, 0.35); }
+.campus-bld b { flex: none; width: 26px; height: 26px; line-height: 26px; border-radius: 50%; text-align: center; background: #2a62e6; color: #fff; font-size: 14px; }
+.campus-bld span { min-width: 0; color: #fff; }
+.campus-bld small { display: block; margin-top: 1px; color: #8fb3ff; font-size: 11px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.campus-back { display: block; margin: -2px 0 10px; padding: 4px 10px; border-radius: 4px; border: 1px solid rgba(110, 160, 230, 0.4); background: rgba(40, 60, 100, 0.7);
+  color: #dbe8ff; font: inherit; font-size: 12px; cursor: pointer; }
+.campus-back:hover { border-color: #5fa0ff; color: #fff; }
+.campus-sys { margin: 0 0 10px; }
+.campus-ops { margin-bottom: 4px; }
+.campus-ops button { color: #dbe8ff; font: inherit; font-size: 12px; cursor: pointer; }
+.campus-row { display: flex; gap: 6px; }
+.campus-row button { flex: 1; min-width: 0; padding: 0 4px; }
+.tag .campus-go, .tag .campus-back-tag { margin-left: 8px; font-style: normal; font-size: 12px; color: #8fd6ff; }
+.tag .campus-back-tag, .tag.campus-here .campus-go { display: none; }
+.tag.campus-here .campus-back-tag { display: inline; }
+.campus-overview .tag:not(.campus-bldtag) { display: none !important; }
+.tag.campus-bldtag { font-size: 14px; padding: 5px 10px; }
+.campus-overview .tag.campus-bldtag b { display: none; } /* 全景里楼名上不带读数（E 楼的时钟进楼再看） */
+.demo-caption.campus-cap { top: 64px; max-width: 760px; z-index: 31; }
+.is-thumb .campus-bar, .is-thumb .demo-hud, .is-thumb .demo-caption { display: none !important; } /* ?thumb 截首页缩略图时藏掉园区界面 */

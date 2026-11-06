@@ -50,9 +50,12 @@ export function building(parent, { x0 = -6, x1 = 6, z0 = -3, z1 = 3, floors, roo
   block(parent, [x0 - 0.2, g0, z0], [x0, roof + 0.9, z1], M.wall);
   for (const f of floors) if (f.y > 0.01) block(parent, [x0, f.y - slab, z0], [x1, f.y, z1], M.slab);
   block(parent, [x0, roof - slab, z0], [x1, roof, z1], M.slab);
-  for (let x = x0 + 0.4; x < x1; x += 2.6) cyl(parent, 0.03, 0.9, [x, roof + 0.45, z1 - 0.1], M.steel, { segments: 8 });
-  block(parent, [x0, roof + 0.86, z1 - 0.14], [x1, roof + 0.92, z1 - 0.06], M.steel);
-  return { slab, b1Label, roofLabel };
+  // 屋面前沿栏杆单独成组返回，场景可以在镜头贴近时把它藏起来（照 03）
+  const parapet = new THREE.Group();
+  parent.add(parapet);
+  for (let x = x0 + 0.4; x < x1; x += 2.6) cyl(parapet, 0.03, 0.9, [x, roof + 0.45, z1 - 0.1], M.steel, { segments: 8 });
+  block(parapet, [x0, roof + 0.86, z1 - 0.14], [x1, roof + 0.92, z1 - 0.06], M.steel);
+  return { slab, b1Label, roofLabel, parapet };
 }
 
 // ---------- 风冷模块（冷水主机）：按用户给的参考图，上半截 V 形冷凝盘管罩网罩，下半截钣金，顶部两台风机 ----------
@@ -104,12 +107,13 @@ export function fanStack(parent, [x, y, z], r = 0.44, h = 0.4) {
   return rotor;
 }
 
-export function airCooledModule(parent, [cx, y, cz], { L = 2.2, W = 1.1, H = 2.0 } = {}) {
+// portEnd = 1 / -1：接管改到 +x / -x 端面（供水、回水左右错开 0.2 m，供水在离机组中线 +z·portEnd 一侧）
+export function airCooledModule(parent, [cx, y, cz], { L = 2.2, W = 1.1, H = 2.0, portEnd = 0 } = {}) {
   const g = new THREE.Group();
   g.position.set(cx, y, cz);
   parent.add(g);
   const mid = H * 0.47;
-  box(g, [L - 0.08, mid, W - 0.08], [0, mid / 2, 0], M.panel);
+  box(g, [L - 0.08, mid - 0.002, W - 0.08], [0, mid / 2 + 0.002, 0], M.panel); // 底面比底板抬 3 毫米：原来和底板底面同一个面，从下往上看会闪
   for (const z of [-W / 2 + 0.035, W / 2 - 0.035]) {
     for (const x of [-L / 4, L / 4]) box(g, [L / 2 - 0.12, mid - 0.12, 0.01], [x, mid / 2, z + Math.sign(z) * 0.01], mat("#e2e4e2", { rough: 0.5 }), { cast: false });
     box(g, [0.05, mid, 0.02], [0, mid / 2, z + Math.sign(z) * 0.015], M.white);
@@ -140,8 +144,17 @@ export function airCooledModule(parent, [cx, y, cz], { L = 2.2, W = 1.1, H = 2.0
   warn.rotation.y = Math.PI / 2;
   g.add(warn);
   const rotors = [-L / 4, L / 4].map((fx) => fanStack(g, [fx, H, 0]));
-  for (const z of [-0.35, 0.35]) block(parent, [cx - L / 2 + 0.05, y - 0.16, cz + z - 0.06], [cx + L / 2 - 0.05, y, cz + z + 0.06], M.steel);
+  for (const z of [-0.35, 0.35]) block(g, [-L / 2 + 0.05, -0.16, z - 0.06], [L / 2 - 0.05, 0, z + 0.06], M.steel); // 底座槽钢（放进机组组里，跟机组一起淡化）
   // 接管在前面（+z）下部，供水在上；返回接口端面坐标
+  if (portEnd) {
+    const e = portEnd, ports = { sup: [cx + e * (L / 2 + 0.18), y + 0.62, cz + 0.2 * e], ret: [cx + e * (L / 2 + 0.18), y + 0.3, cz - 0.2 * e] };
+    for (const [key, color] of [["sup", SUP], ["ret", RET]]) {
+      const [, py, pz] = ports[key];
+      cyl(g, 0.07, 0.12, [e * (L / 2 + 0.06), py - y, pz - cz], mat(color, { rough: 0.4 }), { axis: "x", segments: 20 }).userData.keep = true;
+      flange(g, [e * (L / 2 + 0.12), py - y, pz - cz], "x", 0.07, color).userData.keep = true;
+    }
+    return { g, rotors, ports };
+  }
   const ports = { sup: [cx + 0.75, y + 0.62, cz + W / 2 + 0.18], ret: [cx + 0.75, y + 0.3, cz + W / 2 + 0.18] };
   for (const [key, color] of [["sup", SUP], ["ret", RET]]) {
     cyl(g, 0.09, 0.12, [0.75, ports[key][1] - y, W / 2 + 0.06], mat(color, { rough: 0.4 }), { axis: "z", segments: 20 }).userData.keep = true;
@@ -371,7 +384,7 @@ export function wallSplit(parent, [x, y, z], { w = 0.9 } = {}) {
 }
 
 // 风管机（吊顶内机）：扁箱 + 送风口
-export function ductedUnit(parent, [x, yFloor, z], { ceil = 2.55, slabUnder = 2.97 } = {}) {
+export function ductedUnit(parent, [x, yFloor, z], { ceil = 2.55, slabUnder = 2.97, panel = true } = {}) {
   const top = yFloor + slabUnder;
   const g = new THREE.Group();
   g.position.set(x, top - 0.32, z);
@@ -381,9 +394,11 @@ export function ductedUnit(parent, [x, yFloor, z], { ceil = 2.55, slabUnder = 2.
   for (const dx of [-0.55, 0.55]) for (const dz of [-0.3, 0.3]) cyl(g, 0.01, 0.36, [dx, 0.2, dz], M.steel, { segments: 6 });
   block(parent, [x - 0.5, yFloor + ceil, z + 0.36], [x + 0.5, top - 0.16, z + 0.8], M.white);
   block(parent, [x - 0.5, yFloor + ceil - 0.015, z + 0.4], [x + 0.5, yFloor + ceil, z + 0.76], M.dark, { cast: false });
-  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.02, 1.7), new THREE.MeshStandardMaterial({ color: "#ffffff", transparent: true, opacity: 0.35, depthWrite: false }));
-  ceiling.position.set(x, yFloor + ceil - 0.03, z + 0.25);
-  parent.add(ceiling);
+  if (panel) {
+    const ceiling = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.02, 1.7), new THREE.MeshStandardMaterial({ color: "#ffffff", transparent: true, opacity: 0.35, depthWrite: false }));
+    ceiling.position.set(x, yFloor + ceil - 0.03, z + 0.25);
+    parent.add(ceiling);
+  }
   const led = ball(g, 0.015, [0.5, 0.2, 0.37], mat(COLORS.green, { emissive: COLORS.green, emissiveIntensity: 0 }).clone());
   return { g, led, outlet: [x, yFloor + ceil - 0.02, z + 0.58] };
 }

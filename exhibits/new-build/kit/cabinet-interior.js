@@ -429,6 +429,70 @@ export const CABINET_LAYOUTS = {
   },
   // 一期配电室 4# 柜（2200×950）：上部左右两台 ABB ACS550 变频器，下面一排端子（X1），再下面一排 FQ31 / FQ22 / NO / NC / YY / YY / II / IO 模块。
   // 端子和模块按展示需要放大（feed）：每台变频器 6 根线接到端子上排，端子下排每两片接一个模块，导线在柜内明走、看得出走向
+  // 风冷机房控制柜：同一期 2# 智能模块控制柜，第一排的 3 个 FQ31 换成 1 台 FQ11 + 2 台 W01P，三台都侧立装（大面垂直于安装板、
+  // 印着端口字的那面朝上），并排站在导轨上；柜宽 650
+  'AC-CTRL': {
+    width: 650,
+    rails: [[312, -255, 255], [75, -255, 255], [-174, -255, 255], [-362, -255, 0]],
+    ducts: [430, 190, -50, -285, -440],
+    items: [
+      { kind: 'switch', x: -167, y: 312, w: 175, h: 127 },
+      { kind: 'fq11', x: -43, y: 312, w: 62, h: 100, d: 100, edge: true },
+      { kind: 'w01p', x: 11, y: 312, w: 34, h: 149, d: 113, edge: true },
+      { kind: 'w01p', x: 51, y: 312, w: 34, h: 149, d: 113, edge: true },
+      ...modules(90, 31.6, 312, ['KZ', 'NO', 'YY', 'YY']),
+      { kind: 'relay', x: 214, y: 312, w: 21, h: 56 }, { kind: 'relay', x: 235, y: 312, w: 21, h: 56 },
+      ...modules(-201, 32, 76, ['KZ', 'NO', 'NO', 'YY', 'YY']),
+      { kind: 'relay', x: -46, y: 73, w: 21, h: 56 }, { kind: 'relay', x: -25, y: 73, w: 21, h: 56 },
+      ...modules(1, 32, 76, ['FQ31', 'FQ31', 'FQ31', 'FQ31']),
+      terminals(170, 74, 16, 'X2'),
+      { kind: 'rcd', x: -185, y: -175, w: 63, h: 94 },
+      { kind: 'filter', x: -117, y: -175, w: 55, h: 72 },
+      { kind: 'psu', x: -58, y: -175, w: 40, h: 126 },
+      terminals(6, -174, 12, 'X1'), terminals(62, -174, 6, 'X3'), terminals(109, -174, 8, 'X4'),
+      terminals(146, -174, 2, 'X5'), terminals(168, -174, 2, 'X6'), terminals(187, -174, 1, 'X7'),
+      terminals(-192, -362, 8, 'X8'), terminals(-140, -362, 8, 'X9'), terminals(-96, -362, 6, 'X10'), terminals(-53, -362, 6, 'X11'),
+      { kind: 'ground', x: 100, y: -362, w: 100, h: 18 },
+    ],
+  },
+  // 飞奕阀门控制柜（按现场照片）：上排 FQ31 / FQ22 模块 + 2 台模拟量输入模块；
+  // 中排漏保、电源滤波、24V 电源、端子排；下排进线端子和接地排
+  'AC-FYV': {
+    width: 650, height: 700,
+    rails: [[220, -270, 270], [0, -270, 270], [-215, -270, 120]],
+    ducts: [315, 110, -110, -300],
+    items: [
+      // 上排（照现场照片，从左到右）：FQ31-TX、FQ22-KZ、FQ22-GN-II(2) × 2（4~20mA 输入）、FQ22-GN-IO(2) × 2（4~20mA 输出）、FQ31-TX，
+      // 右边两台中盛 6 路模拟量输入模块
+      ...modules(-255, 32, 220, ['FQ31', 'KZ', 'II', 'II', 'IO', 'IO', 'FQ31']),
+      { kind: 'aiz', x: 75, y: 220, w: 80, h: 112 },
+      { kind: 'aiz', x: 165, y: 220, w: 80, h: 112 },
+      { kind: 'rcd', x: -235, y: 0, w: 63, h: 94 },
+      { kind: 'filter', x: -168, y: 0, w: 55, h: 72 },
+      { kind: 'psu', x: -112, y: 0, w: 40, h: 126 },
+      terminals(-20, 0, 20, 'X1'), terminals(90, 0, 10, 'X2'), terminals(170, 0, 10, 'X3'), terminals(232, 0, 4, 'X4'),
+      terminals(-200, -215, 8, 'X5'), terminals(-130, -215, 6, 'X6'),
+      { kind: 'ground', x: 30, y: -215, w: 100, h: 18 },
+    ],
+  },
+  // 风冷机房电动阀柜（按现场照片）：顶上接地铜排；上排 5 只熔断器座、1 只 3P 总开关、5 只 1P 分路开关、右侧 N 线铜排；
+  // 中排 10 只模块化接触器（每台电动阀开 / 关各一只）；下排 5 组接线端子；柜底两只阻火包
+  'AC-VALVE': {
+    width: 650, height: 700,
+    rails: [[205, -255, 255], [15, -255, 255], [-165, -255, 255]],
+    ducts: [290, 110, -80, -230],
+    items: [
+      { kind: 'gbar', x: 110, y: 322, w: 120, h: 16 },
+      ...Array.from({ length: 5 }, (_, i) => ({ kind: 'fuse', x: -238 + i * 19, y: 205, w: 18, h: 84 })),
+      { kind: 'mcb', x: -112, y: 205, w: 54, h: 88, poles: 3, rating: 'C20' },
+      ...Array.from({ length: 5 }, (_, i) => ({ kind: 'mcb', x: -46 + i * 19, y: 205, w: 18, h: 88, poles: 1, rating: 'C10' })),
+      { kind: 'nbar', x: 150, y: 205, w: 22, h: 110 },
+      ...Array.from({ length: 10 }, (_, i) => ({ kind: 'contactor', x: -232 + i * 47, y: 15, w: 36, h: 84 })),
+      ...Array.from({ length: 5 }, (_, i) => ({ kind: 'tblock', x: -210 + i * 102, y: -165, w: 78, h: 46, n: 8 })),
+      { kind: 'firebag', x: -130, y: -298, w: 250, h: 66 },
+      { kind: 'firebag', x: 130, y: -298, w: 260, h: 70 },
+    ],
+  },
   'DUTY-4': {
     width: 950, height: 2200,
     rails: [[-150, -400, 400], [-420, -400, 400]],
@@ -444,7 +508,7 @@ export const CABINET_LAYOUTS = {
 };
 
 // 柜内器件的进深（图纸毫米，从安装板正面算起）
-const DEPTH = { psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
+const DEPTH = { psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, aiz: 60, fuse: 62, mcb: 70, contactor: 60, tblock: 40, nbar: 12, gbar: 10, firebag: 60, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
 const MODELS = { module: 'FQ2301', fq11: 'FQ11', w01: 'W01p01', fq12: 'FQ12', w01p: 'W01P' };
 // 模型摆正：FQ2301 正面朝 +x，FQ11 / W01P 正面朝 -z、长边竖直；后两者在图上横放，转 90° 变成横向
 // FQ12 / W01P 钣金外壳（由 STEP 转换）本身就是横放、正面朝 -z，只需转 180° 让正面朝外
@@ -634,7 +698,7 @@ export function buildCabinetInterior(size, key, environmentMap) {
     const boxWidth = kind === 'terminals' ? item.n * 5.2 * (item.s ?? 1) * (item.wide ?? 1) + 8 : w ?? 40, boxHeight = kind === 'terminals' ? 46 * (item.s ?? 1) : h ?? 40;
     itemBoxes.push({ ...item, index: itemIndex, box: new THREE.Box3(new THREE.Vector3((x - boxWidth / 2) * k, (y - boxHeight / 2) * k, back * k), new THREE.Vector3((x + boxWidth / 2) * k, (y + boxHeight / 2) * k, (back + (item.d ?? d) * (kind === 'terminals' ? item.s ?? 1 : 1)) * k)) });
     if (MODELS[kind]) {
-      placements.push({ kind, x, y, w, h, back, d: item.d ?? d, feed: item.feed, tops: [], index: itemIndex });
+      placements.push({ kind, x, y, w, h, back, d: item.d ?? d, feed: item.feed, edge: item.edge, tops: [], index: itemIndex });
       // 模型件的接线等模型加载后按实际端子位置生成（见下方 connectorWires）
       if (kind === 'module') label(item.label, x, y + 4 * w / 31, back + (item.d ?? d) + 0.6, w - 4, 11 * w / 31, '#f2f4f5', '#3a3f44');
       continue;
@@ -780,6 +844,106 @@ export function buildCabinetInterior(size, key, environmentMap) {
         for (let index = 0; index < 6; index++) led(x - w * 0.25 + index * w * 0.1, y + h * 0.22, back + d + 0.4, 1.5, '#52f07a', index < 4 ? 1 : 3);
         label('6路模拟量输入', x, y - 2, back + d + 0.2, w * 0.66, 10, '#24292d');
         leads(spread(6, x - w * 0.4, w * 0.1), y, h * 0.46, back + d * 0.7 + 3);
+        break;
+      }
+      case 'fuse': {
+        // RT18-32X 熔断器座：浅灰壳，中间红色熔断指示窗，上下压线螺钉
+        box(x, y, back, w - 0.6, h, d, '#d4d8dc');
+        box(x, y + h * 0.05, back + d, w * 0.7, h * 0.13, 0.6, '#d8262b');
+        for (const side of [-1, 1]) disc(x, y + side * h * 0.38, back + d + 0.3, 3, 1, '#9aa0a5');
+        label('RT18-32X', x, y + h * 0.25, back + d + 0.2, w * 0.85, 3.5, '#4a4f54');
+        leads([x], y, h / 2, back + d * 0.6);
+        break;
+      }
+      case 'mcb': {
+        // 正泰 NXB-63 小型断路器：白壳，蓝色拨杆，上下压线螺钉，正面 CHNT 标识
+        const poles = item.poles ?? 1, pw = w / poles;
+        for (let pole = 0; pole < poles; pole++) {
+          const px = x - w / 2 + pw * (pole + 0.5);
+          box(px, y, back, pw - 0.6, h, d, '#f3f4f2');
+          box(px, y - h * 0.05, back + d, pw * 0.62, h * 0.24, 9, '#2a63c9');
+          box(px, y + h * 0.17, back + d, pw * 0.9, h * 0.07, 0.6, '#2a63c9');
+          for (const side of [-1, 1]) disc(px, y + side * h * 0.4, back + d + 0.3, 3, 1, '#9aa0a5');
+          label('CHNT', px, y + h * 0.17, back + d + 0.7, pw * 0.75, 4, '#ffffff');
+          label(`NXB-63 ${item.rating ?? ''}`, px, y + h * 0.08, back + d + 0.2, pw * 0.85, 3, '#3a3f44');
+          leads([px], y, h / 2, back + d * 0.6);
+        }
+        break;
+      }
+      case 'nbar': {
+        // N 线铜排：竖装黄铜条，两端橙色绝缘子，一排压线螺钉
+        box(x, y, back, w, h, 8, '#c08a3e', 'metal');
+        for (const side of [-1, 1]) disc(x, y + side * (h / 2 + 4), back + 6, w * 0.45, 12, '#d96a2a');
+        for (let index = 0; index < 6; index++) disc(x, y - h * 0.36 + index * h * 0.144, back + 9, 4, 3, '#d4a54e');
+        break;
+      }
+      case 'gbar': {
+        // 接地铜排（顶部横装）
+        box(x, y, plateFront, w, h, 6, '#b9bdc0', 'metal');
+        box(x, y, plateFront + 6, w * 0.8, h * 0.55, 4, '#c08a3e', 'metal');
+        for (let index = 0; index < 5; index++) disc(x - w * 0.3 + index * w * 0.15, y, plateFront + 10.5, 3.5, 2, '#d4a54e');
+        break;
+      }
+      case 'contactor': {
+        // 德力西 CDCH8s 模块化接触器（2NO，25A）：白壳，上下压线端子，正面 DELIXI 红字、触点示意图、O+F 小窗
+        box(x, y, back, w - 0.6, h, d, '#f4f5f3');
+        box(x, y, back + d, w * 0.9, h * 0.55, 1.2, '#f8f8f6');
+        label('DELIXI', x - w * 0.12, y + h * 0.2, back + d + 1.4, w * 0.5, 4.5, '#d3262b');
+        label('CDCH8s 25', x - w * 0.12, y + h * 0.1, back + d + 1.4, w * 0.55, 3, '#3a3f44');
+        box(x + w * 0.22, y + h * 0.12, back + d + 1.2, w * 0.16, w * 0.1, 0.6, '#3a1d1d');
+        for (const side of [-1, 1]) for (const dx of [-0.25, 0, 0.25]) disc(x + dx * w, y + side * h * 0.42, back + d * 0.9, 2.4, 1, '#9aa0a5');
+        label('25A', x - w * 0.25, y - h * 0.28, back + d + 1.4, w * 0.3, 3.5, '#3a3f44');
+        leads(spread(3, x - w * 0.25, w * 0.25), y, h / 2, back + d * 0.8);
+        break;
+      }
+      case 'tblock': {
+        // 黑色组合接线端子：每片带白色线号管，上下两排螺钉
+        const n = item.n ?? 8, pitch = w / n;
+        for (let index = 0; index < n; index++) {
+          const tx = x - w / 2 + pitch * (index + 0.5);
+          box(tx, y, back, pitch - 0.5, h, d * 0.7, '#25292d');
+          for (const side of [-1, 1]) {
+            disc(tx, y + side * h * 0.22, back + d * 0.7 + 0.3, 2.2, 1, '#aeb3b7');
+            box(tx, y + side * h * 0.46, back + d * 0.7, pitch * 0.55, h * 0.18, 4, '#f2f3f1');
+          }
+        }
+        box(x + w / 2 + 3, y, back, 5, h, d * 0.7, '#f2f3f1');
+        leads(spread(n, x - w / 2 + pitch / 2, pitch), y, h / 2, back + d * 0.7);
+        break;
+      }
+      case 'firebag': {
+        // 阻火包：白色编织布袋，红色印字，堆在柜底
+        box(x, y, plateFront, w, h, 60, '#ecebe6', 'plastic');
+        box(x - w * 0.05, y + h * 0.3, plateFront, w * 0.85, h * 0.25, 64, '#e3e2dc', 'plastic');
+        label('阻火包-250型', x, y + h * 0.05, plateFront + 60.4, w * 0.5, 13, '#d34a4a');
+        label('执行标准：GB23864-2023', x, y - h * 0.22, plateFront + 60.4, w * 0.55, 7, '#d34a4a');
+        break;
+      }
+      case 'aiz': {
+        // 中盛科技模拟量输入模块（按现场照片）：米白色导轨壳，四角挂耳带安装孔；正面黑色铭牌（金色圆标、「模拟量输入模块」、
+        // 量程勾选格、上下 AI± 端子标注）；上下各一排 9 位绿色插拔端子，下沿透出绿色电源灯
+        const ivory = '#e4e0d2';
+        box(x, y, back, w * 0.82, h * 0.7, d, ivory);
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+          box(x + sx * w * 0.41, y + sy * h * 0.3, back, w * 0.18, h * 0.12, d * 0.55, ivory);
+          disc(x + sx * w * 0.43, y + sy * h * 0.3, back + d * 0.55 + 0.2, 3.2, 1, '#2b2f33');
+        }
+        box(x, y + h * 0.02, back + d, w * 0.62, h * 0.5, 0.6, '#1e2124');
+        disc(x, y + h * 0.13, back + d + 0.7, 7, 0.5, '#c9962e');
+        disc(x, y + h * 0.13, back + d + 0.9, 4.5, 0.5, '#1e2124');
+        label('中盛科技', x, y + h * 0.04, back + d + 0.8, w * 0.42, 7, '#d6a43c');
+        label('模拟量输入模块', x, y - h * 0.02, back + d + 0.8, w * 0.5, 6, '#e7e9ea');
+        for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) box(x - w * 0.22 + col * w * 0.2, y - h * 0.09 - row * 5, back + d + 0.6, 2.5, 2.5, 0.4, row === 1 && col === 2 ? '#d98a52' : '#d9dcde');
+        for (const side of [-1, 1]) {
+          for (let index = 0; index < 4; index++) box(x - w * 0.22 + index * w * 0.145, y + side * h * 0.2, back + d + 0.6, w * 0.12, 4, 0.4, '#5d6166');
+          box(x, y + side * h * 0.43, back, w * 0.74, h * 0.15, d * 0.8, '#3fa24c');
+          for (let index = 0; index < 9; index++) {
+            disc(x - w * 0.32 + index * w * 0.08, y + side * h * 0.43, back + d * 0.8 + 0.3, 2.4, 1, '#c9a13b');
+            box(x - w * 0.32 + index * w * 0.08, y + side * h * 0.43 - side * 5.5, back + d * 0.8, 3, 1.6, 0.6, '#2c7a36');
+          }
+        }
+        led(x - w * 0.28, y - h * 0.33, back + d * 0.82, 2.2, '#52f07a', 0);
+        leads(spread(9, x - w * 0.32, w * 0.08), y, h * 0.5, back + d * 0.8 - 2);
         break;
       }
       case 'jci': {
@@ -964,12 +1128,17 @@ export function buildCabinetInterior(size, key, environmentMap) {
       if (!template) continue;
       wireTag = `item:${placement.index}`;
       const rotation = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...MODEL_ROTATION[placement.kind]));
+      // edge：侧立安装（大面垂直于安装板），印着端口字的那一面朝上，原来的左侧面贴安装板
+      if (placement.edge) rotation
+        .premultiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)).premultiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))
+        .premultiply(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)));
       const bounds = template.bounds.clone().applyMatrix4(rotation), size = bounds.getSize(new THREE.Vector3()), center = bounds.getCenter(new THREE.Vector3());
       // 模块按外框宽、高各自缩放（FQ2301 原为四模数宽，压成单模数）；FQ11 / W01P 等比缩放到外框内
       const scale = placement.kind === 'module'
         ? new THREE.Vector3(placement.w / size.x, placement.h / size.y, placement.d / size.z)
         : new THREE.Vector3().setScalar(Math.min(placement.w / size.x, placement.h / size.y));
       if (placement.kind !== 'module') scale.z = Math.min(scale.x, placement.d / size.z);
+      if (placement.edge) scale.setScalar(Math.min(placement.w / size.x, placement.h / size.y, placement.d / size.z));
       const matrix = new THREE.Matrix4()
         .makeTranslation(placement.x * k, placement.y * k, (placement.back + size.z * scale.z / 2) * k)
         .multiply(new THREE.Matrix4().makeScale(scale.x * k, scale.y * k, scale.z * k))
@@ -1080,6 +1249,21 @@ function uplinkMesh({ x, y, w, h }, k, z, materials) {
   text.userData.ownMaterial = true;
   text.renderOrder = 25;
   mesh.add(text);
+  return mesh;
+}
+
+// 柜外也能用的 4G 上云信号牌：宽 width 米（高约为宽的一半），原点在底边中点、正面朝 +z
+// 柜外背景是浅色，加色混合会被冲淡：改成普通混合，亮度当透明度，用浅蓝色；云朵上的 4G 白字
+export function uplinkSign(width) {
+  const mesh = uplinkMesh({ x: 0, y: 0, w: 300, h: 140 }, width / 300, 0, []);
+  const m = mesh.material;
+  m.blending = THREE.NormalBlending;
+  m.fragmentShader = m.fragmentShader.replace('gl_FragColor=vec4(color*uOn,1.0);', 'float a=clamp(max(color.r,max(color.g,color.b))*uOn*1.4,0.0,1.0);gl_FragColor=vec4(min(color*vec3(0.55,0.85,1.0)+vec3(0.25,0.35,0.4)*a,vec3(1.0)),a);');
+  // 云朵上的「4G」改成白字
+  const text = mesh.children[0], cv = text.material.map.image, g = cv.getContext('2d');
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.fillStyle = '#ffffff'; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('4G', 64, 34);
+  text.material.map.needsUpdate = true;
   return mesh;
 }
 
