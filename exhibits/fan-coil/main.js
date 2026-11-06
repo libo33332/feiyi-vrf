@@ -90,7 +90,7 @@ function desired() {
 }
 
 function solve() {
-  const screens = { mrT: `${fmt(SIM.mrT)} ℃`, rT: `${fmt(SIM.roomT)} ℃`, fq: SIM.cloud ? "" : "断网 · 本地照常", cloudR: "", cloudM: SIM.cloud ? "" : "· 断网", u0: SIM.act[0] ? `运行 · ${SET} ℃` : "停机" };
+  const screens = { mrT: `${fmt(SIM.mrT)} ℃`, rT: `${fmt(SIM.roomT)} ℃`, fq: SIM.cloud ? "" : "断网 · 本地照常", cloudR: "", cloudM: SIM.cloud ? "" : "· 断网", u0: SIM.waste ? "没人 · 还开着" : SIM.act[0] ? `运行 · ${SET} ℃` : "停机" };
   for (const k of [0, 1]) {
     const run = SIM.act[1 + k];
     screens[`u${k + 1}`] = SIM.faultUnit === k ? "故障" : run ? (k === SIM.lead ? "主用 · 运行" : "交接中") : k === SIM.lead ? "启动中" : "备用";
@@ -113,7 +113,7 @@ const X = createExhibit({
   view: VIEWS[1],
   views: VIEWS,
   inputs: [
-    { type: "action", key: "replay", text: "▶ 播放安装接线演示", only: [1], run: () => install.start() },
+    { type: "action", key: "replay", text: "▶ 演示：B25LG 解决什么问题", only: [1], run: () => story.start() },
     { type: "button", key: "fault", label: "", on: "修好故障机组", off: "模拟运行机组故障", only: [2] },
     { type: "button", key: "fq", label: "", on: "移除 FQ12（回到云端主备）", off: "＋ 加装 FQ12 本地控制", only: [2] },
     { type: "button", key: "cloud", label: "", on: "模拟断网", off: "恢复联网", only: [2], show: (st) => st.fq }, // 断网只在装了 FQ12 之后演示
@@ -396,11 +396,14 @@ const WIRED = [0.008, 0.13, 0.17];
 const BS = 1.7, BK = 0.001 * BS, B_AT = [0.008, 0.03, 0.19];
 const B_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
 const bAt = (lx, ly, lz = 14) => new THREE.Vector3(lx, ly, lz).multiplyScalar(BK).applyQuaternion(B_Q).add(new THREE.Vector3(...B_AT)).toArray();
-// 端子：芯线从机身顶边、底边的绿色端子口插进去（正面那排孔是拧螺丝的）。位置是从产品模型贴图上量的（模型毫米）：
-//   上排 6 位：火L、空、零N、空、A3、B3（贴图字「强电注意 | 电源输入 火L 零N | 设备 A3 B3」；素材特写：火L 接第 1 位、零N 接第 3 位，中间空一位）
-//   下排 11 位：P1 P2 | X Y | A1 B1 | 空 | A2 B2 | 12V 输出 + −（2 芯总线接 P1 P2；FQ12 接 A2 B2，待核）
-const TOP = [-25.35, -19.95, -14.85, -9.45, -4.0, 1.4], BOT = [-26.9, -21.8, -16.5, -11.2, -5.9, -0.7, 4.7, 10.05, 15.3, 20.65, 25.95], TZ = 12.2;
-const B_L = bAt(TOP[0], 85.7, TZ), B_N = bAt(TOP[2], 85.7, TZ), B_P1 = bAt(BOT[0], 0.1, TZ), B_P2 = bAt(BOT[1], 0.1, TZ), B_A2 = bAt(BOT[7], 0.1, TZ), B_B2 = bAt(BOT[8], 0.1, TZ);
+// 端子：芯线从机身顶边、底边的端子口插进去（正面那排孔是拧螺丝的）。位置从产品模型（main 11-05 换的 B25LG 模型）上量的，模型毫米：
+//   上排 6 个绿色端子在顶边右半边，x = -1.25 起每 5.16 一个，口在 y 83.5（比顶面低 2.5）、z 7–15。
+//     素材特写是把机身倒过来拍的：「强电注意 | 电源输入 火L 零N | 设备 A3 B3」，火L 第 1 位、零N 第 3 位，中间空一位。
+//     机身正着挂、从正面看，从左到右是 B3 A3 空 零N 空 火L：火L 在 x 最大那一个
+//   下排 11 个端子口在底面，x = -26.25 起每 5.15 一个（口宽 3.5）：P1 P2 | X Y | A1 B1 | 空 | A2 B2 | 12V 输出 + −，从正面看 P1 在最左
+//     （2 芯总线接 P1 P2；FQ12 接 A2 B2，待核）
+const TOP = [-1.25, 3.91, 9.07, 14.23, 19.39, 24.55], BOT = [-26.25, -21.25, -16.1, -10.9, -5.75, -0.75, 4.6, 9.75, 14.9, 20.1, 25.25], TZ = 11.5;
+const B_L = bAt(TOP[5], 83.5, TZ), B_N = bAt(TOP[3], 83.5, TZ), B_P1 = bAt(BOT[0], 0.1, TZ), B_P2 = bAt(BOT[1], 0.1, TZ), B_A2 = bAt(BOT[7], 0.1, TZ), B_B2 = bAt(BOT[8], 0.1, TZ);
 const B_TOP = bAt(0, 90, 14); // 机身顶上（内置 4G：电波从这里往上发，数据飞线从这里出去）
 const B_485 = [B_A2[0], B_A2[1], (B_A2[2] + B_B2[2]) / 2];
 const WX = B_L[0], WT = B_P1[0], WB = 0.046; // 电源线走在 WX（对着上排端子口）；端子口的进深 WT；通讯线在 B25LG 底下走 WB（比 FQ12 接 A2 B2 的线靠外，到了再往里拐进端子）
@@ -501,9 +504,8 @@ function ductSet(P, { idx, ux, name, unitTagAt, oduX, oduName, oduCls = "tag tag
   b.userData.lift = 0.12;
   const pm = X.product("B25LG", BS);
   b.add(pm);
-  box(b, [0.17, 0.17, 0.006], [0, 0.073, -0.004], mat("#9aa2a8", { rough: 0.5, metal: 0.3 })); // 挂板：螺丝固定在端板上（手册：壁挂或扎带绑定）
-  const ledRun = ball(pm, 2.4, [-24, 60, 29.5], ledMat());
-  const ledSta = ball(pm, 2.4, [-24, 67, 29.5], ledMat());
+  const ledRun = ball(pm, 1.5, [-21.8, 60, 28.6], ledMat()); // 指示灯在 STA / RUN 字的右边（新模型的字在 x -30 ～ -24.5）
+  const ledSta = ball(pm, 1.5, [-21.8, 67, 28.6], ledMat());
   b.userData.tag = tag(b, `B25LG <b data-screen="b${idx}"></b>`, [-0.14, 0.11, 0.03], "tag tag-hl"); // 本地坐标换算后在机身外侧（+z），不挡电控盒
   focusable(b, { dir: [0.85, 0.15, 0.5], dist: 0.75, tag: b.userData.tag });
 
@@ -518,8 +520,8 @@ function ductSet(P, { idx, ux, name, unitTagAt, oduX, oduName, oduCls = "tag tag
   const gz = (0.303 + BZ + B_AT[2] - 0.085) / 2; // 电控盒前侧板和 B25LG 挂板之间的空当（通讯线从这里往下）
   const screw = (y, zz) => [Rb(WX, y, zz), Rb(WX, TERM.y, zz), Rb(0.026, TERM.y, zz)];
   const pwIn = [core(P, [Rb(WX, 0.215 - sc, 0.268), Rb(WX, 0.215 - sc, 0.252), Rb(WX, 0.098, 0.252), Rb(WX, 0.098, zL), ...screw(0.098, zL).slice(1)], CORE_L), core(P, [Rb(WX, 0.215 + sc, 0.268), Rb(WX, 0.215 + sc, 0.246), Rb(WX, 0.102, 0.246), Rb(WX, 0.102, zN), ...screw(0.102, zN).slice(1)], CORE_N)];
-  const pwOut = [core(P, [R(WX, 0.215 + sc, 0.177), R(WX, 0.215 + sc, zBL), R(WX, yTop, zBL)], CORE_L), core(P, [R(WX, 0.215 - sc, 0.177), R(WX, 0.215 - sc, zBN), R(WX, yTop, zBN)], CORE_N)];
-  const pw = growable(cable(P, [Rb(WX, 0.215, 0.265), R(WX, 0.215, 0.18)], { own: true, r: 0.0034 }), G_PWR, { starts: pwIn, ends: pwOut });
+  const pwOut = [core(P, [R(WX, 0.215 - sc, 0.127), R(WX, 0.215 - sc, zBL), R(WX, yTop, zBL)], CORE_L), core(P, [R(WX, 0.215 + sc, 0.127), R(WX, 0.215 + sc, zBN), R(WX, yTop, zBN)], CORE_N)];
+  const pw = growable(cable(P, [Rb(WX, 0.215, 0.265), R(WX, 0.215, 0.13)], { own: true, r: 0.0034 }), G_PWR, { starts: pwIn, ends: pwOut });
   const busIn = [core(P, [Rb(WB, 0.13 + sc, 0.268), Rb(WB, 0.13 + sc, zWa), Rb(0.008, 0.13 + sc, zWa)], CORE_A), core(P, [Rb(WB, 0.13 - sc, 0.268), Rb(WB, 0.13 - sc, zWb), Rb(0.008, 0.13 - sc, zWb)], CORE_B), foil(P, Rb(WB, 0.13, 0.265), [0, 0, -1])];
   const busOut = [core(P, [R(WB, 0.008 - sc, 0.197), R(WB, 0.008 - sc, zP1), R(WT, 0.008 - sc, zP1), R(WT, yBot, zP1)], CORE_A), core(P, [R(WB, 0.008 + sc, 0.197), R(WB, 0.008 + sc, zP2), R(WT, 0.008 + sc, zP2), R(WT, yBot, zP2)], CORE_B), foil(P, R(WB, 0.008, 0.2), [0, 0, 1])];
   const busSheath = [Rb(WB, 0.13, 0.265), R(WB, 0.13, gz), R(WB, 0.008, gz), R(WB, 0.008, 0.2)];
@@ -557,7 +559,7 @@ function ductSet(P, { idx, ux, name, unitTagAt, oduX, oduName, oduCls = "tag tag
   box(hatch, [hx1 - hx0, 0.012, hz1 - hz0 - 0.008], [-(hx1 - hx0) / 2, 0, 0], mat("#f2f3f1", { rough: 0.85 }));
   if (notes) label(P, "检修口", [hx0 + 0.05, CEIL - 0.32, hz1], "tag tag-dim");
 
-  const S = { idx, P, R, ex, z, ux, body, led, airs, tagObj, b, ledRun, ledSta, lid, lidMats, inTags, hatch, hatchT: 1, hatchGoal: 1, coverT: 0, coverGoal: 0, odu, hole: [hx0, hx1, hz0, hz1], busPts: busRoute.slice().reverse(), at485: R(...B_485), a2b2: [R(...B_A2), R(...B_B2)], top: R(...B_TOP), pw, bus, screws, boxTag };
+  const S = { idx, P, R, ex, z, ux, body, led, airs, tagObj, b, ledRun, ledSta, mountAt: new THREE.Vector3(...R(...B_AT)), showAt: new THREE.Vector3(...R(B_AT[0] + 0.34, B_AT[1] + 0.05, B_AT[2] - 0.04)), bShow: 0, bT: 0, lid, lidMats, inTags, hatch, hatchT: 1, hatchGoal: 1, coverT: 0, coverGoal: 0, odu, hole: [hx0, hx1, hz0, hz1], busPts: busRoute.slice().reverse(), at485: R(...B_485), a2b2: [R(...B_A2), R(...B_B2)], top: R(...B_TOP), pw, bus, screws, boxTag };
   SETS[idx] = S;
   return S;
 }
@@ -567,6 +569,18 @@ room(ZR, { x0: -3.0, x1: 3.0 });
 label(ZR, "办公室 · 一拖一", [-2.3, 0.12, 2.1], "tag tag-floor");
 for (const x of [-2.75, -1.05]) officeDesk(ZR, x, 0.03, -0.35);
 block(ZR, [1.55, 0.03, -2.48], [2.45, 1.15, -2.02], mat("#cfd4d6", { rough: 0.6 })); // 文件柜
+// 坐在工位上的人（简单的人形：躯干 + 头）：工作日 08:30–18:00 在，下班就走了
+const PEOPLE = [["#5f7fa3", -2.05], ["#9a7b62", -0.35]].map(([shirt, x]) => {
+  const g = new THREE.Group();
+  g.position.set(x, 0.48, 0.6);
+  ZR.add(g);
+  cyl(g, 0.14, 0.46, [0, 0.25, 0], mat(shirt, { rough: 0.8 }), { segments: 14 });
+  ball(g, 0.1, [0, 0.6, -0.02], mat("#e2c4a6", { rough: 0.7 }));
+  box(g, [0.3, 0.12, 0.26], [0, 0.02, -0.06], mat("#3e4650", { rough: 0.8 })); // 腿（坐着）
+  g.userData.k = 1;
+  return g;
+});
+const present = (t = SIM.t) => schedOn(t); // 有没有人在办公室：和预设日程一样，工作日 08:30–18:00
 const WC = { x: 1.0, y: 1.4 };
 const RS = ductSet(ZR, { idx: 0, ux: -0.4, name: "风管机内机", unitTagAt: [-0.25, -0.34, 0.75], oduX: -1.95, oduName: "外机", oduCls: "tag tag-main", only: [1], wired: WC, notes: true, rise: 1.0 });
 ceiling(ZR, -3.0, 3.0, -0.55, [RS.hole]);
@@ -753,10 +767,10 @@ function net(P, { cloud: [cx, cy, cz], name }) {
   const cm = new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#cfe5ff", emissiveIntensity: 0.45, roughness: 0.9 });
   for (const [x, y, z, r] of [[0, 0.05, 0, 0.42], [0.46, -0.06, 0.02, 0.32], [-0.46, -0.08, 0.02, 0.3], [0.18, 0.28, -0.02, 0.28], [-0.2, 0.24, 0.02, 0.26], [0.78, -0.14, 0, 0.2], [-0.76, -0.15, 0, 0.19]]) ball(cg, r, [x, y, z], cm).castShadow = false;
   const cloudTag = tag(cg, `☁ 云平台 <b data-screen="cloud${name}"></b>`, [0, 0.8, 0], "tag tag-main");
-  return { at: [cx, cy - 0.1, cz], tag: cloudTag, cm };
+  return { at: [cx, cy - 0.1, cz], tag: cloudTag, cm, g: cg, k: 1 };
 }
-const NET_R = net(ZR, { cloud: [2.0, 4.85, -2.8], name: "R" });
-const NET_M = net(ZM, { cloud: [2.6, 4.95, -2.8], name: "M" });
+const NET_R = net(ZR, { cloud: [3.9, 4.9, -2.6], name: "R" }); // 放在画面右上，别让中上方的引导框挡住
+const NET_M = net(ZM, { cloud: [3.9, 4.95, -2.6], name: "M" }); // 同方案 1，放画面右上
 
 // ---------- 数据流 ----------
 // 4G 链路画成会流动的光带（数据一直往云上报）；有事发生时再走一颗带尾巴的光点（下发指令、故障码），光带同时变亮
@@ -912,9 +926,10 @@ const when = (t) => {
   const d = Math.floor(t / 1440) - Math.floor(SIM.t / 1440);
   return `${d === 0 ? "" : d === 1 ? "明天 " : `周${DAYS[dayOf(t)]} `}${hhmm(t)}`;
 };
-const busy = () => !!linkAnim || PULSES.length > 0 || install.running || fqSeq.running;
+const busy = () => !!linkAnim || PULSES.length > 0 || fqSeq.running;
 // 手机里会一直变的数字（温度、累计运行）单独刷新，不重画整块：重画会让正在点的按钮失效
 function body1() {
+  if (story.running && story.ch < 5) return storyCard();
   const head = `<div class="ph-title"><small>办公室 · 一拖一</small>办公室空调<i class="ph-rt">室温 <span data-ph-rt></span></i></div>`;
   // 安装时手机上用的两个微信小程序（视频里的叫法）：「VRF 网关蓝牙配置」配网关，「空调集中管理系统」扫码绑定房间
   if (!SIM.online && SIM.phase === "ble") {
@@ -939,7 +954,8 @@ function body1() {
       : on ? `按日程运行 · ${hhmm(OFF_AT)} 自动关` : `${when(nextOn(SIM.t))} 按日程开机`;
   const days = DAYS.map((d, i) => `<i class="${i >= 5 ? "off" : "w"}${i === dayOf() ? " now" : ""}">${d}</i>`).join("");
   const nb = nextBoundary(SIM.t), nextOnIs = minute(nb) === ON_AT; // 下一次日程动作是开机还是关机
-  return `${head}
+  const inStory = story.running && story.ch === 5; // 演示第 ⑤ 章：上面加章节条，下面加「结束演示」
+  return `${inStory ? chipsHtml() : ""}${head}
     <div class="ph-pw"><button type="button" class="ph-power ${on ? "on" : ""} ${b ? "busy" : ""}" data-ph="power" aria-label="远程开关机">${POWER}</button>${SIM.tapped || b ? "" : `<span class="ph-hint">点这里<br>远程开关</span>`}</div>
     <div class="ph-state">${on ? "<b>运行中</b> 制冷" : "<b>已关机</b>"}</div>
     <div class="ph-set ${on && !b ? "" : "dim"}"><button type="button" data-ph="dn" aria-label="调低">−</button><span>设定 <b>${SET}</b> ℃</span><button type="button" data-ph="up" aria-label="调高">+</button></div>
@@ -949,7 +965,7 @@ function body1() {
       <div class="ph-days">${days}</div>
       <div class="ph-plan${nextOnIs ? " next" : ""}"><span>工作日 ${hhmm(ON_AT)}</span>开机 ${SCHED_SET} ℃</div>
       <div class="ph-plan${nextOnIs ? "" : " next"}"><span>工作日 ${hhmm(OFF_AT)}</span>关机</div>
-      <div class="ph-plan off"><span>周六、周日</span>不开机</div></div>`;
+      <div class="ph-plan off"><span>周六、周日</span>不开机</div></div>${inStory ? endBtn : ""}`;
 }
 const snapshot = () => ({ mrT: SIM.mrT, act: [...SIM.act], lead: SIM.lead, faultUnit: SIM.faultUnit, hours: [...SIM.hours], alarms: [...SIM.alarms], at: hhmm(minute()) });
 function body2() {
@@ -980,7 +996,9 @@ function renderPhone(st, dt) {
   if (rt) (rt.textContent = `${fmt(SIM.roomT)} ℃`), rt.parentElement.classList.toggle("cool", SIM.roomT < 26.8);
   const pg = phBody.querySelector("[data-ph-prog]");
   if (pg) pg.style.width = `${Math.round(Math.min(1, SIM.bleT) * 100)}%`;
-  phWho.textContent = st.mode === 1 && !SIM.online ? "安装调试 · 微信小程序" : "云平台 · 远程控制";
+  phWho.textContent = st.mode === 1 && story.running ? "B25LG 演示" : "云平台 · 远程控制";
+  const ws = phBody.querySelector("[data-st-waste]");
+  if (ws) ws.textContent = `${fmt(Math.max(0, SIM.t - OFF_AT) / 60)} 小时`;
   const mt = phBody.querySelector("[data-ph-mrt]");
   if (mt) mt.textContent = fmt(s.mrT);
   phBody.querySelectorAll("[data-ph-h]").forEach((el) => (el.textContent = `${Math.floor(s.hours[+el.dataset.phH])} h`));
@@ -992,6 +1010,10 @@ phone.addEventListener("click", (e) => {
   if (b?.dataset.ph === "up") phoneSet(+1);
   if (b?.dataset.ph === "dn") phoneSet(-1);
   if (b?.dataset.ph === "lead") phoneSwitch(+b.dataset.k);
+  const c = e.target.closest("[data-st]");
+  if (c) e.stopPropagation();
+  if (c?.dataset.st === "end") story.stop();
+  else if (c) story.jump(+c.dataset.st);
 });
 
 // ---------- 一行字幕：安装步骤、到点开关机、轮换、故障；出现几秒就收起 ----------
@@ -1000,17 +1022,17 @@ capEl.className = "fc-cap";
 document.body.appendChild(capEl);
 let capT = 0;
 function cap(text, { n = 0, sw = null, hold = 2.6 } = {}) {
+  if (story.running) return; // 演示时由引导框说话（cap 只在运行时调用，story 早就定义好了）
   capEl.innerHTML = `${n ? `<span class="cap-n">${n}</span>` : ""}${sw ? `<i class="cap-sw" style="background:${sw}"></i>` : ""}<span>${text}</span>`;
   capEl.classList.add("on");
   capT = hold;
 }
 function updateCap(dt) {
   if (capT > 0 && (capT -= dt) <= 0) capEl.classList.remove("on");
-  const panel = document.querySelector("[data-panel]");
-  const top = panel ? panel.getBoundingClientRect().top : innerHeight;
+  // 页面中上方、右侧卡片左边那块空地的正中
   const pr = phone.getBoundingClientRect();
-  capEl.style.left = `${(innerWidth > 760 && pr.width ? pr.left - 12 : innerWidth) / 2}px`;
-  capEl.style.top = `${top - 52}px`;
+  const cx = `${(innerWidth > 760 && pr.width ? pr.left - 12 : innerWidth) / 2}px`;
+  capEl.style.left = guide.style.left = cx;
 }
 // 事件发生时，对应的标签闪一下
 function flash(el) {
@@ -1097,73 +1119,222 @@ function seq(steps, finish) {
   };
 }
 
-// 方案 1 安装演示：镜头拉近到电控盒；拖动画面随时跳过
+// ---------- 方案 1 演示：五章的小故事（点「▶ 演示」才开始，不自动播放；右侧卡片上可以点章节跳着看、随时结束） ----------
+// ① 原来：只有墙上的原线控器，下班人走了没人关，空调空转一整夜，人不在现场也没法管
+// ② 需要：到点自动开关、人不在也能远程控制，最好不换空调、不重新布线
+// ③ 引入 B25LG：在电控盒前亮个相，卡片讲清它是什么、能干什么
+// ④ 安装：照飞奕安装调试视频压成 6 步（断电开壳 → 接通讯线、电源线 → 挂上 B25LG → 上电配置绑定 → 没问题再装回外壳）
+// ⑤ 效果：上线 → 周一 08:30 按预设日程自动开 → 18:00 下班自动关（对比第 ① 章）→ 19:30 加班前云平台远程开机 → 交给观众自己点
 const CLOSE = (() => {
   const tgt = new THREE.Vector3(RS.ex + 0.03, YB + 0.13, UZ - 0.02); // 电控盒（盖板打开后的盒内）和旁边挂着的 B25LG 一起入画
   const pos = tgt.clone().add(new THREE.Vector3(0.85, 0.12, 0.5).normalize().multiplyScalar(1.35)); // 差不多正对端板，镜头在楼板下面
   return { pos: pos.toArray(), target: tgt.toArray() };
 })();
+const MON = 3 * 1440; // 场景从周五开始：+3 天是下周一
+const overview = () => X.flyTo(VIEWS[1].pos, VIEWS[1].target);
 function goOnline() {
-  // 镜头先拉回全景，再亮 4G 光带：数据从 B25LG 走 4G 上到飞奕云，再推到手机
+  // 镜头先拉回全景，再连上云平台：数据从 B25LG 走 4G 上去
   X.flyTo(VIEWS[1].pos, VIEWS[1].target, () => {
+    if (story.running && story.ch !== 5) return; // 已经跳到别的章了
     SIM.online = true;
-    pulse(R4G, { dur: 1.3, onArrive: () => (flash(NET_R.tag.element), phoneLink({ toPhone: true, at: NET_R.at, done: () => push("办公室空调 已上线", "info") })) });
+    pulse(R4G, { dur: 1.3, onArrive: () => (flash(NET_R.tag.element), push("办公室空调 已上线", "info")) });
   });
 }
-// 步骤照飞奕《B25LG 安装调试》视频（E08）：断电开壳 → 接通讯线、电源线 → 接到网关 → 装回外壳 → 上电 → 蓝牙配置 → 扫码绑定 → 上线
-const STEPS = [
-  { d: 1.4, text: "B25LG 怎么装（照飞奕安装调试视频）", go: () => X.flyTo(CLOSE.pos, CLOSE.target) },
-  { d: 1.7, n: 1, text: "断开内机电源，电笔确认断电，打开检修口", go: () => (RS.hatchGoal = 1) },
-  { d: 2.0, n: 2, text: "拧下四颗螺丝，取下内机接线处外壳", go: () => (RS.coverGoal = 1) },
-  { d: 2.1, n: 3, text: "2 芯屏蔽双绞线并到主板线控通讯端子，穿出外壳", sw: C_BUS, go: () => (RS.bus.goal = 1) },
-  { d: 2.0, n: 4, text: "从内机 L N 电源端子引出零火线，穿出外壳", sw: C_PWR, go: () => (RS.pw.goal = 1) },
-  { d: 2.3, n: 5, text: "B25LG 挂在电控盒旁边：通讯线接空调口 P1 P2，电源线接电源输入 火L 零N", go: () => ((RS.b.userData.only = [1]), (RS.pw.endOn = RS.bus.endOn = true)) },
-  { d: 1.6, n: 6, text: "检查接线牢固，无松动、脱落、短接" },
-  { d: 1.8, n: 7, text: "内机上电（外壳先不装），B25LG 指示灯亮", go: () => ((SIM.powered = true), (SIM.powerT = 0)) },
-  { d: 2.8, n: 8, text: "手机小程序蓝牙连接：选空调品牌、升级程序、验证控制", go: () => ((SIM.phase = "ble"), (SIM.bleT = 0)) },
-  { d: 2.2, n: 9, text: "扫码添加设备 SN，绑定到「办公室」，试开关正常", go: () => (SIM.phase = "bind") },
-  { d: 2.0, n: 10, text: "都没问题了，装回外壳，盖上检修口", go: () => (RS.coverGoal = RS.hatchGoal = 0) },
-  { d: 3.4, n: 11, text: "上线：B25LG 走 4G → 云平台，右侧卡片可以远程控制了", sw: C_4G, go: goOnline },
-  { d: 2.8, text: "装好了：原线控器照常用（主从自适应），按预设日程自动开关，云平台随时远程开关、调温" },
+// 每一步：go 放这一步的动画；end 直接摆成这一步做完的样子（点「下一步」跳过动画、点「上一步」倒回去时用）；
+//   clock 是这一步的场景时钟 [[每秒走几分钟, 走到哪]]；d 是这一步至少放几秒；wait：等指令光点走完
+// 不自动往下走：这一步放完，「下一步」按钮亮起来，观众点了才往下（用户 11-06：看的人反应不过来，要手动上一步、下一步）
+const showB = () => ((RS.b.userData.only = [1]), (RS.bGoal = RS.bT = 0));
+const powerOff = () => ((SIM.act[0] = SIM.sent[0] = false), (RS.b.userData.only = [1]));
+const runAt = (on) => (SIM.act[0] = SIM.sent[0] = on);
+const CHAPTERS = [
+  { name: "原来", steps: [
+    { d: 1.6, text: "原来：只有墙上的原线控器，开关得走到墙边按", go: () => (overview(), flash(wcTag.element)) },
+    { d: 3.0, text: "18:00 下班人走了，没人关，空调空转一整夜", clock: [[12, OFF_AT + 1], [110, 23 * 60]], end: () => (SIM.t = 23 * 60) },
+    { d: 1.2, text: "人不在现场没法关，空调开没开也不知道" },
+  ] },
+  { name: "需要", steps: [
+    { d: 2.2, text: "需要：到点自动开关、远程控制，不换空调不重新布线", go: overview },
+  ] },
+  { name: "B25LG", steps: [
+    { d: 1.4, text: "飞奕 B25LG 风管机控制器，装在电控盒旁", go: () => (showB(), X.flyTo(CLOSE.pos, CLOSE.target)), end: showB },
+    { d: 1.0, text: "接线控通讯口就能控制；内置 4G 上云，原面板照常用" },
+  ] },
+  { name: "安装", steps: [
+    { d: 1.4, text: "B25LG 先固定到电控盒旁边", go: () => ((RS.b.userData.only = [1]), (RS.bGoal = 1), X.flyTo(CLOSE.pos, CLOSE.target)), end: () => ((RS.b.userData.only = [1]), (RS.bGoal = RS.bT = 1)) },
+    { d: 1.8, text: "断电，打开检修口，取下电控盒外壳", go: () => (powerOff(), (RS.hatchGoal = RS.coverGoal = 1)), end: () => (powerOff(), (RS.hatchGoal = RS.coverGoal = RS.hatchT = RS.coverT = 1)) },
+    { d: 1.8, text: "2 芯屏蔽线并到线控通讯端子，L N 引出电源", sw: C_BUS, go: () => (RS.bus.goal = RS.pw.goal = 1), end: () => (RS.bus.goal = RS.pw.goal = RS.bus.f = RS.pw.f = 1) },
+    { d: 1.4, text: "接到 B25LG：通讯线接 P1 P2，电源接 火L 零N", go: () => (RS.pw.endOn = RS.bus.endOn = true), end: () => (RS.pw.endOn = RS.bus.endOn = true) },
+    { d: 2.2, text: "上电（外壳先不装），小程序蓝牙配置", go: () => ((SIM.powered = true), (SIM.powerT = 0), (SIM.phase = "ble"), (SIM.bleT = 0)), end: () => ((SIM.powered = true), (SIM.powerT = 2), (SIM.phase = "ble"), (SIM.bleT = 1)) },
+    { d: 1.0, text: "扫码绑定到「办公室」，试开关正常", go: () => (SIM.phase = "bind"), end: () => (SIM.phase = "bind") },
+    { d: 1.6, text: "没问题了，装回外壳，盖上检修口", go: () => (RS.coverGoal = RS.hatchGoal = 0), end: () => (RS.coverGoal = RS.hatchGoal = RS.coverT = RS.hatchT = 0) },
+  ] },
+  { name: "效果", steps: [
+    { d: 2.6, wait: true, text: "B25LG 走 4G 连上云平台", sw: C_4G, go: () => ((SIM.installed = true), (SIM.phase = "on"), goOnline()), end: () => ((SIM.installed = SIM.online = true), (SIM.phase = "on")) },
+    { d: 1.0, wait: true, text: "快进到周一：08:30 按预设日程自动开机 26 ℃", go: () => ((SIM.t = MON + 8 * 60 + 22), (SIM.manual = null)), clock: [[4, MON + ON_AT + 1]], end: () => ((SIM.t = MON + ON_AT + 1), (SIM.manual = null), runAt(true), (SET = SCHED_SET)) },
+    { d: 1.0, wait: true, text: "18:00 下班到点，云平台自动关机，不再空转", clock: [[260, MON + OFF_AT - 3], [3, MON + OFF_AT + 1]], end: () => ((SIM.t = MON + OFF_AT + 1), runAt(false)) },
+    { d: 1.4, wait: true, text: "19:30 要回来加班？路上就能远程开机", go: () => ((SIM.t = MON + 19 * 60 + 30), phoneTap()), end: () => ((SIM.t = MON + 19 * 60 + 30), (SIM.manual = { on: true, until: SIM.t + 120 }), (SIM.tapped = true), runAt(true)) },
+    { d: 0.5, text: "演示完了：右侧卡片可以自己点" },
+  ] },
 ];
-const installSeq = seq(STEPS, () => {
-  SIM.installed = SIM.online = SIM.powered = true;
-  SIM.phase = "on";
-  RS.hatchGoal = RS.coverGoal = 0;
-  RS.pw.goal = RS.bus.goal = 1;
-  RS.pw.endOn = RS.bus.endOn = true;
-  RS.b.userData.only = [1];
-});
-const install = {
-  get running() {
-    return installSeq.running;
-  },
+const FLAT = CHAPTERS.flatMap((c, ci) => c.steps.map((st, si) => ({ ...st, ch: ci + 1, si })));
+const firstOf = (ch) => FLAT.findIndex((x) => x.ch === ch);
+// 摆成某一章开头的样子
+function prep(ch) {
+  clearPulses();
+  linkAnim = null;
+  SIM.manual = null;
+  SIM.reason = "";
+  SIM.tapped = false;
+  SIM.installed = SIM.powered = ch >= 5;
+  SIM.online = false;
+  SIM.powerT = 2;
+  SIM.phase = ch >= 5 ? "on" : "wait";
+  RS.b.userData.only = ch >= 3 ? [1] : [];
+  RS.bGoal = RS.bT = ch >= 5 ? 1 : 0;
+  const wired = ch >= 5 ? 1 : 0;
+  RS.pw.f = RS.pw.goal = RS.bus.f = RS.bus.goal = wired;
+  RS.pw.endOn = RS.bus.endOn = !!wired;
+  RS.hatchGoal = RS.coverGoal = RS.hatchT = RS.coverT = 0;
+  SIM.t = ch === 1 ? 17 * 60 + 35 : 23 * 60;
+  SIM.act[0] = SIM.sent[0] = ch <= 3; // 第 ① ～ ③ 章空调一直开着；安装要断电
+  SET = SCHED_SET;
+  SIM.roomT = ch <= 3 ? SET : 27.6;
+  if (ch === 3 || ch === 4) X.flyTo(CLOSE.pos, CLOSE.target);
+  else overview();
+}
+const story = (window.__story = {
+  running: false,
+  ch: 0,
+  k: -1,
+  t: 0,
+  ready: false,
+  auto: false, // 自动播放：这一步放完停一会儿自动下一步；关着时等观众点「下一步」
+  hold: 0,
   start() {
+    this.jump(1);
+  },
+  jump(ch) {
+    this.goto(firstOf(ch));
+  },
+  // 跳到第 k 步：先摆成这一章开头的样子，把这一章前面几步直接摆成做完的样子，再放第 k 步
+  goto(k) {
+    const ch = FLAT[k].ch;
+    prep(ch);
+    for (let i = firstOf(ch); i < k; i++) FLAT[i].end?.();
     clearPulses();
-    SIM.installed = SIM.online = SIM.powered = false;
-    SIM.phase = "wait";
-    SIM.manual = null;
-    SIM.reason = "";
-    SIM.act[0] = SIM.sent[0] = false; // 接线时空调断电
-    RS.hatchGoal = RS.coverGoal = RS.hatchT = RS.coverT = 0;
-    RS.pw.goal = RS.pw.f = RS.bus.goal = RS.bus.f = 0;
-    RS.pw.endOn = RS.bus.endOn = false;
-    RS.b.userData.only = [];
-    installSeq.start();
+    linkAnim = null;
+    this.running = true;
+    this.play(k);
   },
-  skip() {
-    if (!installSeq.running) return;
-    installSeq.stop();
-    RS.hatchT = RS.coverT = 0;
-    RS.pw.f = RS.bus.f = 1;
+  play(k) {
+    this.k = k;
+    this.t = 0;
+    this.hold = 0;
+    this.ready = false;
+    const n = FLAT[k];
+    this.ch = n.ch;
+    n.go?.();
+    guideDraw();
+  },
+  // 下一步：这一步还没放完就直接摆成做完的样子
+  next() {
+    if (!this.running) return;
+    if (!this.ready) FLAT[this.k].end?.(), clearPulses(), (linkAnim = null);
+    if (this.k + 1 >= FLAT.length) return this.stop();
+    this.play(this.k + 1);
+  },
+  prev() {
+    if (this.running && this.k > 0) this.goto(this.k - 1);
+  },
+  // 演示结束（或点「结束演示」、切到方案 2）：回到装好、上线的状态，时钟照常走
+  stop() {
+    if (!this.running) return;
+    this.running = false;
+    this.ch = 0;
+    clearPulses();
+    linkAnim = null;
+    SIM.installed = SIM.online = SIM.powered = true;
+    SIM.phase = "on";
     SIM.powerT = 2;
-    capEl.classList.remove("on");
-    capT = 0;
+    RS.b.userData.only = [1];
+    RS.bGoal = RS.bT = 1;
+    RS.pw.f = RS.pw.goal = RS.bus.f = RS.bus.goal = 1;
+    RS.pw.endOn = RS.bus.endOn = true;
+    RS.hatchGoal = RS.coverGoal = 0;
+    SIM.sent[0] = SIM.act[0];
+    phHtml = "";
+    guideDraw();
   },
-  tick: (dt) => installSeq.tick(dt),
-};
-X.controls.addEventListener("start", () => install.skip()); // 一拖动画面就跳过安装演示
-
+  // 这一步的场景时钟：还没走到的第一段
+  clock() {
+    const c = this.running && FLAT[this.k];
+    return c && c.clock ? c.clock.map(([rate, until]) => ({ rate, until })).find((x) => SIM.t < x.until) ?? null : null;
+  },
+  tick(dt) {
+    if (!this.running) return;
+    if (this.ready) {
+      if (this.auto && (this.hold += dt) > 1.6) this.next();
+      return;
+    }
+    this.t += dt;
+    const c = FLAT[this.k];
+    if (this.t >= c.d && !this.clock() && !(c.wait && busy())) (this.ready = true), guideDraw();
+  },
+});
+const I_PLAY = `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3 1.8v8.4L10 6z" fill="currentColor"/></svg>`;
+const I_PAUSE = `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><rect x="2.2" y="1.8" width="2.6" height="8.4" rx=".6" fill="currentColor"/><rect x="7.2" y="1.8" width="2.6" height="8.4" rx=".6" fill="currentColor"/></svg>`;
+// 页面中上方的引导框（毛玻璃）：这一步说什么 + 上一步 / 下一步
+const guide = document.createElement("div");
+guide.className = "fc-guide";
+document.body.appendChild(guide);
+let guideKey = "";
+function guideDraw() {
+  const n = story.running && FLAT[story.k];
+  guide.classList.toggle("on", !!n);
+  if (!n) return (guideKey = "");
+  const key = `${story.k}|${story.ready}|${story.auto}`;
+  if (key === guideKey) return;
+  guideKey = key;
+  const last = story.k === FLAT.length - 1;
+  guide.innerHTML = `<span class="cap-n">${n.ch}</span><div class="g-txt"><small>第 ${n.ch} 章 · ${CHAPTERS[n.ch - 1].name}<i>${story.k + 1} / ${FLAT.length}</i></small><span>${n.text}</span></div>
+    <div class="g-btns"><button type="button" data-g="auto" class="g-auto ${story.auto ? "on" : ""}" title="${story.auto ? "暂停自动播放" : "自动播放"}">${story.auto ? `${I_PAUSE}暂停` : `${I_PLAY}自动播放`}</button><button type="button" data-g="prev" ${story.k ? "" : "disabled"}>‹ 上一步</button><button type="button" data-g="next" class="${story.ready && !story.auto ? "ready" : ""}">${last ? "结束演示" : "下一步 ›"}</button></div>`;
+}
+guide.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-g]");
+  if (b?.dataset.g === "next") story.next();
+  if (b?.dataset.g === "prev") story.prev();
+  if (b?.dataset.g === "auto") (story.auto = !story.auto), (story.hold = 0), guideDraw();
+});
+// 卡片上的章节条：点哪章跳哪章
+const chipsHtml = () => `<div class="st-chips">${CHAPTERS.map((c, i) => `<button type="button" data-st="${i + 1}" class="${i + 1 === story.ch ? "on" : i + 1 < story.ch ? "done" : ""}"><b>${i + 1}</b>${c.name}</button>`).join("")}</div>`;
+const endBtn = `<button type="button" class="st-end" data-st="end">结束演示</button>`;
+function storyCard() {
+  const ch = story.ch, si = FLAT[story.k]?.si ?? 0;
+  if (ch === 1) {
+    const waste = SIM.act[0] && !present();
+    return `${chipsHtml()}<div class="ph-title"><small>原来</small>只有墙上的原线控器</div>
+      <div class="st-big ${waste ? "bad" : ""}"><b>${SIM.act[0] ? "空调 运行中" : "空调 已关"}</b><span>${present() ? "办公室有人" : "下班了 · 办公室没人"}</span></div>
+      ${waste ? `<div class="st-waste">没人关，已经空转 <b data-st-waste></b></div>` : ""}
+      <div class="st-note">开关只能走到墙边按；人走了常忘关，也不知道空调开没开</div>${endBtn}`;
+  }
+  if (ch === 2)
+    return `${chipsHtml()}<div class="ph-title"><small>需要</small>想让这台空调做到</div>
+      <div class="st-need">到点自动开、自动关（按上下班日程）</div>
+      <div class="st-need">人不在现场，也能远程开关、调温</div>
+      <div class="st-need">不换空调、不重新布线</div>${endBtn}`;
+  if (ch === 3)
+    return `${chipsHtml()}<div class="st-prod"><img src="../../thumbs/B25LG.png" alt=""><div><small>飞奕产品</small><b>B25LG</b><span>风管机控制器</span></div></div>
+      <div class="st-fns">
+        <div class="st-fn"><b>接线</b><span>接空调线控通讯口 P1 P2</span></div>
+        <div class="st-fn"><b>共存</b><span>原线控器照常用，主从自适应</span></div>
+        <div class="st-fn"><b>取电</b><span>从空调 L N 取电，不另拉电源</span></div>
+        <div class="st-fn"><b>上云</b><span>内置 4G，直连云平台</span></div>
+        <div class="st-fn"><b>控制</b><span>远程开关、调温、日程，读故障码</span></div>
+      </div>${endBtn}`;
+  const steps = CHAPTERS[3].steps;
+  return `${chipsHtml()}<div class="ph-title"><small>安装（照飞奕安装调试视频）</small>装在风管机电控盒旁</div>
+    ${steps.map((x, i) => `<div class="ph-step ${i < si ? "ok" : i === si ? "run" : ""}">${x.text.replace(/（.*?）/g, "")}</div>`).join("")}${endBtn}`;
+}
 // 方案 2 加装 FQ12：控制箱装上墙 → 通讯线接两台 B25LG → 主备改由现场执行（之后才出现「模拟断网」）
 const fqSeq = seq(
   [
@@ -1264,7 +1435,7 @@ function decide(k) {
 function enterMode(st) {
   SIM.mode = st.mode;
   clearPulses();
-  install.skip();
+  story.stop();
   fqSeq.stop(false);
   let dirty = false;
   if (st.mode === 1 && st.fault) (st.fault = false), (dirty = true);
@@ -1287,7 +1458,7 @@ function enterMode(st) {
   for (const S of [M1, M2]) (S.hatchT = S.hatchGoal = 0), (S.coverT = S.coverGoal = 0);
   if (dirty) X.sync();
   if (st.mode === 1) SIM.hold = 3.5; // 时钟先停一下，让进场提示看清楚，再走到 08:30 自动开机
-  if (st.mode === 1) cap("一拖一 · B25LG 已装好：按预设日程自动开关，云平台远程控制；想看怎么装，点「▶ 播放安装接线演示」", { hold: 4 }); // 切走时安装演示会直接装完（install.skip）
+  if (st.mode === 1) cap("一拖一 · 装了 B25LG：按预设日程自动开关，云平台远程控制；想看它解决什么问题，点「▶ 演示」", { hold: 4 }); // 切走时演示直接结束（story.stop）
   if (st.mode === 2) cap(st.fq ? "两套一拖一互为备用 · 现场 FQ12 管主备，断网照常" : "两套一拖一互为备用 · 云平台管主备：定时轮换，故障自动切换", { hold: 3.2 });
 }
 const speed = (st) => (st.mode === 2 ? 15 : manualOn() ? 37.5 : weekend() ? 180 : minute() >= 420 && minute() < 1200 ? 37.5 : 120);
@@ -1297,9 +1468,12 @@ function step(dt, st) {
   // 时钟：指令光点在路上、手机连线、故障处理、分步演示时停一下，切换时刻才和日程对得上
   const t0 = SIM.t;
   if (SIM.hold > 0) SIM.hold -= dt;
-  else if (!busy()) SIM.t += speed(st) * dt;
+  else if (!busy()) {
+    if (!story.running) SIM.t += speed(st) * dt;
+    else if (story.clock()) SIM.t = Math.min(story.clock().until, SIM.t + story.clock().rate * dt); // 演示时时钟由演示的这一步定
+  }
   const dm = SIM.t - t0;
-  if (st.mode === 1 && SIM.installed && Math.floor(SIM.t / 1440) > Math.floor(t0 / 1440)) {
+  if (st.mode === 1 && SIM.installed && !story.running && Math.floor(SIM.t / 1440) > Math.floor(t0 / 1440)) {
     if (weekend()) cap(`周${DAYS[dayOf()]} · 休息日，日程不开机`);
     else if (dayOf() === 0) cap(`周一 · 工作日，${hhmm(ON_AT)} 自动开机`);
   }
@@ -1376,7 +1550,7 @@ function step(dt, st) {
     }
     if (i === 0) {
       const sched = SIM.reason !== "phone" && !expired && want[0]; // 预设日程开机：带上预设的设定温度
-      if (SIM.reason !== "phone") cap(`${hhmm(minute())} · ${expired ? "远程开机到点，自动关机" : want[0] ? `到了预设日程，云平台自动下发开机（制冷 ${SCHED_SET} ℃）` : "到了预设日程，云平台自动下发关机"}`);
+      if (SIM.reason !== "phone" && !story.running) cap(`${hhmm(minute())} · ${expired ? "远程开机到点，自动关机" : want[0] ? `到了预设日程，云平台自动下发开机（制冷 ${SCHED_SET} ℃）` : "到了预设日程，云平台自动下发关机"}`);
       flash(NET_R.tag.element);
       pulse(R4G, {
         reverse: true,
@@ -1436,7 +1610,7 @@ const setLed = ({ material: m }, color, lit) => (m.color.set(lit ? color : "#4a5
 onFrame((dt, r, st) => {
   T += dt;
   step(dt, st);
-  install.tick(dt);
+  story.tick(dt);
   if (SIM.powered) SIM.powerT += dt;
   if (SIM.phase === "ble") SIM.bleT += dt / 2.0;
   fqSeq.tick(dt);
@@ -1451,7 +1625,7 @@ onFrame((dt, r, st) => {
     const bad = S.idx > 0 && SIM.faultUnit === S.idx - 1;
     S.airs.forEach((air) => air(dt, on));
     setLed(S.led, bad ? C_BAD : C_GO, bad ? T % 1 < 0.5 : on);
-    S.tagObj.element.classList.toggle("tag-alarm", bad);
+    if (S.idx > 0) S.tagObj.element.classList.toggle("tag-alarm", bad);
     S.b.userData.tag.element.classList.toggle("tag-alarm", bad);
     // B25LG 指示灯（手册 3.3）：RUN 绿灯常亮 = 搜到空调；STA 绿 = 正常，红灯慢闪 = 空调异常，红灯快闪 = 4G 离线
     const up = S.idx > 0 || SIM.powered;
@@ -1483,6 +1657,31 @@ onFrame((dt, r, st) => {
   NET_M.cm.emissiveIntensity = SIM.cloud ? 0.45 : 0;
   NET_M.tag.element.classList.toggle("tag-off", !SIM.cloud);
   chip4g.userData.hidden = !SIM.online;
+  // 办公室里的人：上班在、下班走（缩放淡入淡出）
+  for (const g of PEOPLE) {
+    g.userData.k = ease(g.userData.k, present() ? 1 : 0, dt, 0.25);
+    g.scale.setScalar(Math.max(0.001, g.userData.k));
+    g.visible = g.userData.k > 0.02;
+  }
+  // 云平台：B25LG 上线了才有（原来的办公室里没有）
+  NET_R.k = ease(NET_R.k, SIM.online ? 1 : 0, dt, 0.3);
+  NET_R.g.scale.set(NET_R.k, 0.85 * NET_R.k, 0.7 * NET_R.k);
+  NET_R.g.visible = NET_R.k > 0.02;
+  // B25LG：第 ③ 章在电控盒前面亮相、慢慢转；安装时挪过去挂到端板上（bT 0 = 亮相，1 = 挂好）
+  RS.bT = RS.bGoal > RS.bT ? Math.min(1, RS.bT + dt / 1.1) : RS.bGoal;
+  {
+    const u = RS.bT * RS.bT * (3 - 2 * RS.bT);
+    const p = RS.showAt.clone().lerp(RS.mountAt, u);
+    RS.b.position.x = p.x;
+    RS.b.position.z = p.z;
+    RS.b.userData.home = p.y; // 套件每帧按 home 算高度（出场时从上面落下来）
+    const spin = story.running && story.ch === 3 ? 0.35 * Math.sin(T * 1.4) : 0;
+    if (u < 1) RS.b.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (-0.55 + spin) * (1 - u)).multiply(B_Q);
+    else RS.b.quaternion.copy(B_Q);
+  }
+  // 第 ① 章：下班了没人，空调还开着 → 内机标签变红
+  SIM.waste = story.running && story.ch === 1 && SIM.act[0] && !present();
+  RS.tagObj.element.classList.toggle("tag-alarm", SIM.waste);
   rtTag.element.classList.toggle("cool", SIM.roomT < 26.8);
   drawLcd(SIM.act[0], SET);
   lcdM.emissiveIntensity = SIM.act[0] ? 0.55 : 0.04;
