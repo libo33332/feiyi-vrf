@@ -1,0 +1,57 @@
+/* 设计变量：颜色、字体、字号、间距、圆角、阴影都从这里取，组件和页面不写死颜色。
+   改整站风格 = 改这一个文件。 */
+:root {
+  /* 颜色 */
+  --c-page: #f4f4f5;
+  --c-surface: #ffffff;
+  --c-card: #fafafa;
+  --c-glass: rgba(250, 250, 250, 0.86);
+  --c-text: #52525b;
+  --c-strong: #18181b;
+  --c-muted: #71717a;
+  --c-faint: #a1a1aa;
+  --c-line: #e4e4e7;
+  --c-line-strong: #d4d4d8;
+  --c-accent: #1f65ff;
+  --c-accent-soft: #e8efff;
+  --c-ok: #22a15a;
+  --c-warn: #e8a317;
+  --c-bad: #e5484d;
+  /* 三维场景里的管线颜色（和旧场景一致） */
+  --c-supply: #2f7fe0;
+  --c-return: #ef8a26;
+  --c-cool-s: #1fb5a8;
+  --c-cool-r: #7a5af0;
+  --c-cable: #2b2f33;
+
+  /* 字体 */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 14px;
+  --fs-lg: 18px;
+  --fs-xl: 24px;
+  --fs-2xl: 32px;
+
+  /* 间距（4 的倍数） */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  /* 圆角、阴影 */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --shadow-float: 0 8px 30px rgba(0, 0, 0, 0.1);
+
+  /* 版式 */
+  --header-h: 64px;
+  --content-w: 1200px;
+}

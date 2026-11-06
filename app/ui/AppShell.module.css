@@ -1,0 +1,47 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.header {
+  flex: none;
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  padding: 0 var(--sp-5);
+  background: var(--c-glass);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--c-line);
+  z-index: 10;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  text-decoration: none;
+  color: var(--c-strong);
+  font-weight: 700;
+  font-size: var(--fs-md);
+}
+.brand small {
+  display: block;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
+  background: var(--c-strong);
+  color: #fff;
+  font-size: var(--fs-md);
+}
+.main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}

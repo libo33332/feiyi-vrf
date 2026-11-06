@@ -1,0 +1,347 @@
+/* 公共组件的样式。颜色、间距一律用 tokens.css 里的变量。 */
+
+/* ---------- 卡片 ---------- */
+/* 盖过 SpotlightCard 自带的 2rem 内边距和大圆角 */
+.card:global(.spotlight-card) {
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+.cardLink {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+.media {
+  display: block;
+  aspect-ratio: 820 / 675;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: #f3f2ee;
+}
+.media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.4s ease;
+}
+.productCard:hover .media img {
+  transform: scale(1.04);
+}
+.pid {
+  display: block;
+  margin-top: var(--sp-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-md);
+  color: var(--c-strong);
+}
+.pname {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--c-text);
+}
+.puses {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
+
+/* ---------- 场景卡片 ---------- */
+.sceneCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  transition: opacity 0.2s;
+}
+.sceneCard[data-dim] {
+  opacity: 0.35;
+}
+.sceneMedia {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 760 / 534;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: #f3f2ee;
+  color: var(--c-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.1em;
+  text-decoration: none;
+}
+.sceneMedia img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sceneHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+.sceneHead a {
+  text-decoration: none;
+}
+.sceneHead h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  color: var(--c-strong);
+}
+.sceneNo {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--c-accent);
+}
+.count {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+.solutions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.solutions li[data-off] {
+  display: none;
+}
+.solutions a {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--c-page);
+  text-decoration: none;
+  transition: background 0.15s;
+}
+.solutions a:hover {
+  background: var(--c-accent-soft);
+}
+.solName {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-strong);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px 1px 2px;
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--c-text);
+}
+.chip img {
+  width: 16px;
+  height: 16px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* ---------- 筛选 ---------- */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.filter button {
+  border: 0;
+  border-radius: var(--r-pill);
+  padding: 6px 14px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: background 0.15s, color 0.15s;
+}
+.filter button[aria-checked="true"] {
+  background: var(--c-strong);
+  color: #fff;
+}
+
+/* ---------- 标题 ---------- */
+.pageTitle {
+  margin-bottom: var(--sp-5);
+}
+.pageTitleText {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--c-strong);
+}
+.pageSub {
+  margin: var(--sp-1) 0 0;
+  color: var(--c-muted);
+}
+
+/* ---------- 场景面板里的件 ---------- */
+.modeBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.mode {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--sp-2);
+  align-items: baseline;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--c-surface);
+  color: var(--c-text);
+  cursor: pointer;
+}
+.mode[aria-selected="true"] {
+  border-color: var(--c-accent);
+  background: var(--c-accent-soft);
+  color: var(--c-strong);
+}
+.modeNo {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
+.modeName {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.modeTargets {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.modeTargets span {
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--c-page);
+  color: var(--c-muted);
+}
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.stripItem {
+  position: relative;
+}
+.stripItem button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 78px;
+  padding: var(--sp-1);
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.15s;
+}
+.stripItem button:hover {
+  transform: translateY(-2px);
+}
+.stripItem img,
+.stripItem i {
+  width: 66px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  background: #f3f2ee;
+}
+.stripItem span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--c-strong);
+  max-width: 70px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stripItem a {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: var(--fs-xs);
+  color: var(--c-faint);
+  text-decoration: none;
+}
+.stripItem a:hover {
+  color: var(--c-accent);
+}
+.legend {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.legend i {
+  width: 16px;
+  height: 5px;
+  border-radius: 3px;
+}
+.stat {
+  display: grid;
+  gap: 2px;
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--c-line);
+}
+.statLabel {
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
+.statValue {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  color: var(--c-strong);
+  line-height: 1.1;
+}
+.statValue small {
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
+  margin-left: 2px;
+}
+.slider {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 220px;
+}
+.sliderLabel {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-sm);
+  color: var(--c-text);
+}
+.sliderLabel b {
+  font-family: var(--font-mono);
+  color: var(--c-strong);
+}
+.sliderEnd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--c-faint);
+}

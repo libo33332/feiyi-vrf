@@ -22,7 +22,8 @@ const BUYERS = json("data/buyers.json");
 const ids = new Set(PRODUCTS.map((p) => p.id));
 
 // ---------- 1. 生成的页面和生成脚本是否同步 ----------
-for (const script of ["build-scenes.mjs", "build-index.mjs"]) {
+// 首页已改成新框架（app/），不再由 build-index.mjs 生成；只核对场景页
+for (const script of ["build-scenes.mjs"]) {
   try {
     execFileSync(process.execPath, [script, "--check"], { cwd: root, stdio: "pipe" });
   } catch (e) {

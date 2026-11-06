@@ -1,0 +1,25 @@
+import { useSearchParams } from "react-router";
+import { scenes } from "../data/catalog";
+import BuyerFilter from "../ui/BuyerFilter";
+import PageTitle from "../ui/PageTitle";
+import Reveal from "../ui/Reveal";
+import SceneCard from "../ui/SceneCard";
+import s from "./pages.module.css";
+
+export default function ScenesPage() {
+  const [params, setParams] = useSearchParams();
+  const buyer = params.get("buyer") ?? "";
+  return (
+    <div className={s.page}>
+      <PageTitle title="场景" sub={`${scenes.length} 个暖通场景，按客户类型看对应的方案`} />
+      <div className={s.toolbar}>
+        <BuyerFilter value={buyer} onChange={(v) => setParams(v ? { buyer: v } : {}, { replace: true })} />
+      </div>
+      <Reveal className={s.sceneGrid} stagger={0.05}>
+        {scenes.map((scene) => (
+          <SceneCard key={scene.slug} scene={scene} buyer={buyer} />
+        ))}
+      </Reveal>
+    </div>
+  );
+}
