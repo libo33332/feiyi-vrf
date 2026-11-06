@@ -36,7 +36,7 @@
 | 04 | 水泵控制 | `pumps` | 12 | 分体机控制 | `split-ac` |
 | 05 | 冷却塔控制 | `tower` | 13 | 风机控制 | `fans` |
 | 06 | 末端控制 | `terminal` | 14 | 生活热水系统 | `hot-water` |
-| 07 | 阀门控制 | `valves` | 15 | 板式换热器 | `plate-hx` |
+| 07 | 阀门控制 | `valves` | 15 | 供暖场景 | `plate-hx` |
 | 08 | 能效检测 | `efficiency` | 16 | 地暖系统 | `floor-heat` |
 
 ## 规矩（只有这几条）

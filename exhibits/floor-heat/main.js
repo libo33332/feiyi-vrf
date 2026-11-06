@@ -10,11 +10,10 @@
 //   03 无人降温：每个房间吸顶一个人在传感器（不是飞奕产品，只标名字），FQ23S 读有人 / 没人；
 //      全家都没人时 W03G（贴在热泵、锅炉的电控箱上）把出水从 45 ℃ 降到 35 ℃ 保温，有人回来再升回去。
 // 以上设备怎么接是先按常见做法假设的，待技术支持确认（见 WORKLOG.md 待办）。
-// 楼体、管线、阀门、传感器、控制箱照 01 / 14 / 15 号的做法；传感器、阀门模型用本目录 waitanyuan-parts.js（从 01 复制）。
+// 楼体、管线、阀门、传感器、控制箱照 01 / 14 / 15 号的做法；传感器、阀门 11-05 起用产品库模型（温度传感器、电动阀、手阀）。
 // 教学示意参数：每个房间地暖负荷 2.7 kW（室外 2 ℃）、4.8 kW（寒潮 −15 ℃）；热泵制热量 14 kW、COP 3.6（2 ℃），寒潮时只剩 7 kW、COP 2.0，
 // 不够的由锅炉补；供水 45 ℃（寒潮 48 ℃），全家没人时 35 ℃（寒潮 38 ℃），室温有人 20 ℃、没人保温 16 ℃、关阀 15 ℃。
 import { createExhibit, modesOf, ease, THREE } from "./kit/exhibit-kit.js";
-import { sensorModel, valveModel } from "./waitanyuan-parts.js";
 import { M as MAT, CABLE, building, airCooledModule, pump, tee, pipe, block, cyl, ball, mat, label } from "./kit/equipment.js";
 
 // ---------- 方案、颜色 ----------
@@ -149,45 +148,70 @@ const R = 0.065, RS = 0.05; // B1 / 屋面主管、立管半径
 const dedupe = (pts) => pts.filter((p, i) => !i || p.some((v, k) => Math.abs(v - pts[i - 1][k]) > 1e-3));
 const wire = (pts, parent = world) => pipe(parent, dedupe(pts), 0.008, CABLE);
 const cap = (parent, at, axis, color, r = R) => cyl(parent, r * 1.2, 0.04, at, mat(color, { rough: 0.4 }), { axis, segments: 20 }); // 管端封堵
+// 传感器：用产品库的「温度传感器」造型（11-05 主理人换的模型，同 14 / 15），立在管顶、探头往下插进管里 dip 毫米。返回 { g, exit }，exit 为信号线出线口的世界坐标
+const SENSOR = { temperature: { id: "温度传感器", s: 2.6, exit: [29, 93, 0], dip: 100 }, pressure: { id: "压力传感器", s: 2.0, exit: [32, 186, 0], dip: 0 } };
 function sensor(kind, at, rot, name, parent = world) {
-  const { g: model, exit } = sensorModel({ sensorKind: kind });
+  const p = SENSOR[kind];
   const g = new THREE.Group();
   parent.add(g);
   g.position.set(...at);
   if (rot) g.quaternion.copy(rot);
-  g.add(model);
-  g.scale.setScalar(0.8);
-  g.userData.tag = tag(g, name, [0, 0.7, 0], "tag tag-near");
+  const m = X.product(p.id, p.s);
+  m.position.y = -p.dip * 0.001; // 插入式探头：下端插进管里 dip 毫米
+  g.add(m);
+  g.userData.tag = tag(g, name, [0, 0.62, 0], "tag tag-near");
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.4, tag: g.userData.tag });
   g.updateMatrixWorld(true);
-  return { g, exit: g.localToWorld(new THREE.Vector3(...exit)).toArray() };
+  return { g, exit: g.localToWorld(new THREE.Vector3(...p.exit.map((v, k) => v * 0.001 * p.s - (k === 1 ? p.dip * 0.001 : 0)))).toArray() };
 }
-// 阀门（同 01）：axis 为管道走向；ctrl = 我们控制的阀门（蓝框、蓝环，同 15）
-function valve(at, axis, name, { pipeR = R, indicator = true, parent = world, ctrl = false, scale } = {}) {
-  const g = valveModel(pipeR, indicator);
-  g.position.set(...at);
+// 阀门造型：电动阀用产品库的「电动阀」，手动阀用「手阀」（11-05 主理人换的模型，同 14 / 15）。
+// 两个模型的管道都沿局部 x，按管径缩放（法兰半径约为管半径的 1.9 倍，同原来画的阀门；size 再放大 / 缩小），管道中心对到原点。
+// indicator：顶上加一个开关指示（绿灯亮 = 开），setValve 按状态亮灭。返回 { g, top }，top 为阀顶离管道中心的高度
+const VALVE = { 电动阀: { r: 146, cy: 146, cz: 4, top: 610 }, 手阀: { r: 139, cy: 144, cz: 6, top: 539 } }; // 模型毫米：法兰半径、管道中心、总高
+function valveBody(kind, axis, pipeR, indicator, size = 1) {
+  const v = VALVE[kind], s = ((pipeR * 1.9) / (v.r * 0.001)) * size;
+  const g = new THREE.Group();
+  const m = X.product(kind, s);
+  m.position.set(0, -v.cy * 0.001 * s, -v.cz * 0.001 * s);
+  g.add(m);
+  let top = (v.top - v.cy) * 0.001 * s;
+  if (indicator) {
+    const lit = new THREE.MeshStandardMaterial({ color: "#39d98a", emissive: "#39d98a", emissiveIntensity: 0.9, roughness: 0.4 });
+    const ind = new THREE.Group();
+    ind.position.set(0, top + 0.01, 0);
+    const k = s;
+    for (const [geometry, position] of [[new THREE.BoxGeometry(0.2 * k, 0.025 * k, 0.045 * k), [0.06 * k, 0.012 * k, 0]], [new THREE.SphereGeometry(0.03 * k, 12, 8), [0, 0.035 * k, 0]]]) {
+      const mesh = new THREE.Mesh(geometry, lit);
+      mesh.position.set(...position);
+      ind.add(mesh);
+    }
+    g.add(ind);
+    g.userData.indicator = { group: ind, material: lit };
+    top += 0.07 * k;
+  }
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const [ax, ay] = { x: [V(1, 0, 0), V(0, 1, 0)], z: [V(0, 0, 1), V(0, 1, 0)], y: [V(0, 1, 0), V(0, 0, 1)] }[axis];
   g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, ay, ax.clone().cross(ay)));
-  g.scale.setScalar(scale ?? (pipeR < 0.06 ? 0.6 : 1));
+  return { g, top };
+}
+// 阀门：axis 为管道走向；ctrl = 我们控制的阀门（蓝框、蓝环，同 15）；scale：在按管径算出的大小上再缩放
+function valve(at, axis, name, { pipeR = R, indicator = true, parent = world, ctrl = false, scale } = {}) {
+  const { g, top } = valveBody(indicator ? "电动阀" : "手阀", axis, pipeR, indicator, scale);
+  g.position.set(...at);
   parent.add(g);
-  const tagObj = tag(g, name, [0, 0.75, 0], ctrl ? "tag tag-near tag-ctrl" : "tag tag-near");
+  const tagObj = tag(g, name, axis === "y" ? [0.3, 0, 0] : [0, top + 0.15, 0], ctrl ? "tag tag-near tag-ctrl" : "tag tag-near");
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.6, tag: tagObj });
   g.userData.tag = tagObj;
   if (ctrl) g.userData.ring = ctrlRing(parent, at, axis, pipeR);
   return g;
 }
-// 手动阀：点阀门或标签就开 / 关（不飞镜头），手柄转 90°、灯亮灭；state.mv[key] 记开关
+// 手动阀：点阀门或标签就开 / 关（不飞镜头），手轮顶上的灯亮灭；state.mv[key] 记开关
 const MANUAL = [];
 function manualValve(at, axis, name, key, opts) {
-  const g = valveModel(opts?.pipeR ?? R, true);
+  const { g, top } = valveBody("手阀", axis, opts?.pipeR ?? R, true);
   g.position.set(...at);
-  const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const [ax, ay] = { x: [V(1, 0, 0), V(0, 1, 0)], z: [V(0, 0, 1), V(0, 1, 0)], y: [V(0, 1, 0), V(0, 0, 1)] }[axis];
-  g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, ay, ax.clone().cross(ay)));
-  g.scale.setScalar((opts?.pipeR ?? R) < 0.06 ? 0.6 : 1);
   world.add(g);
-  const t = tag(g, `${name} <b data-screen="mv_${key}"></b>`, [0, 0.75, 0], "tag tag-near");
+  const t = tag(g, `${name} <b data-screen="mv_${key}"></b>`, [0, top + 0.15, 0], "tag tag-near");
   const flip = () => (X.state.mv[key] = !X.state.mv[key]);
   const entry = focusable(g, { action: flip });
   entry.toggleOnly = true;
@@ -224,8 +248,8 @@ function hwPump(x, y, z, name) {
   focusable(p.g, { dir: [0.4, 0.5, 1], dist: 2.4, tag: t });
   return { ...p, x, z };
 }
-// W03G、FQ23S 还不在产品库里：件名用矩阵写法（方案切换照常装卸），造型先借同系列的 W01G、FQ23（同 14 / 15）
-const W03G_MODEL = "W01G", FQ23S_MODEL = "FQ23";
+// FQ23S 还不在产品库里：件名用矩阵写法（方案切换照常装卸），造型先借同系列的 FQ23（同 14 / 15）；W03G 11-05 已进产品库，用真模型
+const W03G_MODEL = "W03G", FQ23S_MODEL = "FQ23";
 const borrowed = (cab, name, model, opts) => { const g = din(cab, name, [0, 0], { id: model, ...opts }); g.userData.pname = name; return g; };
 const put = (cab, name, opts) => { const g = din(cab, name, [0, 0], opts); g.userData.pname = name; return g; };
 // W03G 直接贴在设备电控箱上（同 14 方案 2），at 为贴装面中心、面朝 +z
@@ -445,9 +469,9 @@ FLOORS.forEach((F, fi) => {
     pipe(world, [[a + 0.15, FY, -2.2], [a + 0.15, FY, zR], [xr, FY, zR], [xr, yr, zR], [xr, yr, ZM]], 0.015, F_R, { circuit: `z${i}` });
     X.flowing(`z${i}`, (r) => r.open[i]);
     // 支路小电动阀：装在这一路供水下行管上（执行器朝前），常闭型，FQ23S 控制；信号 / 电源线进控制箱
-    const bv = valve([xs, F + 0.3, zS], "y", `${room.name}支路电动阀 <b data-screen="a${i}"></b>`, { pipeR: 0.03, scale: 0.4, ctrl: true });
+    const bv = valve([xs, F + 0.3, zS], "y", `${room.name}支路电动阀 <b data-screen="a${i}"></b>`, { pipeR: 0.03, scale: 0.6, ctrl: true });
     BRANCH.push({ i, v: bv });
-    wire([[xs, F + 0.3, zS + 0.17], [xs, F + 0.3, -2.4], [xs, F + 1.12, -2.4], [xs, F + 1.12, -2.9], [xs, F + 1.2, -2.9]]);
+    wire([[xs, F + 0.3, zS + 0.1], [xs, F + 0.3, -2.4], [xs, F + 1.12, -2.4], [xs, F + 1.12, -2.9], [xs, F + 1.2, -2.9]]);
     // 地面暖光：房间越暖越橙
     const hm = new THREE.MeshBasicMaterial({ color: "#ff8a3a", transparent: true, opacity: 0, depthWrite: false });
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(b - a - 0.12, Z1 - Z0 - 0.1), hm);
