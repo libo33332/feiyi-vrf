@@ -48,45 +48,85 @@
 }
 
 /* ---------- 场景卡片 ---------- */
+/* 一张卡：缩略图 / 名称 / 方案列表 / 「还有几种」。同一排卡片等高（网格拉伸），内容都靠上对齐 */
 .sceneCard {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  transition: opacity 0.2s;
+  height: 100%;
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+  transition: opacity 0.2s, box-shadow 0.2s;
 }
-.sceneCard[data-dim] {
-  opacity: 0.35;
+.sceneCard:hover {
+  box-shadow: var(--shadow-float);
 }
-.sceneMedia {
+/* 入场动画会在卡片本身写 opacity，变淡要作用在里面的内容上 */
+.sceneCard[data-dim] > * {
+  opacity: 0.4;
+}
+.sceneTilt {
+  width: 100%;
+  aspect-ratio: 760 / 534;
+  --tc-shadow-color: rgba(24, 24, 27, 0.35);
+}
+.sceneTilt :global(.tilted-card__front) {
+  background: #f3f2ee;
+}
+.sceneTilt :global(.tilted-card__rim) {
+  --tc-rim-color: rgba(24, 24, 27, 0.06);
+}
+.tiltNo {
+  position: absolute;
+  top: var(--sp-3);
+  left: var(--sp-3);
+  padding: 3px 9px;
+  border-radius: var(--r-sm);
+  background: var(--c-strong);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45);
+}
+.tiltCount {
+  position: absolute;
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--c-text);
+  font-size: var(--fs-xs);
+  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.35);
+}
+.tiltEmpty {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  aspect-ratio: 760 / 534;
-  border-radius: var(--r-md);
-  overflow: hidden;
-  background: #f3f2ee;
   color: var(--c-faint);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.1em;
-  text-decoration: none;
+  font-size: var(--fs-sm);
+  letter-spacing: 0.08em;
 }
-.sceneMedia img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.sceneHead {
+.sceneTitle {
   display: flex;
   align-items: baseline;
   gap: var(--sp-2);
-}
-.sceneHead a {
   text-decoration: none;
 }
-.sceneHead h2 {
+.sceneTitle h2 {
   margin: 0;
   font-size: var(--fs-lg);
+  line-height: 1.3;
   color: var(--c-strong);
+}
+.sceneTitle span {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
 }
 .sceneNo {
   font-family: var(--font-mono);
@@ -99,19 +139,20 @@
   color: var(--c-muted);
   white-space: nowrap;
 }
+/* 列表区固定留 4 条方案的高度（每条 60px），所有卡片一样高、整张网格横竖都对齐 */
 .solutions {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
+  align-content: start;
   gap: var(--sp-2);
+  min-height: calc(4 * 60px + 3 * var(--sp-2));
 }
-.solutions li[data-off] {
-  display: none;
-}
+/* 每条方案固定两行：方案名一行（超长省略）、产品一行（超出不换行） */
 .solutions a {
   display: grid;
-  gap: var(--sp-1);
+  gap: 6px;
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-md);
   background: var(--c-page);
@@ -122,31 +163,63 @@
   background: var(--c-accent-soft);
 }
 .solName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--c-strong);
 }
 .chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--sp-1);
+  min-width: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, #000 88%, transparent);
 }
-.chip {
+.chip,
+.chipMore {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 1px 6px 1px 2px;
+  height: 20px;
+  padding: 0 6px 0 2px;
   border-radius: var(--r-pill);
   background: var(--c-surface);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   color: var(--c-text);
 }
+.chipMore {
+  padding: 0 7px;
+  color: var(--c-muted);
+}
 .chip img {
   width: 16px;
   height: 16px;
   object-fit: cover;
   border-radius: 50%;
+}
+.solNone {
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--c-page);
+  font-size: var(--fs-sm);
+  color: var(--c-faint);
+}
+.moreLink {
+  min-height: 18px;
+  font-size: var(--fs-xs);
+  color: var(--c-accent);
+  text-decoration: none;
+}
+.moreLink:hover {
+  text-decoration: underline;
+}
+.moreLink[data-empty] {
+  visibility: hidden;
 }
 
 /* ---------- 筛选 ---------- */

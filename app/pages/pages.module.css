@@ -22,11 +22,12 @@
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: var(--sp-3);
 }
+/* 三列等宽；同一排卡片拉成一样高 */
 .sceneGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: var(--sp-4);
-  align-items: start;
+  gap: var(--sp-5) var(--sp-4);
+  align-items: stretch;
 }
 .toolbar {
   margin-bottom: var(--sp-5);

@@ -14,3 +14,4 @@
 | CountUp | 数据看板读数滚动 | motion |
 | AnimatedContent | 卡片列表入场 | gsap |
 | ElasticSlider | 场景里的调节滑块 | @hugeicons/react、@hugeicons/core-free-icons |
+| TiltedCard | 场景列表的缩略图（鼠标跟随倾斜、高光、浮起的编号） | 无 |
