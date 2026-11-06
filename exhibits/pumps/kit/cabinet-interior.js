@@ -20,6 +20,9 @@ export const CABINET_LAYOUTS = {
     rails: [[300, -232, 222], [71, -232, 222], [-185, -232, 222], [-360, -60, 60]],
     ducts: [430, 190, -55, -290, -440],
     items: [
+      // 2026-11-06 加：顶排左边两个 WTEE 三通转换器（每台冷机一个），冷机 485 经它同时接原有集控和 W01G（照飞奕集控箱照片）
+      { kind: 'wtee', x: -205, y: 300, w: 54, h: 82, text: '1#' },
+      { kind: 'wtee', x: -143, y: 300, w: 54, h: 82, text: '2#' },
       { kind: 'fq12', x: 96, y: 298, w: 100, h: 67 },
       { kind: 'power', x: 178, y: 305, w: 53, h: 73 },
       { kind: 'w01p', x: -144, y: 70, w: 149, h: 113 },
@@ -427,6 +430,25 @@ export const CABINET_LAYOUTS = {
       { kind: 'ground', x: -200, y: -330, w: 100, h: 18 },
     ],
   },
+  // 原有集控箱（2026-11-06 用户给的现场照片，700 × 800 挂墙箱）：
+  // 上排：2P 空开、两组端子、控制变压器（BK 系列，给控制器供 24V 交流）；中排：DDC 主控制器 + 两排中间继电器（输出启停信号，8 + 8 只）；
+  // 下排：两台 IO 扩展模块。DDC 和 IO 模块用原有的江森控制器画法（jci），面板上只印型号缩写。
+  'DDC-OLD': {
+    width: 700, height: 800,
+    rails: [[300, -275, 275], [80, -275, 275], [-170, -275, 275]],
+    ducts: [205, -45, -275],
+    items: [
+      { kind: 'rcd', x: -245, y: 300, w: 50, h: 82 },
+      terminals(-160, 300, 8, 'X1'), terminals(-85, 300, 8, 'X2'),
+      { kind: 'xfmr', x: 205, y: 300, w: 110, h: 96 },
+      { kind: 'jci', x: -160, y: 80, w: 230, h: 116, text: 'FAC', pins: 16 },
+      ...Array.from({ length: 8 }, (_, index) => ({ kind: 'relay', x: -28 + index * 16, y: 80, w: 15, h: 54 })),
+      ...Array.from({ length: 8 }, (_, index) => ({ kind: 'relay', x: 110 + index * 16, y: 80, w: 15, h: 54 })),
+      { kind: 'jci', x: -150, y: -170, w: 190, h: 110, text: 'IOM', pins: 13 },
+      { kind: 'jci', x: 60, y: -170, w: 190, h: 110, text: 'IOM', pins: 13 },
+      { kind: 'ground', x: -190, y: -340, w: 100, h: 18 },
+    ],
+  },
   // 一期配电室 4# 柜（2200×950）：上部左右两台 ABB ACS550 变频器，下面一排端子（X1），再下面一排 FQ31 / FQ22 / NO / NC / YY / YY / II / IO 模块。
   // 端子和模块按展示需要放大（feed）：每台变频器 6 根线接到端子上排，端子下排每两片接一个模块，导线在柜内明走、看得出走向
   'DUTY-4': {
@@ -444,7 +466,7 @@ export const CABINET_LAYOUTS = {
 };
 
 // 柜内器件的进深（图纸毫米，从安装板正面算起）
-const DEPTH = { psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
+const DEPTH = { xfmr: 88, wtee: 34, psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
 const MODELS = { module: 'FQ2301', fq11: 'FQ11', w01: 'W01p01', fq12: 'FQ12', w01p: 'W01P' };
 // 模型摆正：FQ2301 正面朝 +x，FQ11 / W01P 正面朝 -z、长边竖直；后两者在图上横放，转 90° 变成横向
 // FQ12 / W01P 钣金外壳（由 STEP 转换）本身就是横放、正面朝 -z，只需转 180° 让正面朝外
@@ -791,10 +813,33 @@ export function buildCabinetInterior(size, key, environmentMap) {
         [['#52f07a', 1], ['#f2b632', 2], ['#52f07a', 0]].forEach(([color, mode], index) => led(x + w * 0.1 + index * 14, y + h * 0.1 - 16, back + d + 0.6, 2, color, mode));
         for (const side of [-1, 1]) {
           box(x, y + side * (h / 2 - 8), back + d, w - 20, 10, 4, '#2b2f33');
-          for (let index = 0; index < 18; index++) disc(x - w / 2 + 18 + index * 12.5, y + side * (h / 2 - 8), back + d + 4.4, 1.8, 1, '#c9a13b');
+          for (let index = 0; index < (item.pins ?? 18); index++) disc(x - w / 2 + 18 + index * 12.5, y + side * (h / 2 - 8), back + d + 4.4, 1.8, 1, '#c9a13b');
         }
-        label('Johnson Controls', x - w * 0.18, y - h * 0.22, back + d + 0.2, w * 0.4, 9, '#1b4f9c');
+        label(item.text ?? 'Johnson Controls', x - w * 0.18, y - h * 0.22, back + d + 0.2, w * 0.4, 9, '#1b4f9c');
         leads(spread(9, x - w / 2 + 18, 25), y, h / 2 - 3, back + d + 2);
+        break;
+      }
+      case 'xfmr': {
+        // 控制变压器（BK 系列）：灰白铁壳、正面蓝色铭牌、顶上一排接线螺钉
+        box(x, y, back, w, h, d, '#e2e4e2', 'metal');
+        box(x, y - h * 0.06, back + d, w * 0.8, h * 0.46, 0.6, '#2d5fa8');
+        label('BK-100', x, y + h * 0.04, back + d + 0.8, w * 0.6, 13, '#ffffff');
+        label('控制变压器', x, y - h * 0.16, back + d + 0.8, w * 0.66, 10, '#ffffff');
+        box(x, y + h / 2 - 9, back + d - 8, w - 10, 15, 11, '#2b2f33');
+        for (let index = 0; index < 6; index++) disc(x - w * 0.36 + index * w * 0.144, y + h / 2 - 9, back + d + 3.4, 2.4, 1, '#c9a13b');
+        leads(spread(6, x - w * 0.36, w * 0.144), y, h / 2, back + d - 4, [-1]);
+        break;
+      }
+      case 'wtee': {
+        // 飞奕 WTEE 中央空调三通转换器（54 × 82 × 32）：黑色壳体、顶上两颗指示灯（电源常亮、通讯快闪）、白色编号贴纸、底部绿色 4 位插拔端子
+        box(x, y, back, w, h, d, '#1f2326');
+        box(x, y + h * 0.16, back + d, w * 0.78, h * 0.24, 0.5, '#f2f2ee');
+        label(item.text ?? '', x, y + h * 0.16, back + d + 0.7, w * 0.6, 12, '#c8302b');
+        label('WTEE', x, y - h * 0.1, back + d + 0.4, w * 0.8, 8, '#d9dde0');
+        [['#52f07a', 0], ['#52f07a', 2]].forEach(([color, mode], index) => led(x - 9 + index * 18, y + h / 2 - 9, back + d + 0.6, 2.2, color, mode));
+        box(x, y - h / 2 + 8, back + d - 4, w - 6, 14, 10, '#2f9a4a');
+        for (let index = 0; index < 4; index++) disc(x - w * 0.33 + index * w * 0.22, y - h / 2 + 8, back + d + 6.4, 2, 1, '#c9d0d4');
+        leads(spread(4, x - w * 0.33, w * 0.22), y, h / 2, back + d - 4, [-1]);
         break;
       }
       case 'power': {
