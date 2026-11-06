@@ -295,26 +295,14 @@ export function ahu(parent, [x, y, z], { L = 4.2, W = 1.4, H = 1.6 } = {}) {
     at += s;
   });
   box(g, [L, 0.15, W], [0, 0.075, 0], M.steel);
-  // 风机段内的离心风机叶轮（侧板开窗，看得见）
-  const fanX = doors[3].x;
-  const win = new THREE.Mesh(new THREE.CircleGeometry(0.45, 40), new THREE.MeshStandardMaterial({ color: "#2a2e33", roughness: 0.6 }));
-  win.position.set(fanX, H / 2 + 0.15, W / 2 + 0.025);
-  g.add(win);
-  const wheel = new THREE.Group();
-  wheel.position.set(fanX, H / 2 + 0.15, W / 2 + 0.03);
-  g.add(wheel);
-  for (let i = 0; i < 12; i++) {
-    const blade = box(wheel, [0.32, 0.03, 0.01], [0, 0, 0], mat("#aeb4b8", { metal: 0.5, rough: 0.4 }));
-    blade.geometry.translate(0.22, 0, 0);
-    blade.rotation.z = (i / 12) * Math.PI * 2;
-  }
+  // 风机段不画叶轮：组空风机在箱体里面，外面看不到（2026-11-06 用户：风扇这里去掉）
   // 过滤段窗口里的滤网
   const filter = new THREE.Mesh(new THREE.PlaneGeometry(0.4, H - 0.4), new THREE.MeshStandardMaterial({ color: "#efe6c9", roughness: 1 }));
   filter.position.set(doors[1].x, H / 2 + 0.15, W / 2 + 0.025);
   g.add(filter);
   // 表冷段接管
   const coilX = x + doors[2].x;
-  return { g, wheel, filter, doors, coil: { sup: [coilX - 0.15, y + 0.6, z + W / 2 + 0.01], ret: [coilX + 0.15, y + 1.2, z + W / 2 + 0.01] }, supplyAir: [x + L / 2, y + 1.1, z], returnAir: [x - L / 2, y + 1.1, z] };
+  return { g, filter, doors, coil: { sup: [coilX - 0.15, y + 0.6, z + W / 2 + 0.01], ret: [coilX + 0.15, y + 1.2, z + W / 2 + 0.01] }, supplyAir: [x + L / 2, y + 1.1, z], returnAir: [x - L / 2, y + 1.1, z] };
 }
 
 // 方形风管（送风 / 回风）

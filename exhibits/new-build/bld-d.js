@@ -78,6 +78,15 @@ export function mountD(X, { FLOORS, GRADE, dropWall, gx, gz }) {
     const g = piece("4G温湿度", DG);
     g.position.set(-5.2, FL[0] + 1.45, -4.92);
     g.add(X.product("4G温湿度", 2));
+    // 24V 供电（11-06 用户：4G 温湿度除了能效检测用电池款，其他都要 24V 供电）：床头左边墙上一个插座，插 24V 电源适配器，线贴墙上到机身底边
+    //   画在 4G 温湿度件上，方案里没有它时一起不显示
+    {
+      const yb = FL[0] + 1.45, P = (x, y, z) => [x + 5.2, y - yb, z + 4.92];
+      block(g, P(-5.245, FL[0] + 0.28, Z0), P(-5.155, FL[0] + 0.37, Z0 + 0.012), mat("#dcdad3", { rough: 0.5 })); // 86 插座面板（比墙暗一点，看得出来）
+      block(g, P(-5.225, FL[0] + 0.27, Z0 + 0.01), P(-5.175, FL[0] + 0.34, Z0 + 0.05), mat("#2a2d30", { rough: 0.5 })); // 24V 电源适配器
+      pipe(g, [P(-5.2, FL[0] + 0.34, Z0 + 0.03), P(-5.2, yb + 0.045, Z0 + 0.03), P(-5.2, yb + 0.045, -4.9), P(-5.2, yb + 0.075, -4.9)], 0.0045, "#1e2124"); // 进机身底边正中的出线口
+      label(g, "24V 电源适配器", P(-4.98, FL[0] + 0.32, Z0 + 0.05), "tag tag-dim");
+    }
     g.userData.tag = tag(g, `4G 温湿度 <b data-screen="d4g"></b>`, [0, 0.35, 0]);
     focusable(g, { dir: [0.4, 0.6, 1], dist: 1.1, tag: g.userData.tag });
   }
