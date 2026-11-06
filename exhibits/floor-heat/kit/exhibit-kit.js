@@ -369,6 +369,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     panel.toggleAttribute("data-folded", folded);
     e.currentTarget.textContent = folded ? "展开" : "收起";
   });
+  const THUMB = { FQ23S: "FQ23" }; // 加的：FQ23S 还不在产品库、没有缩略图，卡片先用同系列 FQ23 的图（主理人补上后删掉这一项）
   const productsOf = (mode) => new Set(modes[mode - 1].products);
   const buyerTags = (targets) =>
     targets?.length ? `<span class="mode-targets">${targets.map((t) => `<span class="mode-target" data-buyer="${t}" title="${BUYERS[t]}">${BUYER_LABELS[t]}</span>`).join("")}</span>` : "";
@@ -410,7 +411,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     const mode = modes[st.mode - 1];
     $$(".mode").forEach((b) => b.setAttribute("aria-selected", String(Number(b.dataset.mode) === st.mode)));
     // 本方案的产品：缩略图卡片，点一下镜头飞到场景里这件产品（在柜里的会开柜门）；右上角小箭头进产品详情
-    $("[data-kit]").innerHTML = mode.products.map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="../../thumbs/${name.replace(/\//g, "_")}.png" alt=""><span>${name}</span><a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a></button>`).join("");
+    $("[data-kit]").innerHTML = mode.products.map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="../../thumbs/${(THUMB[name] ?? name).replace(/\//g, "_")}.png" alt=""><span>${name}</span><a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a></button>`).join("");
     $$(".pcard").forEach((b) => b.addEventListener("click", (e) => {
       if (e.target.closest("a")) return;
       const g = (pieces[b.dataset.product] ?? []).find((x) => !x.userData.only || x.userData.only.includes(st.mode));

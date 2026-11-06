@@ -32,7 +32,7 @@ export const SCENES = [
   // 14
   { slug: "hot-water", name: "生活热水系统", hint: "热水机组 + 循环泵 + W03G 控制器 + 温度监测" },
   // 15
-  { slug: "plate-hx", name: "板式换热器", hint: "板换机组：W03G 控制 + 两侧温度压力采集" },
+  { slug: "plate-hx", name: "供暖场景", hint: "锅炉 / 市政热网 / 地源热泵 + 空气源热泵供暖：W03G 天气补偿 + FQ23S 调阀" },
   // 16
   { slug: "floor-heat", name: "地暖系统", hint: "地暖分集水器：分区温控阀 + W03G 控制器" },
   { slug: "evaporative", name: "蒸发冷系统", hint: "多联机外机湿帘预冷：A02FG 通信、FQ11 本地联动与双泵变频" },
