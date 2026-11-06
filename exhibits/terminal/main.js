@@ -1,221 +1,170 @@
-// 场景 05：末端控制。1F 大堂由组合式空调箱（组空）送风；2F、3F 各一间客房，吊顶卧式风机盘管 + F18G 温控器 + 门卡取电。
-// 八种方案分两类：组空的三种启停 / 闭环方式，以及客房风盘的定时、门卡、计费和脏堵检测。
-// 教学示意参数：大堂 CO2 室外基准 420 ppm，每人约增加 4 ppm（按新风量折算）；回风温度设定 26 ℃。
-// 风盘制冷 2.2 kW；时间型 1.2 元 / 小时；能量型 0.6 元 / kWh（冷量）；设定温度每低 1 ℃，冷量约多 10%。
-// 滤网脏堵时风量下降，出风温度升高：风量 = 1 − 0.5 × 脏堵度，出风温度 = 14 ℃ + 6 ℃ × (1 − 风量)/0.5。
-import { createExhibit, ease, clamp } from "./kit/exhibit-kit.js";
-import { M as MAT, SUP, RET, DRAIN, CABLE, building, ahu, duct, ceilingFcu, guestRoom, ductSensor, pipe, tee, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "./kit/equipment.js";
-
+import { installAhuFeedback } from "./ahu-feedback.js";
+import { buildTerminalScene } from "./scene-layout.js";
+import { installConstruction } from "./construction.js";
+import { installBuildingViews } from "./architecture.js";
+import { createExhibit, ease } from "./kit/exhibit-kit.js";
+import { THREE } from "./kit/equipment.js";
+import { INITIAL, solve, advanceControl, resetTrips } from "./model.mjs";
+import { reviewPanel } from "./engineering.js";
+import "./engineering.css";
+import "./presentation.css";
+import { STORIES } from "./stories.mjs";
+import { installBillingPanel } from "./billing-panel.js";
+import { installEquipmentInspector } from "./kit/equipment-inspector.js";
+import { cabinetAccess } from "./kit/cabinet-fitout.js";
+import { installAirControl } from "./ventilation.js";
+import { installTerminalGuide } from "./installation.js";
 const MODES = [
-  { id: 1, name: "组空通过回风温度 / CO2 浓度等传感器控制启停", targets: ["B"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], rule: "回风温度高于 26 ℃ 或 CO2 超过 800 ppm 才开组空，人少、温度达标就停" },
-  { id: 2, name: "组空简单通过温度干接点输出启停", targets: ["F"], products: ["F18G", "FQ22", "FQ23"], rule: "大堂墙上的 F18G 按温度输出一路干接点，直接控制组空启停；只看温度，不看人多人少" },
-  { id: 3, name: "组空本地闭环控制 + 云端", targets: ["B","D"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "FQ12", "温度传感器", "压力传感器"], rule: "FQ12 在现场按送风静压调风机转速、按送风温度调水阀；云端只下发设定值，断网照常运行" },
-  { id: 4, name: "4G 空开 + 电量计量 + 云端定时", targets: ["B","F"], products: ["4G开关"], rule: "客房风盘的电源接 4G 空开：云端按时间表 8:00～23:00 送电，其余时间断电，同时计量用电" },
-  { id: 5, name: "门卡控制功能（干接点输入）", targets: ["B","C","F"], products: ["F18G", "FQ22", "FQ23"], rule: "门口取电开关接 F18G 的干接点输入：拔卡 30 秒后风盘关闭，插卡恢复到上次设定" },
-  { id: 6, name: "计费功能（时间型）", targets: ["B","C"], products: ["F18G", "E90A"], rule: "按风盘运行时间计费，1.2 元 / 小时；设定温度高低不影响费用" },
-  { id: 7, name: "计费功能（能量型）", targets: ["B","C"], products: ["F18G", "E90A", "FQ31", "FQ32", "热量表"], rule: "每间客房回水支管上的热量表计冷量，0.6 元 / kWh；温度设得低、用冷多，费用就高" },
-  { id: 8, name: "风盘脏堵检测", targets: ["B","F"], products: ["F18G", "蓝牙温度计"], rule: "蓝牙温度计贴在风口测出风温度；风盘开着、出风温度却超过 17 ℃，就提示清洗滤网" },
+  { id: 1, name: "组空通过回风温度 / CO2 浓度等传感器控制启停", targets: ["B"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "温度传感器"], short: "温度 / CO₂ 需求控制", rule: "回风温度与独立 CO₂ 测点触发需求；新风阀和排风通路需同时验证。800 ppm、26 ℃ 仅作教学设定。" },
+  { id: 2, name: "组空简单通过温度干接点输出启停", targets: ["F"], products: ["F18G", "FQ22", "FQ23"], short: "温控器干接点控制", rule: "F18G 干接点提出运行需求，由本地联锁决定风机及水阀动作；温度控制不替代新风卫生要求。" },
+  { id: 3, name: "组空本地闭环控制 + 云端", targets: ["B","D"], products: ["FQ24", "FQ31", "FQ32", "FQ22", "FQ23", "FQ11","FQ71A", "温度传感器", "压力传感器"], short: "组空变频 + 本地闭环", rule: "本地控制负责风机、水阀与保护；云端用于设定和监视，断网后继续本地运行。" },
+  { id: 4, name: "4G 空开 + 电量计量 + 云端定时", targets: ["B","F"], products: ["4G开关"], short: "定时供电与电量", rule: "演示 08:00–23:00 供电时段。分项电量需确认独立电能表或开关的计量资质。" },
+  { id: 5, name: "门卡控制功能（干接点输入）", targets: ["B","C","F"], products: ["F18G", "FQ22", "FQ23"], short: "门卡联动", rule: "门卡提供占用信号；当前演示拔卡延时结束后的风机与水阀状态，实际延时按项目设置。" },
+  { id: 6, name: "计费功能（时间型）", targets: ["B","C"], products: ["F18G", "电表"], short: "时间计费 · 示例", rule: "按运行反馈累计时长。滑杆为假设连续运行时长，示例单价 2.50 元/h；普通电表独立采集电量。" },
+  { id: 7, name: "计费功能（能量型）", targets: ["B","C"], products: ["F18G", "电表", "FQ31", "FQ32", "温度传感器"], short: "冷量计费 · 输入待补", rule: "当前未配置流量计，仅有供回水温度，缺少计量输入，暂停冷量计费；普通电表计电量。" },
+  { id: 8, name: "风盘脏堵检测", targets: ["B","F"], products: ["F18G", "压力传感器"], short: "滤网状态检测", rule: "运行反馈 + 风量 + 滤网前后压差用于检查滤网；仅出风温度偏热不能确诊脏堵。" },
 ];
-const fmt = (v, d = 1) => v.toFixed(d);
-const SETS = [24, 27]; // 两间客房的设定温度
-
-function solve(st) {
-  const r = { stats: [], screens: {} };
-  // 组空（方案 1～3）
-  const co2 = 420 + st.people * 4;
-  const tRet = 25 + st.people * 0.012;
-  let ahuOn = true, fan = 1;
-  if (st.mode === 1) ahuOn = co2 > 800 || tRet > 26;
-  if (st.mode === 2) ahuOn = tRet > 26;
-  if (st.mode === 3) fan = clamp(0.35 + st.people / 250, 0.35, 1);
-  if (st.mode > 3) ahuOn = true;
-  r.ahuOn = ahuOn;
-  r.fan = ahuOn ? fan : 0;
-  r.co2 = ahuOn ? Math.min(co2, 780) : co2;
-  // 客房（方案 4～8）
-  const open = st.mode === 4 ? st.hour >= 8 && st.hour < 23 : true;
-  r.rooms = SETS.map((_, i) => (st.mode === 5 ? st.cards[i] : open));
-  const air = 1 - 0.5 * (st.filter / 100);
-  r.outlet = 14 + (6 * (1 - air)) / 0.5;
-  r.dirty = st.mode === 8 && r.outlet > 17;
-  const hours = SETS.map((_, i) => (st.cards[i] ? 11 : 4) * 30);
-  const kwh = SETS.map((set, i) => hours[i] * 2.2 * (1 + 0.1 * (26 - set)));
-  r.timeCost = hours.map((h) => h * 1.2);
-  r.energyCost = kwh.map((k) => k * 0.6);
-  r.hours = hours;
-  r.kwh = kwh;
-  r.fcuKw = r.rooms.map((on) => (on ? 0.08 : 0));
-  const head = st.mode <= 3
-    ? [["CO2", `${fmt(r.co2, 0)} ppm`], ["回风温度", `${fmt(tRet)} ℃`], ["组空", ahuOn ? `运行 · 风机 ${fmt(r.fan * 100, 0)}%` : "停机"]]
-    : st.mode === 4
-      ? [["时间", `${st.hour}:00`], ["客房风盘电源", open ? "4G 空开合闸" : "4G 空开分闸"], ["本月用电（计量）", `${fmt(hours[0] * 0.08, 0)} kWh / 间`]]
-      : st.mode === 5
-        ? SETS.map((_, i) => [`${i + 2}F 客房`, st.cards[i] ? "插卡 · 风盘运行" : "拔卡 · 风盘已关"])
-        : st.mode === 6
-          ? SETS.map((s, i) => [`${i + 2}F（设定 ${s} ℃）`, `${hours[i]} h · ¥${fmt(r.timeCost[i], 0)}`])
-          : st.mode === 7
-            ? SETS.map((s, i) => [`${i + 2}F（设定 ${s} ℃）`, `${fmt(kwh[i], 0)} kWh · ¥${fmt(r.energyCost[i], 0)}`])
-            : [["滤网脏堵", `${st.filter}%`], ["风量", `${fmt(air * 100, 0)}%`], ["出风温度", `${fmt(r.outlet)} ℃`], ["提示", r.dirty ? "出风偏热，请清洗滤网" : "正常"]];
-  r.stats = head;
-  r.screens = {
-    co2: `CO2 ${fmt(r.co2, 0)} ppm · ${fmt(tRet)} ℃`,
-    ahu: ahuOn ? `运行 ${fmt(r.fan * 100, 0)}%` : "停机",
-    f18lobby: `${fmt(tRet)} ℃ · ${tRet > 26 ? "输出：开" : "输出：关"}`,
-    sw: open ? "合闸" : "分闸",
-    out: `${fmt(r.outlet)} ℃`,
-    e90: `${hours[0]} h · ${hours[1]} h`,
-    fq12: st.cloud ? "本地闭环 · 已联网" : "本地闭环 · 断网自治",
-    ...Object.fromEntries(SETS.map((s, i) => [`r${i}`, r.rooms[i] ? `${s} ℃` : "关"])),
-    ...Object.fromEntries(SETS.map((_, i) => [`hm${i}`, `${fmt(kwh[i], 0)} kWh`])),
-    ...Object.fromEntries(SETS.map((_, i) => [`e9${i}`, `${hours[i]} h`])),
-    ...Object.fromEntries(SETS.map((_, i) => [`card${i}`, st.cards[i] ? "已插卡" : "无卡"])),
-  };
-  return r;
-}
 
 const X = createExhibit({
-  modes: MODES,
-  state: { people: 120, hour: 14, cards: [true, false], filter: 20, cloud: true },
-  view: { pos: [22, 14, 28], target: [-0.6, 4.6, 0] },
-  inputs: [
-    { type: "range", key: "people", label: "大堂人数", min: 0, max: 200, step: 10, unit: " 人", only: [1, 2, 3] },
-    { type: "button", key: "cloud", label: "云端连接", on: "在线（点击断网）", off: "断网中（点击恢复）", only: [3] },
-    { type: "range", key: "hour", label: "时间", min: 0, max: 23, unit: ":00", only: [4] },
-    { type: "toggles", key: "cards", labels: ["2F 客房", "3F 客房"], on: "插卡", off: "拔卡", only: [5, 6, 7] },
-    { type: "range", key: "filter", label: "滤网脏堵", min: 0, max: 100, step: 5, unit: " %", only: [8] },
+  modes: MODES, state: structuredClone(INITIAL),
+  view: { pos:[-23,15,29], target:[-0.6,4.6,0] },
+  inputs:[
+    {type:"range",key:"people",label:"房间新风需求指数",min:0,max:200,step:10,unit:" / 200",only:[1,2,3]},
+    {type:"range",key:"staticTarget",label:"送风静压目标",min:90,max:240,step:10,unit:" Pa",only:[3]},
+    {type:"button",key:"cloud",label:"云端",on:"在线",off:"离线",only:[3]},
+    {type:"range",key:"hour",label:"本地时间",min:0,max:23,unit:":00",only:[4]},
+    {type:"toggles",key:"cards",labels:["301 门卡","302 门卡"],on:"插卡",off:"拔卡",only:[5,6,7]},
+    {type:"toggles",key:"occupied",labels:["301 人在检测","302 人在检测"],on:"有人",off:"无人",only:[5]},
+    {type:"range",key:"probeAngle",label:"室内探头朝向",min:-60,max:60,step:10,unit:"°",only:[5]},
+    {type:"range",key:"hours",label:"假设运行时长",min:0,max:24,unit:" h",only:[6,7]},
+    {type:"range",key:"filter",label:"301 滤网阻塞",min:0,max:100,step:5,unit:"%",only:[8]},
+    {type:"range",key:"filter3",label:"302 滤网阻塞",min:0,max:100,step:5,unit:"%",only:[8]},
+    {type:"range",key:"setpoint2",label:"301 温控设定",min:20,max:28,step:1,unit:" ℃",only:[5]},
+    {type:"range",key:"setpoint3",label:"302 温控设定",min:20,max:28,step:1,unit:" ℃",only:[5]},
+    {type:"button",key:"fanEnabled",label:"客房风机",on:"允许",off:"停止",only:[8]}
   ],
-  legend: ["供水", "回水", "送风", "冷凝水", "通讯线"],
-  solve,
+  legend:["供水","回水",["室外新风","#16a885"],["送风","#318bdf"],["回风","#d3a548"],["排风","#cf7356"],"冷凝水"],
+  solve
 });
-const { world, piece, tag, din, cabinet, focusable, airFlow, onFrame } = X;
-
-const FLOORS = [0, 3.3, 6.6];
-building(world, { floors: FLOORS.map((y) => ({ y })), roof: 9.9, b1: false });
-[["1F · 大堂 / 空调机房", 0], ["2F · 客房", 3.3], ["3F · 客房", 6.6]].forEach(([t, y]) => label(world, t, [-6.2, y + 0.35, 3.1], "tag tag-floor"));
-// 1F 空调机房隔墙
-block(world, [-1.2, 0, -3], [-1.05, 2.9, -0.6], MAT.wall);
-
-// ---------- 组合式空调箱 ----------
-const A = ahu(world, [-3.6, 0, -2.1]);
-A.tagObj = tag(A.g, `组合式空调箱 <b data-screen="ahu"></b>`, [0, 2.1, 0], "tag tag-main");
-focusable(A.g, { dir: [0.3, 0.4, 1], dist: 4.5, tag: A.tagObj });
-// 送风管：送风段 → 上翻到吊顶 → 大堂两个散流器
-duct(world, [[-1.5, 1.1, -2.1], [-0.6, 1.1, -2.1], [-0.6, 2.75, -2.1], [3.2, 2.75, -2.1]], [0.6, 0.4]);
-const DIFF = [0.6, 2.4].map((x) => {
-  block(world, [x - 0.3, 2.5, -2.4], [x + 0.3, 2.55, -1.8], MAT.dark);
-  return airFlow([x, 2.5, -2.1], { width: 0.5, dir: [0, 0, 1], drop: 1.8 });
-});
-// 回风管：大堂 → 沿后墙 → 混合段
-duct(world, [[3.2, 2.85, -2.73], [-5.9, 2.85, -2.73], [-5.9, 1.2, -2.73], [-5.9, 1.2, -2.1]], [0.5, 0.35], "#e7ebec");
-// 大堂家具
-for (const x of [0.2, 1.6]) (block(world, [x, 0, -0.6], [x + 1.0, 0.42, 0.2], MAT.fabric), block(world, [x, 0, -0.6], [x + 1.0, 0.8, -0.45], MAT.fabric));
-block(world, [0.6, 0, 0.6], [2.2, 0.38, 1.3], MAT.wood);
-block(world, [-0.6, 0, 1.6], [1.4, 1.05, 2.2], MAT.wood);
-// 表冷段供回水（从管井来）
-// 管井供回水立管：从地面（接冷源，略）一直上到 3F 支管；组空表冷段和客房风盘都从立管三通接出
-pipe(world, [[4.3, 0, -2.8], [4.3, 6.6 + 2.72, -2.8]], 0.07, SUP);
-pipe(world, [[4.5, 0, -1.9], [4.5, 6.6 + 2.6, -1.9]], 0.07, RET);
-label(world, "供回水立管（接冷源）", [4.4, 1.6, -2.4], "tag tag-dim");
-pipe(world, [A.coil.sup, [A.coil.sup[0], A.coil.sup[1], -0.9], [4.3, A.coil.sup[1], -0.9], [4.3, A.coil.sup[1], -2.8]], 0.07, SUP, { circuit: "ahu" });
-pipe(world, [A.coil.ret, [A.coil.ret[0], A.coil.ret[1], -1.1], [4.5, A.coil.ret[1], -1.1], [4.5, A.coil.ret[1], -1.9]], 0.07, RET, { circuit: "ahu" });
-tee(world, [4.3, A.coil.sup[1], -2.8], SUP, 0.07);
-tee(world, [4.5, A.coil.ret[1], -1.9], RET, 0.07);
-drainRiser(world, [4.85, -2.2], 6.6 + 2.48);
-// 回风管上的温度 / CO2 传感器
-{
-  const g = piece("温度传感器");
-  g.position.set(1.2, 2.85 - 0.25, -2.55);
-  ductSensor(g, [0, 0, 0]);
-  g.userData.tag = tag(g, `回风温度 / CO2 <b data-screen="co2"></b>`, [0, 0.35, 0]);
-  focusable(g, { dir: [0.2, -0.2, 1], dist: 1.5, tag: g.userData.tag });
-}
-// 送风静压传感器（方案 3）
-{
-  const g = piece("压力传感器");
-  g.position.set(2.6, 2.95, -2.1);
-  ductSensor(g, [0, 0, 0], "#dfe3e5");
-  g.userData.tag = tag(g, "送风静压", [0, 0.35, 0]);
-}
-// 大堂 F18G（方案 2：干接点控组空）
-{
-  const g = piece("F18G");
-  g.position.set(-1.04, 1.3, -1.0);
-  g.rotation.y = Math.PI / 2;
-  g.userData.only = [2];
-  g.add(X.product("F18G", 1.6));
-  g.userData.tag = tag(g, `F18G <b data-screen="f18lobby"></b>`, [0, 0.32, 0.05]);
-  focusable(g, { dir: [1, 0.1, 0.1], dist: 0.9, tag: g.userData.tag });
-}
-// 空调机房控制柜
-const CAB = cabinet({ at: [-5.75, 0.5, 0.2], rotY: Math.PI / 2, w: 1.2, h: 1.4, d: 0.34, rails: [0.95, 0.45] });
-[["FQ31", -0.4], ["FQ32", -0.28], ["FQ22", -0.16]].forEach(([n, x]) => din(CAB, n, [x, 0.9], { scale: 2.4, text: n, labelAt: [0, 0.32, 0.2] }));
-din(CAB, "FQ23", [0.1, 0.9], { scale: 2.2, text: "FQ23", labelAt: [0, 0.26, 0.2] });
-din(CAB, "FQ24", [0.38, 0.9], { scale: 2.2, text: "FQ24", labelAt: [0, 0.26, 0.2] });
-din(CAB, "FQ12", [-0.2, 0.22], { scale: 2.2, text: `FQ12 <b data-screen="fq12"></b>`, labelAt: [0, 0.32, 0.25] });
-pipe(world, [[-5.75, 0.5, 0.36], [-5.75, 0.03, 0.36], [-5.75, 0.03, -1.3]], 0.018, CABLE);
-
-// ---------- 客房 ----------
-const ROOMS = [3.3, 6.6].map((y, i) => {
-  guestRoom(world, -3.2, y);
-  const f = ceilingFcu(world, [2.45, y, -2.65], { slabUnder: 3.3 - 0.33 });
-  f.air = airFlow(f.outlet);
-  f.tagObj = tag(f.g, `${i + 2}F 风盘 <b data-screen="r${i}"></b>`, [0, 0.55, 0.4], "tag tag-main");
-  focusable(f.g, { dir: [0.3, -0.25, 1], dist: 3, lift: -0.4, tag: f.tagObj });
-  pipe(world, [f.drain, [3.15, y + 2.48, -2.7], [3.15, y + 2.48, -2.2], [4.85, y + 2.48, -2.2]], 0.025, DRAIN);
-  tee(world, [4.3, y + 2.72, -2.8], SUP, 0.07);
-  tee(world, [4.5, y + 2.6, -1.9], RET, 0.07);
-  pipe(world, [f.supPort, [f.supPort[0] + 0.25, y + 2.72, f.supPort[2]], [f.supPort[0] + 0.25, y + 2.72, -2.8], [4.3, y + 2.72, -2.8]], 0.05, SUP, { circuit: `r${i}` });
-  pipe(world, [f.retPort, [f.retPort[0] + 0.5, y + 2.6, f.retPort[2]], [f.retPort[0] + 0.5, y + 2.6, -1.9], [4.5, y + 2.6, -1.9]], 0.05, RET, { circuit: `r${i}` });
-  // F18G 温控器
-  const t = piece("F18G");
-  t.position.set(1.5, y + 1.3, -2.99);
-  t.userData.only = [5, 6, 7, 8];
-  t.add(X.product("F18G", 1.6));
-  t.userData.tag = tag(t, `F18G <b data-screen="r${i}"></b>`, [0, 0.32, 0.05]);
-  focusable(t, { dir: [0.15, 0.1, 1], dist: 0.9, tag: t.userData.tag });
-  // 门口取电开关（门卡）
-  box(world, [0.09, 0.09, 0.02], [0.9, y + 1.25, -2.99], mat("#f1f1ee"));
-  const card = box(world, [0.054, 0.085, 0.004], [0.9, y + 1.27, -2.975], mat("#2f7fe0"));
-  tag(world, `门卡 <b data-screen="card${i}"></b>`, [0.9, y + 1.5, -2.95], "tag tag-dim");
-  // 热量表（回水支管上，方案 7）
-  const hm = piece("热量表");
-  hm.add(inlineHeatMeter(world, [3.95, y + 2.6, -1.9], "x", 0.05));
-  hm.userData.tag = tag(hm, `热量表 <b data-screen="hm${i}"></b>`, [0, 0.4, 0]);
-  focusable(hm, { dir: [1, 0.4, 1], dist: 1.4, tag: hm.userData.tag });
-  // 蓝牙温度计贴在送风口（方案 8）
-  const bt = piece("蓝牙温度计");
-  bt.position.set(2.45, y + 2.53, -2.0);
-  const p = X.product("蓝牙温度计", 2.2);
-  p.rotation.x = Math.PI / 2;
-  bt.add(p);
-  bt.userData.tag = tag(bt, `蓝牙温度计 · 出风 <b data-screen="out"></b>`, [0, -0.25, 0.2]);
-  focusable(bt, { dir: [0.2, -0.5, 1], dist: 1.2, tag: bt.userData.tag });
-  return { f, card };
-});
-// 楼层配电箱：4G 空开（方案 4）、E90A（方案 6、7）
-const BOXC = cabinet({ at: [3.2, 3.3 + 1.0, -2.82], w: 0.7, h: 0.8, d: 0.25, plate: ["客房配电", "计量箱"], rails: [0.45] });
-din(BOXC, "4G开关", [-0.18, 0.08], { scale: 2.6, text: `4G 空开 <b data-screen="sw"></b>`, labelAt: [0, 0.4, 0.25] });
-din(BOXC, "E90A", [0.12, 0.42], { scale: 1.8, text: `E90A 运行时长 <b data-screen="e90"></b>`, labelAt: [0, -0.05, 0.25] });
-pipe(world, [[3.2, 4.3, -2.66], [3.2, 3.33, -2.66], [2.0, 3.33, -2.66]], 0.012, CABLE);
+const {onFrame}=X;
+const FLOORS=[0,3.3,6.6];
+const {architecture,A,CAB,ROOMS,ROOM_CABINETS,maintenanceRooms,ahuRoom,ahuAccess,ahuValve,roomAccessories,roomZones,meterGroups,panSensors,panWater,linkageMarkers}=buildTerminalScene(X);
 
 // ---------- 动画 ----------
-let wheel = 0;
-onFrame((dt, r, st) => {
-  wheel = ease(wheel, r.fan * 12, dt, 1.2);
-  A.wheel.rotation.z += wheel * dt;
-  DIFF.forEach((air) => air(dt, r.ahuOn));
-  A.filter.material.color.setHSL(0.12, 0.45, 0.85 - (st.mode === 8 ? st.filter / 300 : 0));
+let storyCardRemoved = false;
+const filterDust = [INITIAL.filter / 100,INITIAL.filter3 / 100];
+const filterMaterials = [[],[]];
+const dustColor = new THREE.Color("#665841");
+ROOMS.forEach(({f},index)=>f.detail.ready.then(()=>{
+  f.detail.parts.filter(part=>part.userData.role==="filter").forEach(part=>{
+    for(const material of Array.isArray(part.material)?part.material:[part.material]) filterMaterials[index].push({material,clean:material.color.clone()});
+  });
+}));
+onFrame((dt, r, st, transitionDt) => {
+  filterMaterials.forEach((materials,index)=>{
+    filterDust[index]=ease(filterDust[index],r.roomFilters[index]/100,transitionDt,.8);
+    materials.forEach(({material,clean})=>material.color.copy(clean).lerp(dustColor,filterDust[index]));
+  });
+  A.detail.spin(dt*r.fan, r.ahuOn);
   ROOMS.forEach(({ f, card }, i) => {
     const on = r.rooms[i];
-    f.air(dt, on);
+    f.air(transitionDt, r.airRatio[i]);
+    f.detail.spin(dt, on);
     f.led.material.emissiveIntensity = on ? 2 : 0;
-    f.tagObj.element.classList.toggle("tag-alarm", r.dirty);
-    card.visible = st.cards[i];
+    f.tagObj.element.classList.toggle("tag-alarm", r.dirtyRooms[i] || r.panTrips[i]);
+    card.visible = st.cards[i] && !(i===0 && storyCardRemoved);
   });
 });
 // 运行时彩色、停止时灰黑；停机的组空 / 风盘支路（电动阀关）没有水流
-X.flowing("ahu", (r) => r.ahuOn);
+X.flowing("ahu", (r) => r.valve>0);
 [0, 1].forEach((i) => X.flowing(`r${i}`, (r) => r.rooms[i]));
 X.running(A.g, (r) => r.ahuOn);
 ROOMS.forEach(({ f }, i) => X.running(f.g, (r) => r.rooms[i]));
+
+
+X.flowing("ahuDrain",result=>result.ahuOn);
+onFrame((delta,result,state,transitionDt)=>{
+  meterGroups.forEach(group=>{group.visible=true;});
+  ahuValve.pointer.rotation.y = ease(ahuValve.pointer.rotation.y,(1-result.valve)*Math.PI/2,transitionDt,0.5);
+  panSensors.forEach((sensor,index)=>sensor.level(result.panHighByRoom[index]));
+  panWater.forEach((water,index)=>{water.visible=result.panHighByRoom[index];});
+  linkageMarkers.forEach((update,index)=>update(state.mode<=3&&result.linkageStage===index+1,result.alarm));
+  roomAccessories.forEach((motor,index)=>{motor.pointer.rotation.y=ease(motor.pointer.rotation.y,result.rooms[index]?0:Math.PI/2,transitionDt,0.5);});
+});
+reviewPanel(X,{
+  stories:STORIES,
+  onManual:()=>{storyCardRemoved=false;},
+  number:"06",modes:MODES,initial:INITIAL,section:true,
+  preserveState:['condensateLatched','condensateLatched3','sequenceFault'],
+  events:[
+    {id:"normal",name:"正常运行"},
+    {id:"cloud",name:"云端断网 · 本地自治",mode:3},
+    {id:"damper",name:"新风阀无到位 · 禁止启动",mode:1},
+    {id:"ea-damper",name:"排风阀无到位 · 禁止启动",mode:1},
+    {id:"return-damper",name:"再循环阀无到位 · 禁止启动",mode:1},
+    {id:"inlet-damper",name:"机组进风阀不到位",mode:3},
+    {id:"outlet-damper",name:"机组出风阀不到位",mode:3},
+    {id:"vfd-fault",name:"组空变频器故障",mode:3},
+    {id:"bluetooth",name:"蓝牙温度信号中断",mode:3},
+    {id:"exhaust-fault",name:"排风机无运行证明",mode:3},
+    {id:"airflow-sensor",name:"风量测量失效 · 保守运行",mode:3},
+    {id:"fan-fault",name:"AHU 指令开 · 反馈停",mode:3},
+    {id:"dirty-filter",name:"滤网阻塞 · 多信号检查",mode:8,state:{filter:85}},
+    {id:"dirty-filter3",name:"302 滤网阻塞 · 独立检查",mode:8,state:{filter3:85}},
+    {id:"warm-water",name:"出风偏热 · 供水异常",mode:8,state:{filter:20}},
+    {id:"condensate",name:"FCU-301 冷凝水高液位",mode:5},
+    {id:"condensate3",name:"FCU-302 冷凝水高液位",mode:5,state:{cards:[true,true]}},
+    {id:"drained",name:"排水恢复 · 等待人工复位",mode:5},
+    {id:"sensor",name:"测量信号失效",mode:8}
+  ],
+  views:[
+    {id:"overview",name:"整楼",position:[-23,15,29],target:[-0.6,4.6,0],title:"1F 组空 → 2F 房间新风",description:"1F 开放机电空间内的组合式空调箱通过立管服务 2F 两房；2F 两房仅由组空送回风；3F 两房各设一台风盘和独立温控、人体检测。",checks:["CO₂ 与回风温度测点分离","空气路径与水系统同时讲解","冷量、耗电与运行时长分开表达"],source:"GB 50243-2016；GB 55015-2021 适用计量要求"},
+    {id:"ahu",name:"空气路径",position:[10,8.5,24],target:[-.6,3.1,.1],title:"AHU · 新风、送风、回风、排风",description:"新风与再循环回风混合，经处理沿边立管送至 2F 两间房，二层回风再返回一层；独立排风机排出等量室外新风。组空两端各设调节风阀和静压测点；两套风量测站独立显示实测风量。",checks:["新排风量跟随需求，分别采集反馈","五只风阀与送排风运行证明共同许可","静压调风机、送风温度调水阀；断网保留本地控制"],source:"教学模型：6000 m³/h 满速送风；通风量、测站直管段与风口间距需工程复核"},
+    {id:"fcu",name:"FCU 样板",position:[.6,10.8,3.4],target:[-3.05,9.2,-2.25],title:"FCU-301 · 吊顶安装节点",description:"3F 两房各设风盘；左侧设备间设水阀、过滤器和供回水温度探头。房间侧墙设旋转温湿度探头，天花板设人在检测；风盘保留差压、风速及溢水保护。",checks:["吊杆独立承重，检修口不代替设备支承","冷凝水坡向、连续保温与通水试验","滤网压差结合风机和风量，停机不判脏堵"],source:"GB 50243-2016 §7.3.9、§10.3.7"},
+    {id:"meter",name:"维护间计量",position:[-12,12.2,6.4],target:[-6.25,8.4,-1.5],title:"3F · 水温监测与电量采集",description:"两房供回水温度独立采集。已移除流量计；普通电表计电量，缺少流量输入时不输出有效冷量费用。",checks:["水温探头留检修与保温空间","阀门位于左侧设备间","未配置流量计，暂停冷量计费"],source:"计量边界：设备资料和适用计量标准待确认",mode:7}
+  ],
+  onView:view=>{document.body.dataset.buildingView=view==="ahu"?"air":"rooms";architecture.setInteriorCutaway(view!=="overview");ahuRoom.setCutaway(view==="ahu"||view==="overview");maintenanceRooms.forEach(room=>room.setCutaway(false));architecture.backWall.visible=view!=="ahu";architecture.leftWall.visible=view!=="ahu";X.setSection(view==="overview"?Infinity:view==="ahu"?6.38:9.64);A.detail.xray(view==="ahu");ahuAccess.visible=false;ROOMS.forEach(({f},index)=>{f.detail.reveal(index===0&&view==="fcu");f.ceiling.visible=view!=="fcu";});roomZones.forEach((shape,index)=>shape.visible=index===0&&(view==="fcu"||view==="meter"));},
+  onStory:(story,step)=>{
+    const airStory=story.mode<=3;
+    document.body.dataset.buildingView=airStory?"air":"rooms";architecture.setInteriorCutaway(!airStory);
+    ahuRoom.setCutaway(airStory);
+    maintenanceRooms.forEach(room=>room.setCutaway(false));
+    architecture.backWall.visible=!airStory&&!["filter","pan-trip"].includes(story.id);
+    architecture.leftWall.visible=!airStory;
+    A.detail.xray(airStory);
+    storyCardRemoved=Boolean(step?.cardRemoved);
+    ahuAccess.visible=false;
+    roomZones.forEach(shape=>{shape.visible=false;});
+    ROOMS[0].f.detail.reveal(["filter","pan-trip"].includes(story.id)&&Boolean(step?.reveal));
+    ROOMS[1].f.detail.xray(story.id==="pan-trip-3f");
+    ROOMS[1].f.ceiling.visible=story.id!=="pan-trip-3f";
+    if(!step){
+      filterMaterials.forEach((materials,index)=>{
+        filterDust[index]=[X.state.filter,X.state.filter3][index]/100;
+        materials.forEach(({material,clean})=>material.color.copy(clean).lerp(dustColor,filterDust[index]));
+      });
+      const baseline=solve(X.state);
+      ROOMS.forEach(({f},index)=>f.air(100,baseline.airRatio[index]));
+    }
+  },
+  boundary:"交互值均为假设工况。时长和电量由当前状态持续假设时长演算；冷量因缺少流量输入暂停计费，不是真实采集或账单；风盘门卡演示为延时结束状态。水封、检修尺寸和控制阈值按项目与厂家资料复核。"
+});
+installBillingPanel(X);
+installEquipmentInspector(X, "fcu");
+cabinetAccess(X,[[CAB,"空调控制柜 · 柜内细节",3.02],...ROOM_CABINETS.map((roomCabinet,index)=>[roomCabinet,`${index+2}F 配电与状态采集箱`,[6.34,9.64][index]])]);
+installAirControl(X);
+installAhuFeedback(X);
+for(const index of [0,1]) {
+  const resetTripButton=document.createElement('button');
+  resetTripButton.type='button';
+  resetTripButton.className='equipment-open';
+  resetTripButton.textContent=`${301+index} 房液位恢复后 · 复位联锁`;
+  resetTripButton.addEventListener('click',()=>{document.dispatchEvent(new Event('inspect-cabinet'));resetTrips(X.state,index);});
+  document.querySelector('[data-panel]').insertBefore(resetTripButton,document.querySelector('.presentation-details'));
+  X.onFrame((delta,result)=>{resetTripButton.hidden=!result.panTrips[index];resetTripButton.disabled=result.panHighByRoom[index];});
+}
+installTerminalGuide(X,{architecture,ahu:A,rooms:ROOMS,zones:roomZones,ahuAccess,maintenanceRooms,ahuRoom});
+X.onBeforeFrame((delta,state)=>advanceControl(state,delta));
 X.start();
+installBuildingViews(X,architecture,{floors:FLOORS,roof:9.9,kind:"terminal"});
+installConstruction(X,architecture,{kind:"terminal",floors:FLOORS,roof:9.9,cabinets:{floor:ROOM_CABINETS,air:CAB},onSelect(node){ahuRoom.setCutaway(true);ahuAccess.visible=false;roomZones.forEach(zone=>{zone.visible=false;});ROOMS.forEach(({f})=>{f.detail.xray(false);f.ceiling.visible=true;});}});
