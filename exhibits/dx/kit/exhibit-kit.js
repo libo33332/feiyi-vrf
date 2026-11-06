@@ -129,7 +129,8 @@ export function createExhibit({ modes, state, solve, view, views = null, inputs 
       let node = hit.object;
       let shown = true;
       while (node && !node.userData.focus) (shown &&= node.visible), (node = node.parent);
-      if (node && shown && node.visible) return node.userData.focus.toggleOnly ? node.userData.focus.action() : focusOn(node.userData.focus);
+      for (let up = node; up && shown; up = up.parent) shown &&= up.visible; // 藏起来的东西点不到（照 10：演示前两章电箱、W03 还没装）
+      if (node && shown) return node.userData.focus.toggleOnly ? node.userData.focus.action() : focusOn(node.userData.focus);
     }
   });
 
@@ -303,7 +304,10 @@ export function createExhibit({ modes, state, solve, view, views = null, inputs 
       const face = new THREE.Vector3(0, 0, 1).applyQuaternion(cab.g.getWorldQuaternion(new THREE.Quaternion()));
       dir = face.setY(0.12).normalize();
     }
-    flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: centre.clone().add(dir.multiplyScalar(cab ? Math.max(1.6, cab.h * 1.6) : Math.max(2.6, bounds.getSize(new THREE.Vector3()).length() * 6))), toTarget: centre, done: () => startPulse(name, g) };
+    // 09（2026-11-06）：镜头往上抬一点、按产品高度拉远，产品上方弹出的说明框也要整个入画（原来 FQ12 这种高的产品，说明框跑出画面顶上）
+    const size = bounds.getSize(new THREE.Vector3()), lift = new THREE.Vector3(0, (bounds.max.y + 0.12 - centre.y) * 0.55, 0);
+    const dist = cab ? Math.max(1.6, cab.h * 1.6, size.y * 4.2) : Math.max(2.6, size.length() * 6);
+    flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: centre.clone().add(lift).add(dir.multiplyScalar(dist)), toTarget: centre.clone().add(lift), done: () => startPulse(name, g) };
   }
   function endPulse() {
     for (const { o, orig, copy } of pulse.swaps) (o.material = orig), copy.forEach((m) => m.dispose());
@@ -319,7 +323,8 @@ export function createExhibit({ modes, state, solve, view, views = null, inputs 
       const orig = o.material;
       const copy = [].concat(orig).map((m) => {
         const c = m.clone();
-        if (!c.emissive) c.emissive = new THREE.Color();
+        // 不会自发光的材质（MeshBasicMaterial，例如 4G 温湿度上贴的读数屏）不闪：硬加 emissive 会让 three.js 报错，整个画面卡住（09 号 2026-11-06 查到）
+        if (!c.emissive) return c;
         c.emissive.set("#ff8a1f");
         c.emissiveIntensity = 0;
         return c;
@@ -518,7 +523,7 @@ export function createExhibit({ modes, state, solve, view, views = null, inputs 
       const far = cls.contains("tag-close") ? 3.2 : cls.contains("tag-dim") ? 9 : cls.contains("tag-product") || cls.contains("tag-near") ? 12 : Infinity;
       const near = far === Infinity || camera.position.distanceTo(o.getWorldPosition(tmp)) < far;
       // 说明标签打开时，其余产品小标签都收起，画面只留说明
-      const on = labelsOn && (o.userData.pieceVis ?? true) && near && !o.userData.hidden && !(callout && cls.contains("tag-product"));
+      const on = labelsOn && (o.userData.pieceVis ?? true) && near && !o.userData.hidden && !(callout && (cls.contains("tag-product") || cls.contains("tag-hl"))); // 蓝色产品标签也收起（照 10）
       o.visible = on;
       o.element.style.opacity = on ? 1 : 0;
     });
