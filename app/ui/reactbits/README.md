@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | PillNav | 顶部导航（产品 / 场景） | 无 |
 | SpotlightCard | 产品卡片、场景卡片、面板 | 无 |
-| BlurText | 页面大标题入场 | motion |
+| BlurText | 暂未使用（11-06 用户不要标题虚化入场，组件先留着） | motion |
 | CountUp | 数据看板读数滚动 | motion |
 | AnimatedContent | 卡片列表入场 | gsap |
 | ElasticSlider | 场景里的调节滑块 | @hugeicons/react、@hugeicons/core-free-icons |
