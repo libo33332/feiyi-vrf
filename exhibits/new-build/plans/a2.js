@@ -49,7 +49,8 @@ export default function planA2(ctx) {
   const S_DIR = [0.22, 0.2, 1]; // 从南边、略偏东、略高看剖面（前墙落下）
   const rmView = (fi) => ({ box: box3([-8.45, FLOORS[fi] + 0.92, -3.0], [-7.15, FLOORS[fi] + 1.95, -2.5]), dir: [0.12, 0.1, 1] }); // ④ 贴着温湿度 + 插座 + 线
   const recView = (fi) => ({ box: box3([-8.5, FLOORS[fi] + 0.95, -3.0], [-6.6, FLOORS[fi] + 2.25, -2.5]), dir: [0.12, 0.12, 1] }); // ③ 再把说明牌、配套牌框进来
-  VIEW.b2sec = () => ({ box: union(chlBox(0), cabBox(c1, 0.3), ptBox(KW_AT, 0.3), ptBox(NOSEE, 0.3), roomsBox()), dir: S_DIR }); // ① 客房和机房一屏
+  const plinth0 = () => box3([CHLS[0].gx - 0.85, 0, CHL_Z - 1.7], [CHLS[0].gx + 0.85, 0.15, CHL_Z + 1.45]); // 1# 主机机座（chlBox 不含机座，不算进来主机下半截会被底部面板压住）
+  VIEW.b2sec = () => ({ box: union(chlBox(0), plinth0(), cabBox(c1, 0.3), ptBox(KW_AT, 0.3), ptBox(NOSEE, 0.3), roomsBox()), dir: S_DIR, pad: 1.1 }); // ① 客房和机房一屏
   VIEW.b2chl1 = () => ({ box: union(chlBox(0), cabBox(c1, 0.4), ptBox(KW_AT, 0.25), ptBox(NOSEE, 0.3)), dir: [1, 0.42, 0.62] }); // ① 主机
   VIEW.b2sock = () => ({ box: box3([-9.0, FLOORS[2] + 0.8, -3.0], [-6.6, FLOORS[3] + 2.0, -2.5]), dir: [0.12, 0.1, 1] }); // ② 两间客房的插座
   VIEW.b2sock3 = () => ({ box: box3([-8.5, FLOORS[2] + 0.75, -3.0], [-7.1, FLOORS[2] + 1.75, -2.5]), dir: [0.12, 0.1, 1] }); // ② 3F 床头的插座拉近
