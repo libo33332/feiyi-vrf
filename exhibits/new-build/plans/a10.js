@@ -113,8 +113,8 @@ export default function planA10(ctx) {
   const tSurvey = T(`<b>调研：近一年最大负荷约 420 kW</b><br>只到 1# 额定 700 kW 的 60% → 超配<br>新机可选小一号（示意）`, [GX + 1.35, 1.9, CHL_Z + 0.6], "tag tag-main tag-lib tag-note");
   const tNew = T(`<b>高效变频水机</b> · 额定 600 kW（小一号，示意）`, [GX, TOPY - 0.3, CHL_Z], "tag tag-main tag-lib tag-rule");
   const tRule = T(`<b>高效水机 × 1</b> · 常用主机对应一个（不用全换）`, [GX, TOPY + 0.12, CHL_Z], "tag tag-main tag-lib tag-rule");
-  const tNot = T(`高效水机不是飞奕产品 · 按项目选型采购`, [GX + 1.4, 1.6, CHL_Z + 0.6]);
-  const tVfd = T(`变频驱动（机组自带）`, [GX + 0.8, 1.35, CHL_Z - 0.75]);
+  const tNot = T(`高效水机不是飞奕产品 · 按项目选型采购`, [GX + 1.9, 0.55, CHL_Z + 1.5]); // 机组右前方地面上，不压电控柜
+  const tVfd = T(`变频驱动（机组自带）`, [GX + 1.25, 0.95, CHL_Z - 0.75]); // 变频柜东侧，不压在柜顶
   const tCut = T(`停机断电 · 回收冷媒 · 放水拆管（红圈）`, [GX, TOPY, CHL_Z], "tag tag-main tag-lib tag-warn");
   const tSpool = T(`新机接口位置变了 → 加短管接到原管子上`, [GX - 1.0, 1.3, CHL_Z + 1.25]);
   const tRun = T(`调试、试运行正常`, [GX, TOPY - 0.3, CHL_Z]);

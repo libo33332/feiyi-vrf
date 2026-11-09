@@ -52,7 +52,7 @@ export default function planA8(ctx) {
   tee(MG, [-3.5, 3.55, ZR], RET, 0.11);
   X.flowing("a8m", () => true);
   // 机房配电箱（后墙，集分水器西头）
-  const PB = [-7.15, 1.8, -2.92];
+  const PB = [-7.8, 1.8, -2.92]; // 在集分水器西头再往西，前面不被 1～2F 那一路的立管挡住（11-09 走查）
   block(MG, [PB[0] - 0.22, PB[1] - 0.3, -3.0], [PB[0] + 0.22, PB[1] + 0.3, -2.86], mat("#d9dcde", { rough: 0.5 }));
   block(MG, [PB[0] - 0.2, PB[1] - 0.28, -2.86], [PB[0] + 0.2, PB[1] + 0.28, -2.85], mat("#e6e8ea", { rough: 0.5 }));
   block(MG, [PB[0] - 0.06, PB[1] + 0.12, -2.85], [PB[0] + 0.06, PB[1] + 0.2, -2.845], mat("#f2c94c", { rough: 0.6 })); // 警示牌
@@ -64,7 +64,7 @@ export default function planA8(ctx) {
   const TRUNK = new THREE.Group();
   TRUNK.userData.lib = [M];
   world.add(TRUNK);
-  block(TRUNK, [X0 - 0.1, 3.66, -2.99], [X1 + 0.1, 3.74, -2.9], mat("#eef0f1", { rough: 0.6 }));
+  block(TRUNK, [PB[0] - 0.1, 3.66, -2.99], [X1 + 0.1, 3.74, -2.9], mat("#eef0f1", { rough: 0.6 }));
   pipe(TRUNK, [[PB[0], PB[1] + 0.3, -2.93], [PB[0], 3.7, -2.93]], 0.008, CORD);
   item("pw", [M], TRUNK);
 
@@ -141,8 +141,8 @@ export default function planA8(ctx) {
   });
 
   // ---------- 不在槽位里的牌子 ----------
-  item("nosee", [M], T(`<b>？</b> 3 个分区一直全开：哪一路没人用，也照样送冷`, [-5.6, YM + 0.5, ZR + 0.45], "tag tag-main tag-lib tag-warn"));
-  item("pre", [M], T(`<b>已有：集水器、分水器</b><br>3 个分区支管：1～2F 组空 · 3F 客房 · 4F 客房`, [-5.6, YM + 0.55, ZR + 0.5], "tag tag-main tag-lib tag-note"));
+  item("nosee", [M], T(`<b>？</b> 3 个分区一直全开：哪一路没人用，也照样送冷`, [X1 - 0.2, 1.75, ZR + 0.6], "tag tag-main tag-lib tag-warn"));
+  item("pre", [M], T(`<b>已有：集水器、分水器</b><br>3 个分区支管：1～2F 组空 · 3F 客房 · 4F 客房`, [X1 - 0.2, 1.75, ZR + 0.6], "tag tag-main tag-lib tag-note"));
   item("pre", [M], T(`已有：机房配电箱 · 阀门可以就近取电`, [PB[0], PB[1] + 0.48, -2.85]));
   // 云平台（共用的云只在第 1～4 条出现，本条自己画一个；⑤ 巡看走到近景以后收起）
   const tour0 = () => !(LIB.fx && (LIB.tourI ?? 0) > 0);
@@ -159,7 +159,7 @@ export default function planA8(ctx) {
   VIEW.b8sec = () => ({ box: allBox(), dir: [0.32, 0.26, 1] });
   VIEW.b8z0 = () => ({ box: box3([slotX(0) - 0.25, YV - 0.25, ZR - 0.2], [slotX(0) + 0.38, YT + 0.35, ZR + 0.3]), dir: [0.42, 0.14, 1] });
   VIEW.b8rec = () => ({ box: box3([slotX(0) - 0.95, YV - 0.25, ZR - 0.2], [slotX(0) + 1.25, YT + 0.4, ZR + 0.3]), dir: [0.25, 0.12, 1] });
-  VIEW.b8pw = () => ({ box: box3([X0 - 0.45, YV - 0.3, -3.0], [slotX(0) + 0.4, 3.85, ZR + 0.3]), dir: [0.3, 0.2, 1] });
+  VIEW.b8pw = () => ({ box: box3([PB[0] - 0.35, YV - 0.3, -3.0], [slotX(0) + 0.4, 3.85, ZR + 0.3]), dir: [0.3, 0.2, 1] });
   VIEW.b8z12 = () => ({ box: box3([slotX(1) - 0.3, YV - 0.3, ZR - 0.2], [slotX(2) + 0.4, YT + 0.4, ZR + 0.3]), dir: [0.35, 0.16, 1] });
   VIEW.b8row = () => ({ box: union(allBox(), ptBox(CLOUD8, 0.6)), dir: [0.32, 0.3, 1] });
 
@@ -239,11 +239,12 @@ export default function planA8(ctx) {
         const T0 = sl.tags;
         show(T0.feel, live && has("feel"));
         show(T0.cmd, live && fx && t > 2.8 && (LIB.tourI ?? 0) > 0);
-        show(T0.ruleV, live && has("rule"));
-        show(T0.ruleT, live && has("rule"));
-        show(T0.ruleF, live && has("rule"));
-        show(T0.rec, live && has("rec"));
-        show(T0.tbd, live && has("tbd") && (LIB.stage === 3 || LIB.stage === 4));
+        const near3 = LIB.stage === 3 && (LIB.tourI ?? 0) > 0; // ③ 总览只留分区名，牌子到近看那一段再出（11-09 走查：总览里牌子叠成一堆）
+        show(T0.ruleV, live && has("rule") && near3);
+        show(T0.ruleT, live && has("rule") && near3);
+        show(T0.ruleF, live && has("rule") && near3);
+        show(T0.rec, live && has("rec") && near3);
+        show(T0.tbd, live && has("tbd") && (near3 || (LIB.stage === 4 && LIB.anim.has("tbd"))));
         show(T0.cut, live && has("cut"));
       }
     });
