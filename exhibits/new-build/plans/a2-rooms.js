@@ -70,7 +70,19 @@ export function roomExtras(ctx, schemes = [5, 7]) {
   });
 }
 
-export function mountRooms(ctx, { modes, count }) {
+// mountRooms 每间房里装什么：默认 4G 温湿度 + 24V 电源 + 线（第 2、4 条）；别的条可以传 fit(g, sx, bx, k) 自己装（例如第 6 条装 F18G + 风盘），
+//   返回 { label: 房间牌子上的字, tip: 上云飞线起点（房间局部坐标） }；more(n) 是填的数比画的多时那块牌子的字
+const fit4G = (X) => (g, sx) => {
+  power(g, sx, 0, -2.98);
+  cord(g, sx, 0, -2.955, -2.965);
+  const d = X.product('4G温湿度', 2.2);
+  d.position.set(sx, 1.5, -2.965);
+  g.add(d);
+  return { label: '4G × 1', tip: [sx, 1.62, -2.9] };
+};
+const more4G = (n) => `另有 <b>${n}</b> 间典型房间（画面只画 ${ROOM_MAX} 间，清单照填的数）`;
+
+export function mountRooms(ctx, { modes, count, fit, more: moreText = more4G }) {
   const { X, world, LIB, FLOORS, SIG, CLOUDV } = ctx;
   const V3 = THREE.Vector3;
   const G = new THREE.Group();
@@ -79,6 +91,7 @@ export function mountRooms(ctx, { modes, count }) {
   world.add(G);
   const FLOOR = mat('#e6dccb', { rough: 0.85 }), WALL = mat('#f1efea', { rough: 0.9 });
   const n = () => Math.max(1, Math.min(ROOM_MAX, Math.round(count() || 1)));
+  const put = fit ?? fit4G(X);
   const slots = SLOTS.map(([bx, fi], k) => {
     const y = FLOORS[fi], sx = bx + SENSOR_DX;
     const g = new THREE.Group();
@@ -86,16 +99,12 @@ export function mountRooms(ctx, { modes, count }) {
     block(g, [bx - 0.15, 0, -2.99], [bx + 3.85, 0.03, 0.5], FLOOR); // 一间 4 m 宽，间与间留 0.1 m 缝
     block(g, [bx - 0.15, 0.03, -3.0], [bx + 3.85, 2.75, -2.98], WALL);
     guestRoom(g, bx, 0.03, -2.98);
-    power(g, sx, 0, -2.98);
-    cord(g, sx, 0, -2.955, -2.965);
-    const d = X.product('4G温湿度', 2.2);
-    d.position.set(sx, 1.5, -2.965);
-    g.add(d);
-    X.tag(g, `<b>房间 ${k + 1}</b> · 4G × 1`, [sx - 0.2, 2.2, -2.9], 'tag tag-main tag-lib tag-rule');
+    const { label, tip: tp } = put(g, sx, bx, k);
+    X.tag(g, `<b>房间 ${k + 1}</b> · ${label}`, [sx - 0.2, 2.2, -2.9], 'tag tag-main tag-lib tag-rule');
     const tip = new THREE.Object3D();
-    tip.position.set(sx, 1.62, -2.9);
+    tip.position.set(...tp);
     g.add(tip);
-    return { g, y, s: k < 2 ? 1 : 0, wv: waves(g, [sx, 1.62, -2.9], { size: 0.35 }), ln: link(SIG, tip, CLOUDV, { color: BLUE, lift: 1.0, dots: 3, speed: 0.45, opacity: 0.85, near: 0.04, far: 0.14 }) };
+    return { g, y, s: k < 2 ? 1 : 0, wv: waves(g, tp, { size: 0.35 }), ln: link(SIG, tip, CLOUDV, { color: BLUE, lift: 1.0, dots: 3, speed: 0.45, opacity: 0.85, near: 0.04, far: 0.14 }) };
   });
   // 填的比画的多：3F 那排房间下方一块牌子「另有 x 间」
   const more = X.tag(G, '', [SLOTS[2][0] + 1.6, FLOORS[2] - 0.4, -2.6], 'tag tag-main tag-lib tag-warn');
@@ -116,7 +125,7 @@ export function mountRooms(ctx, { modes, count }) {
     const extra = live && total > ROOM_MAX;
     more.userData.hidden = !extra;
     more.visible = extra;
-    const txt = extra ? `另有 <b>${total - ROOM_MAX}</b> 间典型房间（画面只画 ${ROOM_MAX} 间，清单照填的数）` : '';
+    const txt = extra ? moreText(total - ROOM_MAX) : '';
     if (moreEl.innerHTML !== txt) moreEl.innerHTML = txt;
   }
   // 镜头：6 间都框进来（加减房间时不用重新取景）
