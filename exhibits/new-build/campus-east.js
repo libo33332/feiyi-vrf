@@ -5,11 +5,14 @@
 //   内机带吊杆、送风静压箱 + 下送风口、回风箱 + 下回风口，+x 端板后半边电控盒、前半边挂 B25LG（照 10：通讯线并到主板线控通讯端子、从内机 L N 取电），
 //   吊顶上开检修口，墙上原线控器（照 10：和 B25LG 共存）；B25LG 顶上 4G 电波，飞奕云在楼顶上空；外机在屋面。
 //   1F 连锁门店（营业日程 09:00–21:00）、2F 办公室（上班日程 08:30–18:00）——方案「快速上云远程控制，支持日程」：到点飞奕云下发指令，光点飞到 B25LG，内机才开 / 关；
-//   3F 机房两台互为备用，FQ12 主备控制箱每 4 小时轮换——方案「多机互为备用」：轮换、故障时 FQ12 的线上有光点跑到 B25LG，坏的那台变红、另一台接管。
+//   3F 机房两台互为备用，每 4 小时轮换——方案「多机互为备用」。机房控制箱里只装一台 B25LG（两根 2 芯通讯线分别接两台内机的线控通讯端子，内机上不再挂 B25LG），
+//     主备轮换、故障切换由飞奕云经 4G 下发；轮换、故障时线上有光点从控制箱跑到内机，坏的那台变红、另一台接管。
+//     （11-06 曾做成「本地版 FQ12 + B25L / 只用一个 B25LG」两种可切；11-09 用户：只保留只用一个 B25LG）
 //   场景时钟 1 秒 = 10 分钟。
 // F 楼（09 直膨机控制，按 09 重做）：三层三个恒温恒湿场景，每层一台风管送风式恒温恒湿直膨机，前面板剖开看四段（照 09）：
 //   表冷段（盘管，降温 / 除湿时变蓝、滴冷凝水）→ 电加热段（三根加热管，加温 / 再热时发红）→ 加湿段（电极加湿罐，加湿时冒蒸汽）→ 风机段（叶轮转），
-//   送风颜色按主要动作（降温蓝、加温橙、加湿青、除湿紫，照 09）；后墙电箱里 W03G（一根通讯线接内机电控盒）、4G 温湿度、原线控器；1F FQ12 本地控制箱，485 串三层 W03G。
+//   送风颜色按主要动作（降温蓝、加温橙、加湿青、除湿紫，照 09）；后墙电箱里 W03G（一根通讯线接内机电控盒）+ 24V 导轨电源（也给 4G 温湿度供电）、4G 温湿度（后墙上不画线控器：11-06 用户说那个就是 F16G，删掉）；
+//   1F 电箱里多装一台 FQ12，485 串三层 W03G（11-06 用户：不要两个箱子，一个小箱子就够了）。
 //   四种天气（照 09）：梅雨季 28 ℃ / 90%（下大雨）、夏季干热 34 ℃ / 15%、冬季 2 ℃ / 45%（下雪）、回南天 18 ℃ / 95%（毛毛雨）；
 //   1F 医药阴凉库（GSP / 药典「阴凉处」≤ 20 ℃，35–75%）、2F 档案库（JGJ 25-2010 纸质档案库 14–24 ℃，45–60%）、3F 精密仪器室（20 ± 2 ℃，50 ± 10%，教学示意）。
 //   09 场景里用的是 W03（本地画的示意造型）；这里用公共产品库里的 W03G（模型师给的模型，尺寸按 W03 手册 108 mm），两者是否同一产品待核。
@@ -46,6 +49,26 @@ const canvasTex = (w, h) => {
   t.colorSpace = THREE.SRGBColorSpace;
   return { c, g: c.getContext("2d"), t };
 };
+// 24V 导轨电源（示意块）：浅灰外壳，正面印「24V DC」；x0 / x1 是在电箱安装板上的左右边
+let PSU_TEX = null;
+function psu24(inside, [x0, x1]) {
+  if (!PSU_TEX) {
+    const T = canvasTex(64, 80);
+    T.g.fillStyle = "#d9dcde";
+    T.g.fillRect(0, 0, 64, 80);
+    T.g.fillStyle = "#1d2226";
+    T.g.textAlign = "center";
+    T.g.font = `bold 26px ${FONT}`;
+    T.g.fillText("24V", 32, 36);
+    T.g.font = `16px ${FONT}`;
+    T.g.fillText("DC", 32, 62);
+    PSU_TEX = T.t;
+  }
+  block(inside, [x0, 0.12, 0.012], [x1, 0.282, 0.112], mat("#d9dcde", { rough: 0.5 }));
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 - 0.01, 0.07), new THREE.MeshStandardMaterial({ map: PSU_TEX, roughness: 0.5 }));
+  f.position.set((x0 + x1) / 2, 0.225, 0.1125);
+  inside.add(f);
+}
 const FONT = "'PingFang SC','Microsoft YaHei',sans-serif";
 
 // mountEast(X, { FLOORS, GRADE, dropWall })：dropWall 用 main.js 的「镜头转到楼后面时落下的后墙」
@@ -157,7 +180,8 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
   })();
   const E_UNITS = [];
   // 一套一拖一：ux 内机中心 x；ox / jz 屋面外机 x、冷媒管在屋面横走的 z（几台错开不相碰）；cx 原线控器在后墙上的 x
-  function ductSet(ux, floor, { name, screen, ox, jz, cx }) {
+  // gw = false：内机上不挂 B25LG（3F 机房由控制箱里的 B25LG 用通讯线接内机），通讯线由调用方从电控盒后侧引出
+  function ductSet(ux, floor, { name, screen, ox, jz, cx, gw = true }) {
     const y = FLOORS[floor] + EL, SB = y + 3.05, LU = 1.2, HU = 0.26, DU = 0.7, UZ = -2.1, YB = SB - 0.06 - HU, CEIL = y + 2.62;
     const ex = ux + LU / 2;
     // 内机本体 + 前后面板 + 吊架吊杆
@@ -195,18 +219,21 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
     EG.add(lidSt);
     for (const [sy, sz] of [[0.05, -0.3], [0.05, 0.03], [0.215, -0.3], [0.215, 0.03]]) cyl(EG, 0.006, 0.004, [ex + 0.122, YB + sy, UZ + sz], MAT.steel, { axis: "x", segments: 10 });
     // B25LG：放大 1.7 倍，竖着挂在端板前半边，正面朝外（+x），背后一块挂板（照 10）
-    block(EG, [ex + 0.001, YB + 0.02, UZ + 0.1], [ex + 0.008, YB + 0.2, UZ + 0.28], mat("#c3c8cc", { rough: 0.5 }));
-    const b = piece("B25LG", EG);
-    b.position.set(ex + 0.008, YB + 0.03, UZ + 0.19);
-    b.rotation.y = Math.PI / 2;
-    b.userData.lift = 0.05;
-    b.add(X.product("B25LG", 1.7));
-    b.userData.tag = tag(b, `B25LG <b data-screen="${screen}b"></b>`, [0, 0.27, 0.05]);
-    focusable(b, { dir: [1, -0.15, 0.35], dist: 0.75, tag: b.userData.tag });
-    // 两根护套线：电源线（内机 L N → B25LG 上排火L 零N）、2 芯屏蔽双绞线（主板线控通讯端子 → B25LG 下排 P1 P2），从电控盒前侧板出来
-    cable(EG, [[ex + 0.03, YB + 0.205, UZ + 0.055], [ex + 0.03, YB + 0.205, UZ + 0.15], [ex + 0.03, YB + 0.178, UZ + 0.15]]);
-    cable(EG, [[ex + 0.045, YB + 0.11, UZ + 0.055], [ex + 0.045, YB + 0.012, UZ + 0.055], [ex + 0.045, YB + 0.012, UZ + 0.13], [ex + 0.03, YB + 0.012, UZ + 0.13], [ex + 0.03, YB + 0.03, UZ + 0.13]]);
-    const wv = waves(EG, [ex + 0.03, YB + 0.19, UZ + 0.19], { size: 0.32 });
+    let b = null, wv = () => {};
+    if (gw) {
+      block(EG, [ex + 0.001, YB + 0.02, UZ + 0.1], [ex + 0.008, YB + 0.2, UZ + 0.28], mat("#c3c8cc", { rough: 0.5 }));
+      b = piece("B25LG", EG);
+      b.position.set(ex + 0.008, YB + 0.03, UZ + 0.19);
+      b.rotation.y = Math.PI / 2;
+      b.userData.lift = 0.05;
+      b.add(X.product("B25LG", 1.7));
+      b.userData.tag = tag(b, `B25LG <b data-screen="${screen}b"></b>`, [0, 0.27, 0.05]);
+      focusable(b, { dir: [1, -0.15, 0.35], dist: 0.75, tag: b.userData.tag });
+      // 两根护套线：电源线（内机 L N → B25LG 上排火L 零N）、2 芯屏蔽双绞线（主板线控通讯端子 → B25LG 下排 P1 P2），从电控盒前侧板出来
+      cable(EG, [[ex + 0.03, YB + 0.205, UZ + 0.055], [ex + 0.03, YB + 0.205, UZ + 0.15], [ex + 0.03, YB + 0.178, UZ + 0.15]]);
+      cable(EG, [[ex + 0.045, YB + 0.11, UZ + 0.055], [ex + 0.045, YB + 0.012, UZ + 0.055], [ex + 0.045, YB + 0.012, UZ + 0.13], [ex + 0.03, YB + 0.012, UZ + 0.13], [ex + 0.03, YB + 0.03, UZ + 0.13]]);
+      wv = waves(EG, [ex + 0.03, YB + 0.19, UZ + 0.19], { size: 0.32 });
+    }
     // 原线控器：后墙上，线沿墙上到吊顶、进电控盒后侧
     const ctrl = wallCtrl(EG, [cx, y + 1.4, -2.99]);
     cable(EG, [[cx, y + 1.465, -2.982], [cx, YB + 0.1, -2.982], [ex + 0.06, YB + 0.1, -2.982], [ex + 0.06, YB + 0.1, UZ - 0.33]]);
@@ -216,9 +243,9 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
     refrig(EG, [[ux - LU / 2, YB + 0.13, UZ - 0.2], [xr, YB + 0.13, UZ - 0.2], [xr, YB + 0.13, -2.92], [xr, hy, -2.92], [xr, hy, jz], [ox, hy, jz], [ox, hy, -1.69]]);
     block(EG, [ox - 0.55, RE, -1.75], [ox + 0.55, RE + 0.04, -1.25], MAT.conc);
     const odu = outdoorUnit(EG, [ox, RE + 0.1, -1.5], { w: 1.0, h: 0.75, d: 0.38 });
-    const u = { body, led, odu, b, wv, ctrl, tagObj, want: true, on: true, wait: 0, flash: 0, fault: false };
+    const u = { body, led, odu, b, wv, ctrl, tagObj, want: true, on: true, wait: 0, flash: 0, fault: false, ex, YB, UZ };
     u.air = air(EG, [ux, CEIL - 0.02, UZ + DU / 2 + 0.23], { width: 0.8, dir: [0, 0, 1], drop: 1.5, count: 7 });
-    u.link = link(LINKS, b, E_CLOUD, { color: BLUE, lift: 1.2, dots: 3, speed: 0.55 });
+    u.link = gw ? link(LINKS, b, E_CLOUD, { color: BLUE, lift: 1.2, dots: 3, speed: 0.55 }) : () => {};
     X.running(body, () => u.on);
     X.running(odu.g, () => u.on);
     E_UNITS.push(u);
@@ -248,31 +275,55 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
     }
     return ductSet(3.0, 1, { name: "办公室风管机", screen: "eu1", ox: 2.8, jz: -2.3, cx: 5.0 });
   })();
-  // 3F 机房：一排服务器机柜在中间；两台风管机互为备用，FQ12 主备控制箱挂后墙中间
+  // 3F 机房：一排服务器机柜在中间；两台风管机互为备用，机房控制箱挂后墙
+  //   11-06 用户：「电箱被穿透了」——原来箱子在 x = 5.0，1F 门店的冷媒管（x 4.85 / 4.9）沿后墙上屋面，从箱子中间穿过。
+  //   箱子挪到 x = 4.1：西边是 1# 原线控器的线（x 3.3），东边是那两根冷媒管，都不碰
+  //   箱里只装一台 B25LG，主备由飞奕云经 4G 下发（11-09 用户：去掉本地版 FQ12 + B25L 和切换按钮）
+  //   11-09 用户：机柜挡着后面的控制箱，往左挪。机柜从 x 3.4–5.86 挪到 0.8–3.26，右边离控制箱左边（3.87）0.6 m，从正面看不挡箱子和 1# 原线控器（x 3.3）
   const ROOM = (() => {
     const y = FLOORS[2], yf = y + EL + 0.001;
     const RACK = mat("#2b2f35", { rough: 0.5 }), DOORM = mat("#3a3f46", { rough: 0.45, metal: 0.2 });
     const LED = new THREE.MeshStandardMaterial({ color: "#2fbf71", emissive: "#3fe07a", emissiveIntensity: 1.2 });
     for (let k = 0; k < 4; k++) {
-      const x0 = 3.4 + k * 0.62;
+      const x0 = 0.8 + k * 0.62;
       block(EG, [x0, yf, -0.4], [x0 + 0.6, yf + 1.8, 0.6], RACK); // 1.8 m 高：从前面看，吊顶里的两台风管机不被机柜挡住
       block(EG, [x0 + 0.03, yf + 0.05, 0.6], [x0 + 0.57, yf + 1.75, 0.615], DOORM);
       for (let j = 0; j < 5; j++) block(EG, [x0 + 0.08, yf + 0.35 + j * 0.27, 0.615], [x0 + 0.14, yf + 0.37 + j * 0.27, 0.62], LED);
     }
-    label(EG, "服务器机柜", [4.6, y + 2.0, 0.3], "tag tag-dim");
-    const m1 = ductSet(2.0, 2, { name: "1# 风管机", screen: "em1", ox: 1.2, jz: -2.5, cx: 3.3 });
-    const m2 = ductSet(6.2, 2, { name: "2# 风管机", screen: "em2", ox: 6.0, jz: -2.3, cx: 7.5 });
-    const FX = 5.0;
-    const cab = cabinet({ parent: EG, fly: true, at: [FX, y + 1.2, -2.9], w: 0.42, h: 0.5, d: 0.18, plate: ["主备", "控制箱"], name: "FQ12 主备控制箱", near: true, rails: [0.2] });
-    din(cab, "FQ12", [0, 0.2], { scale: 1.4, text: `FQ12 · 主备切换 <b data-screen="efq12"></b>`, labelAt: [0, 0.22, 0.12] });
-    // FQ12 → 两台 B25LG（485 接设备口 A2 B2，待核）：贴墙上到吊顶，横到内机端板，下到 B25LG 底边；轮换、故障时线上有光点跑过去
+    label(EG, "服务器机柜", [2.03, y + 2.0, 0.3], "tag tag-dim");
+    const m1 = ductSet(2.0, 2, { name: "1# 风管机", screen: "em1", ox: 1.2, jz: -2.5, cx: 3.3, gw: false });
+    const m2 = ductSet(6.2, 2, { name: "2# 风管机", screen: "em2", ox: 6.0, jz: -2.3, cx: 7.5, gw: false });
+    const FX = 4.1, CY = y + 1.2, CZ = -2.9, CW = 0.46, CH = 0.5, GX = -0.1; // GX：B25LG 在箱里偏左
+    const cab = cabinet({ parent: EG, fly: true, at: [FX, CY, CZ], w: CW, h: CH, d: 0.18, plate: ["主备", "控制箱"], name: "3F 机房控制箱", near: true });
+    const vCloud = new THREE.Group();
+    cab.inside.add(vCloud);
+    const put = (v, name, id, [x, yy], scale, text, labelAt) => {
+      const g = piece(name, v);
+      g.position.set(x, yy, 0.012);
+      g.userData.lift = 0.12;
+      g.userData.cabinet = cab;
+      cab.products.add(name);
+      g.add(X.product(id, scale));
+      g.userData.label = tag(g, text, labelAt);
+      return g;
+    };
+    // 箱里只有一台 B25LG，两根通讯线接两台内机
+    const gwC = put(vCloud, "B25LG", "B25LG", [GX, 0.17], 1.4, `B25LG · 云端主备 <b data-screen="efq12"></b>`, [0, -0.07, 0.06]);
+    // 两根 2 芯通讯线：内机电控盒后侧出线（在原线控器那根线下面 3 厘米）→ 贴后墙 → 横到控制箱上方 → 从箱顶进线 → B25LG 顶边
+    //   原线控器的线照旧接电控盒后侧（和控制器共存）。轮换、故障时线上有光点从控制箱跑到内机
     const bus = [m1, m2].map((m, k) => {
-      const bx = m.b.position.x + 0.03, bz = m.b.position.z - 0.04, YB = m.b.position.y - 0.03;
-      const pts = [[FX - 0.06 + k * 0.12, y + 1.7, -2.975], [FX - 0.06 + k * 0.12, YB + 0.06 - k * 0.03, -2.975], [bx, YB + 0.06 - k * 0.03, -2.975], [bx, YB + 0.06 - k * 0.03, bz], [bx, YB - 0.005, bz], [bx, YB + 0.03, bz]];
+      const ox = m.ex + 0.09, oy = m.YB + 0.07, dx = FX + GX + (k ? 0.03 : -0.03);
+      const pts = [[ox, oy, m.UZ - 0.33], [ox, oy, -2.965], [dx, oy, -2.965], [dx, CY + CH + 0.06, -2.965], [dx, CY + CH + 0.06, -2.93], [dx, CY + 0.29, -2.93]];
       cable(EG, pts);
-      return pulse(EG, curveOf(pts), { color: GREEN, r: 0.02 });
+      return pulse(EG, curveOf([...pts].reverse()), { color: GREEN, r: 0.02 });
     });
-    return { m1, m2, cab, bus };
+    // 控制箱上方的 4G 电波和到飞奕云的光点：云端下发指令 / B25LG 上报告警
+    const top = new THREE.Object3D();
+    top.position.set(FX + GX, CY + CH + 0.12, CZ);
+    EG.add(top);
+    const wv = waves(EG, [FX + GX, CY + CH + 0.1, CZ + 0.02], { size: 0.3 });
+    const lnk = link(LINKS, top, E_CLOUD, { color: BLUE, lift: 1.2, dots: 3, speed: 0.55 });
+    return { m1, m2, cab, bus, vCloud, gwC, wv, lnk, FX };
   })();
 
   // ================= F 楼 · 直膨机（09 直膨机控制），三层三个场景；楼名叫「直膨机」（11-06 用户：别乱改名） =================
@@ -414,31 +465,43 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
     block(FG, [ox - 0.55, RF, -1.75], [ox + 0.55, RF + 0.04, -1.25], MAT.conc);
     const odu = outdoorUnit(FG, [ox, RF + 0.1, -1.5], { w: 1.0, h: 0.75, d: 0.38 });
     X.running(odu.g, () => true);
-    // 后墙：W03G 电箱（门开着）、4G 温湿度、原线控器
-    const box_ = cabinet({ parent: FG, fly: true, at: [9.4, y + 1.0, -2.9], w: 0.42, h: 0.5, d: 0.18, plate: ["空调控制", "电箱"], name: `${k + 1}F W03G 电箱`, near: true, rails: [0.17] });
+    // 后墙：空调控制电箱（门开着）、4G 温湿度
+    //   电箱里 W03G + 一个 24V 导轨电源（W03G 资料写 DC12～24V 电源），4G 温湿度也从这个电源取 24V（11-06 用户：4G 温湿度除了能效检测用电池款，其他都要 24V 供电）
+    //   1F 电箱里再装 FQ12，不另挂箱子（11-06 用户：「不要两个箱子，一个小箱子就够了」）；1F 箱子宽 4 厘米，W03G 往左挪
+    const first = k === 0, BW = first ? 0.46 : 0.42, PX = first ? [0.095, 0.16] : [0.085, 0.15];
+    const box_ = cabinet({ parent: FG, fly: true, at: [9.4, y + 1.0, -2.9], w: BW, h: 0.5, d: 0.18, plate: ["空调控制", "电箱"], name: first ? "1F 电箱（W03G + FQ12）" : `${k + 1}F W03G 电箱`, near: true, rails: [0.17] });
     X.toggle(box_, true);
-    din(box_, "W03G", [-0.05, 0.12], { scale: 1.8, text: k ? "W03G" : "W03G 中央空调智能控制器", labelAt: [0.05, 0.3, 0.17] });
-    block(box_.inside, [0.085, 0.12, 0.012], [0.15, 0.282, 0.112], mat("#d9dcde", { rough: 0.5 })); // 12V 导轨电源（示意块）
+    din(box_, "W03G", [first ? -0.1 : -0.05, 0.12], { scale: 1.8, text: first ? "W03G 中央空调智能控制器" : "W03G", labelAt: [0.05, 0.3, 0.17] });
+    if (first) din(box_, "FQ12", [0.04, 0.12], { scale: 1.4, text: "FQ12 · 本地闭环（485 → 三层 W03G）", labelAt: [0.06, -0.08, 0.12] });
+    psu24(box_.inside, PX);
     wire(FG, [[UX1 + 0.06, UB + 0.04, -2.4], [UX1 + 0.06, y + 2.4, -2.4], [UX1 + 0.06, y + 2.4, -2.95], [9.3, y + 2.4, -2.95], [9.3, y + 1.5, -2.95]]); // 内机电控盒 → W03G 空调口 X1 Y1（一根 2 芯通讯线）
     const s = piece("4G温湿度", FG);
     s.position.set(8.3, y + 1.6, -2.92);
     s.add(X.product("4G温湿度", 2));
     s.userData.tag = tag(s, `4G 温湿度 <b data-screen="f4g${k}"></b>`, [0, 0.35, 0]);
     focusable(s, { dir: [0.3, 0.3, 1], dist: 1.1, tag: s.userData.tag });
-    const ctrl = wallCtrl(FG, [7.6, y + 1.5, -2.99]);
-    cable(FG, [[7.6, y + 1.565, -2.982], [7.6, UB - 0.02, -2.982], [UX1 + 0.1, UB - 0.02, -2.982], [UX1 + 0.1, UB + 0.04, -2.6]]);
+    // 24V 供电线：电箱里 24V 电源顶上出线 → 箱内往西、出箱 → 贴墙走到 4G 温湿度底下 → 进机身底边正中的白色出线口
+    //   画在 4G 温湿度件上，方案里没有它时一起不显示
+    {
+      const px = 9.4 + (PX[0] + PX[1]) / 2, bx = 9.4 - BW / 2 - 0.03, sx = 8.3, sb = y + 1.675;
+      const rel = (pts) => pts.map(([a, b, c]) => [a - 8.3, b - (y + 1.6), c + 2.92]);
+      cable(s, rel([[px, y + 1.282, -2.93], [px, y + 1.42, -2.93], [bx, y + 1.42, -2.93], [bx, y + 1.42, -2.975], [sx, y + 1.42, -2.975], [sx, sb - 0.03, -2.975], [sx, sb - 0.03, -2.9], [sx, sb, -2.9]]));
+      if (first) label(s, "24V 供电", rel([[(bx + sx) / 2, y + 1.46, -2.97]])[0], "tag tag-dim");
+    }
+    // 后墙上原来画的线控器删掉（11-06 用户：「这个东西删掉，他就是 F16G」；直膨机这里没有 F16G）
     // 机组一直在运行，不挂「运行 / 停机」变色（那个会复制材质，盘管变蓝、加热管发红就改不到了）
-    Object.assign(room, { U, coilM, heatM, drops, steam, wheel, ctrl, segX, UB, UT, wv: waves(FG, [8.3, y + 1.78, -2.88], { size: 0.32 }), link: link(LINKS, s, F_CLOUD, { color: BLUE, lift: 0.8, dots: 3, speed: 0.5 }) });
+    Object.assign(room, { U, coilM, heatM, drops, steam, wheel, segX, UB, UT, wv: waves(FG, [8.3, y + 1.78, -2.88], { size: 0.32 }), link: link(LINKS, s, F_CLOUD, { color: BLUE, lift: 0.8, dots: 3, speed: 0.5 }) });
   });
-  // 1F：FQ12 本地控制箱，485 总线沿后墙走到东头，竖着串到三层的 W03G 电箱（从电箱东侧进）；FQ12 每次轮询，线上有绿色光点跑过去
+  // 485 总线：1F 电箱里 FQ12 底下出线，箱内并到 1F W03G；往东出箱，沿墙竖着串到 2F、3F 的 W03G 电箱（从电箱东侧进）；FQ12 每次轮询，线上有绿色光点跑过去
   const F_BUS = (() => {
-    const y = FLOORS[0] + FLF;
-    const FQB = cabinet({ parent: FG, fly: true, at: [6.4, y + 1.0, -2.9], w: 0.4, h: 0.5, d: 0.18, plate: ["本地", "控制箱"], name: "FQ12 本地控制箱", near: true, tagY: 0.24, rails: [0.2] });
-    din(FQB, "FQ12", [0, 0.2], { scale: 1.4, text: "FQ12 · 本地闭环（485 → 三层 W03G）", labelAt: [0, 0.22, 0.12] });
-    const trunk = [[6.5, y + 1.0, -2.95], [6.5, y + 0.85, -2.95], [9.75, y + 0.85, -2.95]];
-    wire(FG, [...trunk, [9.75, FLOORS[2] + FLF + 1.25, -2.95]]);
-    return FLOORS.slice(0, 3).map((yy) => {
-      const pts = [...trunk, [9.75, yy + FLF + 1.25, -2.95], [9.61, yy + FLF + 1.25, -2.95]];
+    const y = FLOORS[0] + FLF, Z = -2.94, yb = y + 1.07;
+    const fq = [[9.44, y + 1.12, Z], [9.44, yb, Z]]; // FQ12 底边 → 往下
+    const in1 = [...fq, [9.3, yb, Z], [9.3, y + 1.12, Z]]; // 箱内 → 1F W03G 底边
+    wire(FG, in1, 0.006);
+    wire(FG, [[9.44, yb, Z], [9.75, yb, Z], [9.75, FLOORS[2] + FLF + 1.25, Z]]);
+    return FLOORS.slice(0, 3).map((yy, k) => {
+      if (!k) return pulse(FG, curveOf(in1), { color: GREEN, r: 0.012 });
+      const pts = [...fq, [9.75, yb, Z], [9.75, yy + FLF + 1.25, Z], [9.61, yy + FLF + 1.25, Z]];
       wire(FG, pts.slice(-2));
       return pulse(FG, curveOf(pts), { color: GREEN, r: 0.025 });
     });
@@ -511,6 +574,7 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
   // E 楼场景时钟：1 秒 = 10 分钟，从 08:00 开始；门店 09:00–21:00、办公室 08:30–18:00 按日程开关，机房每 4 小时轮换主用
   const CLK = { t: 8 * 60 };
   const ES = { fault: null };
+  let roomLink = 0; // 控制箱 ↔ 飞奕云的光点还要亮几秒
   const lead = () => Math.floor(CLK.t / 240) % 2;
   const cmd = (u, on, why) => {
     if (u.want === on) return;
@@ -520,12 +584,14 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
     if (why) say(why);
   };
   const busFlash = [0, 0];
+  // 3F 机房主备指令：先从飞奕云经 4G 到箱里的 B25LG（光点先飞 0.8 秒），再顺通讯线到内机
   const fqCmd = (k, on, why) => {
     const u = [ROOM.m1, ROOM.m2][k];
     if (u.want === on) return;
     u.want = on;
-    u.wait = 1.0;
-    busFlash[k] = 1.0;
+    u.wait = 1.8;
+    busFlash[k] = 1.8;
+    roomLink = Math.max(roomLink, 2.0);
     if (why) say(why);
   };
   const shown = (G) => !document.body.classList.contains("campus-overview") && !!G.parent?.visible;
@@ -544,7 +610,7 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
     if (ES.fault === null) {
       const L = lead();
       const turn = [0, 240, 480, 720, 960, 1200].some((m) => crossed(m));
-      fqCmd(L, true, eShow && turn ? `<b>${hhmm(Math.round(CLK.t / 240) * 240)} 主备轮换</b>FQ12 在现场切换：${L + 1}# 开、${2 - L}# 停，运行时间两台摊平` : null);
+      fqCmd(L, true, eShow && turn ? `<b>${hhmm(Math.round(CLK.t / 240) * 240)} 主备轮换</b>飞奕云按时下发 → 4G → B25LG：${L + 1}# 开、${2 - L}# 停，运行时间两台摊平` : null);
       fqCmd(1 - L, false);
     }
     for (const u of E_UNITS) {
@@ -561,6 +627,9 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
       u.link(dt, eShow && u.flash > 0, camera);
       u.ctrl.set(u.fault ? ["E4", "故障"] : u.on ? ["26℃", "制冷 · 自动风"] : [], u.fault || u.on);
     }
+    roomLink = Math.max(0, roomLink - dt);
+    ROOM.wv(dt, eShow && ROOM.gwC.userData.s > 0.5 ? 1 : 0, camera);
+    ROOM.lnk(dt, eShow && roomLink > 0, camera);
     ROOM.bus.forEach((p, k) => {
       busFlash[k] = Math.max(0, busFlash[k] - dt);
       p(busFlash[k] > 0 ? 1 - busFlash[k] : null);
@@ -595,7 +664,6 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
       room.airs.forEach((f) => f(dt, true, rgb));
       room.wv(dt, fShow ? 1 : 0, camera);
       room.link(dt, fShow && fFlash > 0, camera);
-      room.ctrl.set([`${room.T.toFixed(0)}℃`, actText(room.acts)], true);
     });
     LINKS.visible = eShow || fShow;
   });
@@ -608,7 +676,7 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
     D.hud,
     {
       id: "E", label: LBL_E, title: "E 楼 · 风管机",
-      sys: "照 10 风管机控制：每台风管机端板上挂一台 B25LG（2 芯通讯线并到主板线控通讯端子，和原线控器共存；从内机取电），4G 上飞奕云。1F 门店、2F 办公室按日程开关；3F 机房两台互为备用，FQ12 管轮换。场景时钟 1 秒 = 10 分钟。",
+      sys: "照 10 风管机控制：1F 门店、2F 办公室每台风管机端板上挂一台 B25LG（2 芯通讯线并到主板线控通讯端子，和原线控器共存；从内机取电），4G 上飞奕云，按日程开关。3F 机房两台互为备用：机房控制箱里只装一台 B25LG，两根通讯线接两台内机，主备轮换、故障切换由飞奕云经 4G 下发。场景时钟 1 秒 = 10 分钟。",
       ops: [
         ["跳到 08:55 · 看门店到点开机", () => ((CLK.t = 535), fly(EG, [7.4, FLOORS[0] + 2.2, 3.6], [6.0, FLOORS[0] + 2.4, -2.0])())],
         ["跳到 17:55 · 看办公室下班关机", () => ((CLK.t = 1075), fly(EG, [4.6, FLOORS[1] + 2.2, 3.6], [3.4, FLOORS[1] + 2.4, -2.0])())],
@@ -625,27 +693,28 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
           [ROOM.m1, ROOM.m2][ES.fault].fault = true;
           [ROOM.m1, ROOM.m2][ES.fault].want = false;
           fqCmd(1 - ES.fault, true);
-          [ROOM.m1, ROOM.m2][ES.fault].flash = 2.6; // 故障码经 4G 报上云
-          say(`<b>⚠ ${ES.fault + 1}# 风管机故障（E4）</b>B25LG 读到故障码 → FQ12 立刻开 ${2 - ES.fault}#；告警经 4G 推到飞奕云和值班手机`, 7, 2);
+          roomLink = 2.6; // 告警经 4G 报上云
+          say(`<b>⚠ ${ES.fault + 1}# 风管机故障（E4）</b>B25LG 读到故障码、经 4G 报到飞奕云 → 云端立刻下发开 ${2 - ES.fault}#；告警推到值班手机`, 7, 2);
         }, () => ES.fault !== null],
         ["看 B25LG 怎么挂在内机上", fly(EG, [6.75, FLOORS[0] + 2.75, -1.25], [6.2, FLOORS[0] + 2.85, -1.95])],
-        ["看 3F 机房 FQ12 主备箱", () => (X.toggle(ROOM.cab, true), fly(EG, [5.0, FLOORS[2] + 1.6, -1.4], [5.0, FLOORS[2] + 1.45, -2.9])())],
+        ["看 3F 机房控制箱", () => (X.toggle(ROOM.cab, true), fly(EG, [ROOM.FX, FLOORS[2] + 1.6, -1.4], [ROOM.FX, FLOORS[2] + 1.45, -2.9])())],
       ],
       rows: () => [
         ["场景时钟", hhmm(CLK.t)],
         ["1F 门店（09:00–21:00）", SHOP.on ? "营业 · 开" : "打烊 · 关"],
         ["2F 办公室（08:30–18:00）", OFFICE.on ? "上班 · 开" : "下班 · 关"],
         ["3F 机房", ES.fault !== null ? `${ES.fault + 1}# 故障 · ${2 - ES.fault}# 接管` : `${ROOM.m1.on ? 1 : 2}# 主用 · ${ROOM.m1.on ? 2 : 1}# 备用`],
+        ["3F 主备由", "飞奕云（B25LG 4G）"],
       ],
     },
     {
       id: "F", label: LBL_F, title: "F 楼 · 直膨机",
-      sys: "照 09 直膨机控制：每层一台风管送风式恒温恒湿直膨机，前面板剖开看四段（表冷 · 电加热 · 加湿 · 风机）；电箱里 W03G 一根通讯线接内机电控盒，4G 温湿度报上云；1F FQ12 本地闭环，485 串三层 W03G。点天气看三间房各自怎么调。",
+      sys: "照 09 直膨机控制：每层一台风管送风式恒温恒湿直膨机，前面板剖开看四段（表冷 · 电加热 · 加湿 · 风机）；每层电箱里 W03G 一根通讯线接内机电控盒，箱里 24V 电源同时给 4G 温湿度供电，温湿度报上云；1F 电箱里 FQ12 本地闭环，485 串三层 W03G。点天气看三间房各自怎么调。",
       ops: [
         SEASON_OPS.slice(0, 2),
         SEASON_OPS.slice(2, 4),
         ...F_ROOMS.map((room, k) => [`看 ${room.name} 的机组四段`, fly(FG, [7.6, FLOORS[k] + 2.2, -0.9], [8.2, FLOORS[k] + 2.8, -2.4])]),
-        ["看 W03G 电箱和 FQ12", fly(FG, [7.9, FLOORS[0] + 1.6, -0.6], [8.2, FLOORS[0] + 1.25, -2.9])],
+        ["看 1F 电箱（W03G + FQ12）和 4G 温湿度供电", fly(FG, [9.3, FLOORS[0] + 1.97, 1.4], [9.05, FLOORS[0] + 1.55, -2.9])],
       ],
       rows: () => [["室外", `${SEASONS[FS.season].name} · ${SEASONS[FS.season].out}`], ...F_ROOMS.map((room, k) => {
         const [T, RH] = roomRead(room, k);

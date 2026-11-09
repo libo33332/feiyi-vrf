@@ -274,7 +274,8 @@ function fqWide(model) {
   const W = 72;
   slab(g, W, 90, 30, 0, 0, 0, M.black(), 1);
   slab(g, W, 62, 18, 0, 14, 30, M.black(), 1);
-  slab(g, W, 34, 10, 0, 20, 48, M.black(), 1.4);
+  // 指示灯那层顶边抬到 60，中间露出的功能表带从 22 mm 收到 16 mm（2026-11-06 用户：红框区域占比过宽；照片里这一带约占全高 18%）
+  slab(g, W, 42, 10, 0, 18, 48, M.black(), 1.4);
   // 上排标签
   decal(g, 64, 9, face(64, 9, (c, { text }) => {
     c.fillStyle = "#121315";
@@ -299,7 +300,7 @@ function fqWide(model) {
     const checks = [[1, 1], [1, 7], [2, 2], [2, 7], [3, 3], [4, 4], [5, 5], [6, 6]];
     for (const [r, k] of checks) text("√", x0 + k * cw + cw / 2, 0.3 + r * rh + rh / 2, 1.3, "#cfd2d4", "center");
     for (let r = 1; r <= 6; r++) text(String(r), x0 + cw / 2, 0.3 + r * rh + rh / 2, 1.1, "#cfd2d4", "center");
-  }), [0, 62, 48.05]);
+  }), [0, 68, 48.05]);
   // 4 × 6 指示灯窗
   decal(g, 66, 30, face(66, 30, (c, { text }) => {
     c.fillStyle = "#0c0d0f";
@@ -311,7 +312,7 @@ function fqWide(model) {
       c.fillRect(9 + col * 15.5, 3.2 + row * 4.4, 2, 1.1);
       text(String(row + 1), 12.6 + col * 15.5, 3.8 + row * 4.4, 2, "#d5d7d9");
     }
-  }), [0, 37, 58.05]);
+  }), [0, 42, 58.05]);
   // 上排端子、网口
   for (const x of [-26, -17]) terminal(g, 2, [x, 90, 14], { dir: 1, color: mat("#3b3f44", { rough: 0.5 }) });
   rbox(g, [12, 5, 9], [-4, 92.5, 14], M.black(), 0.4);
@@ -826,6 +827,7 @@ const BUILDERS = {
   "A03FG": glb(P("A03FG"), 130, { rotY: H, back: true }),
   "E51": glb(P("E51"), 140, { rotX: H }),
   "B25LG": glb(P("B25LG"), 86, { rotY: H, back: true }),
+  "B25L": glb(P("B25LG"), 86, { rotY: H, back: true }), // 有线版，外观和 B25LG 一样，借用它的模型（11-09 用户）
   "FQ31": glb(P("FQ31"), 140, { rotX: H, rotZ: -H, order: "ZYX", back: true }), // 文件里是平躺的：先立起来，再转成竖装
   "FQ32": glb(P("FQ32"), 128, { back: true }),
   "FQ22": glb(P("FQ22"), 140, { rotX: H, rotZ: -H, order: "ZYX", back: true }),
@@ -850,11 +852,11 @@ const BUILDERS = {
   // 11-06 第三方配套第三批（用户给的模型）：原文件是米的用原尺寸，单位不清楚的按同类常见尺寸估（标了「估」）
   "电动蝶阀": glb(P("电动蝶阀"), 660),
   "手柄蝶阀": glb(P("手柄蝶阀"), 612),
-  "风阀": glb(P("风阀"), 300, { rotY: -H }), // 11-06 换成方形风阀；估；风口转到正面
+  "风阀": glb(P("风阀"), 300, { rotY: -H }), // 11-06 换成方形风阀；估；风口转到正面。11-06 傍晚换第二版（叶片画成打开、带转轴）
   "室外温湿度传感器": glb(P("室外温湿度传感器"), 344, { rotX: H }), // 文件里平躺：立起来，天线朝上
   "人体存在传感器": glb(P("人体存在传感器"), 86), // 估
   "门磁": glb(P("门磁"), 50), // 估
-  "表头": glb(P("表头"), 245, { back: true }), // 11-06 换成壁挂式表头（键盘 + 液晶屏）；估
+  "表头": glb(P("表头"), 245, { back: true }), // 11-06 换成壁挂式表头（键盘 + 液晶屏）；估。11-06 傍晚换第二版（壳更厚）
   "插入式超声波流量计": glb(P("插入式超声波流量计"), 350), // 估
 };
 
