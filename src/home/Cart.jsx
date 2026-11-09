@@ -1,6 +1,5 @@
 // 每个方案的配置计算器（像购物车），页面右栏：上面填项目规模（主机几台、水泵几台……），中间是配套清单（图、名称、配套规则、数量），下面是合计。
-// 数量按原文的配套规则算（「每2台水泵一个」= 水泵台数 ÷ 2 向上取整），也可以手动改；单价先用 data/prices.json 的模拟价，
-// 页面上手动改的单价只存在这台电脑的浏览器里（localStorage），优先于模拟价；同一个产品在所有方案里共用一个单价。
+// 数量按原文的配套规则算（「每2台水泵一个」= 水泵台数 ÷ 2 向上取整），也可以手动改；单价只读，来自 data/prices.json（现在是模拟价）。
 import { useEffect, useMemo, useState } from "react";
 import { SCHEMES } from "./model.js";
 import PRICES from "../../data/prices.json"; // 模拟单价，见文件里的说明
@@ -19,17 +18,9 @@ export function parseRule(text) {
   return { base: "", per: 1 };
 }
 const UNIT = (base) => (/点/.test(base) ? "个" : /系统|项目|分区|房间|区域|会议室|支管|组空|BA|温控器/.test(base) ? "个" : "台");
-
-const load = () => {
-  try {
-    return JSON.parse(localStorage.sxPrice || "{}");
-  } catch {
-    return {};
-  }
-};
 const yuan = (v) => "¥" + v.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
 
-export default function Cart({ l }) {
+export default function Cart({ l, onFold }) {
   const s = SCHEMES[l];
   // 清单：原文把用量写进设备名括号里的（「电动阀（每台一个）」），用括号里的当规则
   const items = useMemo(
@@ -39,17 +30,11 @@ export default function Cart({ l }) {
   const bases = [...new Set(items.map((x) => x.base).filter(Boolean))];
   const [scale, setScale] = useState({});
   const [manual, setManual] = useState({});
-  const [price, setPrice] = useState(load);
-  useEffect(() => (setScale({}), setManual({})), [l]); // 换方案：规模和手动数量重来，单价保留
-  useEffect(() => {
-    try {
-      localStorage.sxPrice = JSON.stringify(price);
-    } catch {}
-  }, [price]);
+  useEffect(() => (setScale({}), setManual({})), [l]); // 换方案：规模和手动数量重来
   if (!items.length && !s?.notes.length)
     return (
       <div className="cx-cart">
-        <div className="cx-head"><b>配置清单</b></div>
+        <div className="cx-head"><b>配置清单</b><button type="button" className="sx-fold" onClick={onFold}>收起 ›</button></div>
         <p className="cx-none">原文未列配套设备</p>
       </div>
     );
@@ -57,17 +42,16 @@ export default function Cart({ l }) {
   const valOf = (b) => scale[b] ?? (/点/.test(b) ? 800 : 1);
   const auto = (x) => (x.base ? Math.ceil(valOf(x.base) / x.per) : 1);
   const qty = (x) => manual[x.key] ?? auto(x);
-  const unit = (x) => price[x.key] ?? PRICES[x.key];
+  const unit = (x) => PRICES[x.key];
   const priced = items.filter((x) => unit(x) > 0);
   const total = priced.reduce((a, x) => a + qty(x) * unit(x), 0);
-  const count = items.reduce((a, x) => a + qty(x), 0);
   const num = (v, min = 0) => Math.max(min, Math.round(+v || 0));
 
   return (
     <div className="cx-cart">
       <div className="cx-head">
-        <b>配置清单</b>
-        <small>按配套规则算数量，可手动改</small>
+        <b>配置清单 <small>按配套规则算数量，可手动改</small></b>
+        <button type="button" className="sx-fold" onClick={onFold}>收起 ›</button>
       </div>
       {bases.length > 0 && (
         <div className="cx-scale">
@@ -90,15 +74,15 @@ export default function Cart({ l }) {
               </Img>
               <div className="cx-info">
                 <b>{x.name}</b>
-                <small>{x.rule || "按项目配置"}</small>
-                <label className="cx-price">
-                  单价 ¥<input type="number" min="0" placeholder={PRICES[x.key] ?? "未填"} value={price[x.key] ?? PRICES[x.key] ?? ""} onChange={(e) => setPrice({ ...price, [x.key]: e.target.value === "" ? undefined : Math.max(0, +e.target.value) })} />
-                </label>
-              </div>
-              <div className="cx-qty">
-                <button type="button" onClick={() => setManual({ ...manual, [x.key]: Math.max(0, qty(x) - 1) })}>−</button>
-                <input type="number" min="0" value={qty(x)} onChange={(e) => setManual({ ...manual, [x.key]: num(e.target.value) })} />
-                <button type="button" onClick={() => setManual({ ...manual, [x.key]: qty(x) + 1 })}>+</button>
+                <span className="cx-rule">{x.rule || "按项目配置"}</span>
+                <div className="cx-row">
+                  <span className="cx-price">{unit(x) ? <><i>¥</i>{unit(x)}</> : <em>暂无报价</em>}</span>
+                  <div className="cx-qty">
+                    <button type="button" onClick={() => setManual({ ...manual, [x.key]: Math.max(0, qty(x) - 1) })}>−</button>
+                    <input type="number" min="0" value={qty(x)} onChange={(e) => setManual({ ...manual, [x.key]: num(e.target.value) })} />
+                    <button type="button" onClick={() => setManual({ ...manual, [x.key]: qty(x) + 1 })}>+</button>
+                  </div>
+                </div>
               </div>
             </li>
           );
@@ -108,10 +92,7 @@ export default function Cart({ l }) {
         <p key={i} className="cx-note">{t}</p>
       ))}
       <div className="cx-foot">
-        <span>共 {count} 件{priced.length < items.length ? `，${items.length - priced.length} 项未填单价` : ""} · 模拟价</span>
-        <span>
-          合计 <b>{yuan(total)}</b>
-        </span>
+        合计 <b>{yuan(total)}</b>
       </div>
     </div>
   );

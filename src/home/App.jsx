@@ -27,7 +27,8 @@ export default function App() {
   const [filter, setFilterRaw] = useState(DEFAULT_FILTER);
   const [sel, setSel] = useState(initNode);
   const [openMap, setOpenMap] = useState({});
-  const [fold, setFold] = useState(() => !!localStorage.sxFold);
+  // 左边目录、右边清单都能收起，收起后在网页边缘留一个小梯形把手，点它展开；状态记在本机
+  const [fold, setFold] = useState(() => ({ l: !!localStorage.sxFold, r: !!localStorage.sxFoldR }));
 
   const shownUp = useMemo(() => shownIndex(visibleTree(filter)), [filter]);
   // 选中项在目录里对应哪一行：本身显示着就是它，不然往上找
@@ -72,10 +73,10 @@ export default function App() {
     document.body.classList.toggle("is-index", tab === "index");
     scrollTo(0, 0);
   }, [tab]);
-  const setFolded = (on) => {
-    setFold(on);
+  const setFolded = (side, on) => {
+    setFold((f) => ({ ...f, [side]: on }));
     try {
-      localStorage.sxFold = on ? "1" : "";
+      localStorage[side === "l" ? "sxFold" : "sxFoldR"] = on ? "1" : "";
     } catch {}
   };
 
@@ -95,8 +96,8 @@ export default function App() {
       <header className="sx-brand">
         <img src={logo} alt="飞奕方案库" />
       </header>
-      <div className={"sx" + (fold ? " is-fold" : "")}>
-        {!fold && (
+      <div className={"sx" + (fold.l ? " is-fold-l" : "") + (fold.r ? " is-fold-r" : "")}>
+        {!fold.l && (
           <Sidebar
             filter={filter}
             setFilter={setFilter}
@@ -104,18 +105,21 @@ export default function App() {
             onSelect={select}
             openMap={openMap}
             setOpen={(l, v) => setOpenMap((m) => ({ ...m, [l]: v }))}
-            onFold={() => setFolded(true)}
+            onFold={() => setFolded("l", true)}
             onProducts={() => setTab("products")}
           />
         )}
         <div className="sx-main">
-          {fold && (
-            <button type="button" className="sx-unfold" onClick={() => setFolded(false)}>☰ 方案目录</button>
-          )}
           {n && <SolutionView n={n} scene={SCENE_OF[n.l]} />}
         </div>
         {/* 右栏：选中方案的配置清单 */}
-        {n && <Cart l={n.l} />}
+        {n && !fold.r && <Cart l={n.l} onFold={() => setFolded("r", true)} />}
+        {fold.l && (
+          <button type="button" className="sx-edge sx-edge-l" onClick={() => setFolded("l", false)} title="展开方案目录">方案目录</button>
+        )}
+        {fold.r && n && (
+          <button type="button" className="sx-edge sx-edge-r" onClick={() => setFolded("r", false)} title="展开配置清单">配置清单</button>
+        )}
       </div>
     </main>
   );

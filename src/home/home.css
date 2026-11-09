@@ -24,11 +24,16 @@ body.is-index{overflow:hidden}
 .sx-brand{height:44px;display:flex;align-items:center;padding:0 4px;margin-bottom:12px}
 .sx-brand img{height:30px;width:auto;display:block}
 .sx-side-top{display:flex;align-items:center;justify-content:space-between}
-.sx-fold,.sx-unfold{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #dfe3ea;border-radius:6px;background:#fff;color:#334155;cursor:pointer}
-.sx-fold:hover,.sx-unfold:hover{background:#f1f4f9}
-.sx-unfold{justify-self:start;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-.sx.is-fold{grid-template-columns:minmax(0,1fr) 360px}
-.sx.is-fold .sx-side{display:none}
+.sx-fold{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #dfe3ea;border-radius:6px;background:#fff;color:#334155;cursor:pointer}
+.sx-fold:hover{background:#f1f4f9}
+.sx.is-fold-l{grid-template-columns:minmax(0,1fr) 360px}
+.sx.is-fold-r{grid-template-columns:340px minmax(0,1fr)}
+.sx.is-fold-l.is-fold-r{grid-template-columns:minmax(0,1fr)}
+/* 收起后贴在网页左 / 右边缘的小梯形把手，竖排文字 */
+.sx-edge{position:fixed;top:50%;z-index:20;transform:translateY(-50%);font:inherit;font-size:13px;letter-spacing:.2em;writing-mode:vertical-rl;padding:16px 7px;border:1px solid #dfe3ea;background:#fff;color:#334155;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.1)}
+.sx-edge:hover{background:#f1f4f9;color:#1F65FF}
+.sx-edge-l{left:0;border-left:0;border-radius:0 10px 10px 0;clip-path:polygon(0 0,100% 10px,100% calc(100% - 10px),0 100%)}
+.sx-edge-r{right:0;border-right:0;border-radius:10px 0 0 10px;clip-path:polygon(0 10px,100% 0,100% 100%,0 calc(100% - 10px))}
 .sx-side-head b{font-size:16px;color:var(--anatomy-strong)}
 .sx-filter{display:grid;grid-template-columns:38px 1fr;gap:8px;align-items:start;margin-top:8px}
 .sx-filter>span{font-size:14px;color:var(--anatomy-muted);padding-top:6px}
@@ -64,28 +69,33 @@ body.is-index{overflow:hidden}
 @media (max-width:900px){body.is-index{overflow:auto}.sx{grid-template-columns:1fr;height:auto}.sx-side,.cx-cart{max-height:50vh}.sx-main{overflow:visible}}
 /* 右栏：配置清单（每个方案的计算器） */
 .cx-cart{min-height:0;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
-.cx-head small{font-size:12px;color:var(--anatomy-muted)}
+.cx-head small{font-size:12px;font-weight:400;color:var(--anatomy-muted);margin-left:6px}
 .cx-none{margin:0;padding:14px;font-size:13px;color:var(--anatomy-muted)}
-.cx-head{display:flex;justify-content:space-between;align-items:baseline;padding:14px 14px 10px}
+.cx-head{display:flex;justify-content:space-between;align-items:center;padding:14px 14px 10px}
 .cx-head b{font-size:15px;color:var(--anatomy-strong)}
 .cx-scale{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 14px 10px;background:#f6f8fb;border-top:1px solid #eef0f3;border-bottom:1px solid #eef0f3}
 .cx-scale label{display:flex;align-items:center;gap:4px;font-size:12px;color:#52525b}
 .cx-scale input{width:56px;font:inherit;font-size:13px;padding:2px 6px;border:1px solid #dfe3ea;border-radius:5px;text-align:right}
 .cx-scale i{font-style:normal;color:var(--anatomy-muted)}
 .cx-list{list-style:none;margin:0;padding:4px 14px;overflow:auto;flex:1}
-.cx-list li{display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #f0f1f3}
-.cx-img{display:block;width:56px;height:56px;border-radius:8px;background:#f4f4f5;overflow:hidden}
 .cx-img img{width:100%;height:100%;object-fit:cover;display:block}
 a.cx-img:hover{box-shadow:0 0 0 2px #1F65FF}
-.cx-info{display:grid;gap:1px;min-width:0}
-.cx-info b{font-size:14px;color:var(--anatomy-strong)}
-.cx-info small{font-size:11px;color:var(--anatomy-muted);line-height:1.4}
-.cx-price{font-size:11px;color:var(--anatomy-muted)}
-.cx-price input{width:64px;font:inherit;font-size:12px;padding:0 4px;border:0;border-bottom:1px dashed #cfd5df;background:none}
-.cx-qty{display:flex;align-items:center;border:1px solid #dfe3ea;border-radius:6px;overflow:hidden}
-.cx-qty button{font:inherit;width:24px;height:26px;border:0;background:#f4f4f5;cursor:pointer;color:#334155}
-.cx-qty input{width:36px;height:26px;border:0;text-align:center;font:inherit;font-size:13px;-moz-appearance:textfield}
+.cx-info{display:flex;flex-direction:column;gap:2px;min-width:0}
 .cx-qty input::-webkit-inner-spin-button{display:none}
 .cx-note{margin:6px 14px 0;font-size:12px;background:#fff4d9;color:#8a5a00;border-radius:6px;padding:6px 10px}
-.cx-foot{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 14px 12px;border-top:1px solid #eef0f3;font-size:12px;color:var(--anatomy-muted)}
-.cx-foot b{font-size:20px;color:#e4393c;margin-left:4px}
+.cx-info b{font-size:16px;color:var(--anatomy-strong);line-height:1.35}
+.cx-row{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:6px}
+.cx-foot{display:flex;justify-content:flex-end;align-items:baseline;gap:6px;padding:12px 14px 14px;border-top:1px solid #eef0f3;font-size:13px;color:var(--anatomy-muted)}
+.cx-foot b{font-size:24px;color:#1F65FF}
+/* 清单一行照购物车：大图 | 名称、配套规则标签、价格 + 数量 */
+.cx-list li{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:stretch;padding:12px 0;border-bottom:1px solid #f0f1f3}
+.cx-img{display:block;width:96px;height:96px;border-radius:10px;background:#f4f4f5;overflow:hidden}
+.cx-rule{align-self:flex-start;font-size:12px;color:#1F65FF;background:#e8efff;border-radius:5px;padding:1px 8px;line-height:1.6}
+.cx-price{font-size:22px;font-weight:700;color:#1F65FF;line-height:1}
+.cx-price i{font-style:normal;font-size:14px;margin-right:1px}
+.cx-price em{font-style:normal;font-size:13px;font-weight:400;color:var(--anatomy-muted)}
+.cx-qty{display:flex;align-items:center;gap:4px}
+.cx-qty button{font:inherit;font-size:18px;width:24px;height:30px;border:0;background:none;cursor:pointer;color:#334155}
+.cx-qty button:hover{color:#1F65FF}
+.cx-qty input{width:40px;height:30px;border:0;border-radius:6px;background:#f1f3f6;text-align:center;font:inherit;font-size:15px;-moz-appearance:textfield}
+.cx-qty input::-webkit-inner-spin-button{display:none}
