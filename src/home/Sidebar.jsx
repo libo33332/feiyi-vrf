@@ -31,6 +31,7 @@ function Row({ n, depth, open, toggle, sel, onSelect }) {
         <span className="sx-tog">{kids.length ? (isOpen ? "▾" : "▸") : ""}</span>
         <span className="sx-t">{n.t}</span>
         {rate && <span className="sx-rate" title="系统整体节能率（换算值）">-{rate}</span>}
+        {depth === 0 && <span className="sx-colhead">节能率</span>/* 顶层条目右边标出下面这一列数字是什么 */}
       </div>
       {isOpen && (
         <ul>
