@@ -49,7 +49,7 @@ export default function planA5(ctx) {
   const now = (t) => () => LIB.stage === 1 || (S5() && LIB.fxT < t);
   const after = (t) => () => S5() && LIB.fxT >= t;
   const pumpNow = (t) => () => LIB.stage === 1 || (S5() && LIB.fxT >= 4.2 && LIB.fxT < t);
-  const hzAt = [CHWP[1].gx, 1.75, 3.4], dtAt = [CHWP[1].gx, 2.5, 3.4], kwAt = [CAB_AT[0], 2.75, -2.6];
+  const hzAt = [CHWP[1].gx, 1.75, 3.4], dtAt = [CHWP[1].gx, 2.5, 3.4], kwAt = [-12.6, 3.3, -1.3]; // 机房总功率牌放在两台主机上方，不和群控柜的牌子挤
   item('a5rooms', [M], ...ROOMS.map((r, i) => X.tag(world, `${i + 3}F 客房 <b>24.5 ℃</b> · 已经够凉，机房不知道`, r.at, `${TG} tag-warn`)));
   item('a5alone', [M], X.tag(world, '主机、水泵各管各的 · 没有统一调度', [-9.5, 3.1, -0.6], `${TG} tag-warn`));
   item(now(T_DT), [M], X.tag(world, '机房总功率 <b>210 kW</b>（主机 + 水泵，示意）', kwAt, TG));
@@ -58,7 +58,7 @@ export default function planA5(ctx) {
   item(after(T_HZ), [M], X.tag(world, '冷冻泵 <b>40 Hz ↓</b>', hzAt, `${TG} tag-cmd`));
   item(pumpNow(T_DT), [M], X.tag(world, '冷冻水供 / 回水温差 <b>2.5 ℃</b>', dtAt, TG));
   item(after(T_DT), [M], X.tag(world, '冷冻水供 / 回水温差 <b>4.5 ℃</b>', dtAt, `${TG} tag-cmd`));
-  item(() => S5() && LIB.fxT >= 1.4 && LIB.fxT < 4.2, [M], X.tag(gcab.g, 'FQ11 统一算：房间够凉、温差偏小 → <b>出水调高 + 水泵降频</b>', [0, 1.0 + 0.62, 0.1], `${TG} tag-cmd`));
+  item(() => S5() && LIB.fxT >= 1.2 && LIB.fxT < 3.0, [M], X.tag(gcab.g, 'FQ11 统一算：房间够凉、温差偏小 → <b>出水调高 + 水泵降频</b>', [0, 1.0 + 0.62, 0.1], `${TG} tag-cmd`));
   item(() => S5() && LIB.fxT >= 3.0 && LIB.fxT < 4.2, [M], X.tag(c1.g, 'W01L → 主控板：出水设定 <b>7 → 9 ℃</b>', [0, c1.h + 0.5, c1.d / 2 + 0.05], `${TG} tag-cmd`));
   item(after(5.4), [M], X.tag(world, 'FQ11 → FQ24 → 变频器：频率 <b>50 → 40 Hz</b>', [AX0 + 0.5, 3.3, -0.3], `${TG} tag-cmd`));
 
@@ -91,7 +91,9 @@ export default function planA5(ctx) {
   VIEW.a5wire = () => ({ box: union(cabBox(DUTY4, 0.1), cabBox(pbox, 0.1)), dir: [1, 0.25, -0.3] });
   VIEW.a5sock = () => ({ box: new THREE.Box3(new V3(-9.0, FLOORS[2] + 0.8, -3.0), new V3(-6.6, FLOORS[3] + 2.0, -2.5)), dir: [0.12, 0.1, 1] });
   for (const [k, fi] of [['a5rm3', 2], ['a5rm4', 3]]) VIEW[k] = () => ({ box: new THREE.Box3(new V3(-8.7, FLOORS[fi] + 0.85, -3.0), new V3(-6.2, FLOORS[fi] + 2.3, -2.5)), dir: [0.12, 0.1, 1] });
-  VIEW.a5up = () => ({ box: union(chlBox(0), gBox(0.7), ptBox(ROOMS[0].at, 0.5), ptBox(ROOMS[1].at, 0.5), ptBox(CLOUDV.toArray(), 0.6)), dir: [0.7, 0.35, 1] });
+  // ⑤ 第一段：云平台挪到机房上方（离得近，镜头只框机房和云，不用拉到整栋楼那么远），房间的蓝线从楼上连下来
+  const FX_CLOUD = [-8.6, 5.6, 1.2];
+  VIEW.a5up = () => ({ box: union(chlBox(0), chlBox(1), gBox(0.7), cabBox(c1, 0.3), ptBox(FX_CLOUD, 0.6), ptBox(kwAt, 0.3)), dir: [0.6, 0.42, 1] });
   VIEW.a5pump = () => ({ box: union(gBox(0.7), cabBox(pbox, 0.1), ptBox(hzAt, 0.6), ptBox(dtAt, 0.6), ptBox(kwAt, 0.4), ptBox([AX0 + 0.5, 3.3, -0.3], 0.5)), dir: [0.5, 0.5, 1] });
   VIEW.a5row6 = () => { const a = row.view(), b = prow.view(); return { box: a.box.clone().union(b.box).union(gBox(0.5)), dir: [0.25, 0.55, 1] }; };
   VIEW.a5pump6 = () => ({ ...prow.view(), dir: [0.2, 0.5, 1] });
@@ -114,8 +116,8 @@ export default function planA5(ctx) {
       3: { say: '第 4 条的四样（W01L、4G 温湿度、FQ24、温度传感器）都装上，再加一台 FQ11 群控主控器，把整个机房统一管起来。', keys: [...W01L_KEYS, 'rule', 'rec', ...ROOM_KEYS, 'rrule', 'rrec', ...PUMP_KEYS, 'g5cab', 'g5net', 'g5rule', 'g5rec'], doors: ['c1', 'c2', 'pbox', 'g5'], cam: 'g5', quiet: true,
         tour: [{ label: 'FQ11 · 群控柜', cam: 'g5', hold: 3.4 }, { label: 'W01L · 主机柜', cam: 'rec1', hold: 3 }, { label: '4G 温湿度 · 3F 客房', cam: 'a5rm3', hold: 3 }, { label: 'FQ24 · 水泵控制箱', cam: 'pbox', hold: 3 }, { label: '温度传感器 · 总管', cam: 'hdr', hold: 3 }] },
       4: { say: '跟着中上方「下一步」一步步装：先装第 4 条那几样，再挂群控柜、拉网线。' },
-      5: { say: '数据汇到 FQ11 → 统一算 → 同时调高出水温度、降低水泵频率，整个机房一起省。', keys: ['cloud', 'g5up'], hide: ['g5rec', 'g5rule'], doors: [], cam: 'a5up', fx: true, quiet: true, tour: [{ label: '数据汇总 → 调主机', cam: 'a5up', hold: 4.2 }, { label: 'FQ11 → FQ24 → 水泵', cam: 'a5pump', hold: 3.4 }] },
-      6: { say: '点 − / + 改台数，机房里的主机、水泵、客房里的典型房间跟着加减；FQ11 按项目点位数配，每 800 个点一个。', keys: ['cloud', 'g5cab', 'g5rule'], hide: PUMP_KEYS, roomRow: true, doors: ['c1', 'c2'], cam: 'a5row6', row: true, quiet: true, hideUplink: true, cloudScale: 1.6 },
+      5: { say: '数据汇到 FQ11 → 统一算 → 同时调高出水温度、降低水泵频率，整个机房一起省。', keys: ['cloud', 'g5up'], hide: ['g5rec', 'g5rule'], doors: [], cam: 'a5up', fx: true, cloudAt: FX_CLOUD, quiet: true, tour: [{ label: '数据汇总 → 调主机', cam: 'a5up', hold: 4.2 }, { label: 'FQ11 → FQ24 → 水泵', cam: 'a5pump', hold: 3.4 }] },
+      6: { say: '点 − / + 改台数，机房里的主机、水泵、客房里的典型房间跟着加减；FQ11 按项目点位数配，每 800 个点一个。', keys: ['cloud', 'g5cab', 'g5rule'], hide: [...PUMP_KEYS, 'g5rec', 'g5net'], roomRow: true, doors: ['c1', 'c2'], cam: 'a5row6', row: true, quiet: true, hideUplink: true, cloudScale: 1.6 },
     },
     steps: [
       { text: '两台主机的控制柜里各装一套：导轨、W01L、485 线接主控板（每台主机一个）', show: ['rail1', 'w1', 'w1w', 'rail2', 'w2', 'w2w'], cam: 'in1', doors: ['c1', 'c2'], hand: true },
