@@ -10,18 +10,21 @@ import { THREE } from "../kit/exhibit-kit.js";
 import { block, cyl, mat } from "../kit/equipment.js";
 
 const TINTS = new Map();
-const tint = (color) => {
-  if (!TINTS.has(color)) TINTS.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.28 }));
-  return TINTS.get(color);
+// metal：金属感（水泵 0.28 好看；主机模型大面多，金属感高了没有环境反射会发灰，用 0）
+const tint = (color, metal = 0.28) => {
+  const k = `${color}|${metal}`;
+  // metal 为 0 时（主机）加一点自发光：主机模型大、背光面多，不加的话浅色也会发灰，看不出是新机
+  if (!TINTS.has(k)) TINTS.set(k, new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.4 : 0.6, metalness: metal, emissive: metal ? 0x000000 : color, emissiveIntensity: metal ? 0 : 0.32 }));
+  return TINTS.get(k);
 };
 
-export function cloneTinted(src, color = null) {
+export function cloneTinted(src, color = null, metal = 0.28) {
   if (src.isCSS2DObject || (src.isMesh && src.material?.isShaderMaterial)) return null;
   let o;
   if (src.isMesh) {
     const m0 = src.userData.preGhost ?? src.material;
     const keep = !color || src.userData.keep || [].concat(m0).some((m) => m?.isMeshBasicMaterial);
-    o = new THREE.Mesh(src.geometry, keep ? m0 : tint(color));
+    o = new THREE.Mesh(src.geometry, keep ? m0 : tint(color, metal));
     o.castShadow = true;
     o.receiveShadow = src.receiveShadow;
   } else o = src.isLine ? new THREE.Line(src.geometry, src.material) : new THREE.Group();
@@ -31,7 +34,7 @@ export function cloneTinted(src, color = null) {
   o.visible = src.visible;
   o.renderOrder = src.renderOrder;
   for (const c of src.children) {
-    const k = cloneTinted(c, color);
+    const k = cloneTinted(c, color, metal);
     if (k) o.add(k);
   }
   return o;
