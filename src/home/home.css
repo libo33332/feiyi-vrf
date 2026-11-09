@@ -23,6 +23,7 @@ body.is-index{overflow:hidden}
 .sx-side{min-height:0;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
 .sx-side-head{padding:14px 14px 10px;border-bottom:1px solid var(--anatomy-faint);display:grid;gap:4px}
 .p-back{margin-bottom:16px}
+.sx-logo{height:26px;width:auto;display:block}
 .sx-side-top{display:flex;align-items:center;justify-content:space-between}
 .sx-fold,.sx-unfold{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #dfe3ea;border-radius:6px;background:#fff;color:#334155;cursor:pointer}
 .sx-fold:hover,.sx-unfold:hover{background:#f1f4f9}
@@ -71,7 +72,7 @@ a.sx-dev:hover{background:#fff;box-shadow:0 3px 12px rgba(0,0,0,.13)}
 .sx-card{font:inherit;text-align:left;border:0;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:14px;display:grid;gap:8px;align-content:start;cursor:pointer;transition:box-shadow .2s}
 .sx-card:hover{box-shadow:0 3px 12px rgba(0,0,0,.13)}
 .sx-card-head{display:flex;align-items:flex-start;gap:8px}
-.sx-card-head b{font-size:16px;color:var(--anatomy-strong);line-height:1.4}
+.sx-card-head b{font-size:19px;color:var(--anatomy-strong);line-height:1.4}
 .sx-card-foot{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;margin-top:2px}
 .sx-card-foot i{font-style:normal;border-radius:4px;padding:1px 7px;background:#f4f4f5;color:#52525b}
 @media (max-width:900px){body.is-index{overflow:auto}.sx{grid-template-columns:1fr;height:auto}.sx-side{max-height:50vh}.sx-main{overflow:visible}}
