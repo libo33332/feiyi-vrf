@@ -1,10 +1,11 @@
-// 首页：默认是方案库索引（左边目录，右边选中方案的 3D 场景），目录标题旁的「产品库」进产品列表。
+// 首页：左中右三栏——左边方案目录，中间选中方案的 3D 场景，右边它的配置清单（计算器），目录标题旁的「产品库」进产品列表。
 // 网址：?tab=products 产品库；?node=<原文行号> 选中目录里的一项（可以直接发给别人）
 import { useEffect, useMemo, useState } from "react";
 import Sidebar from "./Sidebar.jsx";
 import logo from "./logo.svg"; // 飞奕方案库 logo（原件 ~/Fy/飞奕logo/飞奕方案库.svg）
 import ProductLibrary from "./ProductLibrary.jsx";
 import { SolutionView } from "./Solution.jsx";
+import Cart from "./Cart.jsx";
 import { NODE, PARENT, SCENE_OF, visibleTree, schemesUnder, firstScheme, filterOf, DEFAULT_FILTER, investHas, INVESTS } from "./model.js";
 
 const q = new URLSearchParams(location.search);
@@ -113,6 +114,8 @@ export default function App() {
           )}
           {n && <SolutionView n={n} scene={SCENE_OF[n.l]} />}
         </div>
+        {/* 右栏：选中方案的配置清单 */}
+        {n && <Cart l={n.l} />}
       </div>
     </main>
   );

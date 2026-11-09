@@ -46,8 +46,8 @@ function productOf(raw) {
 const PRODUCT = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
 function deviceOf(raw, use) {
   const id = productOf(raw), p = PRODUCT[id];
-  if (!p) return { name: raw.replace(/[（(].*$/, "").trim(), use, img: "", id: "" };
-  return { name: p.third ? p.name : p.id, use, img: thumbOf(id), id };
+  if (!p) return { raw, name: raw.replace(/[（(].*$/, "").trim(), use, img: "", id: "" };
+  return { raw, name: p.third ? p.name : p.id, use, img: thumbOf(id), id };
 }
 
 export const TREE = INDEX.tree;

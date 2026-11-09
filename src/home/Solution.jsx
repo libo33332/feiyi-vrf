@@ -1,29 +1,6 @@
-// 右边：选中方案的 3D 场景（没做 3D 的是空状态），方案名和节能率压在左上角、配套设备压在底部
+// 右边：选中方案的 3D 场景（没做 3D 的是空状态），方案名和节能率压在左上角、配置清单在页面右栏（Cart.jsx）
 import SceneFrame from "./SceneFrame.jsx";
-import { SCHEMES, rateOf } from "./model.js";
-
-function DeviceBar({ l }) {
-  const s = SCHEMES[l];
-  if (!s || !(s.devices.length + s.notes.length)) return null;
-  return (
-    <div className="sx-devbar">
-      {s.devices.map((d, i) => {
-        // 产品库里有的型号点进产品详情页（products/?id=型号），没有的只展示
-        const Tag = d.id ? "a" : "span";
-        return (
-          <Tag key={i} className="sx-dev" {...(d.id && { href: `products/?id=${encodeURIComponent(d.id)}`, title: `查看 ${d.id} 详情` })}>
-            <span className="sx-dev-img">{d.img && <img src={d.img} alt="" />}</span>
-            <b>{d.name}</b>
-            {d.use && <i>{d.use}</i>}
-          </Tag>
-        );
-      })}
-      {s.notes.map((t, i) => (
-        <span key={"n" + i} className="sx-tip">{t}</span>
-      ))}
-    </div>
-  );
-}
+import { rateOf } from "./model.js";
 
 const Title = ({ n }) => {
   const rate = rateOf(n.l);
@@ -45,14 +22,12 @@ export function SolutionView({ n, scene }) {
           <path d="M8 19l24 13 24-13M32 32v26" strokeDasharray="4 4" />
         </svg>
         <b>暂无 3D 场景</b>
-        <DeviceBar l={n.l} />
       </div>
     );
   return (
     <div className="sx-3d">
       <Title n={n} />
       <SceneFrame slug={scene.slug} mode={scene.mode} />
-      <DeviceBar l={n.l} />
     </div>
   );
 }
