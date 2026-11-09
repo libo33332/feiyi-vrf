@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { publicProduct,productReady,publicValve } from './public-products.js';
+import { publicProduct,productReady,publicValve,relativeBounds } from './public-products.js';
 import { PUMP_PORTS, OUTDOOR_UNITS, branchFeedPath, gaugeTap } from './water-layout.mjs';
 import logoUrl from '../../src/assets/feiyi-logo.svg';
 
@@ -249,7 +249,7 @@ export function controlCabinet(parent){
         route(inside,[start,[start[0],start[1],start[2]+.012],[start[0],duct,start[2]+.012],[start[0],duct,.065]],.0025,['#a54a3e','#315f79','#477a83','#628d67'][index%4]);
       });
       return model;
-    });assetLoads.push(ready);return model;
+    });model.userData.ready=ready;assetLoads.push(ready);return model;
   }
   mount('电表',.43,1.68,.002);
   const localController=mount('FQ11',-.43,1.27,.00155);
@@ -273,22 +273,25 @@ export function controlCabinet(parent){
     mount(id,x,.87,.00155);plate(inside,id,[x,.715,.17],id==='FQ11'?.23:.12,.042);
   }
   const driveScreens=[];
-  for(const [i,x] of [-.35,.28].entries()){
-    const drive=mount('变频器',x,.47,.00145);
-    plate(inside,i===0?'VFD-01 升压泵':'VFD-02 回水泵',[x,.295,.16],.47,.044);
-    const readout=drive.children.find(part=>part.isMesh&&part.position.y===168&&part.geometry.parameters.width===52);
-    if(!readout)throw new Error('变频器显示屏未找到');
-    const screenCanvas=document.createElement('canvas');screenCanvas.width=512;screenCanvas.height=128;
-    readout.material=readout.material.clone();readout.material.map.dispose();readout.material.map=new THREE.CanvasTexture(screenCanvas);readout.material.map.colorSpace=THREE.SRGBColorSpace;readout.material.needsUpdate=true;
-    readout.name='vfd-live-frequency';driveScreens.push(readout);
-    for(let phase=0;phase<3;phase++)route(inside,[[x-.05+phase*.05,.33,.13],[x-.05+phase*.05,.27,.13],[x-.05+phase*.05,.21,.08]],.004,['#8b5f3b','#33383a','#777c7d'][phase]);
+  for(const [driveIndex,horizontal] of [-.35,.28].entries()){
+    const drive=mount('变频器',horizontal,.47,.00145);
+    plate(inside,driveIndex===0?'VFD-01 升压泵':'VFD-02 回水泵',[horizontal,.295,.16],.47,.044);
+    assetLoads.push(drive.userData.ready.then(()=>{
+      const bounds=relativeBounds(drive,drive),size=bounds.getSize(new THREE.Vector3());
+      const displayCenter=new THREE.Vector3((bounds.min.x+bounds.max.x)/2,bounds.min.y+size.y*.9,bounds.max.z+1);
+      const ray=new THREE.Raycaster(drive.localToWorld(displayCenter.clone()),new THREE.Vector3(0,0,-1).transformDirection(drive.matrixWorld));
+      const surfaceHit=ray.intersectObject(drive,true)[0];
+      displayCenter.z=(surfaceHit?drive.worldToLocal(surfaceHit.point.clone()).z:bounds.max.z)+.5;
+      const readout=plate(drive,'0.0',displayCenter.toArray(),size.x*.32,size.y*.06,'#081a10','#3cff7c');
+      readout.name='vfd-live-frequency';driveScreens[driveIndex]=readout;
+    }));
+    for(let phase=0;phase<3;phase++)route(inside,[[horizontal-.05+phase*.05,.33,.13],[horizontal-.05+phase*.05,.27,.13],[horizontal-.05+phase*.05,.21,.08]],.004,['#8b5f3b','#33383a','#777c7d'][phase]);
   }
   for(let terminal=0;terminal<16;terminal++){const x=-.61+terminal*.081;box(inside,[.061,.09,.08],[x,.15,.06],terminal>12?surface('#91a542'):(terminal%2?materials.case:materials.steel),.003);cylinder(inside,.010,.008,[x,.164,.105],materials.dark,'z',8);plate(inside,String(terminal+1).padStart(2,'0'),[x,.114,.105],.047,.018);}
   for(const x of [-.74,.74])for(let notch=0;notch<44;notch++)box(inside,[.032,.008,.004],[x,.12+notch*.042,.078],materials.dark,0);
   for(const y of [.03,.27,.66,1.05,1.47,1.94])for(let screw=0;screw<2;screw++)cylinder(inside,.009,.006,[-.64+screw*1.28,y,.079],materials.steel,'z',12);
   label(group,'飞奕本地控制柜',[0,2.96,.1],'A02FG 外机通信 · FQ11 本地联动 · 双泵变频').userData.views=['overview','cabinet'];
-  let last='';
-  return {group,door,inside,gateway,localController,driveScreens,update(result){const values=[result.pumpHz,result.returnHz].map(value=>value.toFixed(1));if(values.join()===last)return;last=values.join();driveScreens.forEach((screen,i)=>{const ctx=screen.material.map.image.getContext('2d');ctx.fillStyle='#081a10';ctx.fillRect(0,0,512,128);ctx.fillStyle='#3cff7c';ctx.font='600 68px sans-serif';ctx.textAlign='center';ctx.fillText(values[i],256,85);screen.material.map.needsUpdate=true;screen.userData.hz=Number(values[i]);});}};
+  return {group,door,inside,gateway,localController,driveScreens,update(result){const values=[result.pumpHz,result.returnHz].map(value=>value.toFixed(1));driveScreens.forEach((screen,driveIndex)=>{if(screen.userData.hz===Number(values[driveIndex]))return;const context=screen.material.map.image.getContext('2d');context.fillStyle='#081a10';context.fillRect(0,0,512,128);context.fillStyle='#3cff7c';context.font='600 68px sans-serif';context.textAlign='center';context.textBaseline='middle';context.fillText(values[driveIndex],256,66);screen.material.map.needsUpdate=true;screen.userData.hz=Number(values[driveIndex]);});}};
 }
 export function environmentSensors(parent){
   const group=new THREE.Group();group.position.set(5.65,0,-2.9);parent.add(group);
