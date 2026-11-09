@@ -91,7 +91,7 @@ export default function Finder({ onSelect, query, setQuery }) {
   // 背景：蓝色波浪（只在首屏用，进入对话后换成素净底色），铺满整块、不挡点击
   const waves = (
     <GradientWaves
-      className="pointer-events-none !absolute inset-0"
+      className="pointer-events-none !fixed inset-0"
       // 深色下用亮一点的蓝（浪尖不用白，免得发白）
       horizonColor={dark ? "#1e3a8a" : "#1f65ff"}
       waveColor={dark ? "#2f6bff" : "#93c5fd"}
@@ -112,7 +112,7 @@ export default function Finder({ onSelect, query, setQuery }) {
   // 还没开始：居中的问题 + 输入框 + 示例
   if (!msgs.length)
     return (
-      <div className="relative flex min-h-0 flex-1 flex-col items-center overflow-auto bg-white px-6">
+      <div className="relative flex min-h-0 flex-1 flex-col items-center overflow-auto px-6">
         {waves}
         {/* 问题、输入框、示例整组上下居中 */}
         <div className="relative my-auto w-full max-w-[760px] py-10">
