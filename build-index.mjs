@@ -135,12 +135,12 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .sx-chips button:hover{background:#f1f4f9}
 .sx-chips button[aria-pressed="true"]{background:#1F65FF;border-color:#1F65FF;color:#fff}
 .sx-chips button:disabled{opacity:.35;cursor:default}
-.sx-rate{flex-shrink:0;margin-left:auto;font-size:12px;font-weight:600;color:#1a7f4b;background:#e6f4ea;border-radius:4px;padding:0 6px;line-height:1.6}
+.sx-rate{flex-shrink:0;margin-left:auto;font-size:13px;font-weight:600;color:#1a7f4b;background:#e6f4ea;border-radius:4px;padding:0 6px;line-height:1.6}
 .sx-empty{padding:14px 8px;font-size:12px;color:var(--anatomy-muted)}
-.sx-tree{overflow:auto;padding:8px 6px 16px;font-size:13px}
+.sx-tree{overflow:auto;padding:10px 8px 18px;font-size:15px}
 .sx-tree ul{list-style:none;margin:0;padding:0 0 0 14px;border-left:1px dashed #dfe3ea;margin-left:7px}
 .sx-tree>ul{border:0;margin:0;padding:0}
-.sx-row{display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:6px;cursor:pointer;line-height:1.45}
+.sx-row{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;cursor:pointer;line-height:1.55}
 .sx-row:hover{background:#f1f4f9}
 .sx-row.on{background:#e6eefc;box-shadow:inset 0 0 0 1px #b9cdf3}
 .sx-tog{width:16px;flex-shrink:0;color:#6b7686;font-size:12px;text-align:center}
