@@ -498,8 +498,9 @@ export const CABINET_LAYOUTS = {
     rails: [[-150, -400, 400], [-420, -400, 400]],
     ducts: [1030, -640],
     items: [
-      { kind: 'vfd', x: -200, y: 585, w: 250, h: 790 },
-      { kind: 'vfd', x: 200, y: 585, w: 250, h: 790 },
+      // 变频器用产品库模型（p1-cabinets.js 的 markProducts 放模型，这里只画底部压线板、格兰头和出线）；版位按模型 250 宽缩出来，底边和原来一样在 y = 190
+      { kind: 'vfd', x: -200, y: 411, w: 250, h: 442, model: true },
+      { kind: 'vfd', x: 200, y: 411, w: 250, h: 442, model: true },
       { ...terminals(0, -150, 16, 'X1'), s: 2, wide: 1.6, feed: true },
       ...['FQ31', 'FQ22', 'NO', 'NC', 'YY', 'YY', 'II', 'IO'].map((label, index) => ({ kind: 'module', x: -168 + index * 48, y: -420, w: 46, h: 134, d: 80, label, feed: true })),
       { kind: 'ground', x: -320, y: -700, w: 100, h: 18 },
@@ -972,6 +973,16 @@ export function buildCabinetInterior(size, key, environmentMap) {
         break;
       }
       case 'vfd': {
+        if (item.model) { // 机壳用产品库模型（见 p1-cabinets.js），这里只留底部压线板、格兰头和出线
+          const bottom = y - h / 2;
+          box(x, bottom - 6, back + 8, w * 0.9, 12, d * 0.45, '#b9bec1', 'metal');
+          for (let index = 0; index < 6; index++) {
+            const gx = x + (index - 2.5) * 22;
+            add('metal', new THREE.CylinderGeometry(6.5 * k, 6.5 * k, 14 * k, 12), '#d9dcde', [gx, bottom - 19, back + 40]);
+            feeds.vfd.push(new THREE.Vector3(gx, bottom - 26, back + 40));
+          }
+          break;
+        }
         // ABB ACS550 变频器（按现场照片）：白色机壳、顶部圆弧顶盖，正面中间一条竖向分段装饰条，上端展开成操作面板（ABB 红字、ACS550、小屏和按键），
         // 面板下方贴二维码铭牌，两侧各一条弧形压线，下部约 1/4 处是端子盖分缝，分缝上方贴黄色有电警示，侧面后部为深灰散热片，底部压线板和格兰头出线
         const f = back + d, bottom = y - h / 2, split = bottom + h * 0.235, shell = back + d * 0.3;

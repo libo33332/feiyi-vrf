@@ -506,10 +506,12 @@ export function mountLibrary(X, { A, retro, campus }) {
     // 近景时收起楼层牌（会被画面边缘、面板切成碎片）
     const near = LIB.open && X.camera.position.distanceTo(X.controls.target) < 11;
     if (document.body.classList.contains("lib-near") !== near) document.body.classList.toggle("lib-near", near);
-    // 远景时：楼层牌碰到画面边缘、或压在左右面板、引导框、节能横条上的，单独收起（只剩半截字时看着像碎片）
-    if (LIB.open && !near && (floorT += dt) > 0.25) {
+    // 远景时：楼层牌碰到画面边缘、或压在左右面板、引导框、节能横条、场景按钮那一排上的，单独收起（只剩半截字时看着像碎片）。
+    // 不在方案库里时也照做（园区、进楼看系统时右侧是园区面板）
+    if (!near && (floorT += dt) > 0.25) {
       floorT = 0;
-      const W = innerWidth, H = innerHeight, boxes = [tree, detail, guide, banner, panel].filter((el) => el.classList.contains("on") || el === panel).map((el) => el.getBoundingClientRect());
+      const W = innerWidth, H = innerHeight;
+      const boxes = [tree, detail, guide, banner, panel, ...document.querySelectorAll(".demo-hud.on")].filter((el) => el === panel || el.classList.contains("on")).map((el) => el.getBoundingClientRect());
       const hit = (r, b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
       for (const el of document.querySelectorAll(".tag-floor")) {
         el.classList.remove("lib-cut");
@@ -519,11 +521,7 @@ export function mountLibrary(X, { A, retro, campus }) {
         const topBar = (document.querySelector(".campus-bar")?.getBoundingClientRect().bottom ?? 240) + 6; // 场景按钮那一排以上是标题区
         if (r.left < 4 || r.right > W - 4 || r.top < topBar || r.bottom > H - 4 || boxes.some((b) => hit(r, b))) el.classList.add("lib-cut");
       }
-    } else if (!LIB.open && floorT >= 0) {
-      floorT = -1;
-      for (const el of document.querySelectorAll(".tag-floor.lib-cut")) el.classList.remove("lib-cut");
     }
-    if (LIB.open && floorT < 0) floorT = 0;
     const tour = LIB.open && P?.v2 && S.stage !== 4 && P.stages[S.stage]?.tour;
     if (tour && S.tour.auto && S.tour.i < tour.length - 1 && (S.tour.t += dt) > (tour[S.tour.i].hold ?? 3.2)) tourGo(S.tour.i + 1);
     try {

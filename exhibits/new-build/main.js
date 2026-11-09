@@ -347,6 +347,17 @@ const toTray = (x, z, from, zt) => wire([from, [x, YT, z], [x, YT, zt]]);
 // 水泵底座上的振动传感器和正对墙上的噪声传感器、集水井液位
 // sensor(种类, 外滩源数据, 位置, 旋转, 标签)：返回 { g, exit }，exit 为信号线出线口的世界坐标
 function sensor(kind, device, at, rot, name, piece_ = null) {
+  // 产品库有的就用产品库的（11-09 用户）：插在总管上的温度 / 压力传感器用产品库模型，探杆插进管里；出线口：温度在接线盒侧面（-x），压力在顶上
+  if (piece_ && !rot && (kind === "temperature" || kind === "pressure")) {
+    const s = 1.3, temp = kind === "temperature", sink = (temp ? 0.1 : 0.02) * s, base = at[1] - sink;
+    const g = piece(piece_);
+    g.position.set(at[0], base, at[2]);
+    g.userData.lift = 0;
+    g.add(X.product(piece_, s));
+    g.userData.tag = tag(g, name, [0, (temp ? 0.26 : 0.207) * s + 0.1, 0], "tag tag-product");
+    focusable(g, { dir: [0.3, 0.3, 1], dist: 1.4, tag: g.userData.tag });
+    return { g, exit: temp ? [at[0] - 0.0755 * s - 0.01, base + 0.2 * s, at[2]] : [at[0], base + 0.207 * s, at[2]] };
+  }
   const { g: model, exit } = sensorModel({ sensorKind: kind, ...device });
   const g = piece_ ? piece(piece_) : new THREE.Group();
   if (!piece_) world.add(g), mark(g);
@@ -366,7 +377,7 @@ const HDR = {}; // 冷冻水供水 / 回水总管温度（方案库第 3、4 条
 for (const [k, x, kind, name] of [["CS", -5.0, "temperature", "冷冻供水 温度"], ["CS", -5.4, "pressure", "冷冻供水 压力"], ["EV", -5.1, "temperature", "冷冻回水 温度"], ["EV", -5.6, "pressure", "冷冻回水 压力"], ["TW", -3.2, "temperature", "冷却供水 温度"], ["TW", -3.9, "pressure", "冷却供水 压力"], ["CW", -3.32, "temperature", "冷却回水 温度"], ["CW", -4.02, "pressure", "冷却回水 压力"]]) {
   const sn = sensor(kind, {}, [x, HY + R, Z[k]], null, name, kind === "pressure" ? "压力传感器" : "温度传感器");
   if (kind === "temperature" && (k === "CS" || k === "EV")) HDR[k] = sn;
-  toTray(x, Z[k], sn.exit, TZ_MID);
+  toTray(sn.exit[0], Z[k], sn.exit, TZ_MID); // 从出线口正上方上桥架
 }
 // 流量计：冷冻供水装在供水总管去立管的那段（沿 z 走），冷却供水装在冷却塔出水立管上；表头挂在东墙（土层剖面）上
 [["冷冻供水 流量", [RS[0], HY, -0.3], Q(0, Math.PI / 2, 0), 1.9], ["冷却供水 流量", [-2.75, 3.3, Z.TW], Q(0, 0, Math.PI / 2), 2.35]].forEach(([name, at, rot, hz], i) => {

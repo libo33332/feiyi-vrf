@@ -8,11 +8,12 @@
 import { mountRow } from '../lib-row.js';
 import { roomExtras, mountRooms } from './a2-rooms.js';
 import { mountPumpRow } from './a3-pumps.js';
+import { pipe } from '../kit/equipment.js';
 
 export const META = { mode: 9, name: '水冷机组 · 机房群控系统', products: ['FQ11', 'W01L', '4G温湿度', 'FQ24', '温度传感器'] };
 
 export default function planA5(ctx) {
-  const { X, THREE, LIB, world, item, cable, door, c1, c2, CLOUDV, SIG, W01, cabBox, ptBox, union, chlBox, link, pulse, waves, ORANGE, BLUE, VIEW, KW_AT, ROOMS, HDR, AX0, CHWP, DUTY4, pbox, FLOORS, box: rbox } = ctx;
+  const { X, THREE, LIB, world, item, door, V, c1, c2, CLOUDV, SIG, W01, cabBox, ptBox, union, chlBox, link, pulse, waves, ORANGE, BLUE, VIEW, KW_AT, ROOMS, HDR, AX0, CHWP, DUTY4, pbox, FLOORS, box: rbox } = ctx;
   const M = META.mode;
   const TG = 'tag tag-main tag-lib';
   const V3 = THREE.Vector3;
@@ -35,7 +36,7 @@ export default function planA5(ctx) {
   // FQ24（水泵控制箱，配电室西墙）→ 群控柜的网线：沿顶板下走（和桥架同高），到柜顶往下接进去
   const PBX = AX0 + 0.3, PBZ = -0.85;
   const NET = [[PBX, 1.91, PBZ + 0.15], [PBX, 3.5, PBZ + 0.15], [PBX, 3.5, -2.75], [CAB_TOP[0], 3.5, -2.75], [CAB_TOP[0], CAB_TOP[1], -2.75]];
-  cable(NET, 'g5net', [M], '#3c4b5e');
+  item('g5net', [M], pipe(world, NET, 0.03, '#33507a')); // 网线画粗一点（深蓝灰），远景也看得出来
   item('g5net', [M], X.tag(world, '网线 · FQ24 → FQ11（组网方式待核）', [-12.5, 3.62, -2.75], 'tag tag-dim tag-lib'));
   item('g5rule', [M], X.tag(gcab.g, '<b>FQ11 × <span data-g5n>1</span></b> · 每个项目每 800 个点一个', [0, 1.0 + 0.32, 0], `${TG} tag-rule`));
   item(() => LIB.installed.has('g5rec') && ((LIB.stage === 3 && LIB.tourI === 0) || (LIB.stage === 4 && LIB.anim.has('g5rec'))), [M], X.tag(gcab.g, '<b>FQ11 群控主控器</b><br>汇总主机、水泵、房间的数据<br>统一调度出水温度、水泵频率', [0.85, 0.7, 0.2], `${TG} tag-note tag-rec`));
@@ -71,7 +72,7 @@ export default function planA5(ctx) {
   const hzAt = [CHWP[1].gx, 1.15, 3.95], dtAt = [CHWP[1].gx, 2.5, 3.4], kwAt = [-12.6, 3.3, -1.3]; // 机房总功率牌放在两台主机上方，不和群控柜的牌子挤
   item('a5rooms', [M], ...ROOMS.map((r, i) => X.tag(world, `${i + 3}F 客房 <b>24.5 ℃</b> · 已经够凉，机房不知道`, r.at, `${TG} tag-warn`)));
   item('a5alone', [M], X.tag(world, '主机、水泵各管各的 · 没有统一调度', [-9.5, 3.1, -0.6], `${TG} tag-warn`));
-  item(now(T_DT), [M], X.tag(world, '机房总功率 <b>210 kW</b>（主机 + 水泵，示意）', kwAt, TG));
+  item(() => (LIB.stage === 1 && (LIB.tourI ?? 0) === 0) || (S5() && LIB.fxT < T_DT), [M], X.tag(world, '机房总功率 <b>210 kW</b>（主机 + 水泵，示意）', kwAt, TG));
   item(after(T_DT), [M], X.tag(world, '机房总功率 <b>168 kW ↓ 约 20%</b>', kwAt, `${TG} tag-cmd`));
   item(pumpNow(T_HZ), [M], X.tag(world, '冷冻泵 <b>50 Hz（满转）</b>', hzAt, TG));
   item(after(T_HZ), [M], X.tag(world, '冷冻泵 <b>40 Hz ↓</b>', hzAt, `${TG} tag-cmd`));
@@ -98,17 +99,19 @@ export default function planA5(ctx) {
   roomExtras(ctx, [M]); // 客房的插座、24V 线接头、rsock / rrule / rrec 三块牌（01-1 的 a2-rooms.js；a2.js 只给方案 5、7 登记了，本条自己登记一份）
   const rooms = mountRooms(ctx, { modes: [M], count: () => LIB.qty?.rooms ?? 2 });
   const row = mountRow(ctx, { modes: [M] });
-  const prow = mountPumpRow(ctx, { modes: [M], fq31: () => false, sysZ: 6.9, compact: true }); // compact：⑥ 泵、FQ24、水系统只出短牌，不叠成一团
+  const prow = mountPumpRow(ctx, { modes: [M], fq31: () => false, sysZ: 7.3, compact: true }); // compact：⑥ 泵、FQ24、水系统只出短牌，不叠成一团
 
   // ---------- 镜头 ----------
   const gBox = (up = 0) => { gcab.g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(gcab.g); b.max.y += up; return b; };
   VIEW.g5 = () => ({ box: union(gBox(0.4), ptBox([CAB_AT[0] + 0.85, CAB_AT[1] + 0.7, CAB_AT[2] + 0.2], 0.35)), dir: [0.18, 0.02, 1] }); // 平视：总管都在 2.9 m 高，镜头放在柜子高度从总管下面看过去，不被挡
   VIEW.g5spot = () => ({ box: new THREE.Box3(new V3(-6.6, 0.6, -3.0), new V3(-5.1, 2.4, -2.6)), dir: [0.18, 0.02, 1], pad: 1.3 });
-  VIEW.a5pumps = () => ({ box: CHWP.map((P) => new THREE.Box3().setFromObject(P.g)).reduce((a, b) => a.union(b)).union(ptBox(hzAt, 0.3)), dir: [0.35, 0.5, 1] });
+  VIEW.a5pumps = () => ({ box: CHWP.map((P) => new THREE.Box3().setFromObject(P.g)).reduce((a, b) => a.union(b)).union(ptBox(hzAt, 0.3)).union(new THREE.Box3(new V3(-8.4, 2.6, 0.4), new V3(-4.2, 3.2, 2.2))), dir: [0.3, 0.42, 1], pad: 1.15 }); // 把泵上方的总管也框进来，管子不从标题区穿过 // 拉远一点、放低，总管不从标题区穿过
+  VIEW.a5in1 = () => ({ box: cabBox(c1), dir: [1, 0.32, -0.28], pad: 1.35 }); // 主机控制柜：留出右侧面板的余量
+  VIEW.a5rec1 = () => ({ box: cabBox(c1, 0.55).union(ptBox(V(c1, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3]), 0.3)), dir: [1, 0.26, -0.34], pad: 1.3 });
   VIEW.a5pbox = () => ({ box: cabBox(pbox, 0.3), dir: [1, 0.22, -0.3], pad: 1.35 }); // 水泵控制箱：上方留出引导框的位置
   VIEW.a5hdr = () => ({ box: union(...['CS', 'EV'].filter((k) => HDR?.[k]).map((k) => ptBox(HDR[k].exit, 0.45))), dir: [0.35, 0.45, 1], pad: 1.2 }); // 供、回水总管上的两支温度传感器
   VIEW.a5all = () => ({ box: union(chlBox(0), chlBox(1), gBox(0.4), cabBox(c1, 0.35), new THREE.Box3(new V3(-8.4, 0, 2.2), new V3(-4.2, 1.6, 4.0))), dir: [0.55, 0.55, 1] });
-  VIEW.a5net = () => ({ box: union(gBox(0.2), cabBox(pbox, 0.1), ptBox([PBX, 3.5, -2.75], 0.3)), dir: [0.3, 0.6, 1] });
+  VIEW.a5net = () => ({ box: union(gBox(0.2), cabBox(pbox, 0.1), ptBox([PBX, 3.5, -2.75], 0.3)), dir: [0.12, 0.42, 1] }); // 从正南偏上看：后墙上那段网线横着一整条
   VIEW.a5vfd = () => ({ box: cabBox(DUTY4, 0.1), dir: [1, 0.2, -0.3] });
   VIEW.a5wire = () => ({ box: union(cabBox(DUTY4, 0.1), cabBox(pbox, 0.1)), dir: [1, 0.25, -0.3] });
   VIEW.a5sock = () => ({ box: new THREE.Box3(new V3(-9.0, FLOORS[2] + 0.8, -3.0), new V3(-6.6, FLOORS[3] + 2.0, -2.5)), dir: [0.12, 0.1, 1] });
@@ -134,15 +137,15 @@ export default function planA5(ctx) {
     gap: '原文这一条没有 FQ31。FQ11 和 W01L、FQ24 怎么组网，手册没写，待核；画面里 FQ24 经网线接 FQ11，W01L、4G 温湿度照旧 4G 上云。',
     stages: {
       1: { say: '主机出水常年 7 ℃、水泵一直 50 Hz 满转，客房够凉也没人知道：主机、水泵各管各的，整个机房没有统一调度。', keys: ['out7', 'a5rooms', 'a5alone'], doors: [], cam: 'a5all', quiet: true, tour: [{ label: '机房', cam: 'a5all', hold: 3.4 }, { label: '客房', cam: 'rooms', hold: 3.2 }, { label: '水泵', cam: 'a5pumps', hold: 3.2 }] },
-      2: { say: '主机主控板有 485 口，4# 柜里冷冻泵已有变频器，客房有插座，后墙留着挂群控柜的位置。', keys: ['has485', 'rsock', 'g5spot'], doors: ['c1', 'duty4'], cam: 'in1', tour: [{ label: '主机 485 口', cam: 'in1', hold: 3.4 }, { label: '4# 柜 · 原有变频器', cam: 'a5vfd', hold: 3.2 }, { label: '客房 · 床头插座', cam: 'a5sock', hold: 3.2 }, { label: '后墙 · 群控柜位置', cam: 'g5spot' }] },
+      2: { say: '主机主控板有 485 口，4# 柜里冷冻泵已有变频器，客房有插座，后墙留着挂群控柜的位置。', keys: ['has485', 'rsock', 'g5spot'], doors: ['c1', 'duty4'], cam: 'a5in1', tour: [{ label: '主机 485 口', cam: 'a5in1', hold: 3.4 }, { label: '4# 柜 · 原有变频器', cam: 'a5vfd', hold: 3.2 }, { label: '客房 · 床头插座', cam: 'a5sock', hold: 3.2 }, { label: '后墙 · 群控柜位置', cam: 'g5spot' }] },
       3: { say: '第 4 条的四样（W01L、4G 温湿度、FQ24、温度传感器）都装上，再加一台 FQ11 群控主控器，把整个机房统一管起来。', keys: [...W01L_KEYS, 'rule', 'rec', ...ROOM_KEYS, 'rrule', 'rrec', ...PUMP_KEYS, 'g5cab', 'g5net', 'g5rule', 'g5rec', 'a5pbrule', 'a5pbrec'], doors: ['c1', 'c2', 'pbox', 'g5'], cam: 'g5', quiet: true,
-        tour: [{ label: 'FQ11 · 群控柜', cam: 'g5', hold: 3.4 }, { label: 'W01L · 主机柜', cam: 'rec1', hold: 3 }, { label: '4G 温湿度 · 3F 客房', cam: 'a5rm3', hold: 3 }, { label: 'FQ24 · 水泵控制箱', cam: 'a5pbox', hold: 3 }, { label: '温度传感器 · 总管', cam: 'a5hdr', hold: 3 }] },
+        tour: [{ label: 'FQ11 · 群控柜', cam: 'g5', hold: 3.4 }, { label: 'W01L · 主机柜', cam: 'a5rec1', hold: 3 }, { label: '4G 温湿度 · 3F 客房', cam: 'a5rm3', hold: 3 }, { label: 'FQ24 · 水泵控制箱', cam: 'a5pbox', hold: 3 }, { label: '温度传感器 · 总管', cam: 'a5hdr', hold: 3 }] },
       4: { say: '跟着中上方「下一步」一步步装：先装第 4 条那几样，再挂群控柜、拉网线。' },
       5: { say: '数据汇到 FQ11 → 统一算 → 同时调高出水温度、降低水泵频率，整个机房一起省。', keys: ['cloud', 'g5up'], hide: ['g5rec', 'g5rule'], doors: [], cam: 'a5up', fx: true, cloudAt: FX_CLOUD, quiet: true, tour: [{ label: '数据汇总 → 调主机', cam: 'a5up', hold: 4.2 }, { label: 'FQ11 → FQ24 → 水泵', cam: 'a5pump', hold: 3.4 }] },
       6: { say: '点 − / + 改台数，机房里的主机、水泵、客房里的典型房间跟着加减；FQ11 按项目点位数配，每 800 个点一个。', keys: ['cloud', 'g5cab', 'g5rule'], hide: [...PUMP_KEYS, 'g5rec', 'g5net', 'a5pbrule', 'a5pbrec'], roomRow: true, doors: ['c1', 'c2'], cam: 'a5row6', row: true, quiet: true, hideUplink: true, cloudScale: 1.6 },
     },
     steps: [
-      { text: '两台主机的控制柜里各装一套：导轨、W01L、485 线接主控板（每台主机一个）', show: ['rail1', 'w1', 'w1w', 'rail2', 'w2', 'w2w'], cam: 'in1', doors: ['c1', 'c2'], hand: true },
+      { text: '两台主机的控制柜里各装一套：导轨、W01L、485 线接主控板（每台主机一个）', show: ['rail1', 'w1', 'w1w', 'rail2', 'w2', 'w2w'], cam: 'a5in1', doors: ['c1', 'c2'], hand: true },
       { text: '两台主机柜顶各装 4G 吸盘天线，接上电源，W01L 指示灯亮', show: ['ant1', 'ant2'], cam: 'top1', doors: ['c1'] },
       { text: '3F 客房后墙 1.5 m 装一台 4G 温湿度；下面插座插上 24V 电源，线顺墙接到温湿度出线口', show: ['r1', 'r1p'], cam: 'b2rm3', doors: [] },
       { text: '4F 客房同样装一台（每个典型房间一个）', show: ['r2', 'r2p'], cam: 'b2rm4', doors: [] },
@@ -189,11 +192,24 @@ export default function planA5(ctx) {
     }
   }
 
+  // 巡看时每一站只出这一站的牌（不然镜头在总管那站，FQ11、W01L 的牌也挤进来、被面板切掉）
+  const TOUR_TAGS = {
+    1: { 0: ['out7', 'a5alone'], 1: ['a5rooms'], 2: [] },
+    3: { 0: ['g5rule', 'g5rec'], 1: ['rule', 'rec'], 2: ['rrule', 'rrec'], 3: ['a5pbrule', 'a5pbrec'], 4: [] },
+  };
+  function tourTags() {
+    const map = TOUR_TAGS[LIB.stage];
+    if (!map) return;
+    const all = new Set(Object.values(map).flat()), want = new Set(map[LIB.tourI ?? 0] ?? []);
+    for (const k of all) want.has(k) ? LIB.installed.add(k) : LIB.installed.delete(k);
+  }
+
   // ---------- 每帧 ----------
   let T = 0, shownN = -1;
   function tick(dt, mode) {
     T += dt;
     const on = LIB.open && mode === M, fx = on && LIB.fx, t = LIB.fxT;
+    if (on) tourTags();
     for (const d of down) d(dt, fx && t > 1.8 && t < 3.0 ? 1 : 0, X.camera);
     const upOn = on && LIB.installed.has('g5up') && !LIB.plan?.stages?.[LIB.stage]?.hideUplink ? 1 : 0;
     upW(dt, upOn, X.camera);

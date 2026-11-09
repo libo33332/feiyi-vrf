@@ -8,11 +8,10 @@
 // 本条三维件只给方案 11；温度传感器自己新建一套（位置和总管上第 3、4 条那两支一样），不动共用件。
 // 数字（50 → 40 Hz、2.5 → 4.5 ℃、30 → 27 kW）都是教学示意，不是实测；27 kW 按原文「水泵自己省 10%」算。
 import { pipe, block, mat, SUP, RET } from '../kit/equipment.js';
-import { sensorModel } from '../waitanyuan-parts.js';
 import { mountPumpRow, PUMP_MAX, SYS_MAX } from './a3-pumps.js';
 import { Parts, decal, FONT } from '../parts.js';
 import { duct, rail } from '../chiller-panels.js';
-import { lcd, selector, lamp, tray, startPanelDraw, psu, terminals, labelHider } from './a7-parts.js';
+import { lcd, selector, lamp, tray, startPanelDraw, psu, terminals, labelHider, tempSensor } from './a7-parts.js';
 
 export const META = { mode: 11, name: '水冷机组 · 定频增加变频器', products: ['FQ24', '变频器', '温度传感器'] };
 
@@ -90,7 +89,7 @@ export default function planA7(ctx) {
     const g = hideDin(X.din(vc, '变频器', [x, 0.95], { scale: 2.4, text: ' ', labelAt: [0, 0.56, 0.16] }));
     tagLib(g, 'vc', ME);
     g.userData.libOnly = true;
-    g.userData.label = X.tag(vc.inside, '', [x * 1.6, 1.47, 0.16], TG); // 两块牌子往两边让开，不压中间的断路器
+    g.userData.label = X.tag(vc.inside, '', [x * 1.5, 1.45 + i * 0.13, 0.16], TG); // 两块牌子往两边让开、上下错开，不压中间的断路器、也不横着挨在一起
     return g;
   });
   const vfdText = (i, hz, sub) => `${i + 1}# 泵变频器 <b>${hz} Hz</b>${sub ? ` · ${sub}` : ''}`;
@@ -163,18 +162,18 @@ export default function planA7(ctx) {
   // 温度传感器：自己新建一套（只给方案 11），位置和总管上第 3、4 条那两支一样
   const SENS = ['CS', 'EV'].filter((k) => HDR[k]).map((k) => {
     const g = libPiece('温度传感器', 'tS', ME);
-    const { g: model } = sensorModel({ sensorKind: 'temperature' });
-    g.position.copy(HDR[k].g.position);
-    g.quaternion.copy(HDR[k].g.quaternion);
-    g.add(model);
+    // 产品库的温度传感器模型（插入式，插杆插进管里），位置和总管上第 3、4 条那两支一样
+    const p = HDR[k].g.position;
+    const t = tempSensor(X, g, [0, 0, 0]);
+    g.position.set(p.x, p.y, p.z);
     g.userData.lift = 0.35;
     g.userData.tag = X.tag(g, k === 'CS' ? '温度传感器 · 冷冻供水' : '温度传感器 · 冷冻回水', [0, 0.5, 0]);
-    return { k, g, exit: HDR[k].exit };
+    return { k, g, exit: [p.x + t.exit[0], p.y + t.exit[1], p.z + t.exit[2]] };
   });
   const senTop = top(0.0);
   const senPts = (s, i) => {
-    const [ex, ey, ez] = s.exit, zz = senTop[2] + (i ? 0.04 : -0.04), xx = senTop[0] - 0.05 + i * 0.04;
-    return [[ex, ey, ez], [ex, 3.55, ez], [ex, 3.55, zz], [xx, 3.55, zz], [xx, VC.h, zz], [xx, VC.h - 0.1, zz]];
+    const [ex0, ey, ez] = s.exit, ex = ex0, zz = senTop[2] + (i ? 0.04 : -0.04), xx = senTop[0] - 0.05 + i * 0.04;
+    return [[ex + 0.01, ey, ez], [ex - 0.06, ey, ez], [ex - 0.06, 3.55, ez], [ex - 0.06, 3.55, zz], [xx, 3.55, zz], [xx, VC.h, zz], [xx, VC.h - 0.1, zz]];
   };
   item('tSw', ME, ...SENS.map((s, i) => pipe(world, senPts(s, i), 0.016, GREEN)), IW([[0.0, VC.h, ZI], [0.0, 1.9, ZI], [-0.12, 1.9, ZI], [-0.12, 0.52, ZI]], GREEN, 0.006));
   item(() => LIB.installed.has('tSw') && stepNow() === 5, ME, X.tag(world, '温度传感器的线 → 新变频柜 FQ24（怎么接原文没写，待核）', [(VC.x + sp('CS')[0]) / 2, 3.15, senTop[2]], TG));
@@ -207,13 +206,13 @@ export default function planA7(ctx) {
   });
   item('p7Slots', ME, ...rings, ...['CS', 'EV'].map((k) => X.tag(world, `<b>这里</b>装温度传感器（${k === 'CS' ? '供' : '回'}水）`, [sp(k)[0], 3.5, sp(k)[2]], `${TG} tag-note`)));
   // ③ 配套原则牌（原文照抄）
-  item('p7Rule', ME, X.tag(vc.g, '<b>变频器 × 2</b> · 常用水泵对应一个<br><b>FQ24 × 2</b> · 每 2 台水泵一个', [0.85, 1.0, 0.2], `${TG} tag-rule`));
+  item('p7Rule', ME, X.tag(vc.g, '<b>变频器 × 2</b> · 常用水泵对应一个<br><b>FQ24 × 2</b> · 每 2 台水泵一个', [1.0, 0.8, 0.2], `${TG} tag-rule`));
   const ruleAt = [sp('EV')[0] + 1.5, 3.4, sp('EV')[2]];
   item('p7RuleSen', ME, X.tag(world, '<b>温度传感器 × 2</b> · 每个水系统一套<br>供水、回水总管各一支', ruleAt, `${TG} tag-rule`));
   // ④ 第 7 步：调试
   item(() => LIB.installed.has('vgo') && LIB.stage === 4, ME, X.tag(vc.g, '<b>调试</b>：上下限 30～50 Hz<br>控制源旋钮切到「远程」，FQ24 接管<br><span style="color:#8a5a00">旋钮做法照 FQ24 说明书草稿（待核）<br>上云怎么走原文没写（待核）</span>', [-0.62, 1.45, 0.2], `${TG} tag-note`));
   // ⑤ FQ24 判断牌
-  item(() => fxNow() && tourI() === 1 && LIB.fxT > TL.say, ME, X.tag(vc.g, '<b>FQ24</b>：温差 2.5 ℃ 偏小<br>→ 两台变频器降到 40 Hz', [0.8, 1.25, 0.2], `${TG} tag-cmd`));
+  item(() => fxNow() && tourI() === 1 && LIB.fxT > TL.say, ME, X.tag(vc.g, '<b>FQ24</b>：温差 2.5 ℃ 偏小<br>→ 两台变频器降到 40 Hz', [1.0, 1.35, 0.2], `${TG} tag-cmd`));
   item(() => fxNow() && tourI() === 1, ME, X.tag(vc.g, '本地按温差调频（原文没写上云，待核）', [0, VC.h + 0.42, 0.1], `${TG} tag-note`));
 
   // ---------- 光点 ----------
@@ -231,9 +230,9 @@ export default function planA7(ctx) {
   VIEW.p7fix = () => ({ box: union(bx(-20.1, 0, 1.5, -19.3, 2.9, 2.6), ptBox([C3[0] + 0.3, 2.55, C3[2]], 0.5)), dir: [1, 0.3, 0.35] });
   VIEW.p7site = () => ({ box: union(bx(VC.x - 0.4, 0, VC.z - 0.7, VC.x + 0.4, 1.6, VC.z + 0.7), ptBox([C3[0], 2.4, C3[2]], 0.4)), dir: [1, 0.55, 0.4] });
   VIEW.p7hdr = () => ({ box: union(ptBox(sp('CS'), 0.7), ptBox(sp('EV'), 0.7), ptBox(ruleAt, 0.35)), dir: [0.45, 0.55, 1], pad: 1.25 });
-  VIEW.p7cab = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, [0.85, 1.0, 0.2]), 0.3)), dir: [1, 0.1, -0.3], pad: 1.02 });
+  VIEW.p7cab = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, [1.0, 0.8, 0.2]), 0.3)), dir: [1, 0.1, -0.3], pad: 1.02 });
   const cbox = (a, b) => new THREE.Box3().setFromPoints([new V3(...V(vc, a)), new V3(...V(vc, b))]);
-  VIEW.p7cab5 = () => ({ box: union(cbox([-0.45, 0.25, -0.2], [0.45, 1.7, 0.25]), ptBox(V(vc, [0.8, 1.25, 0.2]), 0.25)), dir: [1, 0.15, -0.25], pad: 1.02 });
+  VIEW.p7cab5 = () => ({ box: union(cbox([-0.45, 0.25, -0.2], [0.45, 1.7, 0.25]), ptBox(V(vc, [1.0, 1.35, 0.2]), 0.25)), dir: [1, 0.15, -0.25], pad: 1.02 });
   VIEW.p7door = () => ({ box: union(cabBox(vc, 0.15), ptBox(V(vc, [-0.62, 1.45, 0.2]), 0.3)), dir: [1, 0.12, -0.18], pad: 1.04 });
   VIEW.p7feed = () => ({ box: union(cabBox(vc, 0.3), bx(-20.1, 1.6, 1.5, -19.3, 3.9, 3.1)), dir: [0.75, 0.45, 0.9] });
   VIEW.p7motor = () => ({ box: union(cabBox(vc, 0.2), bx(VC.x - 0.9, 0, VC.z - 0.8, VC.x + 0.5, 2.4, VC.z + 0.8), bx(-8.4, 0, PZ - 0.9, -4.0, 3.5, 4.2)), dir: [0.12, 0.7, 1], pad: 1.12 }); // 柜子西边多留一点，别被左边的方案库面板压住
