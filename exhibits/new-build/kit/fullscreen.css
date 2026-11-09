@@ -337,14 +337,30 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .lib-formula, .lib-formula b { color: #1b2430; }
 .lib-formula b.hl { color: #1a7f4b; }
 /* ⑤ 节能效益：画面下方横条 */
-.lib-banner { position: fixed; left: 50%; bottom: 196px; z-index: 31; transform: translate(-50%, 10px); display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 12px;
-  max-width: min(760px, calc(100vw - 720px)); padding: 12px 22px; border-radius: 10px; background: rgba(255, 255, 255, 0.95); border: 1px solid #e3e8f0; box-shadow: 0 8px 28px rgba(20, 40, 80, 0.14);
-  color: #1b2430; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity 0.4s, transform 0.4s; }
+.lib-banner { position: fixed; left: 50%; bottom: 196px; z-index: 31; transform: translate(-50%, 10px); display: flex; align-items: center; gap: 18px;
+  width: min(820px, calc(100vw - 700px)); min-width: 560px; padding: 12px 18px; border-radius: 10px; background: rgba(255, 255, 255, 0.96); border: 1px solid #e3e8f0; box-shadow: 0 8px 28px rgba(20, 40, 80, 0.14);
+  color: #1b2430; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity 0.4s, transform 0.4s; }
 .lib-banner.on { opacity: 1; transform: translate(-50%, 0); }
-.lib-banner b { font-size: 22px; color: #0151A4; }
-.lib-banner i { font-style: normal; font-size: 20px; color: #6b7686; }
-.lib-banner .hl b { color: #1a7f4b; font-size: 26px; }
-.lib-banner small { flex-basis: 100%; text-align: center; color: #6b7686; font-size: 11px; }
+.lib-nest { flex: 0 0 46%; display: grid; gap: 4px; }
+.lib-nest > div { position: relative; height: 18px; border-radius: 4px; background: #eef2f7; }
+.lib-nest i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: #c4ceda; }
+.lib-nest .ac i { background: #9fc4ec; }
+.lib-nest .it i { background: #0151A4; }
+.lib-nest .sv i { background: #1a9a5a; }
+.lib-nest span { position: absolute; right: 6px; top: 0; line-height: 18px; font-size: 11px; color: #3b4656; white-space: nowrap; }
+.lib-nest .sv span { color: #157a47; font-weight: 600; }
+.lib-eqn { flex: 1; display: grid; gap: 6px; }
+.lib-eqn > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.lib-banner b { font-size: 21px; color: #0151A4; }
+.lib-banner .lib-eqn i { font-style: normal; font-size: 18px; color: #6b7686; }
+.lib-banner .hl b { color: #1a7f4b; font-size: 25px; }
+.lib-banner small { color: #6b7686; font-size: 11px; line-height: 1.45; }
+/* ③ 巡看：右侧一句话下面一排圆点，镜头走到哪一处哪个亮 */
+.lib-tour { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; }
+.lib-tour button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid #d8e0ea; background: #fff; color: #3b4656; font-size: 12.5px; cursor: pointer; }
+.lib-tour button i { width: 7px; height: 7px; border-radius: 50%; background: #c4ceda; }
+.lib-tour button.on { border-color: #0151A4; background: #E7EFF9; color: #0151A4; }
+.lib-tour button.on i { background: #0151A4; }
 /* 方案库在三维里的牌子 */
 .tag.tag-rule { background: #0151A4; color: #fff; border-color: #0151A4 !important; }
 .tag.tag-rule b { color: #fff; }

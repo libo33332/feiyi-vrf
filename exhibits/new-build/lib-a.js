@@ -101,9 +101,12 @@ export function buildLibA(X, ctx0) {
   item("rec", W_S, X.tag(c1.g, `<b>W01L 水机控制器</b><br>接主控板 485 口 · 读运行数据<br>远程改出水温度 · 自带 4G 上云`, [0.03, c1.h * 0.98, c1.d / 2 + 0.06], "tag tag-main tag-lib tag-note tag-rec"));
 
   // ---------- 3F、4F 客房后墙 1.5 m 各一台 4G 温湿度，下面插座插 24V 电源适配器。步骤键：r1 / r1p（3F）、r2 / r2p（4F） ----------
+  // roomRow：某一块（stages[n].roomRow）由方案自己画一排「典型房间」（第 2、4 条 ⑥ 房间数跟着变），这时原来 3F、4F 的件和上云飞线收起
+  const roomRow = () => !!LIB.plan?.stages?.[LIB.stage]?.roomRow;
   const ROOMS = [2, 3].map((fi, j) => {
     const y = FLOORS[fi], x = -7.8, key = `r${j + 1}`;
     const g = libPiece("4G温湿度", key, ROOM_S);
+    g.userData.when = () => LIB.installed.has(key) && !roomRow();
     g.position.set(x, y + 1.5, -2.96);
     g.add(X.product("4G温湿度", 2.2));
     g.userData.tag = X.tag(g, `4G 温湿度 · ${fi + 1}F 客房 <b data-screen="libRoom"></b>`, [0, 0.22, 0.05]);
@@ -114,7 +117,7 @@ export function buildLibA(X, ctx0) {
     block(kit, [x - 0.025, y + 1.01, -2.99], [x + 0.025, y + 1.075, -2.955], mat("#2b2e31", { rough: 0.5 })); // 24V 电源适配器
     pipe(kit, [[x, y + 1.075, -2.975], [x, y + 1.38, -2.975]], 0.005, "#1e2124");
     label(kit, "24V 电源", [x + 0.17, y + 1.04, -2.95], "tag tag-dim");
-    item(`${key}p`, ROOM_S, kit);
+    item(() => LIB.installed.has(`${key}p`) && !roomRow(), ROOM_S, kit);
     return { g, at: [x, y + 1.62, -2.9] };
   });
 
@@ -168,12 +171,12 @@ export function buildLibA(X, ctx0) {
       l(dt, on, camera);
     });
   }
-  const sources = [...ROOMS.map((r) => [ROOM_S, r.at]), [FQ31_S, [pAnt[0], pAnt[1] + 0.2, pAnt[2]]]]; // 第 4 条没有 FQ31，水泵控制箱不画 4G 上云
-  for (const [schemes, at] of sources) {
+  const sources = [...ROOMS.map((r) => [ROOM_S, r.at, true]), [FQ31_S, [pAnt[0], pAnt[1] + 0.2, pAnt[2]], false]]; // 第 4 条没有 FQ31，水泵控制箱不画 4G 上云
+  for (const [schemes, at, isRoom] of sources) {
     const w = waves(SIG, at, { size: 0.35 });
     const l = link(SIG, new THREE.Vector3(...at), CLOUDV, { color: BLUE, lift: 1.0, dots: 4, speed: 0.45, opacity: 0.85, near: 0.04, far: 0.14 }); // link 要的是 Vector3（给数组算不出弧线）
     updates.push((dt, camera, mode) => {
-      const on = LIB.open && schemes.includes(mode) && LIB.installed.has("cloud") ? 1 : 0;
+      const on = LIB.open && schemes.includes(mode) && LIB.installed.has("cloud") && !(isRoom && roomRow()) ? 1 : 0;
       w(dt, on, camera);
       l(dt, on, camera);
     });
@@ -231,7 +234,7 @@ export function buildLibA(X, ctx0) {
   const DROP = [box(-12.8, 0, -3.05, -10.25, 2.4, -2.25)]; // 1# 主机西边的冷机配电柜、电表柜：和这几条方案无关，虚化
 
   // ---------- 读进四条方案 ----------
-  const ctx = { ...ctx0, X, THREE, LIB, R, box, door, DOORS, item, anim, cable, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
+  const ctx = { ...ctx0, X, THREE, LIB, R, box, door, DOORS, roomRow, item, anim, cable, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   for (const [seq, [make]] of Object.entries(PLAN_FILES)) {
     try {
@@ -248,7 +251,23 @@ export function buildLibA(X, ctx0) {
 
   // ---------- 每帧 ----------
   let T = 0;
+  // 共用部分出错也照样跑各条方案自己的 tick（11-09 查到：⑤ 放完屏幕重画报错，后面 ⑥ 主机一排的 tick 一直没跑，⑥ 是空的）
+  let sharedWarned = false;
   const tick = (dt, mode) => {
+    try {
+      sharedTick(dt, mode);
+    } catch (err) {
+      if (!sharedWarned) console.warn("方案库：共用部分每帧更新出错，已跳过：", err), (sharedWarned = true);
+    }
+    for (const fn of TICKS) {
+      try {
+        fn(dt, mode);
+      } catch (err) {
+        if (!fn.warned) console.warn("方案库：某条方案的每帧更新出错，已跳过：", err), (fn.warned = true);
+      }
+    }
+  };
+  const sharedTick = (dt, mode) => {
     const P = LIB.plan, st = P?.stages?.[LIB.stage];
     for (const it of ITEMS) {
       const on = LIB.open && it.schemes.includes(mode) && (typeof it.key === "function" ? !!it.key() : LIB.installed.has(it.key));
@@ -297,17 +316,7 @@ export function buildLibA(X, ctx0) {
       });
       // 主机门上屏幕：效果放完，按方案 fx.screen 改（运行中的那台）
       const want = w.C.on && LIB.fxDone && P?.fx?.screen ? `fx${P.mode}` : "base";
-      if (w.screenState !== want) {
-        redrawScreen(w.C.screen, SCREEN(w.n, w.C.on, want === "base" ? {} : P.fx.screen));
-        w.screenState = want;
-      }
-    }
-    for (const fn of TICKS) {
-      try {
-        fn(dt, mode);
-      } catch (err) {
-        if (!fn.warned) console.warn("方案库：某条方案的每帧更新出错，已跳过：", err), (fn.warned = true);
-      }
+      if (w.screenState !== want && redrawScreen(w.C.screen, SCREEN(w.n, w.C.on, want === "base" ? {} : P.fx.screen))) w.screenState = want;
     }
   };
   // 读数（solve 里用）：没在看效果时显示改造前的值

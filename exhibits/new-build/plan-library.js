@@ -17,7 +17,7 @@ const INVESTS = ["小投资", "中投资", "大投资", "非节能需求", "未�
 export function mountLibrary(X, { A, retro, campus }) {
   const { PLANS, CAM } = A;
   const full = (seq) => !!PLANS[seq];
-  const S = { seq: null, stage: 1, step: 0, qty: {} };
+  const S = { seq: null, stage: 1, step: 0, qty: {}, tour: { i: 0, t: 0, auto: false } };
   for (const [seq, p] of Object.entries(PLANS)) S.qty[seq] = Object.fromEntries(p.calc.map((c) => [c.key, c.def]));
 
   // ---------- 界面 ----------
@@ -125,7 +125,17 @@ export function mountLibrary(X, { A, retro, campus }) {
     detail.innerHTML = `<div class="lib-head"><span>${p.seq}　${esc(p.name)}</span></div>
       <div class="lib-crumbs">${esc(p.path.join(" › "))} · ${esc(p.invest)}</div>
       <div class="lib-metric">系统约省 <b>${pct(p.c)}</b></div>
-      <div class="lib-stagehead">${NUM[S.stage - 1]} ${STAGES[S.stage - 1]}</div><div class="lib-say">${esc(st.say)}</div>${more}${nav}`;
+      <div class="lib-stagehead">${NUM[S.stage - 1]} ${STAGES[S.stage - 1]}</div><div class="lib-say">${esc(st.say)}</div>${tourHtml(st)}${more}${nav}`;
+  }
+  // 巡看：一块里要看好几处（例如 ③ 产品装在三个地方），镜头每隔 hold 秒自己走到下一处；点圆点直接去那一处
+  const tourHtml = (st) => (st.tour ? `<div class="lib-tour">${st.tour.map((t, i) => `<button type="button" class="${i === S.tour.i ? "on" : ""}" data-lib-tour="${i}"><i></i>${esc(t.label)}</button>`).join("")}</div>` : "");
+  function tourGo(i) {
+    const st = PLANS[S.seq]?.stages?.[S.stage];
+    if (!st?.tour?.[i]) return;
+    S.tour = { i, t: 0, auto: S.tour.auto };
+    LIB.tourI = i;
+    detail.querySelectorAll("[data-lib-tour]").forEach((b, k) => b.classList.toggle("on", k === i));
+    fly(st.tour[i].cam);
   }
   function renderStages() {
     const on = S.seq && full(S.seq);
@@ -217,7 +227,15 @@ export function mountLibrary(X, { A, retro, campus }) {
     });
   }
 
-  const bannerHtml = (p, P) => p.c == null ? "" : `<span>${esc(P.item)}自己省 <b>${pct(p.a)}</b></span><i>×</i><span>${esc(P.item)}占空调用电 <b>${pct(p.b)}</b></span><i>≈</i><span class="hl">系统省 <b>${pct(p.c)}</b></span><small>占的是空调用电，不是客户总用电；推算值，不是实测；几条不能直接相加</small>`;
+  // 11-09 会议：要讲清「客户总用电 → 空调用电 → 这一项用电 → 省多少」。左边四根条一层套一层（空调占总用电多少每个项目不一样，条长只是示意），右边算式
+  const AC_W = 62;
+  const bannerHtml = (p, P) => p.c == null ? "" : `<div class="lib-nest">
+      <div><i style="width:100%"></i><span>客户总用电</span></div>
+      <div class="ac"><i style="width:${AC_W}%"></i><span>空调用电（算 100%）</span></div>
+      <div class="it"><i style="width:${(AC_W * p.b) / 100}%"></i><span>${esc(P.item)} 占 ${pct(p.b)}</span></div>
+      <div class="sv"><i style="width:max(3px, ${(AC_W * p.b * p.a) / 10000}%)"></i><span>省下 ${pct(p.a)} → 空调用电少 ${pct(p.c)}</span></div></div>
+    <div class="lib-eqn"><div><span>${esc(P.item)}自己省 <b>${pct(p.a)}</b></span><i>×</i><span>占空调用电 <b>${pct(p.b)}</b></span><i>≈</i><span class="hl">空调用电省 <b>${pct(p.c)}</b></span></div>
+      <small>省的是空调用电的 ${pct(p.c)}，不是客户总用电的；推算值，不是实测；几条不能直接相加</small></div>`;
 
   // ---------- 状态 ----------
   // 两块面板中间空出来的那块屏幕（左目录右边、右详情左边、中上方引导框下面、底部面板上面；⑤ 再让开节能横条）
@@ -226,7 +244,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     const on = (el) => el.classList.contains("on") && el.getBoundingClientRect();
     const tr = on(tree), dr = on(detail), gr = on(guide);
     let y1 = panel.getBoundingClientRect().top;
-    if (S.stage === 5) y1 = Math.min(y1, H - 196 - 96);
+    if (S.stage === 5) y1 = Math.min(y1, H - 196 - 118);
     return { x0: (tr ? tr.right : 0) + m, x1: (dr ? dr.left : W) - m, y0: Math.max(gr ? gr.bottom : 0, 150) + m, y1: y1 - m };
   }
   // 镜头：从 dir 方向看，把 box 里的东西正好放进空出来的那块屏幕（照 campus.js 的 viewFor 迭代）
@@ -293,6 +311,11 @@ export function mountLibrary(X, { A, retro, campus }) {
       if (LIB.fx) LIB.fxT = 0;
       LIB.stage = S.stage;
       LIB.rowN = S.qty[S.seq].chillers ?? 2;
+      LIB.qty = S.qty[S.seq]; // ⑥ 填的数（方案的 tick 按它加减三维里的设备）
+      const tour = S.stage !== 4 && P.stages[S.stage].tour;
+      S.tour = { i: 0, t: 0, auto: !!tour };
+      LIB.tourI = 0;
+      if (tour) cam = tour[0].cam;
       LIB.preview = false;
       // 柜门：doors 里写门名（A.DOORS：c1 / c2 主机控制柜、duty4 配电室 4# 柜、pbox 水泵控制箱，方案文件可用 ctx.door(名, 柜) 再登记）
       const open = new Set(doors);
@@ -425,6 +448,8 @@ export function mountLibrary(X, { A, retro, campus }) {
     const sp = t.closest("[data-lib-step]");
     if (sp) return setStep(Number(sp.dataset.libStep));
     if (t.closest("[data-lib-replay]")) return void (LIB.fxT = 0);
+    const td = t.closest("[data-lib-tour]");
+    if (td) return (S.tour.auto = false), tourGo(Number(td.dataset.libTour));
     if (t.closest("[data-lib-next]")) return setStep(S.step + 1);
     if (t.closest("[data-lib-prev]")) return setStep(S.step - 1);
     const go = t.closest("[data-lib-go]");
@@ -434,9 +459,14 @@ export function mountLibrary(X, { A, retro, campus }) {
   function setQty(key, v, inp) {
     const spec = PLANS[S.seq].calc.find((c) => c.key === key) ?? {};
     S.qty[S.seq][key] = Math.max(spec.min ?? 0, Math.min(spec.max ?? 999, Math.round(Number(v) || 0)));
-    if (key === "chillers" && LIB.rowN !== S.qty[S.seq][key]) {
-      LIB.rowN = S.qty[S.seq][key];
-      if (S.stage === 6 && S.cam === "row") fly("row"); // 台数变了，镜头跟着把这一排框进来
+    const changed = S.qty[S.seq][key] !== LIB.qty?.[key + "_shown"];
+    if (key === "chillers") LIB.rowN = S.qty[S.seq][key];
+    LIB.qty = S.qty[S.seq];
+    // 台数变了，镜头跟着把这一排框进来：calc 里写了 cam 就去那个镜头（例如改房间数去看客房），没写就按当前镜头重新取景
+    if (S.stage === 6 && changed) {
+      LIB.qtyKey = key;
+      const want = spec.cam ?? (key === "chillers" ? "row" : S.cam);
+      if (want) fly(want);
     }
     if (inp && inp.value !== String(S.qty[S.seq][key])) inp.value = S.qty[S.seq][key];
     const bom = bomOf(S.seq);
@@ -465,12 +495,15 @@ export function mountLibrary(X, { A, retro, campus }) {
   X.onFrame((dt, r, st) => {
     const P = S.seq && PLANS[S.seq];
     banner.classList.toggle("on", !!(LIB.open && P && S.stage === 5 && (P.v2 ? LIB.fxDone : true) && banner.innerHTML));
+    const tour = LIB.open && P?.v2 && S.stage !== 4 && P.stages[S.stage]?.tour;
+    if (tour && S.tour.auto && S.tour.i < tour.length - 1 && (S.tour.t += dt) > (tour[S.tour.i].hold ?? 3.2)) tourGo(S.tour.i + 1);
     try {
       A.tick(dt, st.mode);
     } catch (err) {
       if (!warned) console.warn("方案库每帧更新出错，已跳过：", err), (warned = true);
     }
   });
-  window.__lib = { open, close, select, setStage, setStep, S, LIB };
+  X.controls.addEventListener?.("start", () => { if (S.tour) S.tour.auto = false; }); // 自己拖动镜头了，巡看停下
+  window.__lib = { open, close, select, setStage, setStep, tourGo, S, LIB };
   return { open, close };
 }

@@ -184,10 +184,14 @@ export function controlDoor(pivot, { w, h, ux, side = -1 }, screen) {
   return decal(pivot, 0.185, 0.128, [ux(0.52), h * 0.66, 0.0245], screen, { glow: true, px: 420 });
 }
 // 重画主机控制面板的屏幕（controlDoor 返回的贴片）
+// 方案库虚化时屏幕换成了半透明材质（没有贴图），原来的材质存在 userData.preGhost：画在原来那块上，取消虚化后就是新内容
 export function redrawScreen(mesh, lines) {
-  const cv = mesh.material.map.image;
+  const map = (mesh.userData.preGhost ?? mesh.material)?.map;
+  if (!map?.image) return false;
+  const cv = map.image;
   screenDraw(lines)(cv.getContext("2d"), cv.width, cv.height);
-  mesh.material.map.needsUpdate = true;
+  map.needsUpdate = true;
+  return true;
 }
 
 // ---------- 配电柜柜门：合页一边三只合页、开门一边把手和钥匙锁、中间「有电危险」警示牌和铭牌、下面散热百叶 ----------
