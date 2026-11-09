@@ -18,6 +18,10 @@
 
 `public-products.js` 引用仓库 `src/product-models.js`，不复制公共产品库。A02FG 使用此前用户实物参考重建的场景附件模型；方案矩阵引用已有产品族 `A02S/F/EG`，不新增未经确认的产品资料。`assets/` 仅保存 A02FG、卧式水泵及通用测点附件。
 
+柜内变频器等待公共 GLB 加载和定位完成后，在正面显示区增加独立频率贴片。贴片按产品局部包围盒定位，不查询旧示意模型的子网格坐标，也不修改或释放公共模型材质。两台屏幕各自刷新，模型延迟加载不阻塞场景启动。
+
 ## 验证
 
 运行 `node --test exhibits/evaporative/model.test.mjs` 和 `npm run verify`。页面按四个方案逐一复核，确认模型加载、独立支路、缺水保护、云端离线和停机排空。所有温度、功率和阈值是教学模拟参数，实际改造按厂家资料和现场工况选型。
+
+启动本地预览后，可用装有 Playwright 的 Python 运行 `python exhibits/evaporative/browser.test.py`。默认地址为 `http://127.0.0.1:5188/exhibits/evaporative/`，可通过 `--url` 指定构建后的预览地址，`--screenshots <目录>` 保存柜内和全景截图。该回归检查暂缓真实变频器 GLB 请求，确认场景仍渲染，再验证两台独立频率贴图、缺水、高湿和停机排空。
