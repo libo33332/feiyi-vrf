@@ -8,11 +8,10 @@
 // 本条三维件只给方案 11；温度传感器自己新建一套（位置和总管上第 3、4 条那两支一样），不动共用件。
 // 数字（50 → 40 Hz、2.5 → 4.5 ℃、30 → 27 kW）都是教学示意，不是实测；27 kW 按原文「水泵自己省 10%」算。
 import { pipe, block, mat, SUP, RET } from '../kit/equipment.js';
-import { sensorModel } from '../waitanyuan-parts.js';
 import { mountPumpRow, PUMP_MAX, SYS_MAX } from './a3-pumps.js';
 import { Parts, decal, FONT } from '../parts.js';
 import { duct, rail } from '../chiller-panels.js';
-import { lcd, selector, lamp, tray, startPanelDraw, psu, terminals, labelHider } from './a7-parts.js';
+import { lcd, selector, lamp, tray, startPanelDraw, psu, terminals, labelHider, tempSensor } from './a7-parts.js';
 
 export const META = { mode: 11, name: '水冷机组 · 定频增加变频器', products: ['FQ24', '变频器', '温度传感器'] };
 
@@ -163,18 +162,18 @@ export default function planA7(ctx) {
   // 温度传感器：自己新建一套（只给方案 11），位置和总管上第 3、4 条那两支一样
   const SENS = ['CS', 'EV'].filter((k) => HDR[k]).map((k) => {
     const g = libPiece('温度传感器', 'tS', ME);
-    const { g: model } = sensorModel({ sensorKind: 'temperature' });
-    g.position.copy(HDR[k].g.position);
-    g.quaternion.copy(HDR[k].g.quaternion);
-    g.add(model);
+    // 产品库的温度传感器模型（插入式，插杆插进管里），位置和总管上第 3、4 条那两支一样
+    const p = HDR[k].g.position;
+    const t = tempSensor(X, g, [0, 0, 0]);
+    g.position.set(p.x, p.y, p.z);
     g.userData.lift = 0.35;
     g.userData.tag = X.tag(g, k === 'CS' ? '温度传感器 · 冷冻供水' : '温度传感器 · 冷冻回水', [0, 0.5, 0]);
-    return { k, g, exit: HDR[k].exit };
+    return { k, g, exit: [p.x + t.exit[0], p.y + t.exit[1], p.z + t.exit[2]] };
   });
   const senTop = top(0.0);
   const senPts = (s, i) => {
-    const [ex, ey, ez] = s.exit, zz = senTop[2] + (i ? 0.04 : -0.04), xx = senTop[0] - 0.05 + i * 0.04;
-    return [[ex, ey, ez], [ex, 3.55, ez], [ex, 3.55, zz], [xx, 3.55, zz], [xx, VC.h, zz], [xx, VC.h - 0.1, zz]];
+    const [ex0, ey, ez] = s.exit, ex = ex0, zz = senTop[2] + (i ? 0.04 : -0.04), xx = senTop[0] - 0.05 + i * 0.04;
+    return [[ex + 0.01, ey, ez], [ex - 0.06, ey, ez], [ex - 0.06, 3.55, ez], [ex - 0.06, 3.55, zz], [xx, 3.55, zz], [xx, VC.h, zz], [xx, VC.h - 0.1, zz]];
   };
   item('tSw', ME, ...SENS.map((s, i) => pipe(world, senPts(s, i), 0.016, GREEN)), IW([[0.0, VC.h, ZI], [0.0, 1.9, ZI], [-0.12, 1.9, ZI], [-0.12, 0.52, ZI]], GREEN, 0.006));
   item(() => LIB.installed.has('tSw') && stepNow() === 5, ME, X.tag(world, '温度传感器的线 → 新变频柜 FQ24（怎么接原文没写，待核）', [(VC.x + sp('CS')[0]) / 2, 3.15, senTop[2]], TG));

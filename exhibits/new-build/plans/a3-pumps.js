@@ -16,6 +16,7 @@ import { THREE } from '../kit/exhibit-kit.js';
 import { block, cyl, pipe, mat, M as MAT, SUP, RET } from '../kit/equipment.js';
 import { waves, link, BLUE, GREEN } from '../signals.js';
 import { cloneVisual, sprite, drawCloud } from '../lib-icons.js';
+import { tempSensor } from './a7-parts.js';
 
 export const PUMP_MAX = 8;
 export const SYS_MAX = 4;
@@ -81,28 +82,19 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
     return { g, s, tag, sub, fqBox, sens: null, toFq31: [], toFq24: null, wv: waves(g, tip.position.toArray(), { size: 0.35 }), ln: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.9, dots: 5, speed: 0.5, opacity: 1, near: 0.05, far: 0.2 }) };
   });
   function buildSensors() {
-    const src = HDR?.CS;
     for (const sl of SYS) {
       if (sl.sens) continue;
       sl.sens = [];
       for (const dz of [-DZ, DZ]) {
         const x = 0.15;
-        let top = PY + PR + 0.27;
-        if (src) {
-          src.g.updateMatrixWorld(true);
-          const cl = cloneVisual(src.g, new Map());
-          if (cl) {
-            cl.position.set(x, PY + PR, dz);
-            cl.scale.set(1, 1, 1); // 原件藏起来时被缩到 0.6，复制的要还原
-            cl.visible = true;
-            sl.g.add(cl);
-            sl.sens.push(cl);
-            top = PY + PR + (src.exit[1] - src.g.position.y);
-          }
-        }
-        // 485 线：温度传感器接线盒 → 往上 → 横到 FQ31 箱顶 → 往下接进去
-        sl.top = top;
-        const w = pipe(sl.g, [[x, top, dz], [x, 1.6, dz], [x, 1.6, 0], [BX, 1.6, 0], [BX, BH, 0]], 0.012, GREEN);
+        // 产品库的温度传感器模型（插入式，插杆插进管里；11-09 用户：场景里有产品库的件就用产品库的）
+        const t = tempSensor(X, sl.g, [x, PY + PR, dz]);
+        sl.sens.push(t.g);
+        const [ex, ey] = t.exit;
+        // 485 线：出线口 → 往上 → 横到 FQ31 箱顶 → 往下接进去（sl.top 给第 4 条接 FQ24 用：线从这里往上走）
+        sl.top = ey;
+        sl.ex = ex;
+        const w = pipe(sl.g, [[ex + 0.01, ey, dz], [ex - 0.05, ey, dz], [ex - 0.05, 1.6, dz], [ex - 0.05, 1.6, 0], [BX, 1.6, 0], [BX, BH, 0]], 0.012, GREEN);
         sl.sens.push(w);
         sl.toFq31.push(w);
       }
@@ -156,10 +148,10 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
     const want = `${n}|${k}`;
     if (sl.toFq24?.key === want) return sl.toFq24;
     if (sl.toFq24) for (const m of sl.toFq24.objs) G.remove(m), m.geometry.dispose();
-    const bx = px(n)[k] - GAP / 2, x0 = sx(sl.s) + SX, top = sl.top ?? PY + PR + 0.27;
+    const bx = px(n)[k] - GAP / 2, x0 = sx(sl.s) + (sl.ex ?? SX) - 0.05, top = sl.top ?? PY + PR + 0.27;
     const objs = [-DZ, DZ].map((dz, i) => {
       const y = 1.7 + i * 0.05, zx = PZ - 0.04 + i * 0.08; // 两根线错开一点
-      return pipe(G, [[x0, top, SZ + dz], [x0, y, SZ + dz], [x0, y, zx], [bx, y, zx], [bx, BH, zx]], 0.012, GREEN);
+      return pipe(G, [[x0 + 0.06, top, SZ + dz], [x0, top, SZ + dz], [x0, y, SZ + dz], [x0, y, zx], [bx, y, zx], [bx, BH, zx]], 0.012, GREEN);
     });
     return (sl.toFq24 = { key: want, objs });
   }

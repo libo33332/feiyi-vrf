@@ -167,3 +167,15 @@ export function labelHider(world, test) {
     hid = want;
   };
 }
+
+// 产品库的温度传感器（data/products.json「温度传感器」，11-06 用户给的插入式模型：红色接线盒 + 侧面出线口 + 插入杆，原尺寸约 151 × 260 × 128 mm），插在沿 x 走的水管顶上。
+// at：管顶那一点（父物体坐标）；插入杆往管里插 sink（按原尺寸算，跟着 scale 放大），接线盒露在上面。出线口朝 -x（模型自己的朝向，不转）。
+// 返回 { g 放模型的组, exit 出线口外端（父物体坐标）, top 接线盒顶 }。位置按模型外形尺寸算，不按模型里的零件找（模型随时会换）。
+export function tempSensor(X, parent, [x, y, z], { scale = 1.3, sink = 0.1 } = {}) {
+  const g = new THREE.Group();
+  g.position.set(x, y - sink * scale, z);
+  g.add(X.product('温度传感器', scale));
+  parent.add(g);
+  const base = y - sink * scale;
+  return { g, exit: [x - 0.0755 * scale - 0.01, base + 0.2 * scale, z], top: [x, base + 0.26 * scale, z] };
+}
