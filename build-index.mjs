@@ -90,7 +90,7 @@ const VIEW = {};
 // 设备名 → 首页产品缩略图（名字对得上的才配图；W03 / FD01 这类少了尾巴 G 的也认）
 const THUMB = (name) => [name, `${name}G`].map((x) => x.replace(/\//g, "_")).find((x) => existsSync(`assets/products/${x}.png`));
 const SCHEMES = Object.fromEntries(Object.entries(INDEX.schemes).map(([l, s]) => [l, { ...s, devices: s.devices.map(([n, sub]) => [n, sub, THUMB(n) || ""]) }]));
-const INDEX_JSON = JSON.stringify({ tree: INDEX.tree, view: VIEW, schemes: SCHEMES, names: SLUG_NAME }).replace(/</g, "\\u003c");
+const INDEX_JSON = JSON.stringify({ tree: INDEX.tree, view: VIEW, schemes: SCHEMES, names: SLUG_NAME, metric: INDEX.metric }).replace(/</g, "\\u003c");
 const indexPane = `<aside class="sx-side"><div class="sx-side-head"><b>方案库索引</b><span>${INDEX.tree[0].n} 个方案 · 点一项，右边打开对应的 3D 场景；对应不到具体场景的，列出相关场景的方案卡片</span><div class="sx-side-ops"><button type="button" data-tree="open">全部展开</button><button type="button" data-tree="close">全部折叠</button></div></div><div class="sx-tree" data-sx-tree></div></aside>`;
 
 const productCards = (list) => list.map((p) => {
@@ -219,9 +219,30 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .sx-dev img{width:26px;height:26px;object-fit:cover;border-radius:4px}
 .sx-dev i{font-style:normal;color:var(--anatomy-muted)}
 .sx-dev:not(:has(img)){padding-left:8px}
-.sx-note{font-size:12px;color:#8a5a00}
+.sx-rows{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px 14px;align-items:start;border-top:1px dashed var(--anatomy-faint);padding-top:10px;margin-top:2px}
+.sx-k{font-size:13px;color:#64748b;padding-top:8px}
+.sx-box{border:1px solid #dfe6f2;border-radius:10px;padding:10px;display:grid;gap:8px;background:#fbfcfe}
+.sx-eq{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:8px;align-items:stretch}
+.sx-cell{border:1px solid #e1e7f0;border-radius:8px;background:#fff;padding:7px 12px;display:grid;gap:2px;align-content:start}
+.sx-cell span{font-size:12px;color:#64748b}
+.sx-cell b{font-size:24px;line-height:1.15;color:#2f4f8f;font-weight:700}
+.sx-cell.is-out{background:#e8f4ec;border-color:#bfdcc8}
+.sx-cell.is-out b{color:#2f7a45}
+.sx-bar{display:block;height:6px;border-radius:3px;background:#e7ebf2;overflow:hidden;margin-top:4px}
+.sx-bar i{display:block;height:100%;background:#7f9fd6}
+.sx-op{align-self:center;font-size:20px;font-weight:700;color:#4472c4}
+.sx-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:12px;color:#64748b}
+.sx-foot code{font-family:var(--anatomy-mono);background:#eef1f5;border:1px solid #dfe3ea;border-radius:5px;padding:1px 7px;color:#334155}
+.sx-foot em{font-style:normal;border-radius:5px;padding:1px 8px;cursor:help}
+.sx-ok{background:#e6f4ea;color:#1a7f4b}
+.sx-warn{background:#fff4d9;color:#8a5a00}
+.sx-none{font-size:12px;color:var(--anatomy-muted);padding:6px 0}
+.sx-rows .sx-dev{border:1px solid #dfe6f2;background:#fbfcfe;border-radius:8px;padding:5px 12px 5px 5px;font-size:13px}
+.sx-rows .sx-dev b{color:#2f4f8f;font-size:15px}
+.sx-tip{font-size:12px;background:#fff4d9;color:#8a5a00;border-radius:6px;padding:6px 10px;align-self:center}
+@media (max-width:1100px){.sx-rows{grid-template-columns:1fr}.sx-eq{grid-template-columns:1fr}.sx-op{justify-self:center}}
 .sx-3d{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
-.sx-3d iframe{display:block;width:100%;height:calc(100vh - 230px);min-height:520px;border:0}
+.sx-3d iframe{display:block;width:100%;height:calc(100vh - 120px);min-height:560px;border:0}
 .sx-cards-note{font-size:13px;color:var(--anatomy-muted);margin:0 0 12px}
 @media (max-width:900px){.sx{grid-template-columns:1fr}.sx-side{position:static;max-height:50vh}}
 `;
@@ -306,17 +327,30 @@ treeEl.addEventListener("click", (e) => {
 });
 const frame = document.querySelector("[data-sx-frame]");
 const crumbsOf = (l) => { const out = []; for (let p = PARENT[l]; p != null; p = PARENT[p]) out.unshift(NODE[p].t); return out.slice(1); };
+// 方案的效果指标拆解：单项节能比例 × 该单项占系统能耗 = 系统整体节能率（换算值），口径见 data/index-tree.json 的 metric
+function sxMetric(s) {
+  const m = s.metric, D = SX.data.metric;
+  if (!m) return s.indicator ? '<div class="sx-foot"><span>原文写法</span><code>' + sxEsc(s.indicator) + '</code><em class="sx-warn">原文写法无法按口径拆解</em></div>' : '<div class="sx-none">原文未给效果指标</div>';
+  const cell = (k, val, cls, bar) => '<div class="sx-cell' + cls + '"><span>' + k + "</span><b>" + sxEsc(val) + "</b>" + (bar != null ? '<i class="sx-bar"><i style="width:' + Math.min(100, bar) + '%"></i></i>' : "") + "</div>";
+  return '<div class="sx-eq">' + cell("单项节能比例", m.a, "", null) + '<span class="sx-op">×</span>' + cell("该单项占系统能耗", m.b, "", m.share) + '<span class="sx-op">=</span>' + cell("系统整体节能率 · 换算值", m.c, " is-out", null) + "</div>" +
+    '<div class="sx-foot"><span>原文写法</span><code>' + sxEsc(s.indicator) + "</code><span>指标所在行 L" + m.line + '</span><em class="sx-ok" title="' + sxEsc(D.source) + '">口径已确认</em><em class="sx-warn" title="' + sxEsc(D.caution) + '">' + sxEsc(m.c) + " 为按口径换算的推算值，非原文数值</em></div>";
+}
 function sxInfo(n, v) {
   const s = SX.data.schemes[n.l];
   const meta = [];
-  if (s) { if (s.invest && s.invest !== "未标注") meta.push("<span>" + sxEsc(s.invest) + "</span>"); if (s.indicator) meta.push("<span>节能指标 " + sxEsc(s.indicator) + (s.overall ? " → 系统约 " + sxEsc(s.overall) : "") + "</span>"); }
+  if (s) { if (s.invest && s.invest !== "未标注") meta.push("<span>" + sxEsc(s.invest) + "</span>"); }
   else if (n.n) meta.push("<span>" + n.n + " 个方案</span>");
   if (v.slug) meta.push('<span class="sx-go" data-sx-mode>3D：' + sxEsc(SX.data.names[v.slug]) + " · 方案 " + String(v.mode).padStart(2, "0") + "</span>");
-  const devs = s && s.devices.length ? '<div class="sx-devs">' + s.devices.map((d) => '<span class="sx-dev">' + (d[2] ? '<img src="assets/products/' + d[2] + '.png" alt="">' : "") + "<b>" + sxEsc(d[0]) + "</b>" + (d[1] ? "<i>" + sxEsc(d[1]) + "</i>" : "") + "</span>").join("") + "</div>" : "";
-  const notes = s && s.notes.length ? '<div class="sx-note">' + s.notes.map(sxEsc).join("；") + "</div>" : "";
+  let rows = "";
+  if (s) {
+    const devs = s.devices.map((d) => '<span class="sx-dev">' + (d[2] ? '<img src="assets/products/' + d[2] + '.png" alt="">' : "") + "<b>" + sxEsc(d[0]) + "</b>" + (d[1] ? "<i>" + sxEsc(d[1]) + "</i>" : "") + "</span>").join("");
+    const notes = s.notes.map((t) => '<span class="sx-tip">' + sxEsc(t) + "</span>").join("");
+    rows = '<div class="sx-rows"><div class="sx-k">效果指标（拆解）</div><div class="sx-box">' + sxMetric(s) + '</div>' +
+      '<div class="sx-k">配套设备 / 实施要点</div><div class="sx-devs">' + (devs + notes || '<span class="sx-none">原文未列设备</span>') + "</div></div>";
+  }
   const open = v.slug ? '<a class="sx-open" target="_blank" href="exhibits/' + v.slug + "/?mode=" + v.mode + '">新页面打开 ↗</a>' : "";
   const el = document.querySelector("[data-sx-info]");
-  el.innerHTML = '<div class="sx-crumb">' + crumbsOf(n.l).map(sxEsc).join(" › ") + '</div><div class="sx-title"><h2>' + sxEsc(n.t) + "</h2>" + open + '</div><div class="sx-meta">' + meta.join("") + "</div>" + devs + notes;
+  el.innerHTML = '<div class="sx-crumb">' + crumbsOf(n.l).map(sxEsc).join(" › ") + '</div><div class="sx-title"><h2>' + sxEsc(n.t) + "</h2>" + open + '</div><div class="sx-meta">' + meta.join("") + "</div>" + rows;
   el.hidden = false;
 }
 // 切到指定方案：标准框架用 window.__scene.setMode；自己写框架的场景（多联机、分体机……）不认 ?mode，就点它底部方案栏的第 N 个按钮
