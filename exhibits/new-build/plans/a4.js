@@ -6,7 +6,7 @@
 // ⑥ 典型房间数：用 01-1 的 a2-rooms.js（mountRooms），三维里的房间跟着加减；水泵台数的一排等 01-2 交上来再拼，现在水泵台数只变清单。
 // 并行开发：一个窗口只改自己那条的 plans/aN.js；lib-a.js、plan-library.js、main.js 是共用的，要改先说。
 import { mountRow } from '../lib-row.js';
-import { roomExtras, mountRooms } from './a2-rooms.js'; // 01-1 做的客房件：插座、24V 线接到温湿度出线口、说明牌、⑥ 一排典型房间
+import { mountRooms } from './a2-rooms.js'; // 01-1 做的客房件：插座、24V 线接到温湿度出线口、说明牌、⑥ 一排典型房间
 
 export const META = { mode: 7, name: '水冷机组 · 主机 + 已有变频器 + 室内温度计', products: ['W01L', '4G温湿度', 'FQ24', '温度传感器'] };
 
@@ -47,8 +47,7 @@ export default function planA4(ctx) {
     return pulse(SIG, path([[ex, ey, ez], [ex, 3.55, ez], [ex, 3.55, PBZ + dz], [AX0 + 0.06, 3.55, PBZ + dz], [AX0 + 0.06, 1.91, PBZ + dz]]), { color: DOT, r: 0.05 });
   });
   const toVfd = pulse(SIG, path([[AX0 + 0.16, 1.91, PBZ - 0.12], [AX0 + 0.16, 2.36, PBZ - 0.12], [AX0 + 0.16, 2.36, 1.09], [AX0 + 0.16, 2.2, 1.09]]), { color: DOT, r: 0.05 });
-  // 客房件用 01-1 的 a2-rooms.js。先临时在这里登记插座、24V 线接头、rsock / rrule / rrec 三块牌（方案号只给本条）；01-1 的 a2.js 合进来后它会按 [5, 7] 登记，到时删掉下面 roomExtras 这一行
-  roomExtras(ctx, [M]);
+  // 客房件用 01-1 的 a2-rooms.js：插座、24V 线接头、rsock / rrule / rrec 三块牌由 plans/a2.js 的 roomExtras(ctx, [5, 7]) 一并给本条登记，这里不再调（调两次会叠两套）
   const rooms = mountRooms(ctx, { modes: [M], count: () => LIB.qty?.rooms ?? 2 }); // ⑥ 一排典型房间，填几间亮几间
   const row = mountRow(ctx, { modes: [M] });
 
