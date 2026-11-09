@@ -407,3 +407,5 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 body.lib-open .campus-bldtag { display: none !important; }
 body.lib-near .tag-floor { display: none !important; }
 .tag-floor.lib-cut { visibility: hidden !important; }
+/* 园区面板放不下时可以滚动：底边淡出，不是硬切半行 */
+.campus-hud { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); padding-bottom: 18px; }
