@@ -12,7 +12,7 @@ import { sensorModel } from '../waitanyuan-parts.js';
 import { mountPumpRow, PUMP_MAX, SYS_MAX } from './a3-pumps.js';
 import { Parts, decal, FONT } from '../parts.js';
 import { duct, rail } from '../chiller-panels.js';
-import { lcd, selector, lamp, tray, startPanelDraw, psu, terminals } from './a7-parts.js';
+import { lcd, selector, lamp, tray, startPanelDraw, psu, terminals, labelHider } from './a7-parts.js';
 
 export const META = { mode: 11, name: '水冷机组 · 定频增加变频器', products: ['FQ24', '变频器', '温度传感器'] };
 
@@ -43,7 +43,7 @@ export default function planA7(ctx) {
   // ⑤ 时间线（秒）。巡看三站：总管 0～2.8 → 新变频柜 2.8～6.6 → 冷冻泵 6.6 起
   //   0.4～2.6 温度读数（485 绿光点）跑到新变频柜；3.3 起 FQ24 判断牌；3.6～4.6 FQ24 → 变频器（485）；4.6～5.6 两台变频器 50 → 40 Hz；
   //   7.0～8.0 冷冻泵 50 → 40 Hz、功率降、水流变慢；8.2～9.8 温差回升；10.6 放完（出节能横条）
-  const TL = { s: [2.8, 6.6], dots: [0.4, 2.6], say: 3.3, cmd: [3.6, 4.6], vfd0: 4.6, pump0: 7.0, dt0: 8.2, dur: 10.6 };
+  const TL = { s: [2.8, 6.6], dots: [0.4, 2.6], say: 3.3, cmd: [3.6, 4.6], vfd0: 4.6, pump0: 7.0, dt0: 7.3, dur: 10.0 };
   const onPumps = () => (LIB.stage === 1 && tourI() === 0) || (LIB.stage === 5 && tourI() !== 1);
   const atCab = () => (LIB.stage === 3 && tourI() === 0) || [0, 3].includes(stepNow()) || (LIB.stage === 5 && tourI() === 1); // 镜头对着开着门的新变频柜
   const westView = () => atCab() || (LIB.stage === 1 && tourI() === 1) || (LIB.stage === 2 && tourI() === 0) || stepNow() === 1 || stepNow() === 6; // 镜头在机房西头（配电室、新变频柜）
@@ -177,15 +177,14 @@ export default function planA7(ctx) {
     return [[ex, ey, ez], [ex, 3.55, ez], [ex, 3.55, zz], [xx, 3.55, zz], [xx, VC.h, zz], [xx, VC.h - 0.1, zz]];
   };
   item('tSw', ME, ...SENS.map((s, i) => pipe(world, senPts(s, i), 0.016, GREEN)), IW([[0.0, VC.h, ZI], [0.0, 1.9, ZI], [-0.12, 1.9, ZI], [-0.12, 0.52, ZI]], GREEN, 0.006));
-  item(() => LIB.installed.has('tSw') && stepNow() === 5, ME, X.tag(world, '温度传感器的线 → 新变频柜 FQ24（怎么接原文没写，待核）', [(VC.x + sp('CS')[0]) / 2, 3.8, senTop[2]], TG));
+  item(() => LIB.installed.has('tSw') && stepNow() === 5, ME, X.tag(world, '温度传感器的线 → 新变频柜 FQ24（怎么接原文没写，待核）', [(VC.x + sp('CS')[0]) / 2, 3.15, senTop[2]], TG));
 
   // ---------- 读数牌 / 说明牌 ----------
-  const pumpTags = CHWP.map((P) => X.tag(world, '', [P.gx, 1.2, PZ + 0.3], TG));
-  const pumpText = (i, hz, vfd) => (PUMP_ON(i) ? `冷冻泵 ${i + 1}# · <b>${hz} Hz</b> ${vfd ? '变频' : '定频（工频直接启动）'}` : `冷冻泵 ${i + 1}#（备用）· 定频 · 停`);
-  pumpTags.forEach((t, i) => setTag(t, pumpText(i, 50, false), PUMP_ON(i)));
-  item('p7Hz', ME, ...pumpTags);
-  const powTag = X.tag(world, '冷冻泵合计 <b>30 kW</b>（示意）', [(CHWP[0].gx + CHWP[1].gx) / 2, 2.45, PZ + 0.3], TG);
-  item('p7Pow', ME, powTag);
+  // 三台泵挨得近，每台一块牌会叠成一团（11-09 01-1 走查）：合成一块，放在 1#、2# 中间上方；⑤ 里功率也写进这一块（p7Pow 步骤键只用来判断写不写功率）
+  const pumpTag = X.tag(world, '', [(CHWP[0].gx + CHWP[1].gx) / 2, 1.7, PZ + 0.3], TG);
+  const pumpText = (hz, vfd, kw) => `冷冻泵 1#、2# · <b>${hz} Hz</b> ${vfd ? (hz < 49 ? '变频 ↓' : '变频') : '定频（工频直接启动）'}${kw ? ` · 合计 <b>${kw}</b>（示意）` : ''}<br>3# 备用 · 定频 · 停`;
+  setTag(pumpTag, pumpText(50, false), true);
+  item('p7Hz', ME, pumpTag);
   const dtText = (dT) => `供水 7 ℃ → 回水 ${(7 + dT).toFixed(1)} ℃<br>供回水温差 <b>${dT.toFixed(1)} ℃</b> · ${dT < 3 ? '偏小，水量过大' : '合适，水量够用'}`;
   const dtTag = X.tag(world, '', mid(), TG);
   setTag(dtTag, dtText(2.5), true);
@@ -231,13 +230,13 @@ export default function planA7(ctx) {
   VIEW.p7pumps = () => ({ box: union(bx(-8.8, 0, PZ - 1.1, -3.9, 3.7, PZ + 1.0), ptBox(sp('CS'), 0.5)), dir: [0.45, 0.5, 1] });
   VIEW.p7fix = () => ({ box: union(bx(-20.1, 0, 1.5, -19.3, 2.9, 2.6), ptBox([C3[0] + 0.3, 2.55, C3[2]], 0.5)), dir: [1, 0.3, 0.35] });
   VIEW.p7site = () => ({ box: union(bx(VC.x - 0.4, 0, VC.z - 0.7, VC.x + 0.4, 1.6, VC.z + 0.7), ptBox([C3[0], 2.4, C3[2]], 0.4)), dir: [1, 0.55, 0.4] });
-  VIEW.p7hdr = () => ({ box: union(ptBox(sp('CS'), 0.7), ptBox(sp('EV'), 0.7), ptBox(ruleAt, 0.35)), dir: [0.5, 0.5, 1] });
+  VIEW.p7hdr = () => ({ box: union(ptBox(sp('CS'), 0.7), ptBox(sp('EV'), 0.7), ptBox(ruleAt, 0.35)), dir: [0.45, 0.55, 1], pad: 1.25 });
   VIEW.p7cab = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, [0.85, 1.0, 0.2]), 0.3)), dir: [1, 0.1, -0.3], pad: 1.02 });
   const cbox = (a, b) => new THREE.Box3().setFromPoints([new V3(...V(vc, a)), new V3(...V(vc, b))]);
   VIEW.p7cab5 = () => ({ box: union(cbox([-0.45, 0.25, -0.2], [0.45, 1.7, 0.25]), ptBox(V(vc, [0.8, 1.25, 0.2]), 0.25)), dir: [1, 0.15, -0.25], pad: 1.02 });
   VIEW.p7door = () => ({ box: union(cabBox(vc, 0.15), ptBox(V(vc, [-0.62, 1.45, 0.2]), 0.3)), dir: [1, 0.12, -0.18], pad: 1.04 });
   VIEW.p7feed = () => ({ box: union(cabBox(vc, 0.3), bx(-20.1, 1.6, 1.5, -19.3, 3.9, 3.1)), dir: [0.75, 0.45, 0.9] });
-  VIEW.p7motor = () => ({ box: union(cabBox(vc, 0.2), bx(-8.4, 0, PZ - 0.9, -4.0, 3.5, 4.2)), dir: [0.12, 0.7, 1] });
+  VIEW.p7motor = () => ({ box: union(cabBox(vc, 0.2), bx(VC.x - 0.9, 0, VC.z - 0.8, VC.x + 0.5, 2.4, VC.z + 0.8), bx(-8.4, 0, PZ - 0.9, -4.0, 3.5, 4.2)), dir: [0.12, 0.7, 1], pad: 1.12 }); // 柜子西边多留一点，别被左边的方案库面板压住
   VIEW.p7sCS = () => ({ box: ptBox(sp('CS'), 0.9), dir: [0.3, 0.45, 1] });
   VIEW.p7sEV = () => ({ box: ptBox(sp('EV'), 0.9), dir: [0.3, 0.45, 1] });
   VIEW.p7wires = () => ({ box: union(cabBox(vc, 0.2), ptBox(sp('CS'), 0.4), ptBox(sp('EV'), 0.4), bx(VC.x, 1.4, 0.3, -4.6, 4.0, 3.4)), dir: [0.12, 0.45, 1] });
@@ -265,7 +264,7 @@ export default function planA7(ctx) {
     steps: [
       { text: '机房西头靠配电室隔墙放一台新变频柜，打开柜门：里面 2 台变频器（常用水泵每台一个）+ 进线开关', show: ['vc'], cam: 'p7cab', doors: ['vfdc'] },
       { text: '从配电室原有冷冻泵回路引电源到新变频柜的进线开关（深色动力电缆）', show: ['vpw'], cam: 'p7feed', doors: ['vfdc'] },
-      { text: '两台变频器出线接 1#、2# 冷冻泵电机；3# 备用泵仍走原来的工频回路', show: ['vmo'], cam: 'p7motor', doors: ['vfdc'] },
+      { text: '两台变频器出线接 1#、2# 冷冻泵电机；3# 备用泵仍走原来的工频回路', show: ['vmo'], cam: 'p7motor', doors: [] },
       { text: '柜里导轨装 FQ24 × 2（每 2 台泵一个），485 线（绿）接到变频器', show: ['vfq'], cam: 'p7cab', doors: ['vfdc'] },
       { text: '冷冻水供、回水总管各装一支温度传感器（进回水温度 + 变送器，每个水系统一套）', show: ['tS'], cam: 'p7hdr', doors: [] },
       { text: '两支温度传感器的线沿顶板拉回新变频柜，接 FQ24（怎么接原文没写，待核）', show: ['tSw'], cam: 'p7wires', doors: ['vfdc'] },
@@ -301,10 +300,13 @@ export default function planA7(ctx) {
   }
   let knobU = 0;
 
+  // 镜头贴近总管时，场景原有的「冷冻水泵 1#」这类灰字牌会飘在管子上：这几站先收起
+  const pumpNames = labelHider(world, (t) => /^冷冻水泵|^冷却水泵|^冷冻泵进水管|^冷却泵出水管/.test(t));
   // ---------- 每帧 ----------
   let T = 0, lastT = 0;
   function tick(dt, mode) {
     T += dt;
+    pumpNames(LIB.open && mode === M && ((LIB.stage === 2 && tourI() === 1) || (LIB.stage === 3 && tourI() === 1) || stepNow() === 4));
     const on = LIB.open && mode === M, fx = on && fxNow(), t = fx ? LIB.fxT : 0;
     if (fx && t < lastT - 0.3) { // 点了「再放一遍」：巡看也回到开头
       try {
@@ -322,9 +324,8 @@ export default function planA7(ctx) {
     plan.fxFlow = 1 - 0.2 * kP;
     if (on) {
       const st = LIB.stage, done = st >= 5 || LIB.installed.has('vgo'); // 调试完、在看效果：泵已经是变频的
-      pumpTags.forEach((tg, i) => setTag(tg, pumpText(i, fx ? hzP : 50, st === 5), PUMP_ON(i) && hzP >= 49));
+      setTag(pumpTag, pumpText(fx ? hzP : 50, st === 5, LIB.installed.has('p7Pow') ? (kP > 0.5 ? '27 kW ↓ 约 10%' : '30 kW') : ''), hzP >= 49 && st !== 5);
       setTag(dtTag, dtText(dT), dT < 3);
-      setTag(powTag, kP > 0.5 ? '冷冻泵合计 <b>27 kW</b> ↓ 约 10%（示意）' : '冷冻泵合计 <b>30 kW</b>（示意）', false);
       vfds.forEach((g, i) => setTag(g.userData.label, done ? vfdText(i, fx ? hzV : 50, hzV < 49 ? '降频' : st === 4 ? '调试完成' : '') : vfdNew(i)));
       // 柜子「点击开门」牌：镜头在冷冻泵、总管或 ⑥ 时收起
       vc.tag.userData.pieceVis = !(onPumps() || LIB.stage === 6 || stepNow() === 4 || (LIB.stage === 2 && tourI() === 1) || (LIB.stage === 3 && tourI() === 1));

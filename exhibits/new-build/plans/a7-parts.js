@@ -150,3 +150,20 @@ export function terminals(parent, [x0, x1], y, { pitch = 0.012, h = 0.05 } = {})
   }
   P.build(parent);
 }
+
+// 收起场景里原有的几块文字牌（例如镜头贴近总管时飘在管子上的「冷冻水泵 1#」灰字）：只还原自己收起的，不碰别人设的
+export function labelHider(world, test) {
+  let list = null, hid = false;
+  return (want) => {
+    if (want === hid) return;
+    if (!list) {
+      list = [];
+      world.traverse((o) => o.isCSS2DObject && test(o.element.textContent ?? '') && list.push(o));
+    }
+    for (const o of list) {
+      if (want && !o.userData.hidden) (o.userData.hidden = true), (o.userData.libHid = true);
+      else if (!want && o.userData.libHid) (o.userData.hidden = false), delete o.userData.libHid;
+    }
+    hid = want;
+  };
+}

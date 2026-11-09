@@ -8,7 +8,7 @@
 // 数字（50 → 40 Hz、2.5 → 4.5 ℃、30 → 27 kW）都是教学示意，不是实测；27 kW 按原文「水泵自己省 10%」算，不是按水泵相似定律算。
 import { pipe, SUP, RET } from '../kit/equipment.js';
 import { mountPumpRow, PUMP_MAX, SYS_MAX } from './a3-pumps.js';
-import { lcd, selector, psu } from './a7-parts.js';
+import { lcd, selector, psu, labelHider } from './a7-parts.js';
 import { Parts } from '../parts.js';
 
 export const META = { mode: 6, name: '水冷机组 · 单控水泵已有变频器', products: ['FQ24', '温度传感器', 'FQ31'] };
@@ -48,13 +48,11 @@ export default function planA3(ctx) {
   const TL = { s: [2.8, 5.8, 9.0], dots: [0.4, 2.4], say: 3.9, dn: [4.0, 5.2], vfd: [6.9, 8.2], hz0: 7.6, pump0: 9.9, dt0: 10.8, dur: 13.0 };
 
   // ---------- 读数牌（动态：tick 里按 ⑤ 的时间线改字；一开始就是改造前的样子） ----------
-  const pumpText = (i, hz) => (PUMP_ON(i) ? `冷冻泵 ${i + 1}# · <b>${hz} Hz</b>${hz >= 49 ? ' 满转' : ''}` : `冷冻泵 ${i + 1}#（备用）· 停`);
-  const pumpTags = CHWP.map((P) => X.tag(world, '', [P.gx, 1.2, PZ + 0.3], TG));
-  pumpTags.forEach((t, i) => setTag(t, pumpText(i, 50), PUMP_ON(i)));
-  item('pHz', B67, ...pumpTags);
-  const powTag = X.tag(world, '', [(CHWP[0].gx + CHWP[1].gx) / 2, 2.05, PZ + 0.3], TG);
-  setTag(powTag, '冷冻泵合计 <b>30 kW</b>（示意）', false);
-  item('pPow', B67, powTag);
+  // 三台泵挨得近，每台一块牌会叠成一团（11-09 01-1 走查）：合成一块，放在 1#、2# 中间上方；⑤ 里功率也写进这一块（pPow 步骤键只用来判断写不写功率）
+  const pumpText = (hz, kw) => `冷冻泵 1#、2# · <b>${hz} Hz</b>${hz >= 49 ? ' 满转' : ' ↓'}${kw ? ` · 合计 <b>${kw}</b>（示意）` : ''}<br>3# 备用 · 停`;
+  const pumpTag = X.tag(world, '', [(CHWP[0].gx + CHWP[1].gx) / 2, 1.7, PZ + 0.3], TG);
+  setTag(pumpTag, pumpText(50), true);
+  item('pHz', B67, pumpTag);
   const dtText = (dT) => `供水 7 ℃ → 回水 ${(7 + dT).toFixed(1)} ℃<br>供回水温差 <b>${dT.toFixed(1)} ℃</b> · ${dT < 3 ? '偏小，水量过大' : '合适，水量够用'}`;
   const dtTag = X.tag(world, '', mid(), TG);
   setTag(dtTag, dtText(2.5), true);
@@ -183,14 +181,15 @@ export default function planA3(ctx) {
   };
   let runObjs = null, hideRun = false;
   const stubs = [-0.05, 0.05].map((dz) => pipe(world, [[AX0 + 0.06, 1.91, PB.z + dz], [AX0 + 0.06, 2.5, PB.z + dz]], 0.014, GREEN));
-  item(() => LIB.installed.has('tCSw') && hideRun, B6, ...stubs, X.tag(world, '温度传感器的 485 线（来自供 / 回水总管）', [AX0 + 0.06, 2.62, PB.z], `${TG} tag-note`));
+  item(() => LIB.installed.has('tCSw') && hideRun, B6, ...stubs);
+  item(() => LIB.installed.has('tCSw') && hideRun && LIB.stage !== 5 && stepNow() !== 5, B6, X.tag(world, '温度传感器的 485 线（来自供 / 回水总管）', [AX0 + 0.06, 2.62, PB.z], `${TG} tag-note`)); // 上云那一步、⑤ 云平台那一站不出：会压在云图标上
 
   // ---------- 镜头（自动取景） ----------
   VIEW.p3pumps = () => ({ box: union(bx(-8.8, 0, PZ - 1.1, -3.9, 3.7, PZ + 1.0), ptBox(sp('CS'), 0.5)), dir: [0.45, 0.5, 1] });
   VIEW.p3duty = () => ({ box: cabBox(DUTY4, 0.1), dir: [1, 0.25, -0.3] });
   VIEW.p3vfd = () => ({ box: union(ptBox(V(DUTY4, [-0.2, 1.75, 0]), 0.45), ptBox(V(DUTY4, [0.2, 1.75, 0]), 0.45), ptBox(V(DUTY4, [-0.2, 1.3, 0.15]), 0.25)), dir: [1, 0.15, -0.25] }); // ② 两台变频器近景，看得清 485 口
   VIEW.p3box = () => ({ box: union(cabBox(pbox, 0.25), ptBox(V(pbox, [0.55, 0.3, 0.12]), 0.2)), dir: [1, 0.2, -0.25], pad: 1.04 }); // 连旁边的配套原则牌一起框；镜头别超过 4.5 m，柜里产品的名字牌才显示
-  VIEW.p3hdr = () => ({ box: union(ptBox(sp('CS'), 0.7), ptBox(sp('EV'), 0.7), ptBox(ruleAt(), 0.35)), dir: [0.5, 0.5, 1] });
+  VIEW.p3hdr = () => ({ box: union(ptBox(sp('CS'), 0.7), ptBox(sp('EV'), 0.7), ptBox(ruleAt(), 0.35)), dir: [0.45, 0.55, 1], pad: 1.25 });
   VIEW.p3sCS = () => ({ box: ptBox(sp('CS'), 0.9), dir: [0.3, 0.45, 1] });
   VIEW.p3sEV = () => ({ box: ptBox(sp('EV'), 0.9), dir: [0.3, 0.45, 1] });
   VIEW.p3door = () => ({ box: union(cabBox(DUTY4, 0.1), ptBox(V(DUTY4, [-0.3, 1.05, 0.45]), 0.25)), dir: [1, 0.18, -0.25], pad: 1.04 });
@@ -236,6 +235,8 @@ export default function planA3(ctx) {
     bom: (v) => [['FQ24', Math.ceil(v.pumps / 2), '每 2 台水泵一个'], ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）'], ['FQ31', v.systems, '原文没写配套原则，先按每个水系统 1 个（待核）']],
   };
 
+  // 镜头贴近总管时，场景原有的「冷冻水泵 1#」这类灰字牌会飘在管子上：这几站先收起
+  const pumpNames = labelHider(world, (t) => /^冷冻水泵|^冷却水泵|^冷冻泵进水管|^冷却泵出水管/.test(t));
   // ---------- 每帧（每帧都会调，不管现在是不是本条；不是本条时把自己的动画收掉） ----------
   // 冷冻水供、回水总管（main.js 画的整根粗管，一头在保留区里所以不虚化）：镜头在配电室、控制箱这边时正好横在镜头前面，这几站先收起
   let mains = null, mainsHid = false;
@@ -244,6 +245,7 @@ export default function planA3(ctx) {
   let T = 0, lastT = 0;
   function tick(dt, mode) {
     T += dt;
+    pumpNames(LIB.open && mode === M && (onHdr()));
     const on = LIB.open && mode === M, fx = on && fxNow(), t = fx ? LIB.fxT : 0;
     if (fx && t < lastT - 0.3) { // 点了「再放一遍」：镜头巡看也回到开头
       try {
@@ -260,10 +262,9 @@ export default function planA3(ctx) {
     const hzV = Math.round(50 - 10 * kV), hzP = Math.round(50 - 10 * kP), dT = 2.5 + 2 * kD;
     plan.fxFlow = 1 - 0.2 * kP;
     if (on) {
-      pumpTags.forEach((tg, i) => setTag(tg, pumpText(i, hzP), PUMP_ON(i) && hzP >= 49));
+      setTag(pumpTag, pumpText(hzP, LIB.installed.has('pPow') ? (kP > 0.5 ? '27 kW ↓ 约 10%' : '30 kW') : ''), hzP >= 49);
       setTag(dtTag, dtText(dT), dT < 3);
       setTag(vfdTag, `冷冻泵变频器 <b>${hzV} Hz</b>${hzV >= 49 ? ' 满转' : ''}`, hzV >= 49);
-      setTag(powTag, kP > 0.5 ? '冷冻泵合计 <b>27 kW</b> ↓ 约 10%（示意）' : '冷冻泵合计 <b>30 kW</b>（示意）', false);
     }
     // 柜子的「点击开门」牌：镜头在冷冻泵、总管或 ⑥ 时收起（用 pieceVis，不动 hidden，免得和虚化互相踩）
     const away = on && (onPumps() || onHdr() || LIB.stage === 6);
