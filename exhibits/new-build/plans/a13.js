@@ -79,8 +79,9 @@ export default function planA13(ctx) {
     item(r.key, ME, pipe(rk.g, [[loc.x, RK.h, loc.z], [loc.x, 1.6, loc.z], [-0.215, 1.6, FR + 0.03], [-0.215, p[1] + 0.025, FR + 0.03], [p[0], p[1] + 0.025, FR + 0.03], [p[0], p[1], p[2] + 0.005]], 0.0035, NET));
   }
   // 主机控制柜、4# 柜那头：接口待核（485 还是网口，原文没写）
-  item(() => LIB.installed.has('n1') && (stepNow() === 3 || (LIB.stage === 3 && tourI() === 1)), ME, ...[c1, c2].map((cab, i) => X.tag(world, `${i + 1}# 主机控制柜 → 网线 → 交换机<br><span style="color:#8a5a00">接主控板哪个口（485 / 网口）待核</span>`, [topOf(cab)[0], topOf(cab)[1] + 0.35, topOf(cab)[2]], `${TG} tag-note`)));
-  if (DUTY4) item(() => LIB.installed.has('n2') && (stepNow() === 4 || (LIB.stage === 3 && tourI() === 1)), ME, X.tag(world, '4# 柜冷冻泵变频器 → 网线 → 交换机<br><span style="color:#8a5a00">变频器 485 口要不要转换、要不要 FQ24，原文没写（待核）</span>', [topOf(DUTY4)[0] + 0.3, topOf(DUTY4)[1] + 0.45, topOf(DUTY4)[2]], `${TG} tag-note`));
+  // 两台主机挨得远，各一块牌时 2# 那块会被左边的面板切掉：合成一块，放在 1# 主机控制柜上
+  item(() => LIB.installed.has('n1') && (stepNow() === 3 || (LIB.stage === 3 && tourI() === 1)), ME, X.tag(world, '1#、2# 主机控制柜 → 网线 → 交换机<br><span style="color:#8a5a00">接主控板哪个口（485 / 网口）待核</span>', [topOf(c1)[0], topOf(c1)[1] + 0.35, topOf(c1)[2]], `${TG} tag-note`));
+  if (DUTY4) item(() => LIB.installed.has('n2') && (stepNow() === 4 || (LIB.stage === 3 && tourI() === 1)), ME, X.tag(world, '4# 柜冷冻泵变频器 → 网线 → 交换机<br><span style="color:#8a5a00">变频器 485 口要不要转换、要不要 FQ24，原文没写（待核）</span>', [topOf(DUTY4)[0] + 0.3, topOf(DUTY4)[1] + 0.8, topOf(DUTY4)[2]], `${TG} tag-note`)); // 抬高：别压在柜子自己的「点击开门」牌上
 
   // ---------- 运营商光纤：东墙上的弱电进线箱（预设：楼里有光纤进线）→ 顶上 → 机柜顶 → 光猫 ----------
   const EB = { x: -2.06, y: 2.75, z: -2.62 }; // 进线箱（挂东墙内侧，箱门朝西）
@@ -130,9 +131,10 @@ export default function planA13(ctx) {
   site.rotation.x = -Math.PI / 2;
   site.position.set(RK.x, 0.02, RK.z);
   world.add(site);
-  item('p13site', ME, site, X.tag(world, '<b>这里</b>放服务器机柜（机房后墙，离设备近）', [RK.x, 1.3, RK.z + 0.3], `${TG} tag-note`));
-  item('p13wallTag', ME, X.tag(world, '<b>运营商光纤进楼</b>（弱电进线箱）<br>申请开通公网固定 IP', [EB.x - 0.3, EB.y + 0.55, EB.z], `${TG} tag-note`));
-  item('p13ports', ME, ...[c1, c2].map((cab, i) => X.tag(world, `${i + 1}# 主机控制柜：有通讯口`, [topOf(cab)[0], topOf(cab)[1] + 0.3, topOf(cab)[2]], `${TG} tag-note`)), ...(DUTY4 ? [X.tag(world, '4# 柜：冷冻泵变频器有 485 口', [topOf(DUTY4)[0] + 0.3, topOf(DUTY4)[1] + 0.3, topOf(DUTY4)[2]], `${TG} tag-note`)] : []));
+  item('p13site', ME, site);
+  item(() => LIB.installed.has('p13site') && tourI() === 0, ME, X.tag(world, '<b>这里</b>放服务器机柜（机房后墙，离设备近）', [RK.x, 1.3, RK.z + 0.3], `${TG} tag-note`));
+  item(() => LIB.installed.has('p13wallTag') && tourI() === 1, ME, X.tag(world, '<b>运营商光纤进楼</b>（弱电进线箱）<br>申请开通公网固定 IP', [EB.x - 0.3, EB.y + 0.55, EB.z], `${TG} tag-note`));
+  item(() => LIB.installed.has('p13ports') && tourI() === 2, ME, X.tag(world, '1#、2# 主机控制柜：有通讯口', [topOf(c1)[0], topOf(c1)[1] + 0.3, topOf(c1)[2]], `${TG} tag-note`), ...(DUTY4 ? [X.tag(world, '4# 柜：冷冻泵变频器有 485 口', [topOf(DUTY4)[0] + 0.3, topOf(DUTY4)[1] + 0.3, topOf(DUTY4)[2]], `${TG} tag-note`)] : []));
   // ③ 机柜里各件的名字牌、配套原则牌（原文三样都没写配套原则）
   const at = (x, y) => V(rk, [x, y, FR + 0.04]);
   const names = [
@@ -142,7 +144,7 @@ export default function planA13(ctx) {
     ['srv', '本地服务器 · 群控系统装在这里', at(0.48, 0.78)],
   ];
   const nameTags = names.map(([key, t, p]) => [key, X.tag(world, t, p, TG)]);
-  const atRack = () => (LIB.stage === 3 && tourI() === 0) || [1, 2, 5].includes(stepNow()) || LIB.stage === 6;
+  const atRack = () => (LIB.stage === 3 && tourI() === 0) || [1, 5].includes(stepNow()) || LIB.stage === 6;
   for (const [key, t] of nameTags) item(() => LIB.installed.has(key) && atRack() && !(key === 'sw' && LIB.stage === 6), ME, t);
   item('p13rule', ME, X.tag(world, '<b>本地服务器 · 公网固定 IP · 本地部署群控系统</b><br>原文没写配套原则，先按每个项目 1 套（待核）<br><span style="color:#8a5a00">要不要放 FQ11，原文没写（待核）</span>', [RK.x + 1.05, 1.15, RK.z + 0.25], `${TG} tag-rule`));
   // ④ 第 6 步：部署系统；全部有线、不装 4G
@@ -188,7 +190,7 @@ export default function planA13(ctx) {
   VIEW.p13in = () => ({ box: union(bx(RK.x - 0.3, 0.65, RK.z + 0.1, RK.x + 0.3, 1.78, RK.z + 0.5), ptBox(at(-0.48, 1.12), 0.12), ptBox(at(0.48, 0.78), 0.12)), dir: [0.18, 0.12, 1], pad: 1.05 });
   VIEW.p13fiber = () => ({ box: union(rkBox(0.2), ebBox(0.4), ptBox([cutX, 3.3, EB.z], 0.2)), dir: [0.15, 0.35, 1] });
   VIEW.p13chl = () => ({ box: union(cabBox(c1, 0.6), cabBox(c2, 0.6), rkBox(0.2), ptBox([RK.x, TY, TZ], 0.2)), dir: [0.25, 0.6, 1] });
-  VIEW.p13duty = () => ({ box: DUTY4 ? union(cabBox(DUTY4, 0.8), ptBox([topOf(DUTY4)[0] + 0.3, topOf(DUTY4)[1] + 0.45, topOf(DUTY4)[2]], 0.3)) : rkBox(), dir: [1, 0.4, 0.55] });
+  VIEW.p13duty = () => ({ box: DUTY4 ? union(cabBox(DUTY4, 0.8), ptBox([topOf(DUTY4)[0] + 0.3, topOf(DUTY4)[1] + 0.8, topOf(DUTY4)[2]], 0.3)) : rkBox(), dir: [1, 0.4, 0.55] });
   VIEW.p13screen = () => ({ box: union(ptBox(V(rk, [0, KVM.center[1], FR + 0.1]), 0.32), ptBox([RK.x - 0.95, 2.1, RK.z + 0.25], 0.2)), dir: [0.12, 0.1, 1], pad: 1.04 });
   VIEW.p13remote = () => ({ box: union(rkBox(0.2), ebBox(0.3), ptBox(REMOTE, 0.6), ptBox([-2.9, 4.2, EB.z], 0.3)), dir: [0.12, 0.3, 1] });
   VIEW.p13data = () => ({ box: union(cabBox(c1, 0.3), cabBox(c2, 0.3), rkBox(0.2), DUTY4 ? cabBox(DUTY4, 0.3) : rkBox(), ptBox([RK.x - 1.1, 2.3, RK.z + 0.3], 0.3)), dir: [0.3, 0.6, 1] });

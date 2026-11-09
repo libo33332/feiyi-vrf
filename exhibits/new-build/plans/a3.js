@@ -26,7 +26,7 @@ export default function planA3(ctx) {
     return [(a[0] + b[0]) / 2, 3.55, (a[2] + b[2]) / 2];
   };
   const ruleAt = () => [sp('EV')[0] + 1.5, 3.4, sp('EV')[2]]; // 「温度传感器 × 2」规则牌：放在回水那支的东边，不压住两支传感器自己的牌
-  const CLOUD = [AX0 + 0.9, 3.0, PB.z + 1.6]; // 本条的云：4# 柜上方偏东，让开顶板上的线
+  const CLOUD = [AX0 + 0.9, 3.35, PB.z + 1.6]; // 本条的云：4# 柜上方偏东，让开顶板上的线
   const CV = new V3(...CLOUD);
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   const ease = (x) => x * x * (3 - 2 * x);
@@ -49,7 +49,7 @@ export default function planA3(ctx) {
 
   // ---------- 读数牌（动态：tick 里按 ⑤ 的时间线改字；一开始就是改造前的样子） ----------
   // 三台泵挨得近，每台一块牌会叠成一团（11-09 01-1 走查）：合成一块，放在 1#、2# 中间上方；⑤ 里功率也写进这一块（pPow 步骤键只用来判断写不写功率）
-  const pumpText = (hz, kw) => `冷冻泵 1#、2# · <b>${hz} Hz</b>${hz >= 49 ? ' 满转' : ' ↓'}${kw ? ` · 合计 <b>${kw}</b>（示意）` : ''}<br>3# 备用 · 停`;
+  const pumpText = (hz, kw) => `冷冻泵 1#、2# · <b>${hz} Hz</b>${hz >= 50 ? ' 满转' : ' ↓'}${kw ? ` · 合计 <b>${kw}</b>（示意）` : ''}<br>3# 备用 · 停`;
   const pumpTag = X.tag(world, '', [(CHWP[0].gx + CHWP[1].gx) / 2, 1.7, PZ + 0.3], TG);
   setTag(pumpTag, pumpText(50), true);
   item('pHz', B67, pumpTag);
@@ -60,7 +60,7 @@ export default function planA3(ctx) {
 
   // ---------- 4# 柜里客户原有的变频器（柜子局部坐标：x 往北、z 往东；两台变频器在 x = ±0.2、y 约 1.3～2.1） ----------
   const vfdTag = DUTY4 ? X.tag(DUTY4.g, '', [-0.2, 1.885, 0.15], TG) : null;
-  if (vfdTag) (setTag(vfdTag, '冷冻泵变频器 <b>50 Hz</b> 满转', true), item(() => LIB.installed.has('vfdHz') && !onPumps(), B67, vfdTag));
+  if (vfdTag) (setTag(vfdTag, '冷冻泵变频器 <b>50 Hz</b> 满转', true), item(() => LIB.installed.has('vfdHz') && !onPumps() && !(LIB.stage === 5 && tourI() !== 2), B67, vfdTag));
   // ② 变频器自带 485 口：下方端子一闪一闪（位置是示意，不按产品模型里的零件找）
   const PORT = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.7, toneMapped: false }); // 要写深度：柜里的变频器比它后画，不写深度会被整块盖掉
   if (DUTY4) {
@@ -264,7 +264,7 @@ export default function planA3(ctx) {
     if (on) {
       setTag(pumpTag, pumpText(hzP, LIB.installed.has('pPow') ? (kP > 0.5 ? '27 kW ↓ 约 10%' : '30 kW') : ''), hzP >= 49);
       setTag(dtTag, dtText(dT), dT < 3);
-      setTag(vfdTag, `冷冻泵变频器 <b>${hzV} Hz</b>${hzV >= 49 ? ' 满转' : ''}`, hzV >= 49);
+      setTag(vfdTag, `冷冻泵变频器 <b>${hzV} Hz</b>${hzV >= 50 ? ' 满转' : ' ↓'}`, hzV >= 50);
     }
     // 柜子的「点击开门」牌：镜头在冷冻泵、总管或 ⑥ 时收起（用 pieceVis，不动 hidden，免得和虚化互相踩）
     const away = on && (onPumps() || onHdr() || LIB.stage === 6);
@@ -285,7 +285,7 @@ export default function planA3(ctx) {
     }
     // FQ24 名字牌：本条换成自己错开的两块
     if (on !== fqHid) (fqLabels.forEach((l) => (l.userData.hidden = on)), (fqHid = on));
-    const boxShot = (LIB.stage === 3 && tourI() === 0) || [0, 1].includes(stepNow()) || (LIB.stage === 5 && tourI() === 1);
+    const boxShot = (LIB.stage === 3 && tourI() === 0) || stepNow() === 0; // 只在镜头框住控制箱的那几站出（拉远了两块牌会叠在一起）
     for (const t of myFq) t.userData.hidden = !(on && LIB.installed.has('pb') && boxShot);
     if (on) {
       pLed(LIB.installed.has('ppw') ? 1 : 0);
