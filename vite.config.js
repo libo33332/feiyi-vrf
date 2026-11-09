@@ -1,11 +1,12 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { SCENES } from "./src/scenes.js";
 
 export default defineConfig({
   base: "./",
-  plugins: [react()], // 首页（src/home/）用 React；场景页、产品展厅不用
+  plugins: [react(), tailwindcss()], // 首页（src/home/）用 React + Tailwind；场景页、产品展厅不用
   build: {
     rollupOptions: {
       input: {

@@ -27,5 +27,5 @@ export default function SceneFrame({ slug, mode }) {
     if (at.current.slug !== slug) (at.current.slug = slug), (f.src = `exhibits/${slug}/?mode=${mode}`);
     else applyMode(f, mode);
   }, [slug, mode]);
-  return <iframe ref={ref} title="3D 场景" allow="fullscreen" onLoad={() => setTimeout(() => applyMode(ref.current, at.current.mode), 400)} />;
+  return <iframe ref={ref} className="block w-full flex-1 border-0" title="3D 场景" allow="fullscreen" onLoad={() => setTimeout(() => applyMode(ref.current, at.current.mode), 400)} />;
 }

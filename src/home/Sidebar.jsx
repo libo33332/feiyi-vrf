@@ -1,12 +1,20 @@
 // 左侧方案库索引：标题栏（产品库入口、收起）、系统 / 投资两排筛选、目录树（方案后面跟节能率）
 import { useMemo } from "react";
 import { MAJORS, INVESTS, majorHas, investHas, visibleTree, rateOf } from "./model.js";
+import { Btn } from "./ui.jsx";
 
 function Chips({ items, value, onPick, has }) {
   return (
-    <div className="sx-chips">
+    <div className="flex flex-wrap gap-1.5">
       {items.map((v) => (
-        <button key={v} type="button" aria-pressed={v === value} disabled={v !== value && !has(v)} onClick={() => onPick(v)}>
+        <button
+          key={v}
+          type="button"
+          aria-pressed={v === value}
+          disabled={v !== value && !has(v)}
+          onClick={() => onPick(v)}
+          className="cursor-pointer rounded-full border border-slate-200 bg-white px-3.5 py-1 text-sm text-slate-700 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white"
+        >
           {v}
         </button>
       ))}
@@ -14,27 +22,34 @@ function Chips({ items, value, onPick, has }) {
   );
 }
 
+// 层级区分：顶层条目（水系统、锅炉……）最粗最大；中间条目半粗；方案常规、稍小、颜色浅一点
+const TEXT = { top: "text-base font-bold text-zinc-900", group: "text-[15px] font-semibold text-zinc-900", leaf: "text-sm text-zinc-700" };
+
 function Row({ n, depth, open, toggle, sel, onSelect, head }) {
   const kids = n.c || [];
   const isOpen = kids.length > 0 && open(n.l, depth);
   const rate = n.k === "scheme" && rateOf(n.l);
+  const kind = n.k === "scheme" || !kids.length ? "leaf" : depth === 0 ? "top" : "group";
+  const on = sel === n.l;
   return (
     <li>
       <div
-        className={"sx-row" + (sel === n.l ? " on" : "")}
-        data-k={n.k === "scheme" || !kids.length ? "leaf" : depth === 0 ? "top" : "group"}
-        onClick={(e) => {
-          if (kids.length) return toggle(n.l, !isOpen); // 条目：只展开 / 收起
-          onSelect(n.l); // 方案（和「同冷」这类没有下级的引用）：右边打开它
-        }}
+        data-ui="row"
+        data-on={on || undefined}
+        className={"flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 leading-relaxed hover:bg-slate-100 " + (on ? "bg-blue-50 ring-1 ring-inset ring-blue-200" : "")}
+        onClick={() => (kids.length ? toggle(n.l, !isOpen) : onSelect(n.l))} // 条目只展开 / 收起；方案（和「同冷」这类引用）右边打开它
       >
-        <span className="sx-tog">{kids.length ? (isOpen ? "▾" : "▸") : ""}</span>
-        <span className="sx-t">{n.t}</span>
-        {rate && <span className="sx-rate" title="系统整体节能率（换算值）">-{rate}</span>}
-        {head === n.l && <span className="sx-colhead">节能率</span>}
+        <span className="w-4 shrink-0 text-center text-xs text-slate-500">{kids.length ? (isOpen ? "▾" : "▸") : ""}</span>
+        <span className={TEXT[kind] + (on && kind === "leaf" ? " font-semibold text-zinc-900" : "")}>{n.t}</span>
+        {rate && (
+          <span className="ml-auto shrink-0 rounded bg-brand-soft px-1.5 text-[13px] font-semibold leading-relaxed text-brand" title="系统整体节能率（换算值）">
+            -{rate}
+          </span>
+        )}
+        {head === n.l && <span className="ml-auto shrink-0 pr-1.5 text-xs text-brand">节能率</span>}
       </div>
       {isOpen && (
-        <ul>
+        <ul className="ml-[7px] border-l border-dashed border-slate-200 pl-3.5">
           {kids.map((c) => (
             <Row key={c.l} n={c} depth={depth + 1} {...{ open, toggle, sel, onSelect }} />
           ))}
@@ -50,26 +65,27 @@ export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, set
   const open = (l) => openMap[l] ?? true;
   // 「节能率」列名只标在第一个展开着的顶层条目后面，说明右边那一列数字是什么；全部收起时不显示
   const head = list.find((n) => n.c?.length && open(n.l))?.l;
+  const filterRow = "mt-2 grid grid-cols-[38px_1fr] items-start gap-2";
   return (
-    <aside className="sx-side">
-      <div className="sx-side-head">
-        <div className="sx-side-top">
-          <b>方案目录</b>
-          <span>
-            <button type="button" className="sx-fold" onClick={onProducts}>产品库</button>{" "}
-            <button type="button" className="sx-fold" title="收起目录" onClick={onFold}>‹ 收起</button>
+    <aside className="flex min-h-0 flex-col overflow-hidden rounded-[10px] bg-white shadow-sm max-[900px]:max-h-[50vh]">
+      <div className="grid gap-1 border-b border-zinc-200 px-3.5 pb-2.5 pt-3.5">
+        <div className="flex items-center justify-between">
+          <b className="text-base text-zinc-900">方案目录</b>
+          <span className="flex gap-1">
+            <Btn onClick={onProducts}>产品库</Btn>
+            <Btn title="收起目录" onClick={onFold}>‹ 收起</Btn>
           </span>
         </div>
-        <div className="sx-filter">
-          <span>系统</span>
+        <div className={filterRow}>
+          <span className="pt-1.5 text-sm text-zinc-500">系统</span>
           <Chips items={MAJORS} value={filter.major} has={majorHas} onPick={(major) => setFilter({ ...filter, major })} />
         </div>
-        <div className="sx-filter">
-          <span>投资</span>
+        <div className={filterRow}>
+          <span className="pt-1.5 text-sm text-zinc-500">投资</span>
           <Chips items={INVESTS} value={filter.invest} has={(v) => investHas(filter.major, v)} onPick={(invest) => setFilter({ ...filter, invest })} />
         </div>
       </div>
-      <div className="sx-tree">
+      <div className="overflow-auto px-2 pb-4.5 pt-2.5 text-[15px]">
         {list.length ? (
           <ul>
             {list.map((n) => (
@@ -77,7 +93,7 @@ export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, set
             ))}
           </ul>
         ) : (
-          <div className="sx-empty">这个系统下没有该投资档的方案</div>
+          <div className="px-2 py-3.5 text-xs text-zinc-500">这个系统下没有该投资档的方案</div>
         )}
       </div>
     </aside>

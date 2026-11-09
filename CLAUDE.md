@@ -86,7 +86,7 @@
 | 客户类型（工程总包……终端客户） | `data/buyers.json` |
 | 场景清单：编号、顺序、文件夹名 | `src/scenes.js` |
 | 场景页的壳：顶栏、返回、左右箭头、标注 / 视角按钮、面板骨架 | `build-scenes.mjs`（生成 17 个 `index.html`，02 首页不显示） |
-| 首页（方案库索引 + 产品库，React） | `index.html`（只有一个 #root）、`src/home/`（组件、数据计算 `model.js`、样式 `home.css`） |
+| 首页（方案库索引 + 产品库，React + Tailwind CSS v4） | `index.html`（只有一个 #root）、`src/home/`（组件，样式直接写 Tailwind 工具类；数据计算 `model.js`；主题色 `home.css`；模拟单价 `data/prices.json`） |
 | 场景 tab 左侧的方案库索引：目录层级、目录 → 3D 场景的对应 | `data/index-tree.json`、`data/index-map.json`（对应规则写在它的「_说明」里） |
 | 产品展厅页 | `products/`、`src/exhibit.css` |
 | 控制柜门上的飞奕标识 | `src/assets/feiyi-logo.svg` |

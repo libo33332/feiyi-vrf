@@ -1,106 +1,34 @@
-/* 首页样式（方案库索引 + 产品库），React 组件在 src/home/。页面底色 --anatomy-page（#f4f4f5）和 3D 场景背景同色，3D 和页面连成一片 */
-.iso{--anatomy-page:#f4f4f5;--anatomy-card:#fafafa;--anatomy-text:#52525b;--anatomy-strong:#18181b;--anatomy-muted:#71717a;--anatomy-faint:#e4e4e7;--anatomy-lo:#d4d4d8;--anatomy-mid:#a1a1aa;--anatomy-mono:ui-monospace,"SF Mono",Menlo,monospace}
-*{box-sizing:border-box}
-body{margin:0;background:var(--anatomy-page);color:var(--anatomy-text);font:14px/1.6 ui-sans-serif,system-ui,-apple-system,"PingFang SC","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-.g-page{width:min(1180px,100% - 32px);margin:16px auto 96px}
-.t-h{font-size:16px;color:var(--anatomy-strong);margin:8px 0 12px;display:flex;align-items:baseline;gap:10px}
-.t-h span{font-size:12px;color:var(--anatomy-muted);font-weight:400}
-.p-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:32px}
-.p-card{display:grid;gap:2px;background:var(--anatomy-card);box-shadow:0 1px 4px rgba(0,0,0,.05);padding:10px;text-decoration:none;color:inherit;transition:box-shadow .2s}
-.p-card:hover{box-shadow:0 3px 12px rgba(0,0,0,.13)}
-.p-media{display:block;aspect-ratio:5/4;overflow:hidden;background:#f3f2ee;margin-bottom:6px}
-.p-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}
-.p-card:hover img{transform:scale(1.05)}
-.p-id{font-family:var(--anatomy-mono);font-weight:600;color:var(--anatomy-strong);font-size:14px}
-.p-name{font-size:12px;color:var(--anatomy-text)}
-.p-uses{font-size:11px;color:var(--anatomy-muted)}
-.g-page.is-wide{width:calc(100% - 32px);margin:16px auto}
-/* 方案库索引占满一屏，页面本身不滚：目录、右边各自在框里滚 */
-body.is-index{overflow:hidden}
-.sx{display:grid;grid-template-columns:340px minmax(0,1fr) 360px;gap:16px;height:calc(100vh - 88px)}
-.sx-side{min-height:0;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
-.sx-side-head{padding:14px 14px 10px;border-bottom:1px solid var(--anatomy-faint);display:grid;gap:4px}
-.p-back{margin-bottom:16px}
-.sx-brand{height:44px;display:flex;align-items:center;padding:0 4px;margin-bottom:12px}
-.sx-brand img{height:30px;width:auto;display:block}
-.sx-side-top{display:flex;align-items:center;justify-content:space-between}
-.sx-fold{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #dfe3ea;border-radius:6px;background:#fff;color:#334155;cursor:pointer}
-.sx-fold:hover{background:#f1f4f9}
-.sx.is-fold-l{grid-template-columns:minmax(0,1fr) 360px}
-.sx.is-fold-r{grid-template-columns:340px minmax(0,1fr)}
-.sx.is-fold-l.is-fold-r{grid-template-columns:minmax(0,1fr)}
-/* 收起后贴在网页左 / 右边缘的小梯形把手，竖排文字 */
-.sx-edge{position:fixed;top:50%;z-index:20;transform:translateY(-50%);font:inherit;font-size:13px;letter-spacing:.2em;writing-mode:vertical-rl;padding:16px 7px;border:1px solid #dfe3ea;background:#fff;color:#334155;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.1)}
-.sx-edge:hover{background:#f1f4f9;color:#1F65FF}
-.sx-edge-l{left:0;border-left:0;border-radius:0 10px 10px 0;clip-path:polygon(0 0,100% 10px,100% calc(100% - 10px),0 100%)}
-.sx-edge-r{right:0;border-right:0;border-radius:10px 0 0 10px;clip-path:polygon(0 10px,100% 0,100% 100%,0 calc(100% - 10px))}
-.sx-side-head b{font-size:16px;color:var(--anatomy-strong)}
-.sx-filter{display:grid;grid-template-columns:38px 1fr;gap:8px;align-items:start;margin-top:8px}
-.sx-filter>span{font-size:14px;color:var(--anatomy-muted);padding-top:6px}
-.sx-chips{display:flex;flex-wrap:wrap;gap:6px}
-.sx-chips button{font:inherit;font-size:14px;padding:5px 14px;border:1px solid #dfe3ea;border-radius:999px;background:#fff;color:#334155;cursor:pointer}
-.sx-chips button:hover{background:#f1f4f9}
-.sx-chips button[aria-pressed="true"]{background:#1F65FF;border-color:#1F65FF;color:#fff}
-.sx-chips button:disabled{opacity:.35;cursor:default}
-.sx-rate{flex-shrink:0;margin-left:auto;font-size:13px;font-weight:600;color:#1F65FF;background:#e8efff;border-radius:4px;padding:0 6px;line-height:1.6}
-.sx-empty{padding:14px 8px;font-size:12px;color:var(--anatomy-muted)}
-.sx-tree{overflow:auto;padding:10px 8px 18px;font-size:15px}
-.sx-tree ul{list-style:none;margin:0;padding:0 0 0 14px;border-left:1px dashed #dfe3ea;margin-left:7px}
-.sx-tree>ul{border:0;margin:0;padding:0}
-.sx-row{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;cursor:pointer;line-height:1.55}
-.sx-row:hover{background:#f1f4f9}
-.sx-row.on{background:#e6eefc;box-shadow:inset 0 0 0 1px #b9cdf3}
-.sx-tog{width:16px;flex-shrink:0;color:#6b7686;font-size:12px;text-align:center}
-.sx-t{color:var(--anatomy-strong)}
-/* 层级区分：顶层条目（水系统、锅炉……）最粗最大；中间条目半粗；方案常规、稍小、颜色浅一点 */
-.sx-row[data-k="top"] .sx-t{font-size:16px;font-weight:700}
-.sx-row[data-k="group"] .sx-t{font-size:15px;font-weight:600}
-.sx-row[data-k="leaf"] .sx-t{font-size:14px;font-weight:400;color:#3f3f46}
-.sx-row.on[data-k="leaf"] .sx-t{color:var(--anatomy-strong);font-weight:600}
-.sx-main{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:auto}
-.sx-main>*{flex-shrink:0}
-.sx-3d{flex:1 0 360px;display:flex;position:relative;overflow:hidden}
-.sx-3d iframe{display:block;width:100%;flex:1;border:0}
-.sx-blank{flex:1 0 360px;position:relative;min-height:420px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
-.sx-blank b{font-size:16px;color:var(--anatomy-strong);font-weight:600}
-.sx-over{position:absolute;top:18px;left:22px;right:340px;margin:0;font-size:32px;font-weight:700;color:var(--anatomy-strong);line-height:1.3;pointer-events:none;z-index:2}
-.sx-over .sx-rate{display:table;margin:8px 0 0;font-size:14px;font-weight:600;padding:2px 10px;border-radius:6px;color:#fff;background:#1F65FF}
-.sx-blank .sx-over{text-align:left;right:22px}
-@media (max-width:900px){body.is-index{overflow:auto}.sx{grid-template-columns:1fr;height:auto}.sx-side,.cx-cart{max-height:50vh}.sx-main{overflow:visible}}
-/* 右栏：配置清单（每个方案的计算器） */
-.cx-cart{min-height:0;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
-.cx-head small{font-size:12px;font-weight:400;color:var(--anatomy-muted);margin-left:6px}
-.cx-none{margin:0;padding:14px;font-size:13px;color:var(--anatomy-muted)}
-.cx-head{display:flex;justify-content:space-between;align-items:center;padding:14px 14px 10px}
-.cx-head b{font-size:15px;color:var(--anatomy-strong)}
-.cx-list{list-style:none;margin:0;padding:4px 14px;overflow:auto;flex:1}
-.cx-img img{width:100%;height:100%;object-fit:cover;display:block}
-a.cx-img:hover{box-shadow:0 0 0 2px #a1a1aa}
-.cx-info{display:flex;flex-direction:column;gap:2px;min-width:0}
-.cx-qty input::-webkit-inner-spin-button{display:none}
-.cx-note{margin:6px 14px 0;font-size:12px;background:#fff4d9;color:#8a5a00;border-radius:6px;padding:6px 10px}
-.cx-info b{font-size:16px;color:var(--anatomy-strong);line-height:1.35}
-.cx-row{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:6px}
-.cx-foot{display:flex;flex-direction:column;align-items:flex-end;gap:6px;padding:12px 14px 14px;border-top:1px solid #eef0f3;font-size:13px;color:var(--anatomy-muted)}
-.cx-foot b{font-size:24px;color:#1F65FF}
-/* 清单一行照购物车：大图 | 名称、配套规则标签、价格 + 数量 */
-.cx-list li{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:stretch;padding:12px 0}
-.cx-img{display:block;width:96px;height:96px;border-radius:10px;background:#f4f4f5;overflow:hidden}
-.cx-rule{align-self:flex-start;font-size:12px;color:#52525b;background:#f1f1f3;border-radius:5px;padding:1px 8px;line-height:1.6}
-.cx-price{font-size:18px;font-weight:700;color:#1F65FF;line-height:1}
-.cx-price i{font-style:normal;font-size:12px;margin-right:1px}
-.cx-price em{font-style:normal;font-size:13px;font-weight:400;color:var(--anatomy-muted)}
-.cx-qty{display:flex;align-items:center;gap:4px}
-.cx-qty button{font:inherit;font-size:18px;width:24px;height:30px;border:0;background:none;cursor:pointer;color:#334155}
-.cx-qty button:hover{color:#000}
-.cx-qty input{width:40px;height:30px;border:0;border-radius:6px;background:#f1f3f6;text-align:center;font:inherit;font-size:15px;-moz-appearance:textfield}
-.cx-qty input::-webkit-inner-spin-button{display:none}
-.cx-rate{font-size:14px;font-weight:600;color:#fff;background:#1F65FF;border-radius:6px;padding:2px 10px}
-.sx-colhead{flex-shrink:0;margin-left:auto;font-size:12px;font-weight:400;color:#1F65FF;padding-right:6px}
+/* 首页样式：Tailwind CSS v4（@tailwindcss/vite），组件里直接写工具类，这里只放主题色和 Tailwind 写不了的几条。
+   只有首页引这份 css，场景页、产品展厅不受 Tailwind 的基础样式影响。页面底色和 3D 场景背景同色（#f4f4f5），3D 和页面连成一片 */
+@import "tailwindcss";
 
-/* 项目规模速算：清单卡片里再套一张浅底卡片（无描边），一行一项，左边名称、右边计数器 */
-.cx-scale{margin:0 14px 6px;padding:10px 12px;background:#f4f5f7;border-radius:10px;display:grid;gap:4px}
-.cx-scale-t{font-size:13px;color:var(--anatomy-muted);font-weight:500}
-.cx-scale-row{display:flex;align-items:center;gap:6px;font-size:14px;color:#3f3f46}
-.cx-scale-row>span{flex:1}
-.cx-scale-row .cx-qty input{background:#fff}
+@theme {
+  --color-brand: #1f65ff;
+  --color-brand-soft: #e8efff;
+  --color-page: #f4f4f5;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-sm text-zinc-600 antialiased;
+  }
+  /* 数字输入框去掉浏览器自带的上下箭头（计数器自带 − +） */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+}
+
+/* 收起后贴在网页左 / 右边缘的小梯形把手 */
+.edge-l {
+  clip-path: polygon(0 0, 100% 10px, 100% calc(100% - 10px), 0 100%);
+}
+.edge-r {
+  clip-path: polygon(0 10px, 100% 0, 100% 100%, 0 calc(100% - 10px));
+}

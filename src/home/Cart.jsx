@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { SCHEMES, rateOf } from "./model.js";
 import PRICES from "../../data/prices.json"; // 模拟单价，见文件里的说明
+import { Btn, Counter, RateTag } from "./ui.jsx";
 
 // 配套规则 → { base: 按什么算（"" 表示每个项目固定 1）, per: 每几个配一个 }
 export function parseRule(text) {
@@ -31,11 +32,18 @@ export default function Cart({ l, onFold }) {
   const [scale, setScale] = useState({});
   const [manual, setManual] = useState({});
   useEffect(() => (setScale({}), setManual({})), [l]); // 换方案：规模和手动数量重来
+  const card = "flex min-h-0 flex-col overflow-hidden rounded-[10px] bg-white shadow-sm max-[900px]:max-h-[50vh]";
+  const head = (
+    <div className="flex items-center justify-between px-3.5 pb-2.5 pt-3.5">
+      <b className="text-[15px] text-zinc-900">配置清单</b>
+      <Btn onClick={onFold}>收起 ›</Btn>
+    </div>
+  );
   if (!items.length && !s?.notes.length)
     return (
-      <div className="cx-cart">
-        <div className="cx-head"><b>配置清单</b><button type="button" className="sx-fold" onClick={onFold}>收起 ›</button></div>
-        <p className="cx-none">原文未列配套设备</p>
+      <div className={card}>
+        {head}
+        <p className="m-0 p-3.5 text-[13px] text-zinc-500">原文未列配套设备</p>
       </div>
     );
 
@@ -43,51 +51,49 @@ export default function Cart({ l, onFold }) {
   const auto = (x) => (x.base ? Math.ceil(valOf(x.base) / x.per) : 1);
   const qty = (x) => manual[x.key] ?? auto(x);
   const unit = (x) => PRICES[x.key];
-  const priced = items.filter((x) => unit(x) > 0);
-  const total = priced.reduce((a, x) => a + qty(x) * unit(x), 0);
-  const num = (v, min = 0) => Math.max(min, Math.round(+v || 0));
+  const total = items.reduce((a, x) => a + qty(x) * (unit(x) || 0), 0);
 
   return (
-    <div className="cx-cart">
-      <div className="cx-head">
-        <b>配置清单</b>
-        <button type="button" className="sx-fold" onClick={onFold}>收起 ›</button>
-      </div>
+    <div className={card}>
+      {head}
+      {/* 项目规模速算：清单卡片里再套一张浅底卡片（无描边），一行一项，左边名称（单位）、右边计数器 */}
       {bases.length > 0 && (
-        <div className="cx-scale">
-          <b className="cx-scale-t">项目规模</b>
+        <div className="mx-3.5 mb-1.5 grid gap-1 rounded-[10px] bg-zinc-100 px-3 py-2.5">
+          <b className="text-[13px] font-medium text-zinc-500">项目规模</b>
           {bases.map((b) => (
-            <div key={b} className="cx-scale-row">
-              <span>
+            <div key={b} data-ui="scale" className="flex items-center gap-1.5 text-sm text-zinc-700">
+              <span className="flex-1">
                 {b}（{UNIT(b)}）
               </span>
-              <div className="cx-qty">
-                <button type="button" onClick={() => setScale({ ...scale, [b]: Math.max(1, valOf(b) - 1) })}>−</button>
-                <input type="number" min="1" value={valOf(b)} onChange={(e) => setScale({ ...scale, [b]: num(e.target.value, 1) })} />
-                <button type="button" onClick={() => setScale({ ...scale, [b]: valOf(b) + 1 })}>+</button>
-              </div>
+              <Counter value={valOf(b)} min={1} inputClass="bg-white" onChange={(v) => setScale({ ...scale, [b]: v })} />
             </div>
           ))}
         </div>
       )}
-      <ul className="cx-list">
+      {/* 清单一行照购物车：大图 | 名称、配套规则标签、价格 + 数量 */}
+      <ul className="m-0 flex-1 list-none overflow-auto px-3.5 py-1">
         {items.map((x) => {
           const Img = x.id ? "a" : "span";
           return (
-            <li key={x.key}>
-              <Img className="cx-img" {...(x.id && { href: `products/?id=${encodeURIComponent(x.id)}`, title: `查看 ${x.id} 详情` })}>
-                {x.img && <img src={x.img} alt="" />}
+            <li key={x.key} data-ui="item" className="grid grid-cols-[96px_1fr] gap-3 py-3">
+              <Img className="block size-24 overflow-hidden rounded-[10px] bg-zinc-100 [a&]:hover:ring-2 [a&]:hover:ring-zinc-400" {...(x.id && { href: `products/?id=${encodeURIComponent(x.id)}`, title: `查看 ${x.id} 详情` })}>
+                {x.img && <img src={x.img} alt="" className="block size-full object-cover" />}
               </Img>
-              <div className="cx-info">
-                <b>{x.name}</b>
-                <span className="cx-rule">{x.rule || "按项目配置"}</span>
-                <div className="cx-row">
-                  <span className="cx-price">{unit(x) ? <><i>¥</i>{unit(x)}</> : <em>暂无报价</em>}</span>
-                  <div className="cx-qty">
-                    <button type="button" onClick={() => setManual({ ...manual, [x.key]: Math.max(0, qty(x) - 1) })}>−</button>
-                    <input type="number" min="0" value={qty(x)} onChange={(e) => setManual({ ...manual, [x.key]: num(e.target.value) })} />
-                    <button type="button" onClick={() => setManual({ ...manual, [x.key]: qty(x) + 1 })}>+</button>
-                  </div>
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <b className="text-base leading-snug text-zinc-900">{x.name}</b>
+                <span className="self-start rounded-[5px] bg-zinc-100 px-2 text-xs leading-relaxed text-zinc-600">{x.rule || "按项目配置"}</span>
+                <div className="mt-auto flex items-center justify-between pt-1.5">
+                  <span className="text-lg font-bold leading-none text-brand">
+                    {unit(x) ? (
+                      <>
+                        <i className="mr-px text-xs not-italic">¥</i>
+                        {unit(x)}
+                      </>
+                    ) : (
+                      <em className="text-[13px] font-normal not-italic text-zinc-500">暂无报价</em>
+                    )}
+                  </span>
+                  <Counter value={qty(x)} onChange={(v) => setManual({ ...manual, [x.key]: v })} />
                 </div>
               </div>
             </li>
@@ -95,13 +101,13 @@ export default function Cart({ l, onFold }) {
         })}
       </ul>
       {s.notes.map((t, i) => (
-        <p key={i} className="cx-note">{t}</p>
+        <p key={i} className="mx-3.5 mt-1.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">{t}</p>
       ))}
-      <div className="cx-foot">
+      <div data-ui="total" className="flex flex-col items-end gap-1.5 border-t border-zinc-100 px-3.5 pb-3.5 pt-3 text-[13px] text-zinc-500">
         <span>
-          合计 <b>{yuan(total)}</b>
+          合计 <b className="text-2xl text-brand">{yuan(total)}</b>
         </span>
-        {rateOf(l) && <span className="cx-rate">节能率 {rateOf(l)}</span>}
+        {rateOf(l) && <RateTag rate={rateOf(l)} />}
       </div>
     </div>
   );
