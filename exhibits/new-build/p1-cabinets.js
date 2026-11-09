@@ -22,6 +22,14 @@ export function markProducts(X, cab, key, texts = {}) {
     g.userData.cabinet = cab;
     cab.products.add(name);
     g.add(new THREE.Mesh(new THREE.BoxGeometry(it.w * k, it.h * k, 0.06), HIDDEN));
+    if (it.model) { // 版位里放产品库模型：按宽度缩放，底边对齐版位底边，背面贴安装板
+      const PM = { 变频器: [0.1092, 0.193] }[name];
+      if (PM) {
+        const s = (it.w * k) / PM[0], m = X.product(name, s);
+        m.position.set(0, -(it.h * k) / 2, -0.048);
+        g.add(m);
+      }
+    }
     (groups[name] ??= []).push(g);
   }
   for (const [name, list] of Object.entries(groups)) {
