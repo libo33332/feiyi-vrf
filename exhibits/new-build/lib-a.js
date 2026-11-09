@@ -33,7 +33,7 @@ export const LIB_MODES = [
   { id: 8, name: "方案库 · 改造前", products: [], hidden: true, lib: true },
 ].sort((a, b) => a.id - b.id);
 const ALL_LIB = LIB_MODES.map((m) => m.id);
-const W_S = [4, 5, 7], ROOM_S = [5, 7], PUMP_S = [6, 7], FQ31_S = [6], ANY_S = [4, 5, 6, 7];
+const W_S = [4, 5, 7, 9], ROOM_S = [5, 7, 9], PUMP_S = [6, 7, 9], FQ31_S = [6], ANY_S = [4, 5, 6, 7, 9]; // 9 = 序号 5 机房群控系统（第 4 条的件全用，再加 FQ11）
 const GREEN = "#35c46a"; // 485 通讯线：绿色加粗，和原有的深色线区分开
 const ORANGE = "#ffa62b"; // 云平台下发（天气预报、改设定）：橙色飞线，和上云的蓝色分开
 
