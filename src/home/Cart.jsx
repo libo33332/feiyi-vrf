@@ -1,8 +1,9 @@
 // 每个方案的配置计算器（像购物车），页面右栏：上面填项目规模（主机几台、水泵几台……），中间是配套清单（图、名称、配套规则、数量），下面是合计。
-// 数量按原文的配套规则算（「每2台水泵一个」= 水泵台数 ÷ 2 向上取整），也可以手动改；单价仓库里没有（规矩：不往仓库放价格），
-// 由使用的人自己填，只存在这台电脑的浏览器里（localStorage），同一个产品在所有方案里共用一个单价。
+// 数量按原文的配套规则算（「每2台水泵一个」= 水泵台数 ÷ 2 向上取整），也可以手动改；单价先用 data/prices.json 的模拟价，
+// 页面上手动改的单价只存在这台电脑的浏览器里（localStorage），优先于模拟价；同一个产品在所有方案里共用一个单价。
 import { useEffect, useMemo, useState } from "react";
 import { SCHEMES } from "./model.js";
+import PRICES from "../../data/prices.json"; // 模拟单价，见文件里的说明
 
 // 配套规则 → { base: 按什么算（"" 表示每个项目固定 1）, per: 每几个配一个 }
 export function parseRule(text) {
@@ -32,7 +33,7 @@ export default function Cart({ l }) {
   const s = SCHEMES[l];
   // 清单：原文把用量写进设备名括号里的（「电动阀（每台一个）」），用括号里的当规则
   const items = useMemo(
-    () => (s?.devices || []).map((d, i) => ({ ...d, key: d.id || d.name + i, rule: d.use || d.raw?.match(/[（(](.*?)[）)]/)?.[1] || "", ...parseRule(d.use || d.raw?.match(/[（(](.*?)[）)]/)?.[1]) })),
+    () => (s?.devices || []).map((d, i) => ({ ...d, key: d.id || d.name, rule: d.use || d.raw?.match(/[（(](.*?)[）)]/)?.[1] || "", ...parseRule(d.use || d.raw?.match(/[（(](.*?)[）)]/)?.[1]) })),
     [l],
   );
   const bases = [...new Set(items.map((x) => x.base).filter(Boolean))];
@@ -56,8 +57,9 @@ export default function Cart({ l }) {
   const valOf = (b) => scale[b] ?? (/点/.test(b) ? 800 : 1);
   const auto = (x) => (x.base ? Math.ceil(valOf(x.base) / x.per) : 1);
   const qty = (x) => manual[x.key] ?? auto(x);
-  const priced = items.filter((x) => price[x.key] > 0);
-  const total = priced.reduce((a, x) => a + qty(x) * price[x.key], 0);
+  const unit = (x) => price[x.key] ?? PRICES[x.key];
+  const priced = items.filter((x) => unit(x) > 0);
+  const total = priced.reduce((a, x) => a + qty(x) * unit(x), 0);
   const count = items.reduce((a, x) => a + qty(x), 0);
   const num = (v, min = 0) => Math.max(min, Math.round(+v || 0));
 
@@ -90,7 +92,7 @@ export default function Cart({ l }) {
                 <b>{x.name}</b>
                 <small>{x.rule || "按项目配置"}</small>
                 <label className="cx-price">
-                  单价 ¥<input type="number" min="0" placeholder="未填" value={price[x.key] ?? ""} onChange={(e) => setPrice({ ...price, [x.key]: e.target.value === "" ? undefined : Math.max(0, +e.target.value) })} />
+                  单价 ¥<input type="number" min="0" placeholder={PRICES[x.key] ?? "未填"} value={price[x.key] ?? PRICES[x.key] ?? ""} onChange={(e) => setPrice({ ...price, [x.key]: e.target.value === "" ? undefined : Math.max(0, +e.target.value) })} />
                 </label>
               </div>
               <div className="cx-qty">
@@ -106,7 +108,7 @@ export default function Cart({ l }) {
         <p key={i} className="cx-note">{t}</p>
       ))}
       <div className="cx-foot">
-        <span>共 {count} 件{priced.length < items.length && `，${items.length - priced.length} 项未填单价`}</span>
+        <span>共 {count} 件{priced.length < items.length ? `，${items.length - priced.length} 项未填单价` : ""} · 模拟价</span>
         <span>
           合计 <b>{yuan(total)}</b>
         </span>
