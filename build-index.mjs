@@ -91,7 +91,7 @@ const VIEW = {};
 const THUMB = (name) => [name, `${name}G`].map((x) => x.replace(/\//g, "_")).find((x) => existsSync(`assets/products/${x}.png`));
 const SCHEMES = Object.fromEntries(Object.entries(INDEX.schemes).map(([l, s]) => [l, { ...s, devices: s.devices.map(([n, sub]) => [n, sub, THUMB(n) || ""]) }]));
 const INDEX_JSON = JSON.stringify({ tree: INDEX.tree, view: VIEW, schemes: SCHEMES, names: SLUG_NAME, metric: INDEX.metric }).replace(/</g, "\\u003c");
-const indexPane = `<aside class="sx-side"><div class="sx-side-head"><b>方案库索引</b><span>${INDEX.tree[0].n} 个方案 · 点一项，右边打开对应的 3D 场景；对应不到具体场景的，列出相关场景的方案卡片</span><div class="sx-side-ops"><button type="button" data-tree="open">全部展开</button><button type="button" data-tree="close">全部折叠</button></div></div><div class="sx-tree" data-sx-tree></div></aside>`;
+const indexPane = `<aside class="sx-side"><div class="sx-side-head"><b>方案库索引</b></div><div class="sx-tree" data-sx-tree></div></aside>`;
 
 const productCards = (list) => list.map((p) => {
   const href = `products/?id=${encodeURIComponent(p.id)}`;
@@ -184,10 +184,6 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .sx-side{position:sticky;top:64px;max-height:calc(100vh - 80px);display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
 .sx-side-head{padding:14px 14px 10px;border-bottom:1px solid var(--anatomy-faint);display:grid;gap:4px}
 .sx-side-head b{font-size:16px;color:var(--anatomy-strong)}
-.sx-side-head span{font-size:12px;color:var(--anatomy-muted);line-height:1.5}
-.sx-side-ops{display:flex;gap:6px;margin-top:4px}
-.sx-side-ops button,.sx-open{font:inherit;font-size:12px;padding:4px 10px;border:1px solid #c9d3e3;border-radius:6px;background:#fff;color:#2f5597;cursor:pointer}
-.sx-side-ops button:hover,.sx-open:hover{background:#eef3fb}
 .sx-tree{overflow:auto;padding:8px 6px 16px;font-size:13px}
 .sx-tree ul{list-style:none;margin:0;padding:0 0 0 14px;border-left:1px dashed #dfe3ea;margin-left:7px}
 .sx-tree>ul{border:0;margin:0;padding:0}
@@ -196,20 +192,14 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .sx-row.on{background:#e6eefc;box-shadow:inset 0 0 0 1px #b9cdf3}
 .sx-tog{width:16px;flex-shrink:0;color:#6b7686;font-size:12px;text-align:center}
 .sx-t{color:var(--anatomy-strong)}
-.sx-row[data-k="scheme"] .sx-t{color:#334155}
-.sx-b{flex-shrink:0;font-size:10.5px;padding:0 5px;border-radius:4px;background:#eef1f5;color:#64748b;line-height:1.6}
-.sx-b[data-k="cat"]{background:#e6eefb;color:#2f5597}
-.sx-b[data-k="invest"]{background:#fff4d9;color:#8a5a00}
-.sx-b[data-k="scheme"]{background:#e6f4ea;color:#1a7f4b}
-.sx-b[data-k="ref"]{background:#f1ecfd;color:#6d28d9}
-.sx-b[data-k="pending"]{background:#fff1e6;color:#c2410c}
-.sx-n{flex-shrink:0;font-size:11px;color:#94a3b8}
-.sx-3dmark{flex-shrink:0;margin-left:auto;font-size:10px;font-weight:700;color:#1F65FF;letter-spacing:.04em}
+
 .sx-main{min-width:0;display:grid;gap:12px}
 .sx-info{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:12px 16px;display:grid;gap:6px}
 .sx-crumb{font-size:12px;color:var(--anatomy-muted)}
 .sx-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sx-title h2{margin:0;font-size:20px;color:var(--anatomy-strong)}
+.sx-open{font:inherit;font-size:12px;padding:4px 10px;border:1px solid #c9d3e3;border-radius:6px;background:#fff;color:#2f5597;cursor:pointer}
+.sx-open:hover{background:#eef3fb}
 .sx-title .sx-open{margin-left:auto;text-decoration:none}
 .sx-meta{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
 .sx-meta span{background:#f4f4f5;border-radius:4px;padding:2px 8px}
@@ -301,23 +291,17 @@ document.querySelectorAll(".buyer-pill").forEach((p) => p.addEventListener("clic
 
 // ---------- 方案库索引：左边目录，右边 3D 场景或方案卡片 ----------
 const SX = { data: JSON.parse(document.getElementById("sx-data").textContent), sel: null, slug: null, mode: null };
-const KIND = { cat: "分类", node: "条目", invest: "投资档", scheme: "方案", ref: "复用引用", pending: "未展开" };
 const sxEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const NODE = {}, PARENT = {};
 (function index(nodes, up) { nodes.forEach((n) => { NODE[n.l] = n; PARENT[n.l] = up; if (n.c) index(n.c, n.l); }); })(SX.data.tree, null);
 function sxRow(n, depth) {
-  const v = SX.data.view[n.l], kids = n.c || [];
+  const kids = n.c || [];
   const open = depth < 4;
-  const count = n.k !== "scheme" && n.n ? '<span class="sx-n">' + n.n + ' 方案</span>' : "";
-  const mark = v && v.slug && (n.k === "scheme" || (MAPPED_SELF(n))) ? '<span class="sx-3dmark">3D</span>' : "";
-  return '<li data-l="' + n.l + '"' + (kids.length && !open ? " data-closed" : "") + '><div class="sx-row" data-k="' + n.k + '" data-l="' + n.l + '"><span class="sx-tog">' + (kids.length ? (open ? "▾" : "▸") : "") + '</span><span class="sx-t">' + sxEsc(n.t) + '</span><span class="sx-b" data-k="' + n.k + '">' + KIND[n.k] + '</span>' + count + mark + '</div>' + (kids.length ? "<ul" + (open ? "" : " hidden") + ">" + kids.map((c) => sxRow(c, depth + 1)).join("") + "</ul>" : "") + "</li>";
+  return '<li data-l="' + n.l + '"' + (kids.length && !open ? " data-closed" : "") + '><div class="sx-row" data-k="' + n.k + '" data-l="' + n.l + '"><span class="sx-tog">' + (kids.length ? (open ? "▾" : "▸") : "") + '</span><span class="sx-t">' + sxEsc(n.t) + '</span></div>' + (kids.length ? "<ul" + (open ? "" : " hidden") + ">" + kids.map((c) => sxRow(c, depth + 1)).join("") + "</ul>" : "") + "</li>";
 }
-// 目录上标「3D」的：自己能直接打开一个 3D 场景的项（方案，或对应得上单个场景的条目）
-function MAPPED_SELF(n) { const v = SX.data.view[n.l]; if (!v || !v.slug) return false; const p = PARENT[n.l]; const pv = p != null && SX.data.view[p]; return !(pv && pv.slug === v.slug && pv.mode === v.mode); }
 const treeEl = document.querySelector("[data-sx-tree]");
 treeEl.innerHTML = "<ul>" + SX.data.tree.map((n) => sxRow(n, 0)).join("") + "</ul>";
 const fold = (li, open) => { const ul = li.querySelector(":scope > ul"); if (!ul) return; ul.hidden = !open; li.querySelector(":scope > .sx-row .sx-tog").textContent = open ? "▾" : "▸"; };
-document.querySelectorAll("[data-tree]").forEach((b) => b.addEventListener("click", () => treeEl.querySelectorAll("li").forEach((li) => fold(li, b.dataset.tree === "open"))));
 treeEl.addEventListener("click", (e) => {
   const row = e.target.closest(".sx-row"); if (!row) return;
   const li = row.parentElement, ul = li.querySelector(":scope > ul");
