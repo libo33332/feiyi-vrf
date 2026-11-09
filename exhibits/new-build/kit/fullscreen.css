@@ -406,3 +406,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 /* 方案库里不出园区的楼名牌（「A 楼 · 水机系统 ← 返回园区」），近景时收起楼层牌 */
 body.lib-open .campus-bldtag { display: none !important; }
 body.lib-near .tag-floor { display: none !important; }
+.tag-floor.lib-cut { visibility: hidden !important; }
