@@ -7,6 +7,7 @@
 // 第 4 条（方案号 7，原文没有 FQ31）：mountPumpRow(ctx, { modes: [6, 7], fq31: (mode) => mode === 6 })。fq31 返回 false 时水系统那组不画 FQ31 箱和天线、不画蓝色上云线、不画云朵，
 // 第 7 条（方案号 11，定频增加变频器）：mountPumpRow(ctx, { modes: [11], fq31: () => false, vfd: () => true })。vfd 返回 true 时每台常用泵后面一个落地小箱装变频器
 //   （常用台数 = LIB.qty.duty，排在前面，后面的是备用泵、灰色、标「定频」）。变频器小箱放在泵的南头（电机那头、镜头这边），FQ24 的 485 线接过去，电机线（深色）接到泵电机。
+//   compact: true（第 4、5 条 ⑥，水泵和主机、房间一起出，牌子多）：泵名缩成「1#」，FQ24 牌缩成「FQ24 × 1」、水系统牌只写「水系统 n」，供 / 回水小牌收起，相邻的牌高低错开。默认关，第 3、7 条不变。
 //   sysZ：水系统那一排的 z（默认在泵后面 2.3 m；和主机一排同时出现时会挨着 1# 主机，可以挪）。
 //   两支温度传感器的线改接到水泵一排的 FQ24 箱（水系统 1 接泵 1#、2# 那个，水系统 2 接泵 3#、4# 那个……FQ24 不够就都接最后一个）。原文第 4 条没写温度传感器怎么接，标「待核」。
 // 这一块原来装好的控制箱、总管上的传感器、线和云平台图标由 a3.js 用 stages[6].hide 收起来，云平台图标这里自己画一个（不会出现两朵云）。第 4 条要用时 modes 写 [6, 7]。
@@ -18,7 +19,7 @@ import { cloneVisual, sprite, drawCloud } from '../lib-icons.js';
 export const PUMP_MAX = 8;
 export const SYS_MAX = 4;
 
-export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false, sysZ = null }) {
+export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false, sysZ = null, compact = false }) {
   const { X, world, LIB, CHWP, HDR, SIG, CLOUDV, ptBox, union } = ctx;
   const V3 = THREE.Vector3;
   const PZ = CHWP[0].g.position.z, X0 = CHWP[0].gx, GAP = Math.abs(CHWP[1].gx - CHWP[0].gx) || 1.6;
@@ -187,27 +188,30 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
       sl.s += ((on ? 1 : 0) - sl.s) * (1 - Math.exp(-dt / 0.18));
       sl.g.visible = sl.s > 0.02;
       sl.g.position.set(sl.x, (1 - sl.s) * 1.4, PZ);
-      sl.tag.userData.hidden = !(on && sl.s > 0.9) || (withVfd && n > 4); // 第 7 条泵多了牌子挤，只留 FQ24 的牌子
+      sl.tag.userData.hidden = !(on && sl.s > 0.9) || (withVfd && n > 4 && !compact); // 第 7 条泵多了牌子挤，只留 FQ24 的牌子
+      if (compact) sl.tag.position.y = 1.05 + (k % 2) * 0.22; // 相邻两台高低错开
       const sb = standby(k);
       if (sl.runCl) sl.runCl.visible = !sb;
       if (sl.stbCl) sl.stbCl.visible = sb;
-      html(sl.tag, withVfd ? `<b>${k + 1}# 泵</b> · ${sb ? '备用 定频' : '变频'}` : `<b>${k + 1}# 冷冻泵</b>${sb ? ' · 备用' : ''}`);
+      html(sl.tag, compact ? `<b>${k + 1}#</b>${sb ? ' 备用' : ''}` : withVfd ? `<b>${k + 1}# 泵</b> · ${sb ? '备用 定频' : '变频'}` : `<b>${k + 1}# 冷冻泵</b>${sb ? ' · 备用' : ''}`);
       sl.vfdG.visible = on && withVfd && !sb;
       sl.wire.visible = on && !withVfd; // 第 7 条：485 线从 FQ24 接到变频器（在 vfdG 里），不直接画到泵上
       if (sl.fq) {
         const single = k + 1 >= n; // 单数台的最后一台：一个 FQ24 只管它一台
         sl.fqTag.userData.hidden = !(on && sl.s > 0.9);
-        html(sl.fqTag, `<b>FQ24 × 1</b> · ${single ? `泵 ${k + 1}#` : `泵 ${k + 1}#、${k + 2}#`}<br>485 接${withVfd ? '变频器' : '各自变频器'}`);
+        html(sl.fqTag, compact ? '<b>FQ24 × 1</b>' : `<b>FQ24 × 1</b> · ${single ? `泵 ${k + 1}#` : `泵 ${k + 1}#、${k + 2}#`}<br>485 接${withVfd ? '变频器' : '各自变频器'}`);
+        if (compact) sl.fqTag.position.y = BH + 0.35 + ((k / 2) % 2) * 0.25; // 相邻的 FQ24 牌高低错开
       }
     });
     SYS.forEach((sl, s) => {
       const on = live && s < ns;
       sl.g.visible = on;
       sl.tag.userData.hidden = !on;
-      for (const t of sl.sub) t.userData.hidden = !on;
+      for (const t of sl.sub) t.userData.hidden = !on || compact;
+      if (compact) sl.tag.position.y = 2.1 + (s % 2) * 0.3;
       for (const o of sl.fqBox) o.visible = withFq;
       for (const o of sl.toFq31) o.visible = withFq;
-      html(sl.tag, withFq ? `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · FQ31 × 1` : `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · 接 FQ24（待核）`);
+      html(sl.tag, compact ? `<b>水系统 ${s + 1}</b>` : withFq ? `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · FQ31 × 1` : `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · 接 FQ24（待核）`);
       if (on && !withFq && sl.sens) wireToFq24(sl, n);
       if (sl.toFq24) for (const o of sl.toFq24.objs) o.visible = on && !withFq;
       sl.wv(dt, on && withFq ? 1 : 0, X.camera);
