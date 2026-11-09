@@ -26,17 +26,18 @@ export default function planA1(ctx) {
   // 柜子局部 [x, y, z] → 世界：x → 往北（-z）、z → 往东（+x）
   const CLOUD1 = V(c1, [-0.35, 1.25, 0.75]); // 本条的云：1# 主机控制柜东边上方
   wxTmr.position.set(...V(c1, [-1.15, 1.0, 1.15])); // 云的南边（画面左边）
-  wxToday.position.set(...V(c1, [-1.0, 0.95, 0.9]));
+  wxToday.position.set(...V(c1, [-1.3, 0.45, 1.0])); // 往南、往下挪，不和柜顶的「出水 7 ℃」牌叠（11-09 走查 p01-1）
   const WXV = wxTmr.position.clone();
   // ⑤ 时间线：0～0.4 秒天气卡片弹出 → 0.5～1.8 秒橙色飞线 天气 → 云平台 → 1.6～2.9 秒 云平台 → 1# 主机 W01L → 2.6 秒起指令牌、2.6～3.4 秒 485 光点 W01L → 主控板 → 3.4 秒放完（屏幕、功率变）
   const wxLink = link(SIG, WXV, CLOUDV, { color: ORANGE, lift: 0.35, dots: 3, speed: 0.7, opacity: 0.95, near: 0.035, far: 0.13 });
   const down = link(SIG, CLOUDV, W01[0].ctl.antennaTip, { color: ORANGE, lift: 0.6, dots: 3, speed: 0.6, opacity: 0.95, near: 0.035, far: 0.13 });
-  item(() => LIB.fx && LIB.fxT > 2.6, [M], X.tag(c1.g, `W01L → 主控板：出水设定 <b>7 → 8 ℃</b>`, [0, c1.h + 0.5, c1.d / 2 + 0.05], "tag tag-main tag-lib tag-cmd"));
+  const CMD_AT = [0, c1.h + 1.0, c1.d / 2 + 0.05]; // 柜顶再往上，功率牌在它下面（11-09 走查 p01-5：原来在 h + 0.5，压住功率牌左半）
+  item(() => LIB.fx && LIB.fxT > 2.6, [M], X.tag(c1.g, `W01L → 主控板：出水设定 <b>7 → 8 ℃</b>`, CMD_AT, "tag tag-main tag-lib tag-cmd"));
   const row = mountRow(ctx, { modes: [M] });
 
   // ---------- 镜头（自动取景：box 要框住的东西，dir 从哪个方向看） ----------
   VIEW.chl1 = () => ({ box: union(chlBox(0), cabBox(c1, 0.3), ptBox(wxToday.position.toArray(), 0.45)), dir: [1, 0.42, 0.62] });
-  VIEW.fx1 = () => ({ box: union(cabBox(c1, 0.3), ptBox(CLOUD1, 0.4), ptBox(wxTmr.position.toArray(), 0.42), ptBox(KW_AT, 0.2)), dir: [1, 0.28, 0.42] });
+  VIEW.fx1 = () => ({ box: union(cabBox(c1, 0.3), ptBox(CLOUD1, 0.4), ptBox(wxTmr.position.toArray(), 0.42), ptBox(KW_AT, 0.2), ptBox(V(c1, CMD_AT), 0.2)), dir: [1, 0.28, 0.42] });
   VIEW.up1 = () => ({ box: union(cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), ptBox(CLOUD1, 0.55)), dir: [0.7, 0.6, 1] });
   VIEW.row = row.view;
 
@@ -49,7 +50,7 @@ export default function planA1(ctx) {
     stages: {
       1: { say: "今天 26 ℃ 不热，出水温度还是常年 7 ℃，冷量供多了。", keys: ["wxToday", "out7", "kw"], doors: [], cam: "chl1", quiet: true },
       2: { say: "主机控制板自带 485 通讯口，W01L 直接接它，不用改主机。", keys: ["has485"], doors: ["c1"], cam: "in1" },
-      3: { say: "每台主机一个 W01L，装在主机自己的控制柜里。", keys: ["rail1", "w1", "w1w", "ant1", "rail2", "w2", "w2w", "ant2", "rule", "rec"], doors: ["c1", "c2"], cam: "rec1" },
+      3: { say: "每台主机一个 W01L，装在主机自己的控制柜里。", keys: ["rail1", "w1", "w1w", "ant1", "rail2", "w2", "w2w", "ant2", "rule", "rec"], doors: ["c1", "c2"], cam: "rec1", quiet: true }, // quiet：收起主机名、柜子「点击开门」牌（11-09 走查 p01-3）
       4: { say: "跟着中上方「下一步」一步步装。" },
       5: { say: "天气预报 → 云平台 → W01L 改出水温度 → 主机少出力。", keys: ["kw", "cloud"], doors: [], cam: "fx1", fx: true, quiet: true },
       6: { say: "点 − / + 改主机台数，机房里的主机跟着加减，清单跟着变。", keys: ["cloud"], doors: ["c1", "c2"], cam: "row", row: true, quiet: true, hideUplink: true, cloudAt: row.cloud, cloudScale: 1.6 },
