@@ -64,7 +64,8 @@ export function mountRow(ctx, { modes }) {
       const t = new THREE.Object3D();
       t.position.copy(tip);
       g.add(t);
-      X.tag(g, `<b>${k + 1}# 主机</b> · W01L × 1`, [top.x, top.y + C.cc.h + 0.55, top.z], "tag tag-main tag-lib tag-rule");
+      X.tag(g, `<b>${k + 1}# 主机</b> · W01L × 1`, [top.x, top.y + C.cc.h + 0.55 + (k % 2) * 1.1, top.z], // 相邻两台一高一低，台数多时牌子不叠
+        "tag tag-main tag-lib tag-rule");
       const x0 = rowX(2)[k] ?? CHL_X[1];
       return { g, x: x0, s: k < 2 ? 1 : 0, wv: waves(g, tip.toArray(), { size: 0.3 }), ln: link(SIG, t, CLOUDV, { color: BLUE, lift: 0.7, dots: 3, speed: 0.45, opacity: 0.8, near: 0.03, far: 0.12 }) };
     });

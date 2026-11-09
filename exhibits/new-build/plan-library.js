@@ -508,12 +508,12 @@ export function mountLibrary(X, { A, retro, campus }) {
     if (document.body.classList.contains("lib-near") !== near) document.body.classList.toggle("lib-near", near);
     // 远景时：楼层牌碰到画面边缘、或压在左右面板、引导框、节能横条、场景按钮那一排上的，单独收起（只剩半截字时看着像碎片）。
     // 不在方案库里时也照做（园区、进楼看系统时右侧是园区面板）
-    if (!near && (floorT += dt) > 0.25) {
+    if ((floorT += dt) > 0.25) { // 近景也查（次要牌 tag-dim 近景里也会被面板切）
       floorT = 0;
       const W = innerWidth, H = innerHeight;
       const boxes = [tree, detail, guide, banner, panel, ...document.querySelectorAll(".demo-hud.on")].filter((el) => el === panel || el.classList.contains("on")).map((el) => el.getBoundingClientRect());
       const hit = (r, b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
-      for (const el of document.querySelectorAll(".tag-floor")) {
+      for (const el of document.querySelectorAll(".tag-floor, .tag-dim")) {
         el.classList.remove("lib-cut");
         if (el.style.display === "none") continue;
         const r = el.getBoundingClientRect();
