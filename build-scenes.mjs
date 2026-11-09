@@ -1,4 +1,4 @@
-// 生成每个场景的入口页 exhibits/<slug>/index.html，和产品页入口 products/index.html。
+// 生成网站的全部入口页：首页 index.html、产品页 products/index.html、每个场景 exhibits/<slug>/index.html。
 // 这些页面现在都只是新框架（app/main.tsx）的入口：打开网址 → 新框架按网址画首页 / 产品页 / 场景页。
 // 场景页的外壳（顶栏、箭头、面板骨架）在 src/scene-shell.js；场景样式 kit/fullscreen.css 由新框架在进场景时加载。
 // 网址和原来一样：exhibits/<文件夹>/?mode=2、products/?id=W01G、index.html?tab=scenes。
@@ -24,6 +24,7 @@ const page = (title, entry) => `<!doctype html>
 </html>
 `;
 const files = [
+  [".", page("飞奕百宝箱", "./app/main.tsx")],
   ...SCENES.map((scene) => [`exhibits/${scene.slug}`, page(`${scene.name} · 飞奕百宝箱`, "../../app/main.tsx")]),
   ["products", page("产品 · 飞奕百宝箱", "../app/main.tsx")],
 ];
@@ -33,7 +34,7 @@ for (const [dir, html] of files) {
     if (!existsSync(path) || readFileSync(path, "utf8") !== html) stale.push(path);
     continue;
   }
-  mkdirSync(dir, { recursive: true });
+  if (dir !== ".") mkdirSync(dir, { recursive: true });
   writeFileSync(path, html);
 }
 if (check) {
