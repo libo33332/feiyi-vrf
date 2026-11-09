@@ -19,7 +19,7 @@ function RotatingTitle() {
     const t = setInterval(() => setI((x) => (x + 1) % TITLES.length), 4200);
     return () => clearInterval(t);
   }, []);
-  return <SplitText key={i} tag="h1" text={TITLES[i]} trigger="load" effect="rise" delay={45} duration={0.9} className="mb-6 block w-full text-center text-[28px] font-semibold text-zinc-900" />;
+  return <SplitText key={i} tag="h1" text={TITLES[i]} trigger="load" effect="rise" delay={45} duration={0.9} className="mb-7 block w-full text-center text-[40px] font-semibold text-zinc-900" />;
 }
 
 
@@ -98,7 +98,7 @@ export default function Finder({ onSelect, query, setQuery }) {
       crestColor={dark ? "#7aa2ff" : "#ffffff"}
       brightness={dark ? 1 : 1}
       grain={dark ? 0.1 : 0.2}
-      speed={0.4}
+      speed={0.15} // 背景波浪放慢
       amplitude={2.5}
       relief={1}
       lightAngle={120}
@@ -118,8 +118,9 @@ export default function Finder({ onSelect, query, setQuery }) {
         <div className="relative my-auto w-full max-w-[760px] py-10">
           <RotatingTitle />
           {input}
+          {/* 示例只留两行，多的藏掉 */}
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {EXAMPLES.map((t) => (
+            {EXAMPLES.slice(0, 6).map((t) => (
               <button key={t} type="button" onClick={() => send(t)} className="cursor-pointer rounded-full border border-zinc-200 bg-white px-3 py-1 text-[13px] text-zinc-600 hover:border-brand/40 hover:text-brand">
                 {t}
               </button>
