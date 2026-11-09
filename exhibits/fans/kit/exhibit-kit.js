@@ -1,3 +1,4 @@
+import { publicProduct, wallProduct } from "./public-products.js";
 // 本场景自己的一份场景框架（方案面板、产品装卸、控制柜、点击聚焦、图例、送风流线）。
 // 只属于这个场景，可以随意改，不影响其他场景。三维底层、产品造型、数据仍然共用：../../../src/、../../../data/。
 // 场景展品的公共框架：舞台、方案面板、产品装卸动画、控制柜（开关门）、点击聚焦、读数、送风流线。
@@ -55,6 +56,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   const pieces = {};
   const screens = {};
   const tickers = [];
+  const beforeTickers = [];
+  let labelFilter = null;
   const LOOKS = [];
   const FLOWS = [];
   // 支路水流：flowing(支路名, (result, state) => 是否有水流)
@@ -63,6 +66,12 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   const running = (g, fn, opts) => LOOKS.push([runLook(g, opts), fn]);
   const CABINETS = [];
   const FOCUS = [];
+  let sectionHeight = Infinity;
+  let stageSuspended = false;
+  const setSection = (height = Infinity) => {
+    sectionHeight = height;
+    renderer.clippingPlanes = Number.isFinite(height) ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), height)] : [];
+  };
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
 
@@ -82,15 +91,13 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   };
 
   // 一个产品的 3D 模型（毫米建模），按 scale 倍放大展示
-  const product = (id, scale = 1) => {
-    const p = PRODUCTS.find((item) => item.id === id);
-    const g = p.build();
-    g.scale.setScalar(0.001 * scale);
-    return g;
-  };
+  const product = (id, scale = 1) => id === "F18G" ? wallProduct(id, scale) : publicProduct(id, scale);
 
   // ---------- 点击聚焦 ----------
   let flight = null;
+  const LABEL_FAR = 18; // 主标签、楼层标签的显示距离（米）
+  let introSkip = true; // 打开页面时不播开场镜头动画，直接到位
+  setTimeout(() => (introSkip = false), 2500);
   function focusOn(entry, { done, skipAction = false } = {}) {
     const bounds = new THREE.Box3().setFromObject(entry.root);
     const centre = bounds.getCenter(new THREE.Vector3());
@@ -150,8 +157,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       g.fillStyle = "#1f3f93"; g.fillRect(18, 152, 300, 16);
       g.fillStyle = "#1f3f93"; g.font = 'bold 44px "PingFang SC","Microsoft YaHei",sans-serif'; g.textBaseline = "middle";
       g.fillText(plate[0], 40, 60); g.fillText(plate[1], 40, 108);
-      g.fillStyle = "#f4f6f8"; round(18, 200, 280, 170, 26); g.fill();
-      if (logoImage) g.drawImage(logoImage, 34, 225, 248, 132);
+      // 柜门上不放飞奕标识（13 号场景要求）
       const cx = 300, top = 430, side = 290, h = (side * Math.sqrt(3)) / 2;
       const tri = (inset, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(cx, top + inset * 1.6); g.lineTo(cx + side / 2 - inset * 1.4, top + h - inset * 0.8); g.lineTo(cx - side / 2 + inset * 1.4, top + h - inset * 0.8); g.closePath(); g.fill(); };
       tri(0, "#f2d21b"); tri(12, "#1c1c1c"); tri(22, "#f2d21b");
@@ -170,7 +176,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   }
   const M_STEEL = mat(COLORS.steel, { rough: 0.45, metal: 0.4 });
   // 柜子局部坐标：宽 x、高 y（底面 0）、深 z（柜门朝 +z）；inside 是安装板，器件装在它上面
-  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false, interior = null }) {
+  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false, interior = null, fitout = false }) {
     const g = new THREE.Group();
     g.position.set(...at);
     g.rotation.y = rotY;
@@ -187,7 +193,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       const inner = buildCabinetInterior([w, h, d], interior);
       inner.position.y = h / 2;
       g.add(inner);
-    } else block(g, [-w / 2 + 0.03, 0.03, -d / 2 + 0.02], [w / 2 - 0.03, h - 0.03, -d / 2 + 0.03], mat("#eef0ee"));
+    } else if (!fitout) block(g, [-w / 2 + 0.03, 0.03, -d / 2 + 0.02], [w / 2 - 0.03, h - 0.03, -d / 2 + 0.03], mat("#eef0ee"));
     const inside = new THREE.Group();
     inside.position.set(0, 0, -d / 2 + 0.03);
     g.add(inside);
@@ -218,6 +224,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos, toTarget };
     };
     const open = () => (toggle(record), fly && record.open && framing());
+    record.inspect = () => { toggle(record, true); framing(); };
     const entry = focusable(g, { dir: [Math.sin(rotY), 0.22, Math.cos(rotY)], dist: Math.max(1.4, Math.max(w, h) * 1.7), action: open });
     entry.toggleOnly = true;
     t.element.style.pointerEvents = "auto";
@@ -272,7 +279,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     }
     let level = 0;
     return (dt, on) => {
-      level += ((on ? 1 : 0) - level) * (1 - Math.exp(-dt / 0.5));
+      level += ((y <= sectionHeight ? Math.max(0, Math.min(1, Number(on))) : 0) - level) * (1 - Math.exp(-dt / 0.5));
       for (const m of lines) m.uniforms.uOn.value = level;
     };
   }
@@ -321,7 +328,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     const cab = g.userData.cabinet;
     if (cab) cab.tag.userData.hidden = true;
     const p = PRODUCTS.find((x) => x.id === name);
-    callout = label(scene, `<button type="button" class="co-x" aria-label="关闭">×</button><b>${p?.third ? p.name : name}</b>${p && !p.third ? ` · ${p.name}` : ""}<br>${ROLES[name] ?? ""}`, [(bounds.min.x + bounds.max.x) / 2, bounds.max.y + 0.12, (bounds.min.z + bounds.max.z) / 2], "tag tag-callout");
+    callout = label(scene, `<button type="button" class="co-x" aria-label="关闭">×</button><b>${p?.third ? p.name : name}</b>${p && !p.third ? ` · ${p.name}` : ""}<br>${name === "E90A" ? "电压 / 状态采集模块。运行时长、电能计费与计量资质需另行核实。" : ROLES[name] ?? ""}`, [(bounds.min.x + bounds.max.x) / 2, bounds.max.y + 0.12, (bounds.min.z + bounds.max.z) / 2], "tag tag-callout");
     callout.element.style.pointerEvents = "auto";
     callout.userData.cab = cab;
     callout.element.querySelector(".co-x").addEventListener("click", closeCallout);
@@ -338,11 +345,16 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   // 底部面板会挡住画面下半部分：把画面中心往上挪半个面板高，场景始终落在面板上方
   const thumb = new URLSearchParams(location.search).has("thumb");
   if (thumb) document.body.classList.add("is-thumb");
+  const normalFieldOfView = camera.fov;
   const offsetView = () => {
     const panel = thumb ? null : document.querySelector("[data-panel]");
     const w = host.clientWidth, h = host.clientHeight;
-    const shift = panel ? (panel.getBoundingClientRect().height + 16) / 2 : 0;
-    camera.setViewOffset(w, h, 0, shift, w, h);
+    const narrow = w < 700;
+    camera.fov = narrow ? 52 : normalFieldOfView;
+    const panelSize = panel?.getBoundingClientRect();
+    const shiftX = panelSize && !narrow ? (panelSize.width + 36) / 2 : 0;
+    const shiftY = panelSize && narrow ? (panelSize.height - 80) / 2 : -28;
+    camera.setViewOffset(w, h, shiftX, shiftY, w, h);
     camera.updateProjectionMatrix();
   };
   new ResizeObserver(offsetView).observe(document.querySelector("[data-panel]"));
@@ -373,10 +385,10 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   $("[data-modes]").innerHTML = modes.map((m) => `<button type="button" class="mode" data-mode="${m.id}"><span>${String(m.id).padStart(2, "0")}</span>${m.name}${buyerTags(m.targets)}</button>`).join("");
   const box2 = $("[data-inputs]");
   for (const input of inputs) {
-    if (input.type === "range" && false) {
+    if (input.type === "range") {
       box2.insertAdjacentHTML("beforeend", `<label class="outdoor">${input.label} <input type="range" min="${input.min}" max="${input.max}" step="${input.step ?? 1}" value="${st[input.key]}" data-key="${input.key}"> <b data-value="${input.key}"></b></label>`);
       const el = box2.querySelector(`[data-key="${input.key}"]`);
-      el.addEventListener("input", () => (st[input.key] = Number(el.value)));
+      el.addEventListener("input", () => { st[input.key] = Number(el.value); syncPanel(); });
     }
     if (input.type === "toggles") {
       const html = input.labels.map((t, i) => `<button type="button" class="room" data-toggle="${input.key}" data-i="${i}">${t} <b></b></button>`).join("");
@@ -404,8 +416,20 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       if (e.target.closest("a")) return;
       const g = (pieces[b.dataset.product] ?? []).find((x) => !x.userData.only || x.userData.only.includes(st.mode));
       if (g) spotlight(b.dataset.product, g);
+      else {
+        const cabinet = CABINETS.find(item=>item.products.has(b.dataset.product));
+        if(cabinet) {
+          document.dispatchEvent(new Event("inspect-cabinet"));
+          setSection(cabinet.g.getWorldPosition(new THREE.Vector3()).y+cabinet.h+.25);
+          cabinet.inspect();
+        }
+      }
     }));
     for (const input of inputs) {
+      if (input.type === "range") {
+        box2.querySelector(`[data-key="${input.key}"]`).value = st[input.key];
+        box2.querySelector(`[data-value="${input.key}"]`).textContent = `${st[input.key]}${input.unit ?? ""}`;
+      }
       if (input.type === "toggles") box2.querySelectorAll(`[data-toggle="${input.key}"]`).forEach((b) => {
         const on = st[input.key][Number(b.dataset.i)];
         b.setAttribute("aria-pressed", String(on));
@@ -433,17 +457,29 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   const urlMode = Number(new URLSearchParams(location.search).get("mode"));
   if (urlMode >= 1 && urlMode <= modes.length) setMode(urlMode);
   addEventListener("keydown", (e) => {
-    if (/^[1-9]$/.test(e.key) && Number(e.key) <= modes.length && document.activeElement?.tagName !== "INPUT") setMode(Number(e.key));
+    if (/^[1-9]$/.test(e.key) && Number(e.key) <= modes.length && !document.activeElement?.closest("input,select,textarea,button,dialog")) setMode(Number(e.key));
   });
   $("[data-reset]").addEventListener("click", () => (flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...view.pos), toTarget: new THREE.Vector3(...view.target) }));
 
   // ---------- 每帧 ----------
   const tmp = new THREE.Vector3();
   let last = performance.now();
+  let stateKey = "";
+  let result;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function frame(now) {
-    const dt = Math.min((now - last) / 1000, 1 / 20);
+    const elapsed = Math.max(0, (now - last) / 1000);
+    const dt = Math.min(elapsed, 1 / 20);
     last = now;
-    const result = solve(st);
+    if (stageSuspended) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    for (const callback of beforeTickers) callback(document.hidden ? 0 : Math.min(elapsed, 0.25), st);
+    const nextKey = JSON.stringify(st);
+    if (nextKey !== stateKey) { result = solve(st); stateKey = nextKey; }
+    const motionDt = reducedMotion || st.motion === false ? 0 : dt;
+    const transitionDt = reducedMotion ? 1 : motionDt;
     // 读数
 
 
@@ -453,7 +489,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     for (const [name, groups] of Object.entries(pieces)) {
       for (const g of groups) {
         // userData.only：这一件只在列出的方案里出现（同型号产品在不同位置各管各的方案）
-        const goal = wanted.has(name) && (!g.userData.only || g.userData.only.includes(st.mode)) ? 1 : 0;
+        const goal = (g.userData.permanent || wanted.has(name)) && (!g.userData.only || g.userData.only.includes(st.mode)) ? 1 : 0;
         g.userData.s ??= goal;
         g.userData.s += (goal - g.userData.s) * (1 - Math.exp(-dt / 0.18));
         const s = g.userData.s;
@@ -470,10 +506,12 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     world.traverse((o) => {
       if (!o.isCSS2DObject) return;
       const cls = o.element.classList;
-      const far = cls.contains("tag-dim") ? 9 : cls.contains("tag-product") || cls.contains("tag-near") ? 12 : Infinity;
+      // 标签和镜头联动：镜头离标签越近，显示的标签越多；远看整栋楼时一个标签都不显示
+      const far = cls.contains("tag-dim") ? 9 : cls.contains("tag-product") || cls.contains("tag-near") ? 12 : LABEL_FAR;
       const near = far === Infinity || camera.position.distanceTo(o.getWorldPosition(tmp)) < far;
       // 说明标签打开时，其余产品小标签都收起，画面只留说明
-      const on = labelsOn && (o.userData.pieceVis ?? true) && near && !o.userData.hidden && !(callout && cls.contains("tag-product"));
+      const inSection = o.getWorldPosition(tmp).y <= sectionHeight + 0.08;
+      const on = labelsOn && inSection && (o.userData.pieceVis ?? true) && near && !o.userData.hidden && (!labelFilter || labelFilter(o)) && !(callout && cls.contains("tag-product"));
       o.visible = on;
       o.element.style.opacity = on ? 1 : 0;
     });
@@ -481,6 +519,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     for (const cab of CABINETS) {
       cab.t += ((cab.open ? 1 : 0) - cab.t) * (1 - Math.exp(-dt / 0.25));
       cab.pivot.rotation.y = -cab.t * 1.95;
+      cab.onDoorFrame?.();
     }
     if (pulse) {
       pulse.t += dt;
@@ -488,14 +527,14 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       for (const { copy } of pulse.swaps) for (const m of copy) m.emissiveIntensity = a * 0.9;
       if (pulse.t > 1.6) endPulse();
     }
-    for (const fn of tickers) fn(dt, result, st);
-    for (const [set, fn] of LOOKS) set(fn(result, st), dt);
-    for (const [c, fn] of FLOWS) c.value += ((fn(result, st) ? 1 : 0) - c.value) * (1 - Math.exp(-dt / 0.4));
-    airTime.value += dt;
+    for (const fn of tickers) fn(motionDt, result, st, transitionDt);
+    for (const [set, fn] of LOOKS) set(fn(result, st), transitionDt);
+    for (const [c, fn] of FLOWS) c.value += ((fn(result, st) ? 1 : 0) - c.value) * (1 - Math.exp(-transitionDt / 0.4));
+    airTime.value += motionDt;
     flow.speed.value = result.flowSpeed ?? 1;
-    flow.time.value += dt * 0.9 * (result.flowSpeed ?? 1);
+    flow.time.value += motionDt * 0.9 * (result.flowSpeed ?? 1);
     if (flight) {
-      flight.t = Math.min(1, flight.t + dt / 1.1);
+      flight.t = introSkip ? 1 : Math.min(1, flight.t + (reducedMotion ? 1.1 : dt) / 1.1);
       const e = flight.t < 0.5 ? 4 * flight.t ** 3 : 1 - (-2 * flight.t + 2) ** 3 / 2;
       camera.position.lerpVectors(flight.fromPos, flight.toPos, e);
       controls.target.lerpVectors(flight.fromTarget, flight.toTarget, e);
@@ -515,7 +554,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     requestAnimationFrame(frame);
     window.__scene = { THREE, scene, camera, controls, state: st, setMode, focusOn, FOCUS, pieces, world, modes, PIPES };
   };
-  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, state: st, start, $ };
+  const setView = (position, target) => { closeCallout(); flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...position), toTarget: new THREE.Vector3(...target) }; };
+  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, focusOn, setView, setSection, setMode, syncPanel, airFlow, onFrame: (fn) => tickers.push(fn), onBeforeFrame: callback => beforeTickers.push(callback), setLabelFilter: filter => { labelFilter = filter; }, setStageSuspended: value => { stageSuspended = value; }, running, flowing, state: st, start, $ };
 }
 
 // 平滑跟随
