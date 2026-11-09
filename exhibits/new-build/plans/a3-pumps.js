@@ -187,7 +187,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
       sl.s += ((on ? 1 : 0) - sl.s) * (1 - Math.exp(-dt / 0.18));
       sl.g.visible = sl.s > 0.02;
       sl.g.position.set(sl.x, (1 - sl.s) * 1.4, PZ);
-      sl.tag.userData.hidden = !(on && sl.s > 0.9);
+      sl.tag.userData.hidden = !(on && sl.s > 0.9) || (withVfd && n > 4); // 第 7 条泵多了牌子挤，只留 FQ24 的牌子
       const sb = standby(k);
       if (sl.runCl) sl.runCl.visible = !sb;
       if (sl.stbCl) sl.stbCl.visible = sb;

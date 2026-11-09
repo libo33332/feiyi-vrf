@@ -10,6 +10,9 @@
 import { pipe, block, mat, SUP, RET } from '../kit/equipment.js';
 import { sensorModel } from '../waitanyuan-parts.js';
 import { mountPumpRow, PUMP_MAX, SYS_MAX } from './a3-pumps.js';
+import { Parts, decal, FONT } from '../parts.js';
+import { duct, rail } from '../chiller-panels.js';
+import { lcd, selector, lamp, tray, startPanelDraw, psu, terminals } from './a7-parts.js';
 
 export const META = { mode: 11, name: '水冷机组 · 定频增加变频器', products: ['FQ24', '变频器', '温度传感器'] };
 
@@ -42,8 +45,8 @@ export default function planA7(ctx) {
   //   7.0～8.0 冷冻泵 50 → 40 Hz、功率降、水流变慢；8.2～9.8 温差回升；10.6 放完（出节能横条）
   const TL = { s: [2.8, 6.6], dots: [0.4, 2.6], say: 3.3, cmd: [3.6, 4.6], vfd0: 4.6, pump0: 7.0, dt0: 8.2, dur: 10.6 };
   const onPumps = () => (LIB.stage === 1 && tourI() === 0) || (LIB.stage === 5 && tourI() !== 1);
-  const atCab = () => (LIB.stage === 3 && tourI() === 0) || [0, 3, 6].includes(stepNow()) || (LIB.stage === 5 && tourI() === 1); // 镜头对着新变频柜
-  const westView = () => atCab() || (LIB.stage === 1 && tourI() === 1) || (LIB.stage === 2 && tourI() === 0) || stepNow() === 1; // 镜头在机房西头（配电室、新变频柜）
+  const atCab = () => (LIB.stage === 3 && tourI() === 0) || [0, 3].includes(stepNow()) || (LIB.stage === 5 && tourI() === 1); // 镜头对着开着门的新变频柜
+  const westView = () => atCab() || (LIB.stage === 1 && tourI() === 1) || (LIB.stage === 2 && tourI() === 0) || stepNow() === 1 || stepNow() === 6; // 镜头在机房西头（配电室、新变频柜）
 
   // ---------- 新变频柜：机房西头，靠配电室隔墙，门朝东。柜子局部坐标：x → 往北（-z）、y 往上、z → 往东（+x） ----------
   const VC = { x: -17.2, z: 2.6, w: 1.0, h: 2.0, d: 0.55 };
@@ -51,13 +54,35 @@ export default function planA7(ctx) {
   door('vfdc', vc);
   item('vc', ME, vc.g);
   const ZI = -VC.d / 2 + 0.03 + 0.03; // 柜内走线的 z（安装板前 3 cm）
-  const IW = (pts, color = DARK, r = 0.008) => pipe(vc.inside, pts, r, color); // 柜内线（vc.inside 坐标）
+  const IW = (pts, color = DARK, r = 0.008) => pipe(vc.g, pts, r, color); // 柜内线（柜子坐标，z = ZI 在安装板前 3 cm）
   const at = (lx, y) => V(vc, [lx, y, ZI]); // 柜内某点 → 世界
   // 柜里出厂就装好的：进线断路器、两台变频器（常用泵每台一个）、端子排，和柜内动力线
-  const BRK = mat('#e9ebec', { rough: 0.5 }), HDL = mat('#1f2326', { rough: 0.5 });
-  block(vc.inside, [-0.09, 1.56, 0.0], [0.09, 1.78, 0.09], BRK); // 进线断路器（塑壳）
-  block(vc.inside, [-0.02, 1.64, 0.09], [0.02, 1.7, 0.12], HDL);
-  block(vc.inside, [-0.38, 0.12, 0.0], [0.38, 0.18, 0.04], mat('#c9ccce')); // 端子排
+  // 画法照 08 的配电柜（chiller-panels.js 的 powerPanel）：塑壳断路器、相色线（A 黄 B 绿 C 红）、线槽、导轨、端子排
+  const PH = ['#e8c22a', '#2fa14a', '#c8302b'], COPPER = '#c9824a', LUG = [-0.04, 0, 0.04];
+  {
+    const P = new Parts();
+    // 进线断路器（塑壳）：深灰壳 + 面板 + 拨动手柄 + 上下各三个铜接线端子
+    P.block([-0.075, 1.56, 0], [0.075, 1.8, 0.09], '#3d4247');
+    P.block([-0.064, 1.62, 0.09], [0.064, 1.74, 0.1], '#545a60');
+    P.box([0, 1.695, 0.112], [0.026, 0.04, 0.024], '#1d1f22');
+    P.box([0, 1.64, 0.1006], [0.08, 0.012, 0.001], '#e9ebec');
+    for (const y of [1.548, 1.812]) for (const x of LUG) P.box([x, y, 0.05], [0.02, 0.022, 0.026], COPPER, 'metal');
+    // 线槽：左右两根竖的、断路器下面一根横的、变频器下面一根横的
+    duct(P, [-0.475, 0.1], [-0.43, 1.9], 0, 0.04);
+    duct(P, [0.43, 0.1], [0.475, 1.9], 0, 0.04);
+    duct(P, [-0.03, 0.6], [0.03, 1.5], 0, 0.04);
+    duct(P, [-0.42, 0.62], [0.42, 0.68], 0, 0.04);
+    rail(P, [-0.4, 0.4], 0.405, 0); // FQ24、24V 电源那根导轨
+    P.block([-0.36, 0.05, 0.0], [-0.1, 0.07, 0.012], COPPER, 'metal'); // 接地铜排
+    P.build(vc.inside);
+    decal(vc.inside, 0.08, 0.014, [0, 1.64, 0.1012], (c, W, H) => {
+      c.fillStyle = '#2a3036'; c.font = `bold ${H * 0.62}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ON ▲  OFF ▼', W / 2, H / 2 + 1);
+    }, { px: 192 });
+    decal(vc.inside, 0.09, 0.022, [0, 1.528, 0.0905], (c, W, H) => {
+      c.fillStyle = '#f2f4f5'; c.fillRect(0, 0, W, H); c.fillStyle = '#2a3036'; c.font = `bold ${H * 0.6}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('QF 进线 380V', W / 2, H / 2 + 1);
+    }, { px: 192 });
+    terminals(vc.inside, [-0.38, 0.38], 0.2); // 端子排 X1（控制线、24V 进出都从这里过）
+  }
   const VFD_X = [-0.24, 0.24];
   // 柜里件的名字牌：din 自带的牌子镜头离柜子 4.5 m 以外就不显示（这个柜子大，镜头常在 6 m 外），藏掉，换成自己的牌子，只在看柜子的几站出现
   const hideDin = (g) => (g.userData.label && (g.userData.label.userData.hidden = true), g);
@@ -65,19 +90,21 @@ export default function planA7(ctx) {
     const g = hideDin(X.din(vc, '变频器', [x, 0.95], { scale: 2.4, text: ' ', labelAt: [0, 0.56, 0.16] }));
     tagLib(g, 'vc', ME);
     g.userData.libOnly = true;
-    g.userData.label = X.tag(vc.inside, '', [x, 1.5 + i * 0.13, 0.16], TG); // 两块牌子上下错开，不叠在一起
+    g.userData.label = X.tag(vc.inside, '', [x * 1.6, 1.47, 0.16], TG); // 两块牌子往两边让开，不压中间的断路器
     return g;
   });
   const vfdText = (i, hz, sub) => `${i + 1}# 泵变频器 <b>${hz} Hz</b>${sub ? ` · ${sub}` : ''}`;
-  const vfdNew = (i) => `变频器 · ${i + 1}# 泵（新加）`;
+  const vfdNew = (i) => `${i + 1}# 泵变频器（新加）`;
   vfds.forEach((g, i) => setTag(g.userData.label, vfdNew(i)));
-  item('vc', ME,
-    IW([[0, 1.56, ZI], [0, 1.5, ZI], [-0.24, 1.5, ZI], [-0.24, 1.43, ZI]]), IW([[0, 1.5, ZI], [0.24, 1.5, ZI], [0.24, 1.43, ZI]]), // 断路器 → 两台变频器
-  );
+  // 断路器下口 → 两台变频器的电源进线端子（变频器的进线 R S T、出线 U V W 都在下面）：三根相色线顺着中间线槽下来，在变频器下面分到两边
+  item('vc', ME, ...VFD_X.flatMap((x, i) => LUG.map((lx, k) => {
+    const yb = 0.88 - k * 0.018, tx = x - 0.07 + k * 0.025;
+    return IW([[lx, 1.548, ZI], [lx * 0.4, 1.5, ZI], [lx * 0.4 + (i ? 0.004 : -0.004), yb, ZI], [tx, yb, ZI], [tx, 0.95, ZI]], PH[k], 0.0045);
+  })));
   // 电源进线（柜顶 → 断路器）、电机出线（变频器下口 → 柜顶）：和柜外那段电缆一起出现
   const PW_LX = -0.42, MO_LX = [0.42, 0.46];
-  item('vpw', ME, IW([[PW_LX, VC.h, ZI], [PW_LX, 1.84, ZI], [0, 1.84, ZI], [0, 1.78, ZI]], DARK, 0.012));
-  item('vmo', ME, ...VFD_X.map((x, i) => IW([[x, 0.95, ZI], [x, 0.86 + i * 0.03, ZI], [MO_LX[i], 0.86 + i * 0.03, ZI], [MO_LX[i], VC.h, ZI]], DARK, 0.011)));
+  item('vpw', ME, IW([[PW_LX, VC.h, ZI], [PW_LX, 1.9, ZI], [-0.06, 1.9, ZI]], DARK, 0.016), ...LUG.map((lx, k) => IW([[-0.06, 1.9, ZI], [-0.04 + k * 0.004, 1.9 - k * 0.006, ZI], [lx, 1.87, ZI], [lx, 1.812, ZI]], PH[k], 0.006)));
+  item('vmo', ME, ...VFD_X.map((x, i) => IW([[x + 0.07, 0.95, ZI], [x + 0.07, 0.83 - i * 0.03, ZI], [MO_LX[i], 0.83 - i * 0.03, ZI], [MO_LX[i], VC.h, ZI]], DARK, 0.012)));
   // FQ24 × 2（每 2 台泵一个）：第 1 个管 1#、2#（两台变频器），第 2 个管 3#（备用泵，没有变频器，只接启停，待核）
   const fqTags = [];
   [[-0.2, 'FQ24 · 泵 1#、2#'], [0.08, 'FQ24 · 泵 3#（备用）']].forEach(([x, text], i) => {
@@ -86,7 +113,10 @@ export default function planA7(ctx) {
     g.userData.libOnly = true;
     fqTags.push(X.tag(vc.inside, text, [x, i ? 0.62 : 0.3, 0.14], TG));
   });
-  const PSU = block(vc.inside, [0.27, 0.4, 0.0], [0.37, 0.52, 0.06], mat('#3a3f45', { rough: 0.5 })); // 24V 电源
+  const PSU = new THREE.Group(); // 24V 导轨电源：给两个 FQ24 供电（红 +、黑 −）
+  vc.inside.add(PSU);
+  const psuLed = psu(PSU, [0.3, 0.36], { w: 0.075, h: 0.11 });
+  const V24 = [['#c8302b', 0.003], ['#1d1f22', -0.003]].flatMap(([col, dz]) => [-0.2, 0.08].map((fx) => pipe(PSU, [[0.29 + dz * 3, 0.47, 0.05 + dz], [0.29 + dz * 3, 0.54 + dz * 4, 0.05 + dz], [fx + 0.03 + dz * 3, 0.54 + dz * 4, 0.05 + dz], [fx + 0.03 + dz * 3, 0.5, 0.05 + dz]], 0.0035, col)));
   const W485 = [
     IW([[-0.22, 0.52, ZI], [-0.22, 0.8, ZI], [-0.24, 0.8, ZI], [-0.24, 0.95, ZI]], GREEN, 0.006),
     IW([[-0.18, 0.52, ZI], [-0.18, 0.76, ZI], [0.24, 0.76, ZI], [0.24, 0.95, ZI]], GREEN, 0.006),
@@ -94,6 +124,22 @@ export default function planA7(ctx) {
   item('vfq', ME, PSU, ...W485);
   item(() => LIB.installed.has('vfq') && atCab(), ME, ...fqTags);
   item(() => LIB.installed.has('vc') && atCab(), ME, ...vfds.map((g) => g.userData.label));
+
+  // ---------- 新变频柜的门（门外面 z = 0.02，合页在左，x 0～w）：1#、2# 泵各一个控制源旋钮（本地 / 远程）+ 运行灯 ----------
+  // FQ24 说明书草稿（产品知识库 15，待核）：柜门控制源旋钮切到飞奕（远程）后 FQ24 接管调频；切回本地恢复柜门按钮控制
+  const sels = [0, 1].map((i) => selector(vc.pivot, [0.3 + i * 0.4, 0.72], { title: `${i + 1}# 泵 控制源`, left: '本地', right: '远程' }));
+  sels.forEach((f) => f.g.scale.setScalar(1.7));
+  const lamps = [0, 1].map((i) => lamp(vc.pivot, [0.3 + i * 0.4, 0.5], '#3dff6e'));
+  decal(vc.pivot, 0.5, 0.03, [0.5, 0.445, 0.0212], (c, W, H) => {
+    c.fillStyle = '#2a3036'; c.font = `bold ${H * 0.62}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('运行', W * 0.1, H / 2 + 1); c.fillText('运行', W * 0.9, H / 2 + 1);
+  }, { px: 400 });
+  // ---------- 配电室 3# 柜（原有冷冻泵启动回路，示意）门面板：工频直接启动；电机线改接后 1#、2# 那两组灯灭 ----------
+  const C3F = [AX0 + 0.672, 1.32, 2.06];
+  const panelBefore = decal(world, 0.56, 0.36, C3F, startPanelDraw(false), { px: 512, rotY: Math.PI / 2 });
+  const panelAfter = decal(world, 0.56, 0.36, C3F, startPanelDraw(true), { px: 512, rotY: Math.PI / 2 });
+  item(() => LIB.stage !== 6 && !LIB.installed.has('vmo'), ME, panelBefore);
+  item(() => LIB.stage !== 6 && LIB.installed.has('vmo'), ME, panelAfter);
 
   // ---------- 柜外的线（世界坐标） ----------
   // 电源：配电室 3# 柜（原有冷冻泵启动回路，示意）柜顶 → 往上 3.6 m → 穿隔墙 → 新变频柜顶
@@ -109,6 +155,10 @@ export default function planA7(ctx) {
     return [s, [s[0], y, s[2]], [s[0], y, zr], [P.gx + 0.1, y, zr], [P.gx + 0.1, 1.0, zr], [P.gx + 0.1, 1.0, PZ + 0.45], [P.gx + 0.1, 0.62, PZ + 0.45]];
   });
   item('vmo', ME, ...motorRuns.map((pts) => pipe(world, pts, 0.022, DARK)));
+  // 电缆桥架：电机线沿顶板走（先往南、再往东到冷冻泵上方），电源线从配电室穿隔墙过来；电缆躺在桥架里
+  const mx = top(MO_LX[0])[0];
+  item('vmo', ME, tray(world, { axis: 'z', from: top(MO_LX[1])[2] - 0.12, to: 4.2, y: 3.27, at: mx }), tray(world, { axis: 'x', from: mx - 0.1, to: CHWP[0].gx + 0.3, y: 3.27, at: 4.085 }));
+  item('vpw', ME, tray(world, { axis: 'z', from: C3[2] - 0.1, to: pwTop[2] + 0.1, y: 3.53, at: C3[0], width: 0.16 }), tray(world, { axis: 'x', from: C3[0] - 0.08, to: pwTop[0] + 0.08, y: 3.53, at: pwTop[2], width: 0.16 }));
   item(() => LIB.installed.has('vmo') && stepNow() === 2, ME, X.tag(world, '电机线：变频器 → 1#、2# 冷冻泵（3# 备用泵仍走原工频回路）', [(VC.x + CHWP[1].gx) / 2, 3.65, 4.05], `${TG} tag-note`));
   // 温度传感器：自己新建一套（只给方案 11），位置和总管上第 3、4 条那两支一样
   const SENS = ['CS', 'EV'].filter((k) => HDR[k]).map((k) => {
@@ -162,7 +212,7 @@ export default function planA7(ctx) {
   const ruleAt = [sp('EV')[0] + 1.5, 3.4, sp('EV')[2]];
   item('p7RuleSen', ME, X.tag(world, '<b>温度传感器 × 2</b> · 每个水系统一套<br>供水、回水总管各一支', ruleAt, `${TG} tag-rule`));
   // ④ 第 7 步：调试
-  item(() => LIB.installed.has('vgo') && LIB.stage === 4, ME, X.tag(vc.g, '<b>调试</b>：变频器设上下限 30～50 Hz<br>FQ24 切到远程控制 · 通电试运行<br><span style="color:#8a5a00">上云怎么走原文没写（待核）</span>', [-0.62, 1.45, 0.2], `${TG} tag-note`));
+  item(() => LIB.installed.has('vgo') && LIB.stage === 4, ME, X.tag(vc.g, '<b>调试</b>：上下限 30～50 Hz<br>控制源旋钮切到「远程」，FQ24 接管<br><span style="color:#8a5a00">旋钮做法照 FQ24 说明书草稿（待核）<br>上云怎么走原文没写（待核）</span>', [-0.62, 1.45, 0.2], `${TG} tag-note`));
   // ⑤ FQ24 判断牌
   item(() => fxNow() && tourI() === 1 && LIB.fxT > TL.say, ME, X.tag(vc.g, '<b>FQ24</b>：温差 2.5 ℃ 偏小<br>→ 两台变频器降到 40 Hz', [0.8, 1.25, 0.2], `${TG} tag-cmd`));
   item(() => fxNow() && tourI() === 1, ME, X.tag(vc.g, '本地按温差调频（原文没写上云，待核）', [0, VC.h + 0.42, 0.1], `${TG} tag-note`));
@@ -174,7 +224,7 @@ export default function planA7(ctx) {
     return p;
   };
   const senDots = SENS.map((s, i) => [0, 1, 2].map(() => pulse(SIG, path(senPts(s, i)), { color: '#b8ffcf', r: 0.06 })));
-  const cmdDots = [[[-0.22, 0.52, ZI + 0.01], [-0.22, 0.8, ZI + 0.01], [-0.24, 0.8, ZI + 0.01], [-0.24, 0.95, ZI + 0.01]], [[-0.18, 0.52, ZI + 0.01], [-0.18, 0.76, ZI + 0.01], [0.24, 0.76, ZI + 0.01], [0.24, 0.95, ZI + 0.01]]].map((pts) => pulse(vc.inside, path(pts), { color: '#b8ffcf', r: 0.014 }));
+  const cmdDots = [[[-0.22, 0.52, ZI + 0.01], [-0.22, 0.8, ZI + 0.01], [-0.24, 0.8, ZI + 0.01], [-0.24, 0.95, ZI + 0.01]], [[-0.18, 0.52, ZI + 0.01], [-0.18, 0.76, ZI + 0.01], [0.24, 0.76, ZI + 0.01], [0.24, 0.95, ZI + 0.01]]].map((pts) => pulse(vc.g, path(pts), { color: '#b8ffcf', r: 0.014 }));
   const row = mountPumpRow(ctx, { modes: ME, fq31: () => false, vfd: () => true, sysZ: PZ - 2.5 });
 
   // ---------- 镜头（自动取景） ----------
@@ -185,6 +235,7 @@ export default function planA7(ctx) {
   VIEW.p7cab = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, [0.85, 1.0, 0.2]), 0.3)), dir: [1, 0.1, -0.3], pad: 1.02 });
   const cbox = (a, b) => new THREE.Box3().setFromPoints([new V3(...V(vc, a)), new V3(...V(vc, b))]);
   VIEW.p7cab5 = () => ({ box: union(cbox([-0.45, 0.25, -0.2], [0.45, 1.7, 0.25]), ptBox(V(vc, [0.8, 1.25, 0.2]), 0.25)), dir: [1, 0.15, -0.25], pad: 1.02 });
+  VIEW.p7door = () => ({ box: union(cabBox(vc, 0.15), ptBox(V(vc, [-0.62, 1.45, 0.2]), 0.3)), dir: [1, 0.12, -0.18], pad: 1.04 });
   VIEW.p7feed = () => ({ box: union(cabBox(vc, 0.3), bx(-20.1, 1.6, 1.5, -19.3, 3.9, 3.1)), dir: [0.75, 0.45, 0.9] });
   VIEW.p7motor = () => ({ box: union(cabBox(vc, 0.2), bx(-8.4, 0, PZ - 0.9, -4.0, 3.5, 4.2)), dir: [0.12, 0.7, 1] });
   VIEW.p7sCS = () => ({ box: ptBox(sp('CS'), 0.9), dir: [0.3, 0.45, 1] });
@@ -218,7 +269,7 @@ export default function planA7(ctx) {
       { text: '柜里导轨装 FQ24 × 2（每 2 台泵一个），485 线（绿）接到变频器', show: ['vfq'], cam: 'p7cab', doors: ['vfdc'] },
       { text: '冷冻水供、回水总管各装一支温度传感器（进回水温度 + 变送器，每个水系统一套）', show: ['tS'], cam: 'p7hdr', doors: [] },
       { text: '两支温度传感器的线沿顶板拉回新变频柜，接 FQ24（怎么接原文没写，待核）', show: ['tSw'], cam: 'p7wires', doors: ['vfdc'] },
-      { text: '调试：变频器设上下限频率，FQ24 切到远程控制，通电试运行（上云怎么走原文没写，待核）', show: ['vgo'], cam: 'p7cab', doors: ['vfdc'] },
+      { text: '调试：变频器设上下限 30～50 Hz，关上柜门把两个控制源旋钮切到「远程」，FQ24 接管调频，通电试运行（上云怎么走原文没写，待核）', show: ['vgo'], cam: 'p7door', doors: [] },
     ],
     fx: { text: '温差只有 2.5 ℃ → 温度传感器送到 FQ24 → FQ24 经 485 让两台变频器从 50 Hz 降到 40 Hz → 冷冻泵转慢，温差回到约 4.5 ℃（数字是示意；原文没写上云，这里画本地控制）', dur: TL.dur },
     calc: [
@@ -232,6 +283,23 @@ export default function planA7(ctx) {
   // 冷冻水供、回水总管（main.js 画的整根管子，一头在保留区里，所以整根都不虚化）：镜头在机房西头时它们正好横在镜头前面，这几站先收起，别处再放出来
   let mains = null, mainsHid = false;
   const findMains = () => (window.__scene?.PIPES ?? []).filter((e) => (e.color === SUP || e.color === RET) && e.r > 0.1 && e.points.some((p) => p.x < -15) && e.points.some((p) => p.x > -9)).map((e) => e.mesh);
+
+  // 变频器屏幕：贴在变频器模型外面（不按模型里的零件找）。模型是陆续加载的，等它长好了按包围盒放到正面靠上那块
+  const lcds = [];
+  const bb = new THREE.Box3(), inv = new THREE.Matrix4();
+  function ensureLcd() {
+    vfds.forEach((g, i) => {
+      if (lcds[i] || !g.visible || (g.userData.s ?? 0) < 0.98) return;
+      vc.inside.updateMatrixWorld(true);
+      bb.setFromObject(g);
+      if (bb.isEmpty()) return;
+      bb.applyMatrix4(inv.copy(vc.inside.matrixWorld).invert());
+      const H = bb.max.y - bb.min.y;
+      if (H < 0.25) return;
+      lcds[i] = lcd(vc.inside, 0.07, 0.032, [(bb.min.x + bb.max.x) / 2, bb.max.y - 0.1 * H, bb.max.z + 0.003]);
+    });
+  }
+  let knobU = 0;
 
   // ---------- 每帧 ----------
   let T = 0, lastT = 0;
@@ -260,6 +328,16 @@ export default function planA7(ctx) {
       vfds.forEach((g, i) => setTag(g.userData.label, done ? vfdText(i, fx ? hzV : 50, hzV < 49 ? '降频' : st === 4 ? '调试完成' : '') : vfdNew(i)));
       // 柜子「点击开门」牌：镜头在冷冻泵、总管或 ⑥ 时收起
       vc.tag.userData.pieceVis = !(onPumps() || LIB.stage === 6 || stepNow() === 4 || (LIB.stage === 2 && tourI() === 1) || (LIB.stage === 3 && tourI() === 1));
+    }
+    // 柜门旋钮（调试那一步转到「远程」）、运行灯、24V 电源灯、变频器屏幕
+    if (on) {
+      const done = LIB.installed.has('vgo') || LIB.stage >= 5;
+      knobU = stepNow() === 6 ? Math.min(1, knobU + dt / 1.2) : done ? 1 : 0;
+      sels.forEach((f) => f(knobU));
+      lamps.forEach((f) => f(knobU > 0.95 ? 1 : 0));
+      psuLed(LIB.installed.has('vpw') ? 1 : 0);
+      ensureLcd();
+      lcds.forEach((f) => f && f(!LIB.installed.has('vpw') ? '' : done && knobU > 0.95 ? (fx ? 50 - 10 * kV : 50).toFixed(2) : '0.00', LIB.installed.has('vpw') ? 'Hz' : ''));
     }
     const hideMains = on && westView();
     if (hideMains || mainsHid) {
