@@ -58,17 +58,18 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .p-name{font-size:12px;color:var(--anatomy-text)}
 .p-uses{font-size:11px;color:var(--anatomy-muted)}
 .g-page.is-wide{width:min(1680px,100% - 32px)}
-.sx{display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;align-items:start}
+.sx{display:grid;grid-template-columns:380px minmax(0,1fr);gap:18px;align-items:start}
 .sx-side{position:sticky;top:64px;max-height:calc(100vh - 80px);display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
 .sx-side-head{padding:14px 14px 10px;border-bottom:1px solid var(--anatomy-faint);display:grid;gap:4px}
 .sx-side-head b{font-size:16px;color:var(--anatomy-strong)}
-.sx-filter{display:grid;grid-template-columns:30px 1fr;gap:6px;align-items:start;margin-top:4px}
-.sx-filter>span{font-size:12px;color:var(--anatomy-muted);padding-top:3px}
-.sx-chips{display:flex;flex-wrap:wrap;gap:4px}
-.sx-chips button{font:inherit;font-size:12px;padding:2px 9px;border:1px solid #dfe3ea;border-radius:999px;background:#fff;color:#334155;cursor:pointer}
+.sx-filter{display:grid;grid-template-columns:38px 1fr;gap:8px;align-items:start;margin-top:8px}
+.sx-filter>span{font-size:14px;color:var(--anatomy-muted);padding-top:6px}
+.sx-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sx-chips button{font:inherit;font-size:14px;padding:5px 14px;border:1px solid #dfe3ea;border-radius:999px;background:#fff;color:#334155;cursor:pointer}
 .sx-chips button:hover{background:#f1f4f9}
 .sx-chips button[aria-pressed="true"]{background:#1F65FF;border-color:#1F65FF;color:#fff}
 .sx-chips button:disabled{opacity:.35;cursor:default}
+.sx-rate{flex-shrink:0;margin-left:auto;font-size:12px;font-weight:600;color:#1a7f4b;background:#e6f4ea;border-radius:4px;padding:0 6px;line-height:1.6}
 .sx-empty{padding:14px 8px;font-size:12px;color:var(--anatomy-muted)}
 .sx-tree{overflow:auto;padding:8px 6px 16px;font-size:13px}
 .sx-tree ul{list-style:none;margin:0;padding:0 0 0 14px;border-left:1px dashed #dfe3ea;margin-left:7px}
@@ -196,10 +197,12 @@ function keep(n) {
   return { ...n, c };
 }
 const countIn = (n, inv) => n.k === "scheme" ? (!inv || investOf(n) === inv ? 1 : 0) : n.c.reduce((a, c) => a + countIn(c, inv), 0);
+// 方案后面的节能率：系统整体节能率换算值（原文写法拆不开的、没给指标的不显示）
+const sxRate = (n) => { const m = n.k === "scheme" && (SX.data.schemes[n.l] || {}).metric; return m ? '<span class="sx-rate" title="系统整体节能率（换算值）">' + sxEsc(m.c) + "</span>" : ""; };
 function sxRow(n, depth, open) {
   const kids = n.c || [];
   const o = kids.length && depth < open;
-  return '<li data-l="' + n.l + '"><div class="sx-row" data-k="' + n.k + '" data-l="' + n.l + '"><span class="sx-tog">' + (kids.length ? (o ? "▾" : "▸") : "") + '</span><span class="sx-t">' + sxEsc(n.t) + '</span></div>' + (kids.length ? "<ul" + (o ? "" : " hidden") + ">" + kids.map((c) => sxRow(c, depth + 1, open)).join("") + "</ul>" : "") + "</li>";
+  return '<li data-l="' + n.l + '"><div class="sx-row" data-k="' + n.k + '" data-l="' + n.l + '"><span class="sx-tog">' + (kids.length ? (o ? "▾" : "▸") : "") + '</span><span class="sx-t">' + sxEsc(n.t) + '</span>' + sxRate(n) + '</div>' + (kids.length ? "<ul" + (o ? "" : " hidden") + ">" + kids.map((c) => sxRow(c, depth + 1, open)).join("") + "</ul>" : "") + "</li>";
 }
 const treeEl = document.querySelector("[data-sx-tree]");
 function sxTree() {
