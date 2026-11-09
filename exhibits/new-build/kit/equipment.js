@@ -164,7 +164,30 @@ export function airCooledModule(parent, [cx, y, cz], { L = 2.2, W = 1.1, H = 2.0
 }
 
 // ---------- 水冷主机（冷机.glb，外滩源项目模型）：四个接管在 -x 端水室，蒸发器（+z 侧）、冷凝器（-z 侧）下进上出 ----------
-export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e" } = {}) {
+// openPanels（2026-11-09 照 08 能效检测加的）：机组顶上两个柜子在 chiller.glb 里是整块实体，打不开；挖掉这两块的三角面，
+// main.js 另按原位置、原大小做能开门的控制柜、配电柜（chiller-cabs.js）。范围按模型实测（模型坐标），按三角形中心判断。
+const PANEL_BOX = { control: [[-10.63, 2.29, -14.94], [-7.27, 10.75, -6.23]], power: [[-10.63, 2.7, -0.62], [-4.19, 12.9, 10.95]] };
+const PANEL_CUTS = [[[-10.7, 2.28, -14.95], [-7.26, 10.76, -6.22]], [[-11.3, 2.71, -0.63], [-4.18, 13.0, 10.96]]];
+const cutCache = new WeakMap();
+function cutPanels(model) {
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const src = o.geometry;
+    if (!cutCache.has(src)) {
+      const pos = src.getAttribute("position"), idx = src.index, keep = [];
+      for (let t = 0; t < idx.count; t += 3) {
+        const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+        const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3, cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
+        if (!PANEL_CUTS.some(([lo, hi]) => cx >= lo[0] && cx <= hi[0] && cy >= lo[1] && cy <= hi[1] && cz >= lo[2] && cz <= hi[2])) keep.push(a, b, c);
+      }
+      const geo = src.clone();
+      geo.setIndex(keep);
+      cutCache.set(src, geo);
+    }
+    o.geometry = cutCache.get(src);
+  });
+}
+export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e", openPanels = false } = {}) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   parent.add(g);
@@ -172,6 +195,7 @@ export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e" } =
   const W = (length * 27.49) / 60.72;
   // ready：模型加载后给出机组顶部电控箱顶面的中心（控制柜的通讯线从这里接入）
   const ready = loadModel("chiller.glb").then((model) => {
+    if (openPanels) cutPanels(model);
     model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) m.color?.set(color); });
     const holder = fit(model, length);
     holder.rotation.y = Math.PI / 2; // 模型长边沿 z，转 90° 让长边沿 x、水室（接管端）朝 -x
@@ -184,7 +208,14 @@ export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e" } =
   const pz = 0.202 * W;
   const low = y + 0.278 * H;
   const high = y + 0.456 * H;
-  return { g, H, W, ready, ports: { evapIn: [px, low, z + pz], evapOut: [px, high, z + pz], condIn: [px, low, z - pz], condOut: [px, high, z - pz] } };
+  // panels：两个柜子原来的范围（和 ports 同一套坐标；+z 面是柜门外表面）。模型长 60.72（沿模型 z）、底面在模型 y = -12.97，模型绕 y 转了 90°：模型 z → +x，模型 -x → +z
+  const s = length / 60.7234;
+  const fromModel = ([mx, my, mz]) => [x + s * mz, y + s * (my + 12.9682), z - s * mx];
+  const span = ([a, b]) => {
+    const p = fromModel(a), q = fromModel(b);
+    return { min: p.map((v, i) => Math.min(v, q[i])), max: p.map((v, i) => Math.max(v, q[i])) };
+  };
+  return { g, H, W, ready, ports: { evapIn: [px, low, z + pz], evapOut: [px, high, z + pz], condIn: [px, low, z - pz], condOut: [px, high, z - pz] }, panels: { control: span(PANEL_BOX.control), power: span(PANEL_BOX.power) } };
 }
 
 // ---------- 横流冷却塔（照外滩源项目的建模）：底座、塔体、两侧进风百叶、顶部风筒和风机 ----------

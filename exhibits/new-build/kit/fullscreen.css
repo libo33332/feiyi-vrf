@@ -180,3 +180,206 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .campus-overview .tag.campus-bldtag b { display: none; } /* 全景里楼名上不带读数（E 楼的时钟进楼再看） */
 .demo-caption.campus-cap { top: 64px; max-width: 760px; z-index: 31; }
 .is-thumb .campus-bar, .is-thumb .demo-hud, .is-thumb .demo-caption { display: none !important; } /* ?thumb 截首页缩略图时藏掉园区界面 */
+
+/* ---------- 方案库（plan-library.js）：左目录、右详情、底部 6 块、中上方安装引导框。选中用品牌蓝 #0151A4 ---------- */
+.lib-panel { position: fixed; z-index: 31; width: 300px; overflow: auto; padding: 12px 14px; border-radius: 10px; font-size: 12px; color: #dbe8ff;
+  background: linear-gradient(180deg, rgba(14, 30, 72, 0.95), rgba(9, 18, 46, 0.95)); border: 1px solid rgba(80, 150, 255, 0.45);
+  box-shadow: 0 8px 30px rgba(10, 30, 80, 0.35); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+.lib-panel.on { opacity: 1; pointer-events: auto; }
+.lib-tree { left: 22px; top: 176px; }
+.lib-detail { right: 20px; top: 76px; width: 318px; }
+.lib-open .campus-hud, .lib-open .fs-panel .modes, .lib-open .fs-panel .controls, .lib-open .fs-arrow { display: none !important; }
+.lib-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; margin-bottom: 6px;
+  border-bottom: 1px solid rgba(90, 160, 255, 0.35); font-size: 14px; letter-spacing: 0.06em; color: #fff; }
+.lib-head button { flex: none; height: 24px; padding: 0 8px; border-radius: 4px; border: 1px solid rgba(110, 160, 230, 0.4); background: rgba(40, 60, 100, 0.7); color: #dbe8ff; font: inherit; font-size: 12px; cursor: pointer; }
+.lib-crumbs { margin-bottom: 8px; color: #8fb3ff; font-size: 11px; line-height: 1.5; }
+.lib-group { margin-bottom: 6px; }
+.lib-gname { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 4px; border: 0; border-radius: 4px; background: none; color: #fff; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.lib-gname:hover { background: rgba(60, 100, 180, 0.25); }
+.lib-gname i { font-style: normal; width: 12px; color: #8fb3ff; }
+.lib-gname em { margin-left: auto; font-style: normal; color: #8fb3ff; font-size: 11px; }
+.lib-gwhere { padding: 0 4px 4px 22px; color: #7f97c4; font-size: 11px; }
+.lib-group:not(.open) .lib-gwhere { display: none; }
+.lib-invest { margin: 6px 0 3px 22px; color: #8fb3ff; font-size: 11px; letter-spacing: 0.1em; }
+.lib-item { display: grid; grid-template-columns: 20px 1fr auto auto; align-items: center; gap: 6px; width: calc(100% - 18px); margin: 0 0 3px 18px; padding: 6px 6px;
+  border: 1px solid rgba(110, 160, 230, 0.2); border-radius: 4px; background: rgba(40, 60, 100, 0.45); color: #dbe8ff; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.lib-item:hover { border-color: #5fa0ff; }
+.lib-item.on { background: #0151A4; border-color: #5b8cff; color: #fff; }
+.lib-item.empty { opacity: 0.6; }
+.lib-no { color: #8fb3ff; font-variant-numeric: tabular-nums; }
+.lib-item.on .lib-no { color: #cfe0ff; }
+.lib-name { line-height: 1.35; }
+.lib-rate { color: #7ff0b0; font-variant-numeric: tabular-nums; }
+.lib-badge { padding: 0 4px; border-radius: 3px; font-size: 10px; color: #8fb3ff; border: 1px solid rgba(110, 160, 230, 0.35); }
+.lib-badge.full { color: #fff; background: #2fa36b; border-color: #2fa36b; }
+.lib-foot, .lib-note { margin: 8px 0 0; color: #7f97c4; font-size: 11px; line-height: 1.6; }
+.lib-metric { margin: 2px 0 8px; color: #a9c2ee; }
+.lib-metric b { color: #7ff0b0; font-size: 15px; }
+.lib-stagehead { margin: 8px 0 6px; font-size: 15px; color: #fff; }
+.lib-sec { margin: 10px 0 5px; color: #8fb3ff; }
+.lib-card { padding: 9px; border-radius: 6px; background: rgba(30, 55, 110, 0.45); border: 1px solid rgba(80, 140, 230, 0.25); line-height: 1.65; }
+.lib-card.muted, .lib-panel .muted { color: #8fa3c8; }
+.lib-devs { margin: 0; padding-left: 16px; line-height: 1.6; }
+.lib-devs li { margin-bottom: 4px; }
+.lib-devs b { color: #fff; margin-right: 6px; }
+.lib-devs span { color: #a9c2ee; }
+.lib-steps { margin: 0; padding-left: 20px; line-height: 1.6; }
+.lib-steps li { margin-bottom: 4px; color: #8fa3c8; cursor: pointer; }
+.lib-steps li.ok { color: #7ff0b0; }
+.lib-steps li.ok::marker { content: "✓ "; }
+.lib-steps li.run { color: #fff; font-weight: 600; }
+.lib-eq { margin-top: 4px; }
+.lib-bar { position: relative; height: 20px; margin-bottom: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.06); }
+.lib-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: rgba(120, 160, 230, 0.35); }
+.lib-bar.part i { background: rgba(80, 150, 255, 0.55); }
+.lib-bar.part s { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: #2fd38a; text-decoration: none; }
+.lib-bar span { position: absolute; left: 6px; top: 0; line-height: 20px; color: #fff; font-size: 11px; white-space: nowrap; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.lib-formula { margin-top: 6px; font-size: 13px; color: #dbe8ff; }
+.lib-formula b { color: #fff; }
+.lib-formula b.hl { color: #7ff0b0; font-size: 16px; }
+.lib-calc { display: grid; gap: 6px; }
+.lib-qrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #a9c2ee; }
+/* 数量：「− 2 +」，和面板按钮同一套颜色（不用浏览器自带的数字框和上下箭头） */
+.lib-stepper { display: inline-flex; align-items: stretch; height: 26px; border-radius: 4px; border: 1px solid rgba(110, 160, 230, 0.35); background: rgba(40, 60, 100, 0.45); overflow: hidden; }
+.lib-stepper button { width: 26px; border: 0; background: transparent; color: #8fb3ff; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.lib-stepper button:hover { background: rgba(80, 130, 220, 0.3); color: #fff; }
+.lib-stepper input { width: 34px; padding: 0; border: 0; border-left: 1px solid rgba(110, 160, 230, 0.25); border-right: 1px solid rgba(110, 160, 230, 0.25);
+  background: transparent; color: #fff; font: inherit; font-size: 13px; text-align: center; outline: none; font-variant-numeric: tabular-nums; }
+.lib-stepper:focus-within { border-color: rgba(140, 180, 255, 0.7); }
+.lib-bom { width: 100%; border-collapse: collapse; }
+.lib-bom td { padding: 5px 4px; border-top: 1px solid rgba(90, 160, 255, 0.2); vertical-align: top; color: #a9c2ee; line-height: 1.5; }
+.lib-bom td b { color: #fff; }
+.lib-bom td.q { color: #7ff0b0; font-size: 14px; white-space: nowrap; }
+.lib-nav { display: flex; gap: 6px; margin-top: 12px; }
+.lib-btn { flex: 1; height: 30px; margin-top: 8px; border-radius: 4px; border: 1px solid rgba(110, 160, 230, 0.4); background: rgba(40, 60, 100, 0.7); color: #dbe8ff; font: inherit; font-size: 12px; cursor: pointer; }
+.lib-nav .lib-btn { margin-top: 0; }
+.lib-btn.main { background: #0151A4; border-color: #5b8cff; color: #fff; }
+.lib-btn:disabled { opacity: 0.35; cursor: default; }
+.lib-stages { display: flex; flex-wrap: wrap; gap: 6px; padding-right: 84px; }
+.lib-stages[hidden] { display: none; }
+.lib-chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border: 0; border-radius: 4px; background: #fff; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.lib-chip span { color: var(--muted); }
+.lib-chip.done { color: #0151A4; }
+.lib-chip.on { background: #0151A4; color: #fff; }
+.lib-chip.on span { color: #cfe0ff; }
+.pcard .lib-qty { position: absolute; left: 3px; top: 2px; padding: 0 4px; border-radius: 3px; background: #0151A4; color: #fff; font-style: normal; font-size: 11px; font-family: var(--mono); }
+.lib-guide { position: fixed; z-index: 32; top: 76px; left: 50%; transform: translate(-50%, -8px); display: flex; align-items: center; gap: 12px; width: min(620px, calc(100vw - 720px)); min-width: 420px;
+  padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.82); backdrop-filter: blur(10px); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.14);
+  opacity: 0; pointer-events: none; transition: opacity 0.3s, transform 0.3s; color: #1b2430; font-size: 14px; }
+.lib-guide.on { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.lib-guide .g-n { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #0151A4; color: #fff; font-weight: 600; }
+.lib-guide .g-txt { flex: 1; line-height: 1.5; }
+.lib-guide .g-txt small { display: block; color: #6b7686; font-size: 11px; }
+.lib-guide .g-btns { flex: none; display: flex; gap: 6px; }
+.lib-guide button { height: 30px; padding: 0 12px; border-radius: 5px; border: 1px solid #c9d3e2; background: #fff; color: #1b2430; font: inherit; font-size: 13px; cursor: pointer; }
+.lib-guide button.main { background: #0151A4; border-color: #0151A4; color: #fff; }
+.tag-lib { border-color: #0151A4 !important; }
+.lib-cloud { color: #0151A4; font-weight: 600; }
+.is-thumb .lib-panel, .is-thumb .lib-guide, .is-thumb .lib-banner { display: none !important; }
+.lib-note.warn { color: #ffd56a; }
+.tag-lib .lib-cloud { color: #7cc4ff; }
+
+/* ---------- 浅色面板（2026-11-09 用户：右侧园区面板、方案库面板「颜色太深，不好看」）：和底部方案面板一个风格——白底毛玻璃、深色字，选中 / 强调用品牌蓝 #0151A4（浅底 #E7EFF9） ----------
+   放在最后，盖过上面深蓝的写法；01 里所有 demo-hud（园区、各楼演示、B 楼智能传感）和方案库一起换 */
+.demo-hud, .lib-panel { background: rgba(255, 255, 255, 0.93); backdrop-filter: blur(10px); border: 1px solid #e3e8f0; box-shadow: 0 8px 28px rgba(20, 40, 80, 0.12); color: #1b2430; }
+.demo-hud-head, .lib-head { border-bottom: 1px solid #e3e8f0; color: #1b2430; letter-spacing: 0.06em; }
+.demo-hud-head i, .demo-hud-sec, .lib-crumbs, .lib-sec, .lib-invest { color: #0151A4; }
+.demo-hud-ops button, .campus-back, .lib-head button, .lib-btn { border: 1px solid #d7deea; background: #fff; color: #1b2430; }
+.demo-hud-ops button:hover, .campus-back:hover, .lib-head button:hover, .lib-btn:hover { border-color: #0151A4; color: #0151A4; }
+.demo-hud-ops button.active, .lib-btn.main { background: #0151A4; border-color: #0151A4; color: #fff; box-shadow: none; }
+.lib-btn.main:hover { color: #fff; }
+.lib-btn:disabled, .lib-btn:disabled:hover { border-color: #e3e8f0; color: #9aa3af; background: #f7f8fa; }
+.demo-hud-step { background: #e6f4ea; color: #1a7f4b; }
+.demo-hud-step[data-busy="true"] { background: #fff4d9; color: #8a5a00; }
+.demo-hud-card, .lib-card { background: #f5f7fb; border: 1px solid #e3e8f0; }
+.demo-hud-name { color: #1b2430; }
+.demo-hud-name em { color: #6b7686; }
+.demo-hud-chips b { background: #eef3fa; border-color: #d7deea; color: #1b2430; }
+.demo-hud-chips b:nth-child(2) { background: #fff1e6; border-color: #f5c9a8; color: #c2410c; }
+.demo-hud-row { color: #6b7686; }
+.demo-hud-row span:last-child { color: #1b2430; font-weight: 600; }
+.demo-hud-note, .lib-foot, .lib-note, .lib-gwhere { color: #6b7686; }
+.campus-bld { border: 1px solid #e3e8f0; background: #fff; }
+.campus-bld:hover { border-color: #0151A4; background: #E7EFF9; }
+.campus-bld b { background: #0151A4; }
+.campus-bld span { color: #1b2430; }
+.campus-bld small { color: #6b7686; }
+.campus-ops button { color: #1b2430; }
+.lib-gname { color: #1b2430; }
+.lib-gname:hover { background: #f1f4f9; }
+.lib-gname i, .lib-gname em { color: #0151A4; }
+.lib-item { border: 1px solid #e3e8f0; background: #fff; color: #1b2430; }
+.lib-item:hover { border-color: #0151A4; }
+.lib-item.on { background: #E7EFF9; border-color: #0151A4; color: #0151A4; font-weight: 600; }
+.lib-no, .lib-item.on .lib-no { color: #6b7686; }
+.lib-rate { color: #1a7f4b; }
+.lib-badge { color: #6b7686; border-color: #d7deea; }
+.lib-badge.full { color: #fff; background: #0151A4; border-color: #0151A4; }
+.lib-metric { color: #6b7686; }
+.lib-metric b { color: #1a7f4b; }
+.lib-stagehead { color: #1b2430; }
+.lib-say { margin: 2px 0 6px; font-size: 14px; line-height: 1.65; color: #1b2430; }
+.lib-progress { height: 6px; margin-top: 8px; border-radius: 3px; background: #e9eef6; overflow: hidden; }
+.lib-progress i { display: block; height: 100%; background: #0151A4; transition: width 0.3s; }
+.lib-devs b { color: #1b2430; }
+.lib-devs span, .lib-panel .muted, .lib-card.muted { color: #6b7686; }
+.lib-qrow { color: #1b2430; }
+.lib-stepper { border: 1px solid #d7deea; background: #fff; }
+.lib-stepper button { color: #0151A4; }
+.lib-stepper button:hover { background: #E7EFF9; color: #0151A4; }
+.lib-stepper input { color: #1b2430; border-left-color: #e3e8f0; border-right-color: #e3e8f0; font-weight: 600; }
+.lib-stepper:focus-within { border-color: #0151A4; }
+.lib-bom td { border-top: 1px solid #e3e8f0; color: #6b7686; }
+.lib-bom td b { color: #1b2430; }
+.lib-bom td.q { color: #0151A4; font-weight: 600; }
+.lib-bar { background: #eef2f8; }
+.lib-bar span { color: #1b2430; text-shadow: none; }
+.lib-formula, .lib-formula b { color: #1b2430; }
+.lib-formula b.hl { color: #1a7f4b; }
+/* ⑤ 节能效益：画面下方横条 */
+.lib-banner { position: fixed; left: 50%; bottom: 196px; z-index: 31; transform: translate(-50%, 10px); display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 12px;
+  max-width: min(760px, calc(100vw - 720px)); padding: 12px 22px; border-radius: 10px; background: rgba(255, 255, 255, 0.95); border: 1px solid #e3e8f0; box-shadow: 0 8px 28px rgba(20, 40, 80, 0.14);
+  color: #1b2430; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity 0.4s, transform 0.4s; }
+.lib-banner.on { opacity: 1; transform: translate(-50%, 0); }
+.lib-banner b { font-size: 22px; color: #0151A4; }
+.lib-banner i { font-style: normal; font-size: 20px; color: #6b7686; }
+.lib-banner .hl b { color: #1a7f4b; font-size: 26px; }
+.lib-banner small { flex-basis: 100%; text-align: center; color: #6b7686; font-size: 11px; }
+/* 方案库在三维里的牌子 */
+.tag.tag-rule { background: #0151A4; color: #fff; border-color: #0151A4 !important; }
+.tag.tag-rule b { color: #fff; }
+.tag.tag-note { text-align: left; line-height: 1.5; font-weight: 400; }
+.tag .lib-wx { color: #ffd56a; font-weight: 600; }
+/* 第 1 条画面里的牌子 */
+.tag.tag-warn { background: #fff4d9; color: #8a5a00; border-color: #f0c26a !important; }
+.tag.tag-warn b { color: #c2410c; }
+.tag.tag-cmd { background: #fff1e6; color: #9a3412; border-color: #ffa62b !important; }
+.tag.tag-cmd b { color: #c2410c; }
+.tag.tag-rec { background: #fff; color: #1b2430; border-color: #0151A4 !important; font-size: 12px; }
+.tag.tag-rec b { color: #0151A4; font-size: 14px; }
+
+/* ---------- 折叠（11-09 用户：底部折叠要留，优化样式；方案库目录也做折叠收纳） ---------- */
+/* 底部面板的「收起 / 展开」：小胶囊 + 箭头；收起后只剩一行（园区的方案按钮，或方案库的 6 块），不出滚动条 */
+.fs-fold { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px 0 12px; border: 1px solid #d7deea !important; border-radius: 13px !important;
+  background: #fff !important; color: #0151A4 !important; font-size: 12px; box-shadow: 0 1px 3px rgba(20, 40, 80, 0.06); }
+.fs-fold::after { content: ""; width: 6px; height: 6px; margin-left: 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform 0.2s; }
+.fs-fold[aria-expanded="false"]::after { transform: translateY(1px) rotate(-135deg); }
+.fs-fold:hover { border-color: #0151A4 !important; background: #E7EFF9 !important; }
+.fs-panel[data-folded] { overflow: hidden; padding: 10px 14px; }
+.fs-panel[data-folded] > .lib-stages:not([hidden]) { display: flex; }
+.lib-open .fs-panel[data-folded] .fs-fold { top: 50%; transform: translateY(-50%); }
+.fs-panel[data-folded] .fs-fold { top: 10px; }
+/* 方案库目录：收起成一行胶囊 */
+.lib-head-btns { display: flex; gap: 6px; }
+.lib-tree.folded { width: auto; max-width: 420px; padding: 0; overflow: visible; background: transparent; border: 0; box-shadow: none; backdrop-filter: none; }
+.lib-unfold { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px; border-radius: 19px; border: 1px solid #e3e8f0; background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 6px 20px rgba(20, 40, 80, 0.12); color: #1b2430; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; max-width: 420px; }
+.lib-unfold b { color: #0151A4; }
+.lib-unfold span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lib-unfold i { font-style: normal; color: #0151A4; font-size: 12px; }
+.lib-unfold i::after { content: " ›"; }
+.lib-unfold:hover { border-color: #0151A4; }
+/* 目录滚动条细一点 */
+.lib-panel::-webkit-scrollbar { width: 6px; }
+.lib-panel::-webkit-scrollbar-thumb { background: #d7deea; border-radius: 3px; }
+.lib-panel::-webkit-scrollbar-track { background: transparent; }
