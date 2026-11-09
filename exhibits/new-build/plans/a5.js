@@ -38,7 +38,7 @@ export default function planA5(ctx) {
   cable(NET, 'g5net', [M], '#3c4b5e');
   item('g5net', [M], X.tag(world, '网线 · FQ24 → FQ11（组网方式待核）', [-12.5, 3.62, -2.75], 'tag tag-dim tag-lib'));
   item('g5rule', [M], X.tag(gcab.g, '<b>FQ11 × <span data-g5n>1</span></b> · 每个项目每 800 个点一个', [0, 1.0 + 0.32, 0], `${TG} tag-rule`));
-  item('g5rec', [M], X.tag(gcab.g, '<b>FQ11 群控主控器</b><br>汇总主机、水泵、房间的数据<br>统一调度出水温度、水泵频率', [0.85, 0.7, 0.2], `${TG} tag-note tag-rec`));
+  item(() => LIB.installed.has('g5rec') && (LIB.stage === 3 || (LIB.stage === 4 && LIB.anim.has('g5rec'))), [M], X.tag(gcab.g, '<b>FQ11 群控主控器</b><br>汇总主机、水泵、房间的数据<br>统一调度出水温度、水泵频率', [0.85, 0.7, 0.2], `${TG} tag-note tag-rec`));
   const g5n = () => document.querySelectorAll('[data-g5n]');
 
   // ---------- 本条自己的读数牌（前后两个值按时间换） ----------
@@ -83,7 +83,7 @@ export default function planA5(ctx) {
 
   // ---------- 镜头 ----------
   const gBox = (up = 0) => { gcab.g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(gcab.g); b.max.y += up; return b; };
-  VIEW.g5 = () => ({ box: union(gBox(0.4), ptBox([CAB_AT[0] + 0.85, CAB_AT[1] + 0.7, CAB_AT[2] + 0.2], 0.35)), dir: [0.25, 0.22, 1] });
+  VIEW.g5 = () => ({ box: union(gBox(0.4), ptBox([CAB_AT[0] + 0.85, CAB_AT[1] + 0.7, CAB_AT[2] + 0.2], 0.35)), dir: [0.18, 0.02, 1] }); // 平视：总管都在 2.9 m 高，镜头放在柜子高度从总管下面看过去，不被挡
   VIEW.g5spot = () => ({ box: new THREE.Box3(new V3(-7.0, 0, -3.0), new V3(-4.6, 2.6, -1.6)), dir: [0.2, 0.3, 1] });
   VIEW.a5all = () => ({ box: union(chlBox(0), chlBox(1), gBox(0.4), cabBox(c1, 0.35), new THREE.Box3(new V3(-8.4, 0, 2.2), new V3(-4.2, 1.6, 4.0))), dir: [0.55, 0.55, 1] });
   VIEW.a5net = () => ({ box: union(gBox(0.2), cabBox(pbox, 0.1), ptBox([PBX, 3.5, -2.75], 0.3)), dir: [0.3, 0.6, 1] });
@@ -142,6 +142,31 @@ export default function planA5(ctx) {
     bom: (v) => [['FQ11', Math.ceil(v.points / 800), '每个项目每 800 个点一个'], ['W01L', v.chillers, '每台主机一个'], ['4G温湿度', v.rooms, '每个典型房间装一个'], ['FQ24', Math.ceil(v.pumps / 2), '每 2 台水泵一个'], ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）']],
   };
 
+  // 镜头看群控柜时，挡在镜头和柜子之间的管子先收起（总管、主机接管都从柜子前面经过），离开这几个镜头就放回来
+  const CAB_CAMS = new Set(['g5', 'g5spot', 'a5net']);
+  const ray = new THREE.Raycaster(), hidOcc = new Set();
+  let occT = 0;
+  const restoreOcc = () => { for (const o of hidOcc) o.visible = true; hidOcc.clear(); };
+  function hideOccluders() {
+    restoreOcc();
+    gcab.g.updateMatrixWorld(true);
+    const cam = X.camera.position;
+    const pts = [[0, 0.5, 0.14], [-0.34, 0.1, 0.14], [0.34, 0.1, 0.14], [-0.34, 0.95, 0.14], [0.34, 0.95, 0.14]].map((p) => gcab.g.localToWorld(new V3(...p)));
+    for (const p of pts) {
+      const d = p.clone().sub(cam), far = d.length() - 0.05;
+      ray.set(cam, d.normalize());
+      ray.far = far;
+      ray.camera = X.camera; // 场景里有图标（Sprite），射线要知道镜头
+      for (const h of ray.intersectObject(world, true)) {
+        const o = h.object;
+        if (!o.isMesh || !o.visible || !o.geometry?.attributes?.along) continue; // 只收管子
+        let mine = false;
+        for (let x = o; x; x = x.parent) if (x === gcab.g) mine = true;
+        if (!mine) (o.visible = false), hidOcc.add(o);
+      }
+    }
+  }
+
   // ---------- 每帧 ----------
   let T = 0, shownN = -1;
   function tick(dt, mode) {
@@ -175,6 +200,9 @@ export default function planA5(ctx) {
     // 群控柜头上的「FQ11 × n」跟着填的点位数变
     const nF = Math.ceil((on && LIB.qty?.points ? LIB.qty.points : 300) / 800);
     if (nF !== shownN) for (const el of g5n()) (el.textContent = nF), (shownN = nF);
+    const atCab = on && CAB_CAMS.has(window.__lib?.S?.cam);
+    if (atCab && (occT += dt) > 0.3) (occT = 0), hideOccluders();
+    else if (!atCab && hidOcc.size) restoreOcc();
   }
-  return { plan, tick, region: ['chillers', 'pumps', 'duty', 'headers', rbox(-7.0, 0, -3.0, -4.6, 2.6, -2.3), ...[2, 3].flatMap((fi) => [rbox(-12.6, FLOORS[fi], -3.0, -6.9, FLOORS[fi] + 3.0, 0.8), rbox(-6.9, FLOORS[fi] + 2.4, -3.0, -4.6, FLOORS[fi] + 3.0, 0.8)])] };
+  return { plan, tick, region: ['chillers', 'pumps', 'duty', 'headers', ...[2, 3].flatMap((fi) => [rbox(-12.6, FLOORS[fi], -3.0, -6.9, FLOORS[fi] + 3.0, 0.8), rbox(-6.9, FLOORS[fi] + 2.4, -3.0, -4.6, FLOORS[fi] + 3.0, 0.8)])] };
 }
