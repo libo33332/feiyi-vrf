@@ -83,7 +83,7 @@ const VIEW = {};
     const from = sub.length ? null : near.find((a) => a.k !== "invest" && up.indexOf(a) >= 3 && below(a).size);
     if (!v) v = from ? { cards: [...below(from)], from: from.t } : { cards: sub };
     if (v.cards) v.cards = v.cards.filter((x) => SHOWN_SLUGS.has(x));
-    VIEW[n.l] = v;
+    VIEW[n.l] = mapOf(n) ? { ...v, own: 1 } : v; // own：这一项在 index-map.json 里自己写了对应
     if (n.c) walk(n.c, [...up, n]);
   }
 })(INDEX.tree, []);
@@ -376,6 +376,35 @@ function sxModeName() {
   } catch (e) {}
 }
 frame.addEventListener("load", () => setTimeout(sxApply, 400));
+// 右边换成 3D 场景（同一个场景只切方案，不重新加载）
+function sxShow3d(slug, mode) {
+  document.querySelector("[data-sx-cards]").hidden = true; document.querySelector("[data-sx-3d]").hidden = false;
+  const same = SX.slug === slug;
+  SX.slug = slug; SX.mode = mode;
+  if (same) sxApply(); else frame.src = "exhibits/" + slug + "/?mode=" + mode;
+}
+// 点方案卡片（缩略图、场景名、某个方案）：不跳走，留着左边目录，在右边打开 3D。
+// 目录里有对应到这个场景 / 方案的项就选中它；没有就只在信息条上写场景名和方案名
+function sxCard(slug, mode, solName) {
+  const hit = Object.keys(SX.data.view).map(Number).filter((l) => { const v = SX.data.view[l]; return v.slug === slug && v.mode === mode; });
+  // 优先选自己写了对应的方案，其次自己写了对应的条目，再其次任意一项
+  const pick = hit.find((l) => SX.data.view[l].own && NODE[l].k === "scheme") ?? hit.find((l) => SX.data.view[l].own) ?? hit[0];
+  if (pick != null) return sxSelect(pick);
+  SX.sel = null;
+  treeEl.querySelectorAll(".sx-row.on").forEach((r) => r.classList.remove("on"));
+  const el = document.querySelector("[data-sx-info]");
+  el.innerHTML = '<div class="sx-crumb">方案卡片</div><div class="sx-title"><h2>' + sxEsc(SX.data.names[slug]) + (solName ? " · " + sxEsc(solName) : "") + '</h2><a class="sx-open" target="_blank" href="exhibits/' + slug + "/?mode=" + mode + '">新页面打开 ↗</a></div><div class="sx-meta"><span class="sx-go" data-sx-mode>3D：' + sxEsc(SX.data.names[slug]) + " · 方案 " + String(mode).padStart(2, "0") + '</span><span>索引目录里暂无对应项</span></div>';
+  el.hidden = false;
+  sxShow3d(slug, mode);
+  updateURL();
+}
+document.querySelector("[data-sx-cards]").addEventListener("click", (e) => {
+  const a = e.target.closest("a[href^='exhibits/']"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const m = a.getAttribute("href").match(/^exhibits\\/([^/]+)\\/(?:\\?mode=(\\d+))?/); if (!m) return;
+  e.preventDefault();
+  const sol = a.closest("li")?.querySelector(".g-sol")?.textContent || "";
+  sxCard(m[1], Number(m[2] || 1), sol);
+});
 function sxSelect(l) {
   SX.sel = l;
   const n = NODE[l], v = SX.data.view[l];
@@ -385,11 +414,7 @@ function sxSelect(l) {
   sxInfo(n, v);
   const cards = document.querySelector("[data-sx-cards]"), box = document.querySelector("[data-sx-3d]");
   if (v.slug) {
-    cards.hidden = true; box.hidden = false;
-    // 同一个场景只切方案，不重新加载
-    const same = SX.slug === v.slug;
-    SX.slug = v.slug; SX.mode = v.mode;
-    if (same) sxApply(); else frame.src = "exhibits/" + v.slug + "/?mode=" + v.mode;
+    sxShow3d(v.slug, v.mode);
   } else {
     cards.hidden = false; box.hidden = true;
     const only = v.cards.length ? new Set(v.cards) : null;
