@@ -205,7 +205,7 @@ function UnderstoodRow({ std, byAI }) {
 }
 
 // 推荐方案面板：照原版「需要批准」面板，主按钮进 3D 方案和配置清单，次按钮让 AI 换一个
-function SchemePanel({ r, onOpen, onAnother }) {
+function SchemePanel({ r, onOpen }) {
   const rate = rateOf(r.l);
   return (
     <div className={panel} data-ui="hit-panel">
@@ -231,7 +231,6 @@ function SchemePanel({ r, onOpen, onAnother }) {
         )}
       </div>
       <div className={panelFoot}>
-        <button type="button" onClick={onAnother} className={cx(secondaryButton, buttonSm)}>换一个</button>
         <button type="button" data-ui="hit" onClick={() => onOpen(r.l)} className={cx(primaryButton, buttonSm)}>查看 3D 方案</button>
       </div>
     </div>
@@ -353,7 +352,7 @@ export default function AiChat5({ msgs, busy, onSend, onReset, onOpen }) {
                   )}
                   {settled && m.result && (
                     <>
-                      <SchemePanel r={m.result[0]} onOpen={onOpen} onAnother={() => send("换一个方案")} />
+                      <SchemePanel r={m.result[0]} onOpen={onOpen} />
                       {m.result.length > 1 && <OtherSchemes list={m.result.slice(1)} onOpen={onOpen} />}
                     </>
                   )}
