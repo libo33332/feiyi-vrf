@@ -59,18 +59,18 @@ export default function planA3(ctx) {
   item('pDt', B67, dtTag);
 
   // ---------- 4# 柜里客户原有的变频器（柜子局部坐标：x 往北、z 往东；两台变频器在 x = ±0.2、y 约 1.3～2.1） ----------
-  const vfdTag = DUTY4 ? X.tag(DUTY4.g, '', [-0.2, 1.885, 0.15], TG) : null;
+  const vfdTag = DUTY4 ? X.tag(DUTY4.g, '', [-0.2, 1.82, 0.15], TG) : null; // 4# 柜变频器换成产品库模型后（11-09，版位 y 1.29～1.73 m、正面约在 z 0.115）：牌子放在模型顶上
   if (vfdTag) (setTag(vfdTag, '冷冻泵变频器 <b>50 Hz</b> 满转', true), item(() => LIB.installed.has('vfdHz') && !onPumps() && !(LIB.stage === 5 && tourI() !== 2), B67, vfdTag));
   // ② 变频器自带 485 口：下方端子一闪一闪（位置是示意，不按产品模型里的零件找）
   const PORT = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.7, toneMapped: false }); // 要写深度：柜里的变频器比它后画，不写深度会被整块盖掉
   if (DUTY4) {
     const port = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.012), PORT);
-    port.position.set(-0.2, 1.53, 0.06); // 变频器底部的端子（截图量出变频器大约在 1.49～2.08 m），放在变频器正面前面
+    port.position.set(-0.2, 1.315, 0.124); // 变频器底部出线处（按模型外形：底边 1.29 m、正面 z 0.115），贴在正面前面
     port.renderOrder = 20;
     DUTY4.g.add(port);
-    item('vfd485', B67, port, X.tag(DUTY4.g, '变频器自带 <b>485</b> 口（也支持端子控制）', [-0.2, 1.3, 0.15], `${TG} tag-note`));
+    item('vfd485', B67, port, X.tag(DUTY4.g, '变频器自带 <b>485</b> 口（也支持端子控制）', [-0.2, 1.17, 0.15], `${TG} tag-note`));
     // ④ 第 2 步：485 线从 4# 柜顶（lib-a.js 的 pbw 线到这里为止）接进柜里，一直接到变频器的 485 口
-    item('pbw', B67, pipe(DUTY4.g, [[0, 2.2, -0.165], [0, 2.2, 0.055], [0, 1.53, 0.055], [-0.16, 1.53, 0.055]], 0.014, GREEN));
+    item('pbw', B67, pipe(DUTY4.g, [[0, 2.2, -0.165], [0, 2.2, 0.0], [0, 1.315, 0.0], [0, 1.315, 0.124], [-0.155, 1.315, 0.124]], 0.012, GREEN));
   }
   // 4# 柜门上的控制源旋钮（FQ24 说明书草稿，产品知识库 15，待核）：接 485 线时一起装、切换线接回 FQ24；最后一步切到「飞奕」，FQ24 先存好变频器原有参数再接管；切回「本地」恢复柜门按钮控制
   const knob = DUTY4 ? selector(DUTY4.pivot, [0.4, 0.66], { title: '冷冻泵 控制源', left: '本地', right: '飞奕' }) : null;
@@ -79,16 +79,17 @@ export default function planA3(ctx) {
   let knobU = 0;
   // 4# 柜冷冻泵变频器自己的液晶屏：读数跟着 ⑤ 变（贴在变频器外面，位置按射线找到的正面，不按柜内零件找）
   let vfdLcd = null, lcdTried = 0;
+  const LCD_Y = 1.705; // 变频器模型自带的小屏在顶上（按外形：顶边 1.732 m 往下约 3 cm），读数贴在它上面
   function ensureVfdLcd() {
     if (vfdLcd || !DUTY4 || lcdTried > 30) return;
     lcdTried++;
     DUTY4.g.updateMatrixWorld(true);
-    const from = DUTY4.g.localToWorld(new V3(-0.2, 1.975, 0.8)), to = DUTY4.g.localToWorld(new V3(-0.2, 1.975, -0.5));
+    const from = DUTY4.g.localToWorld(new V3(-0.2, LCD_Y, 0.8)), to = DUTY4.g.localToWorld(new V3(-0.2, LCD_Y, -0.5));
     const rc = new THREE.Raycaster(from, to.clone().sub(from).normalize(), 0, 1.3);
     const hit = rc.intersectObject(DUTY4.inside.parent, true).find((h) => h.object.visible && h.object.parent !== DUTY4.pivot && !DUTY4.pivot.children.includes(h.object) && !isDoor(h.object));
     if (!hit) return;
     const p = DUTY4.g.worldToLocal(hit.point.clone());
-    vfdLcd = lcd(DUTY4.g, 0.07, 0.03, [-0.2, 1.975, p.z + 0.004]);
+    vfdLcd = lcd(DUTY4.g, 0.075, 0.03, [-0.2, LCD_Y, p.z + 0.004]);
     item(() => LIB.stage !== 6, B6, vfdLcd.mesh);
   }
   const isDoor = (o) => { for (let x = o; x; x = x.parent) if (x === DUTY4.pivot) return true; return false; };
@@ -147,6 +148,9 @@ export default function planA3(ctx) {
   // FQ24 两块名字牌（lib-a.js 的 din 牌子并排时互相压）：本条里藏掉原来的，换成上下错开的两块
   const fqLabels = (X.pieces.FQ24 ?? []).filter((g) => g.userData.cabinet === pbox).map((g) => g.userData.label).filter(Boolean);
   let fqHid = false;
+  // 4# 柜自带的「变频器 × 2 · 冷冻泵 / 冷却泵」牌（p1-cabinets.js markProducts）和本条的「冷冻泵变频器 50 Hz」叠在一起：本条里收起它
+  const vfdLabels = () => (X.pieces['变频器'] ?? []).filter((g) => g.userData.cabinet === DUTY4).map((g) => g.userData.label).filter(Boolean);
+  let vfdHid = false;
   const myFq = [X.tag(pbox.inside, 'FQ24 · 泵 1#、2#', [-0.12, 0.52, 0.12], TG), X.tag(pbox.inside, 'FQ24 · 泵 3#', [0.11, 0.44, 0.12], TG)];
   // FQ31 ↔ 两个 FQ24：箱内通讯（手册没写 FQ24 上行 HBS 是不是接 FQ31，待核，这里只画示意线）
   item('pb', B6, W([[-0.03, 0.25, 0.02], [-0.03, 0.285, 0.02], [-0.12, 0.285, 0.02], [-0.12, 0.31, 0.02]]), W([[0.03, 0.25, 0.02], [0.03, 0.285, 0.02], [0.1, 0.285, 0.02], [0.1, 0.31, 0.02]]));
@@ -187,7 +191,7 @@ export default function planA3(ctx) {
   // ---------- 镜头（自动取景） ----------
   VIEW.p3pumps = () => ({ box: union(bx(-8.8, 0, PZ - 1.1, -3.9, 3.7, PZ + 1.0), ptBox(sp('CS'), 0.5)), dir: [0.45, 0.5, 1] });
   VIEW.p3duty = () => ({ box: cabBox(DUTY4, 0.1), dir: [1, 0.25, -0.3] });
-  VIEW.p3vfd = () => ({ box: union(ptBox(V(DUTY4, [-0.2, 1.75, 0]), 0.45), ptBox(V(DUTY4, [0.2, 1.75, 0]), 0.45), ptBox(V(DUTY4, [-0.2, 1.3, 0.15]), 0.25)), dir: [1, 0.15, -0.25] }); // ② 两台变频器近景，看得清 485 口
+  VIEW.p3vfd = () => ({ box: union(ptBox(V(DUTY4, [-0.2, 1.51, 0]), 0.36), ptBox(V(DUTY4, [0.2, 1.51, 0]), 0.36), ptBox(V(DUTY4, [-0.2, 1.17, 0.15]), 0.2), ptBox(V(DUTY4, [-0.2, 1.82, 0.15]), 0.15)), dir: [1, 0.15, -0.25] }); // ② 两台变频器近景，看得清 485 口
   VIEW.p3box = () => ({ box: union(cabBox(pbox, 0.25), ptBox(V(pbox, [0.55, 0.3, 0.12]), 0.2)), dir: [1, 0.2, -0.25], pad: 1.04 }); // 连旁边的配套原则牌一起框；镜头别超过 4.5 m，柜里产品的名字牌才显示
   VIEW.p3hdr = () => ({ box: union(ptBox(sp('CS'), 0.7), ptBox(sp('EV'), 0.7), ptBox(ruleAt(), 0.35)), dir: [0.45, 0.55, 1], pad: 1.25 });
   VIEW.p3sCS = () => ({ box: ptBox(sp('CS'), 0.9), dir: [0.3, 0.45, 1] });
@@ -285,6 +289,7 @@ export default function planA3(ctx) {
     }
     // FQ24 名字牌：本条换成自己错开的两块
     if (on !== fqHid) (fqLabels.forEach((l) => (l.userData.hidden = on)), (fqHid = on));
+    if (on !== vfdHid) (vfdLabels().forEach((l) => (l.userData.hidden = on)), (vfdHid = on));
     const boxShot = (LIB.stage === 3 && tourI() === 0) || stepNow() === 0; // 只在镜头框住控制箱的那几站出（拉远了两块牌会叠在一起）
     for (const t of myFq) t.userData.hidden = !(on && LIB.installed.has('pb') && boxShot);
     if (on) {
