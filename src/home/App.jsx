@@ -7,6 +7,7 @@ import ProductLibrary from "./ProductLibrary.jsx";
 import { SolutionView } from "./Solution.jsx";
 import Cart from "./Cart.jsx";
 import Finder from "./Finder.jsx";
+import { ThemeToggle } from "./ui.jsx";
 import { NODE, PARENT, SCENE_OF, visibleTree, schemesUnder, filterOf, DEFAULT_FILTER, investHas, INVESTS } from "./model.js";
 
 const q = new URLSearchParams(location.search);
@@ -88,6 +89,7 @@ export default function App() {
   if (tab === "products")
     return (
       <main className="mx-auto mb-24 mt-4 w-[min(1180px,100%-32px)]">
+        <ThemeToggle />
         <ProductLibrary onBack={() => setTab("index")} />
       </main>
     );
@@ -95,8 +97,10 @@ export default function App() {
   // 右边只有选中方案的 3D 场景（没做 3D 的是空状态）；方案都在左边目录里切
   const n = sel != null ? NODE[sel] : null;
 
+  // 照后台管理系统的结构：左边整条侧栏（logo + 目录）贴网页左边，中间 3D 占满整屏高度（方案名和 logo 在同一行），右边配置清单；右上角深浅色切换
   return (
-    // 照后台管理系统的结构：左边整条侧栏（logo + 目录）贴网页左边，中间 3D 占满整屏高度（方案名和 logo 在同一行），右边配置清单
+    <>
+    <ThemeToggle />
     <main
       className={
         "grid h-screen max-[900px]:h-auto max-[900px]:grid-cols-1 " +
@@ -134,5 +138,6 @@ export default function App() {
           <button type="button" className="fixed top-1/2 z-20 -translate-y-1/2 cursor-pointer border border-slate-200 bg-white px-[7px] py-4 text-[13px] tracking-[.2em] text-slate-700 shadow-md [writing-mode:vertical-rl] hover:bg-slate-100 hover:text-brand edge-r right-0 rounded-l-[10px] border-r-0" onClick={() => setFolded("r", false)} title="展开配置清单">配置清单</button>
         )}
     </main>
+    </>
   );
 }

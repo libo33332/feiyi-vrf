@@ -37,7 +37,7 @@ export default function Cart({ l, onFold }) {
   }, [l]); // 换方案：规模和手动数量重来
   const card = "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] bg-white shadow-sm max-[900px]:max-h-[60vh]";
   const head = (
-    <div className="flex items-center justify-between px-3.5 pb-2.5 pt-3.5">
+    <div className="flex items-center justify-between pb-2.5 pl-3.5 pr-14 pt-3.5">{/* 右边留出右上角深浅色按钮的位置 */}
       <b className="text-[15px] text-zinc-900">配置清单</b>
       <Btn onClick={onFold}>收起 ›</Btn>
     </div>

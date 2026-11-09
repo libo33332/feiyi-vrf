@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { match, parseTalk, chatAI, localTurn, EXAMPLES } from "./match.js";
 import { NODE, rateOf } from "./model.js";
 import GradientWaves from "./GradientWaves.jsx";
+import { useDark } from "./ui.jsx";
 
 const userLines = (msgs) => msgs.filter((m) => m.role === "user").map((m) => m.text);
 const userText = (msgs) => userLines(msgs).join("，");
@@ -30,6 +31,7 @@ export default function Finder({ onSelect, query, setQuery }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const box = useRef(null), end = useRef(null);
+  const dark = useDark();
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [msgs, busy]);
@@ -98,7 +100,7 @@ export default function Finder({ onSelect, query, setQuery }) {
       opacity={0.75}
       mouseInteraction
       swellOnClick
-      lightMode
+      lightMode={!dark}
     />
   );
 
