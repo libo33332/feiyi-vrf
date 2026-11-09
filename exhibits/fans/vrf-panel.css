@@ -1,0 +1,134 @@
+/* 右侧面板：照 11 号多联机控制的白色卡片样式（白底、浅灰描边、蓝色强调、粗体标题） */
+.engineering{--vp-line:#e3e8ef;--vp-text:#3d4757;--vp-strong:#1b2a41;--vp-muted:#8a94a6;--vp-accent:#2a78d6;--vp-tile:#f3f6fa}
+.engineering .fs-panel{top:72px!important;right:16px;width:360px!important;max-height:calc(100dvh - 88px)!important;padding:10px!important;gap:10px!important;background:#eef2f6f2!important;-webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important;border:0!important;border-radius:14px!important;box-shadow:0 0 0 1px var(--vp-line),0 8px 30px #00000014!important;color:var(--vp-text)}
+.engineering .fs-panel::before{display:none}
+/* 每个区块都是一张白卡片 */
+.engineering .fs-panel>*,.engineering .presentation-detail-content>*{background:#fff;border-radius:14px;box-shadow:0 0 0 1px var(--vp-line),0 6px 20px rgba(27,42,65,.06);padding:12px 14px;margin:0}
+.engineering .presentation-details{border:0!important;padding:12px 14px!important}
+.engineering .presentation-detail-content{background:transparent;box-shadow:none;padding:0}
+.engineering .presentation-detail-content>*{box-shadow:0 0 0 1px var(--vp-line)}
+.engineering .presentation-head{display:flex!important;align-items:center;gap:8px}
+.engineering .presentation-head h2{margin:0;font-size:16px;font-weight:700;color:var(--vp-strong);flex:1}
+.engineering .presentation-head .vp-clock{font-size:12px;color:var(--vp-muted)}
+.engineering .presentation-head .vp-clock b{color:var(--vp-strong);font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.engineering .story-field{color:var(--vp-muted);font-weight:600}
+.engineering .story-field select{background:#fff!important;border:1px solid var(--vp-line)!important;border-radius:10px!important;box-shadow:none!important;color:var(--vp-strong);font-weight:600}
+.engineering .story-primary{background:var(--vp-accent)!important;border:0!important;border-radius:10px!important;box-shadow:0 2px 6px rgba(42,120,214,.3)!important}
+.engineering .story-primary:hover{background:#1f63b5!important}
+.engineering .story-primary:disabled{background:#e6edf6!important;color:#7a8aa3;box-shadow:none!important}
+.engineering .story-progress{background:transparent;box-shadow:none;padding:0 4px}
+.engineering .story-progress li{border-color:#e6ebf2}
+.engineering .story-progress li[data-active=true]{border-color:var(--vp-accent);color:var(--vp-accent)}
+.engineering .story-progress li[aria-current=step]{color:var(--vp-strong)}
+.engineering .story-feedback{border:0!important;padding:12px 14px!important;min-height:0!important}
+.engineering .story-feedback>span{color:var(--vp-muted);font-size:11px}
+.engineering .story-feedback p{color:var(--vp-strong);font-size:14px}
+.engineering .story-transport{background:transparent;box-shadow:none;padding:0 4px}
+.engineering .story-transport button,.engineering .cabinet-access button{background:#fff!important;border:1px solid var(--vp-line)!important;border-radius:8px!important;box-shadow:none!important;color:var(--vp-strong)}
+.engineering .cabinet-access{background:transparent;box-shadow:none;padding:0}
+.engineering .cabinet-access button{min-height:40px;font-weight:600}
+.engineering .cabinet-access button:hover,.engineering .story-transport button:hover:not(:disabled){border-color:var(--vp-accent)!important;color:var(--vp-accent)}
+/* 组空变频卡片 */
+.engineering .ahu-feedback{background:#fff;border:0;border-radius:14px;box-shadow:0 0 0 1px var(--vp-line),0 6px 20px rgba(27,42,65,.06);backdrop-filter:none;color:var(--vp-text);margin:0}
+.engineering .ahu-feedback header strong{font-size:16px;color:var(--vp-strong)}
+.engineering .ahu-feedback header>span{color:var(--vp-accent);background:#e8f1fd;border-radius:999px;padding:2px 8px}
+.engineering .ahu-speed>b{color:var(--vp-strong);font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.engineering .ahu-rotor{color:var(--vp-accent)}
+.engineering .ahu-speed-track{background:#e6ebf2}
+.engineering .ahu-speed-track i{background:var(--vp-accent)}
+.engineering .ahu-pressure>div{background:var(--vp-tile);border-radius:10px;padding:6px 8px}
+.engineering .ahu-difference{border:0;padding-left:8px}
+.engineering .ahu-pressure>div:first-child b,.engineering .ahu-pressure>div:nth-child(3) b{color:var(--vp-strong)}
+.engineering .ahu-presets button{background:var(--vp-tile);border:1px solid transparent;border-radius:10px;color:var(--vp-strong);font-weight:600}
+.engineering .ahu-presets button:hover{border-color:var(--vp-accent);color:var(--vp-accent)}
+.engineering .ahu-feedback input{accent-color:var(--vp-accent)}
+.engineering .ahu-feedback p{color:var(--vp-accent)}
+/* 空气流向、计费等小卡片 */
+.engineering .air-control{background:#fff;border:0;border-radius:14px;box-shadow:0 0 0 1px var(--vp-line)}
+.engineering .air-control-head{color:var(--vp-strong);font-weight:700;font-size:13px}
+.engineering .air-control button{background:#fff;border:1px solid var(--vp-line);color:var(--vp-strong)}
+.engineering .air-flow-key i{border-radius:10px;background:var(--vp-tile);border-color:transparent}
+.engineering .billing-row b{color:var(--vp-accent)}
+.engineering .review-field select,.engineering .review-field input{border:1px solid var(--vp-line);border-radius:8px;background:#fff}
+.engineering .fs-panel>*{flex-shrink:0}
+.engineering .story-feedback p{line-height:1.6;margin:6px 0 0}
+/* 弱化其他空调方案：底部方案按钮变淡、缩小，鼠标移上去恢复 */
+.engineering .mode[data-weak]{opacity:.42;filter:grayscale(1);font-size:11px;transition:opacity .2s}
+.engineering .mode[data-weak]:hover,.engineering .mode[data-weak][aria-selected=true]{opacity:1;filter:none}
+/* 左上角「风机控制系统」大标题不显示，只留返回 */
+.fs-title h1{display:none}
+/* 去掉情景演绎：情景选择、播放按钮、步骤条、反馈文字、暂停重播、「查看详情」折叠头 */
+.engineering.no-stories .fs-panel>.story-field,.engineering.no-stories .fs-panel>.story-primary,.engineering.no-stories .fs-panel>.story-progress,.engineering.no-stories .fs-panel>.story-feedback,.engineering.no-stories .fs-panel>.story-transport,.engineering.no-stories .presentation-details>summary{display:none!important}
+.engineering.no-stories .presentation-details{background:transparent!important;box-shadow:none!important;padding:0!important}
+.engineering.no-stories .presentation-detail-content{margin-top:0}
+/* 顶部居中大标题（照 12 号分体机控制「分体空调云控平台」） */
+.hd{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:40;text-align:center;pointer-events:none;padding:0 70px 10px}
+.hd::before{content:"";position:absolute;left:50%;top:-30px;width:520px;height:110px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(42,120,214,.16),rgba(42,120,214,0));z-index:-1}
+.hd::after{content:"";position:absolute;left:10%;right:10%;bottom:0;height:2px;background:linear-gradient(90deg,rgba(42,120,214,0),#2a78d6,rgba(42,120,214,0))}
+.hd h1{margin:0;font-size:26px;font-weight:700;letter-spacing:.12em;color:#1b2a41}
+.hd-num{display:block;font-size:11px;letter-spacing:.2em;color:#2a78d6;font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.hd-date{position:fixed;top:20px;left:200px;z-index:40;font-size:13px;color:#3d4757}
+.is-thumb .hd,.is-thumb .hd-date{display:none}
+/* 左下角视角按钮只留「整栋建筑」「1F → 2F 新风」：去掉施工改造和房间与左侧设备间 */
+.construction-launch,.building-navigation [data-building-view="1"]{display:none!important}
+/* 场景切换卡片 */
+.scene-switch h3{margin:0 0 8px;font-size:14px;font-weight:700;color:#1b2a41}
+.scene-switch>div{display:grid;gap:6px}
+.scene-switch button{display:flex;align-items:center;gap:8px;text-align:left;font:inherit;font-size:13px;color:#1b2a41;background:#f3f6fa;border:1px solid transparent;border-radius:10px;padding:8px 10px;cursor:pointer}
+.scene-switch button span{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:11px;color:#8a94a6}
+.scene-switch button small{margin-left:auto;font-size:11px;color:#8a94a6}
+.scene-switch button[aria-pressed=true]{background:#e8f1fd;border-color:#2a78d6;color:#1d5fb3;font-weight:600}
+.scene-switch button[aria-pressed=true] span{color:#2a78d6}
+.scene-switch button:disabled{cursor:default;opacity:.6}
+/* 场景 02 工厂送排风联动卡片 */
+.factory-card{display:grid;gap:10px}
+.factory-card[hidden]{display:none!important}
+.factory-card header{display:flex;align-items:center;gap:8px}
+.factory-card h3{margin:0;font-size:16px;font-weight:700;color:#1b2a41;flex:1}
+.factory-card .fq{font-size:11px;color:#2a78d6;background:#e8f1fd;border-radius:999px;padding:2px 8px}
+.fseq{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.fseq li{display:grid;justify-items:center;gap:3px;font-size:10px;color:#8a94a6;text-align:center;background:#f3f6fa;border-radius:8px;padding:6px 2px}
+.fseq b{display:inline-flex;width:18px;height:18px;border-radius:50%;align-items:center;justify-content:center;background:#e1e7ef;color:#5b6b80;font-size:10px}
+.fseq li[data-st=done] b{background:#1baf7a;color:#fff}
+.fseq li[data-st=now]{background:#e8f1fd;color:#1d5fb3;font-weight:600}
+.fseq li[data-st=now] b{background:#2a78d6;color:#fff}
+.fseq li[data-st=lock]{background:#fdecea;color:#a3231a}
+.fseq li[data-st=lock] b{background:#e0372b;color:#fff}
+.fr{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;background:#f3f6fa;border-radius:10px;padding:8px 10px;font-size:12px}
+.fr b{color:#1b2a41}
+.fr span{font-size:11px;color:#1d8a52}
+.fr em{font-style:normal;font-family:ui-monospace,"SF Mono",Menlo,monospace;color:#1b2a41}
+.fr[data-alarm]{background:#fdecea}
+.fr[data-alarm] span{color:#a3231a}
+.fm{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fm>div{display:grid;gap:4px;background:#f3f6fa;border-radius:10px;padding:8px 10px;font-size:12px}
+.fm b{color:#1b2a41}
+.fm span{font-size:11px;color:#8a94a6}
+.fm span[data-s=on]{color:#1d8a52}.fm span[data-s=wait]{color:#9a5b00}.fm span[data-s=lock]{color:#a3231a}
+.fk{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fk>div{background:#f3f6fa;border-radius:10px;padding:6px 10px}
+.fk small{display:block;font-size:11px;color:#8a94a6}
+.fk b{font-family:ui-monospace,"SF Mono",Menlo,monospace;color:#1b2a41}
+.fk b[data-alarm]{color:#d03b3b}
+.fa{display:flex;gap:6px}
+.fbtn{font:inherit;font-size:12px;color:#1b2a41;background:#fff;border:1px solid #e3e8ef;border-radius:8px;padding:6px 11px;cursor:pointer}
+.fbtn[aria-pressed=true]{background:#2a78d6;border-color:#2a78d6;color:#fff}
+.fbtn.warn{color:#b3261e;border-color:#f3c5c0}
+.fbtn.warn[aria-pressed=true]{background:#e0372b;border-color:#e0372b;color:#fff}
+.fnote{margin:0;font-size:12px;line-height:1.6;color:#5b6b80;background:#f7f9fc;border-radius:10px;padding:8px 10px}
+.flog{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:12px;color:#3d4757}
+.flog time{font-family:ui-monospace,"SF Mono",Menlo,monospace;color:#8a94a6;margin-right:6px}
+.flog li[data-l=alarm]{color:#b3261e}.flog li[data-l=ok]{color:#1d8a52}.flog li[data-l=warn]{color:#9a5b00}
+.fseq.fseq3{grid-template-columns:repeat(3,1fr)}
+.fseq li em{font-style:normal;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px;font-weight:700;color:#2a78d6}
+/* 场景 02 播放动画 */
+.fplay{font:inherit;font-size:14px;font-weight:600;color:#fff;background:#2a78d6;border:0;border-radius:10px;padding:10px;cursor:pointer;box-shadow:0 2px 6px rgba(42,120,214,.3)}
+.fplay:hover{background:#1f63b5}
+.fplay[aria-pressed=true]{background:#fff;color:#1b2a41;box-shadow:0 0 0 1px #e3e8ef}
+.demo-banner{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:41;background:#1b2a41;color:#fff;border-radius:12px;padding:10px 18px;font-size:15px;font-weight:600;box-shadow:0 8px 24px rgba(27,42,65,.25);display:flex;gap:12px;align-items:center;pointer-events:none;max-width:60vw}
+.demo-banner span{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px;color:#8fc1ff}
+.demo-mark{font-size:13px!important;font-weight:700;padding:6px 10px!important;border-radius:8px!important;color:#fff!important;animation:demoPop .5s ease-out}
+.dm-hot{background:#e0372b!important}.dm-in{background:#16a885!important}.dm-ex{background:#cf7356!important}
+@keyframes demoPop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+/* 首页缩略图（?thumb）：藏掉右侧面板、视角按钮、顶部标题和日期 */
+.is-thumb .fs-panel,.is-thumb .building-navigation,.is-thumb .hd,.is-thumb .hd-date,.is-thumb .demo-banner{display:none!important}
