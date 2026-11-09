@@ -78,7 +78,7 @@ export default function planA2(ctx) {
         tour: [{ label: '主机 · 485 口', cam: 'in1', hold: 3.4 }, { label: '客房 · 床头插座', cam: 'b2sock3', hold: 3.2 }, { label: '两间客房', cam: 'b2sock' }] },
       3: { say: '每台主机一个 W01L（装在主机控制柜里），每个典型房间一个 4G 温湿度。', keys: [...W01L_KEYS, 'rule', 'b2rec', 'r1', 'r1p', 'r2', 'r2p', 'rrule', 'rrec'], doors: ['c1', 'c2'], cam: 'b2rec1', quiet: true,
         tour: [{ label: '主机控制柜 · W01L', cam: 'b2rec1', hold: 3.6 }, { label: '客房 · 4G 温湿度', cam: 'b2rec3' }] },
-      4: { say: '跟着中上方「下一步」一步步装：先装主机，再装客房，最后上云。', cloudScale: 2.0 },
+      4: { say: '跟着中上方「下一步」一步步装：先装主机，再装客房，最后上云。', cloudScale: 3.2 },
       5: { say: '客房实测温度 → 云平台 → W01L 调高出水温度 → 主机少出力。', keys: ['kw', 'cloud'], doors: [], cam: 'b2fxup', fx: true, quiet: true, hideUplink: true, cloudScale: 2.0,
         tour: [{ label: '客房 → 云平台', cam: 'b2fxup', hold: 2.6 }, { label: '云平台 → 主机', cam: 'b2fxdn', hold: 1.9 }, { label: '出水 7 → 9 ℃', cam: 'b2fxchl' }] },
       6: { say: '改主机台数、典型房间数，机房里的主机、楼上的客房跟着加减，清单跟着变。', keys: ['cloud'], doors: ['c1', 'c2'], cam: 'b2row', row: true, roomRow: true, quiet: true, hideUplink: true, cloudAt: CLOUD6, cloudScale: 2.4 },
@@ -88,7 +88,7 @@ export default function planA2(ctx) {
       { text: '接 485 通讯线：W01L 的 RTU 口 → 主控板 485 口', show: ['w1w'], cam: 'in1', doors: ['c1'], hand: true },
       { text: '柜顶装 4G 吸盘天线，天线线接到 W01L；接上 12～24V 电源，指示灯亮', show: ['ant1'], cam: 'top1', doors: ['c1'] },
       { text: '2# 主机同样装一套：导轨、W01L、485 线、4G 天线', show: ['rail2', 'w2', 'w2w', 'ant2'], cam: 'in2', doors: ['c1', 'c2'] },
-      { text: '3F 客房：床头柜旁后墙离地 1.5 m 装一台 4G 温湿度（每个典型房间一个）', show: ['r1'], cam: 'b2rm3', doors: ['c1', 'c2'] },
+      { text: '3F 客房：后墙离地 1.5 m、插座正上方装一台 4G 温湿度（每个典型房间一个）', show: ['r1'], cam: 'b2rm3', doors: ['c1', 'c2'] },
       { text: '下面的插座插上 24V 电源，线顺墙接到温湿度，通电', show: ['r1p'], cam: 'b2rm3', doors: ['c1', 'c2'] },
       { text: '4F 客房同样装一台、插好 24V 电源', show: ['r2', 'r2p'], cam: 'b2rm4', doors: ['c1', 'c2'] },
       { text: '通电上云：两台 W01L、两台 4G 温湿度都经 4G 连到飞奕云平台', show: ['cloud'], cam: 'b2up', doors: ['c1', 'c2'] },
@@ -125,6 +125,7 @@ export default function planA2(ctx) {
     rooms.tick(dt, mode);
   }
   // 保留范围：两台主机 + 3F、4F 客房（床、温湿度、插座、风盘）；客房里原有的 F18G 和插卡取电开关（x -6.75～-6.0 一带）和这条无关，虚化
-  const rooms2 = [2, 3].flatMap((fi) => [box(-12.6, FLOORS[fi], -3.0, -6.75, FLOORS[fi] + 3.0, 0.8), box(-6.0, FLOORS[fi], -3.0, -4.6, FLOORS[fi] + 3.0, 0.8)]);
+  // z 从 -3.25 起：把客房后墙（z -3.2～-3.0）也留着，不然温湿度、插座像悬在半空（11-09 走查）
+  const rooms2 = [2, 3].flatMap((fi) => [box(-12.6, FLOORS[fi], -3.25, -6.75, FLOORS[fi] + 3.0, 0.8), box(-6.0, FLOORS[fi], -3.25, -4.6, FLOORS[fi] + 3.0, 0.8)]);
   return { plan, tick, region: ['chillers', ...rooms2] };
 }

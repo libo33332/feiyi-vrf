@@ -78,7 +78,7 @@ export default function planA9(ctx) {
     const g = new THREE.Group();
     ROW.add(g);
     block(g, [-0.42, 0, -0.87], [0.42, 0.125, 0.87], MAT.conc); // 基础（比原来的大一点点，免得和虚化的原基础面重合闪烁）
-    const tag = T("", [0, 1.2 + (k % 2) * 0.34, 0.45], "tag tag-main tag-lib", g); // 一高一低
+    const tag = T("", [0, 1.15 + (k % 3) * 0.3, 0.45], "tag tag-main tag-lib", g); // 三档高低错开（9 台挨着排时一高一低还会叠）
     return { g, k, s: k < 6 ? 1 : 0, neu: null, old: null, tag };
   });
   const qty = () => {
@@ -180,7 +180,7 @@ export default function planA9(ctx) {
       const busyN = LIB.anim.has(`n${j}`), busyO = LIB.anim.has(`o${j}`), both = busyN && busyO;
       // 旧泵：吊起 → 往前移出（同一步里也要吊进新泵时，只用前一半时间）
       const uo = both ? Math.min(1, sl.uo * 2) : sl.uo, lo = LIFT * ease(uo / 0.22), zo = OUT * ease((uo - 0.22) / 0.78);
-      sl.old.visible = live && !row && hO && uo < 0.999;
+      sl.old.visible = live && !row && hO && (uo < 0.999 || (st === 4 && busyO && !busyN)); // 「吊出」这一步放完，旧泵挂在葫芦上停在机房门口（11-09 走查：放完就不见了，链子空吊着）
       sl.old.position.set(sl.base.x, sl.base.y + lo, sl.base.z + zo);
       // 新泵：从外面移进来 → 落到基础上
       const un = both ? Math.max(0, sl.un * 2 - 1) : sl.un, zn = OUT * (1 - ease(un / 0.78)), ln = LIFT * (1 - ease((un - 0.78) / 0.22));
@@ -215,7 +215,7 @@ export default function planA9(ctx) {
     hide(tShare, !(live && st === 1));
     hide(tPre, !(live && st === 2));
     hide(tNot, !(live && st === 3));
-    hide(tRule, !(live && (st === 3 || (st === 4 && LIB.anim.has("rule")))));
+    hide(tRule, !(live && ((st === 3 && (LIB.tourI ?? 0) > 0) || (st === 4 && LIB.anim.has("rule"))))); // ③ 总览不出，免得和新泵铭牌叠在一起
     hide(tCut, !(live && st === 4 && LIB.anim.has("cut")));
     hide(tTotal, !(fx && t > 0.3));
     if (fx) {

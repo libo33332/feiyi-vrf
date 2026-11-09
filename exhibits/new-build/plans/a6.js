@@ -20,7 +20,7 @@ export default function planA6(ctx) {
   const V3 = THREE.Vector3;
   const box3 = (a, b) => new THREE.Box3(new V3(...a), new V3(...b));
   const TX = -6.5, TZ = -2.99, TY = 1.3; // 原来温控器 / F18G 的位置（main.js：x -6.5、离地 1.3 m、贴后墙）
-  const CLOUD_A = [-3.6, FLOORS[3] + 3.3, 0.6]; // 云平台：4F 客房上方偏东（牌子不和两间房的状态牌叠在一起）
+  const CLOUD_A = [-2.4, FLOORS[3] + 3.6, 1.0]; // 云平台：4F 客房东边上方、楼外半空（不压风盘的水管，牌子不和两间房的状态牌叠在一起）
   const CLOUD_ROW = [-5.0, FLOORS[3] - 0.2, 1.0]; // ⑥：一排房间的东头
   const ROOMS = [2, 3].map((fi, j) => ({ fi, j, y: FLOORS[fi], n: fi + 1 }));
   const rowStage = () => !!LIB.plan?.stages?.[LIB.stage]?.row;
@@ -175,11 +175,12 @@ export default function planA6(ctx) {
     // 牌子
     const at = (dx, dy) => [TX + dx, y + TY + dy, -2.9];
     item("feel", [M], X.tag(world, j ? `4F 今天没人住 · 风盘还 <b>${OLD_SET[1].set} ℃ · ${OLD_SET[1].fan}速</b> 开着` : `客人把普通温控器拧到 <b>${OLD_SET[0].set} ℃ · ${OLD_SET[0].fan}速</b>`, at(0, 0.17), "tag tag-main tag-lib tag-warn"));
-    if (!j) item("has86", [M], X.tag(world, `<b>已有：墙上 86 盒 + 原来的线</b><br>电源 L / N · 风机高 / 中 / 低 · 水阀<br>F18G 直接换上去，不用另外布线`, at(-0.36, 0.0), "tag tag-main tag-lib tag-note"));
+    if (!j) item("has86", [M], X.tag(world, `<b>已有：旧温控器后面的 86 盒 + 原来的线</b><br>电源 L / N · 风机高 / 中 / 低 · 水阀<br>F18G 直接换上去，不用另外布线`, at(-0.36, 0.0), "tag tag-main tag-lib tag-note"));
     item(() => LIB.installed.has(`rm${j + 1}`) && !LIB.installed.has(`w${j + 1}`) && r.uRm > 0.9, [M], X.tag(world, `86 盒里原来的线：电源 L / N · 风机高 / 中 / 低 · 水阀`, at(0, -0.14), "tag tag-main tag-lib"));
     item(() => LIB.installed.has(`w${j + 1}`) && !LIB.installed.has(`f${j + 1}`), [M], X.tag(world, `原来的线接到 F18G 对应的端子`, at(0, -0.14), "tag tag-main tag-lib"));
     item("f18rule", [M], X.tag(world, `<b>F18G × 1</b> · 每个原温控器一个`, at(0, 0.17), "tag tag-main tag-lib tag-rule"));
-    if (!j) item("f18rec", [M], X.tag(world, `<b>F18G 4G 温控器</b><br>控风盘高 / 中 / 低速和水阀<br>装在原来的 86 盒里 · 自带 4G 上云`, at(-0.36, 0.0), "tag tag-main tag-lib tag-note tag-rec"));
+    if (!j) item(() => LIB.installed.has("f18rec") && !(LIB.stage === 3 && (LIB.tourI ?? 0) > 0), [M], X.tag( // ③ 拉远看两间房时收起，免得和配套牌叠在一起
+world, `<b>F18G 4G 温控器</b><br>控风盘高 / 中 / 低速和水阀<br>装在原来的 86 盒里 · 自带 4G 上云`, at(-0.36, 0.0), "tag tag-main tag-lib tag-note tag-rec"));
     // ⑤ 每间房的状态牌（文字随时间变）
     const st = X.tag(world, "", at(0, 0.17), "tag tag-main tag-lib");
     item(() => LIB.fx, [M], st);
@@ -257,7 +258,7 @@ export default function planA6(ctx) {
     stages: {
       1: { say: "客房用的是普通温控器，不联网：客人拧到 16 ℃ 高速、空房风盘也开着，工程部看不到也管不了。", keys: ["feel", "nosee"], doors: [], cam: "b6rooms", quiet: true,
         tour: [{ label: "两间客房", cam: "b6rooms", hold: 3.4 }, { label: "3F 普通温控器", cam: "b6th3" }] },
-      2: { say: "墙上已有 86 盒和原来的线（电源、风机高 / 中 / 低、水阀），F18G 直接换上去、自带 4G，不用布线。", keys: ["has86"], doors: [], cam: "b6has", quiet: true },
+      2: { say: "旧温控器装在墙上的 86 盒里，盒里有原来的线（电源、风机高 / 中 / 低、水阀）：F18G 直接换上去、自带 4G，不用布线。", keys: ["has86"], doors: [], cam: "b6has", quiet: true },
       3: { say: "每个原温控器换一个 F18G，装在原来的位置。", keys: [...ALL, "f18rule", "f18rec"], doors: [], cam: "b6rec3", quiet: true,
         tour: [{ label: "3F · F18G", cam: "b6rec3", hold: 3.6 }, { label: "两间客房", cam: "b6rooms" }] },
       4: { say: "跟着中上方「下一步」一步步换：先 3F、再 4F，最后上云。", cloudScale: 1.8 },
@@ -272,7 +273,7 @@ export default function planA6(ctx) {
       { text: "4F 客房同样：关电，拆下原来的温控器", show: ["rm2"], cam: "b6th4", doors: [] },
       { text: "原来的线接到 F18G", show: ["w2"], cam: "b6wire4", doors: [] },
       { text: "F18G 装进 86 盒、通电（每个原温控器换一个）", show: ["f2"], cam: "b6th4", doors: [] },
-      { text: "上云：两台 F18G 自带 4G，连到飞奕云平台", show: ["cloud"], cam: "b6up", doors: [] },
+      { text: "上云：两台 F18G 自带 4G，连到飞奕云平台", show: ["cloud", "f18rule"], cam: "b6up", doors: [] }, // f18rule：拉远时标出两台 F18G 在哪
     ],
     fx: { text: "平台看到 3F 设了 16 ℃ 高速、4F 空房风盘还开着 → 远程把 3F 改成 26 ℃ · 风速自动，4F 关掉风盘", dur: 3.6 },
     calc: [{ key: "stats", label: "原温控器个数", def: 2, min: 1, max: 40, cam: "b6row" }],
@@ -319,6 +320,7 @@ export default function planA6(ctx) {
     rooms.tick(dt, mode);
   }
   // 保留区域：两间客房（床、风盘、温控器）；4F 插卡取电开关那一条（x -6.42～-6.28）和这一条无关，虚化
-  const region = ROOMS.flatMap(({ y }) => [box(-12.6, y, -3.0, -6.42, y + 3.0, 0.8), box(-6.28, y, -3.0, -4.6, y + 3.0, 0.8)]);
+  // z 从 -3.25 起：客房后墙也留着，温控器不再像悬在半空（11-09 走查）
+  const region = ROOMS.flatMap(({ y }) => [box(-12.6, y, -3.25, -6.42, y + 3.0, 0.8), box(-6.28, y, -3.25, -4.6, y + 3.0, 0.8)]);
   return { plan, tick, region };
 }

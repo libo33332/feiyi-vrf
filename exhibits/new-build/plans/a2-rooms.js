@@ -62,7 +62,7 @@ export function roomExtras(ctx, schemes = [5, 7]) {
     world.add(cg);
     cord(cg, sx, y, -2.975, -2.96);
     item(() => LIB.installed.has(key) && !ctx.roomRow(), schemes, cg);
-    const sock = item('rsock', schemes, X.tag(world, `<b>${n}F 客房 · 选作典型房间</b><br>床头已有插座，可插 24V 电源`, [sx + 0.05, y + 1.24, -2.85], 'tag tag-main tag-lib tag-note'));
+    const sock = item('rsock', schemes, X.tag(world, `<b>${n}F 客房 · 选作典型房间</b><br>床头已有插座，可插 24V 电源`, [sx - 0.62, y + 1.05, -2.85], 'tag tag-main tag-lib tag-note'));
     const rule = item('rrule', schemes, X.tag(world, '<b>4G 温湿度 × 1</b> · 每个典型房间一个', [sx, y + 2.1, -2.9], 'tag tag-main tag-lib tag-rule'));
     let rec = null;
     if (j === 0) rec = item('rrec', schemes, X.tag(world, '<b>4G 温湿度传感器</b><br>测房间实际温度、湿度<br>自带 4G 直接上云 · 插 24V 电源', [sx + 0.8, y + 1.45, -2.85], 'tag tag-main tag-lib tag-note tag-rec'));
