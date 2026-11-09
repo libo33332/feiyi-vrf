@@ -13,45 +13,6 @@ import { SCENES } from "./src/scenes.js";
 const EXHIBITS = Object.fromEntries(SCENES.map((s) => [s.name, { slug: s.slug, href: `exhibits/${s.slug}/`, thumb: `assets/scenes/${s.slug}.png` }]));
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-const cards = SCENARIOS.map((scenario, index) => {
-  const exhibit = EXHIBITS[scenario.name];
-  const hasThumb = exhibit && existsSync(exhibit.thumb);
-  const hasExhibit = exhibit && existsSync(`${exhibit.href.replace(/\/$/, "")}/index.html`);
-  const ready = hasThumb;
-  const media = hasThumb
-    ? `<a class="g-media" href="${exhibit.href}"><img src="${exhibit.thumb}" alt="${esc(scenario.name)}教具缩略图" loading="lazy"></a>`
-    : hasExhibit
-    ? `<a class="g-media g-empty" href="${exhibit.href}"><span>预览 →</span></a>`
-    : `<div class="g-media g-empty"><span>制作中</span></div>`;
-
-  // 计算场景级别的买家集合和各买家方案数
-  const buyerSet = [...new Set(scenario.solutions.flatMap((s) => s.targets || []))].sort();
-  const counts = {};
-  for (const sol of scenario.solutions) {
-    for (const t of (sol.targets || [])) counts[t] = (counts[t] || 0) + 1;
-  }
-
-  const list = scenario.solutions
-    .map((solution, si) => {
-      const buyers = (solution.targets || []).join(" ");
-      const chipImg = (p) => `<img src="assets/products/${p.replace(/\//g, "_")}.png" alt="" loading="lazy">`;
-      const inner = `<span class="g-sol">${esc(solution.name)}</span><span class="g-chips">${solution.products.map((p) => `<span class="g-chip">${chipImg(p)}<span>${esc(p)}</span></span>`).join("")}</span>`;
-      const solHref = (ready || hasExhibit) ? `${exhibit.href}?mode=${si + 1}` : null;
-      return `<li${buyers ? ` data-buyers="${buyers}"` : ""}>${solHref ? `<a class="g-sol-link" href="${solHref}">${inner}</a>` : inner}</li>`;
-    })
-    .join("");
-
-  const total = `${scenario.solutions.length} 种方案`;
-  const linkedName = (ready || hasExhibit) ? `<a href="${exhibit.href}">${esc(scenario.name)}</a>` : esc(scenario.name);
-  const head = `<div class="g-head"><h2>${linkedName}</h2><span class="g-count" data-total="${total}">${total}</span></div>`;
-
-  const dataAttrs = buyerSet.length
-    ? ` data-buyers="${buyerSet.join(" ")}" data-counts='${JSON.stringify(counts)}'`
-    : "";
-
-  return `<article class="g-card${ready ? " is-ready" : ""}"${exhibit ? ` data-slug="${exhibit.slug}"` : ""}${dataAttrs}>${media}${head}<ol class="g-list">${list}</ol></article>`;
-}).join("");
-
 // ---------- 方案库索引（场景 tab 左侧目录）：data/index-tree.json 是《方案库索引.md》的层级，data/index-map.json 是目录 → 3D 场景 ----------
 const INDEX = JSON.parse(readFileSync("data/index-tree.json", "utf8"));
 const MAP = JSON.parse(readFileSync("data/index-map.json", "utf8"));
@@ -90,7 +51,7 @@ const VIEW = {};
 // 设备名 → 首页产品缩略图（名字对得上的才配图；W03 / FD01 这类少了尾巴 G 的也认）
 const THUMB = (name) => [name, `${name}G`].map((x) => x.replace(/\//g, "_")).find((x) => existsSync(`assets/products/${x}.png`));
 const SCHEMES = Object.fromEntries(Object.entries(INDEX.schemes).map(([l, s]) => [l, { ...s, devices: s.devices.map(([n, sub]) => [n, sub, THUMB(n) || ""]) }]));
-const INDEX_JSON = JSON.stringify({ tree: INDEX.tree, view: VIEW, schemes: SCHEMES, names: SLUG_NAME, metric: INDEX.metric }).replace(/</g, "\\u003c");
+const INDEX_JSON = JSON.stringify({ tree: INDEX.tree, view: VIEW, schemes: SCHEMES }).replace(/</g, "\\u003c");
 const indexPane = `<aside class="sx-side"><div class="sx-side-head"><b>方案库索引</b><div class="sx-filter"><span>系统</span><div class="sx-chips" data-sx-major></div></div><div class="sx-filter"><span>投资</span><div class="sx-chips" data-sx-invest></div></div></div><div class="sx-tree" data-sx-tree></div></aside>`;
 
 const productCards = (list) => list.map((p) => {
@@ -186,21 +147,14 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 
 .sx-main{min-width:0;display:grid;gap:12px}
 .sx-info{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:12px 16px;display:grid;gap:6px}
-.sx-crumb{font-size:12px;color:var(--anatomy-muted)}
 .sx-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sx-title h2{margin:0;font-size:20px;color:var(--anatomy-strong)}
-.sx-open{font:inherit;font-size:12px;padding:4px 10px;border:1px solid #c9d3e3;border-radius:6px;background:#fff;color:#2f5597;cursor:pointer}
-.sx-open:hover{background:#eef3fb}
-.sx-title .sx-open{margin-left:auto;text-decoration:none}
-.sx-meta{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
-.sx-meta span{background:#f4f4f5;border-radius:4px;padding:2px 8px}
-.sx-meta .sx-go{background:#e8efff;color:#1F65FF}
 .sx-devs{display:flex;flex-wrap:wrap;gap:6px}
 .sx-dev{display:inline-flex;align-items:center;gap:6px;background:#f4f4f5;border-radius:6px;padding:3px 8px 3px 3px;font-size:12px}
 .sx-dev img{width:26px;height:26px;object-fit:cover;border-radius:4px}
 .sx-dev i{font-style:normal;color:var(--anatomy-muted)}
 .sx-dev:not(:has(img)){padding-left:8px}
-.sx-rows{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px 14px;align-items:start;border-top:1px dashed var(--anatomy-faint);padding-top:10px;margin-top:2px}
+.sx-rows{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px 14px;align-items:start;padding-top:4px}
 .sx-k{font-size:13px;color:#64748b;padding-top:8px}
 .sx-box{border:1px solid #dfe6f2;border-radius:10px;padding:10px;display:grid;gap:8px;background:#fbfcfe}
 .sx-eq{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:8px;align-items:stretch}
@@ -212,11 +166,6 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .sx-bar{display:block;height:6px;border-radius:3px;background:#e7ebf2;overflow:hidden;margin-top:4px}
 .sx-bar i{display:block;height:100%;background:#7f9fd6}
 .sx-op{align-self:center;font-size:20px;font-weight:700;color:#4472c4}
-.sx-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:12px;color:#64748b}
-.sx-foot code{font-family:var(--anatomy-mono);background:#eef1f5;border:1px solid #dfe3ea;border-radius:5px;padding:1px 7px;color:#334155}
-.sx-foot em{font-style:normal;border-radius:5px;padding:1px 8px;cursor:help}
-.sx-ok{background:#e6f4ea;color:#1a7f4b}
-.sx-warn{background:#fff4d9;color:#8a5a00}
 .sx-none{font-size:12px;color:var(--anatomy-muted);padding:6px 0}
 .sx-rows .sx-dev{border:1px solid #dfe6f2;background:#fbfcfe;border-radius:8px;padding:5px 12px 5px 5px;font-size:13px}
 .sx-rows .sx-dev b{color:#2f4f8f;font-size:15px}
@@ -228,19 +177,23 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .sx-blank[hidden]{display:none}
 .sx-blank b{font-size:16px;color:var(--anatomy-strong);font-weight:600}
 .sx-blank span{font-size:13px;color:var(--anatomy-muted)}
-.sx-cards-note{font-size:13px;color:var(--anatomy-muted);margin:0 0 12px}
+.sx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.sx-card{font:inherit;text-align:left;border:0;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:14px;display:grid;gap:8px;align-content:start;cursor:pointer;transition:box-shadow .2s}
+.sx-card:hover{box-shadow:0 3px 12px rgba(0,0,0,.13)}
+.sx-card-head{display:flex;align-items:flex-start;gap:8px}
+.sx-card-head b{font-size:16px;color:var(--anatomy-strong);line-height:1.4}
+.sx-card-foot{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;margin-top:2px}
+.sx-card-foot i{font-style:normal;border-radius:4px;padding:1px 7px;background:#f4f4f5;color:#52525b}
 @media (max-width:900px){.sx{grid-template-columns:1fr}.sx-side{position:static;max-height:50vh}}
 `;
 
 const done = SCENARIOS.filter((s) => EXHIBITS[s.name]).length;
-const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕百宝箱</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true">产品</button><button class="tab" role="tab" data-tab="scenes" aria-selected="false">场景</button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden><div class="sx">${indexPane}<div class="sx-main"><div class="sx-info" data-sx-info hidden></div><div data-sx-cards><p class="sx-cards-note" data-sx-note hidden></p><section class="g-grid">${cards}</section></div><div class="sx-blank" data-sx-empty hidden><svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#c3cad6" stroke-width="2.5" stroke-linejoin="round"><path d="M32 6 56 19v26L32 58 8 45V19z"/><path d="M8 19l24 13 24-13M32 32v26" stroke-dasharray="4 4"/></svg><b>暂无 3D 场景</b><span>这一项还没有做 3D 演示，上面的方案信息照常可看</span></div><div class="sx-3d" data-sx-3d hidden><iframe title="3D 场景" data-sx-frame allow="fullscreen"></iframe></div></div></div></div><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main><script type="application/json" id="sx-data">${INDEX_JSON}</script><script>
-let activeBuyer = null;
+const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕百宝箱</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true">产品</button><button class="tab" role="tab" data-tab="scenes" aria-selected="false">场景</button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden><div class="sx">${indexPane}<div class="sx-main"><div class="sx-info" data-sx-info hidden></div><div data-sx-cards><section class="sx-grid" data-sx-grid></section></div><div class="sx-blank" data-sx-empty hidden><svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#c3cad6" stroke-width="2.5" stroke-linejoin="round"><path d="M32 6 56 19v26L32 58 8 45V19z"/><path d="M8 19l24 13 24-13M32 32v26" stroke-dasharray="4 4"/></svg><b>暂无 3D 场景</b><span>这一项还没有做 3D 演示，上面的方案信息照常可看</span></div><div class="sx-3d" data-sx-3d hidden><iframe title="3D 场景" data-sx-frame allow="fullscreen"></iframe></div></div></div></div><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main><script type="application/json" id="sx-data">${INDEX_JSON}</script><script>
 let currentTab = "products";
 
 function updateURL() {
   const p = new URLSearchParams();
   p.set("tab", currentTab);
-  if (activeBuyer) p.set("buyer", activeBuyer);
   if (currentTab === "scenes" && SX.sel != null) p.set("node", SX.sel);
   history.replaceState(null, "", "?" + p.toString());
 }
@@ -253,28 +206,6 @@ const show = (tab) => {
   updateURL();
 };
 
-function applyBuyer(buyer) {
-  activeBuyer = buyer;
-  document.querySelectorAll(".g-card[data-buyers]").forEach((card) => {
-    const buyers = card.dataset.buyers.split(" ");
-    const match = (!buyer || buyers.includes(buyer)) && !card.hasAttribute("data-sx-off");
-    if (match) card.removeAttribute("data-hidden"); else card.setAttribute("data-hidden", "");
-    card.querySelectorAll(".g-list li[data-buyers]").forEach((li) => {
-      const liBuyers = li.dataset.buyers.split(" ");
-      const liMatch = !buyer || liBuyers.includes(buyer);
-      if (liMatch) li.removeAttribute("data-hidden"); else li.setAttribute("data-hidden", "");
-    });
-    const countEl = card.querySelector(".g-count");
-    if (!countEl) return;
-    if (buyer && match) {
-      const n = card.querySelectorAll(".g-list li:not([data-hidden])").length;
-      countEl.textContent = n + " 个方案";
-    } else {
-      countEl.textContent = countEl.dataset.total;
-    }
-  });
-  updateURL();
-}
 
 document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab)));
 
@@ -328,8 +259,9 @@ function sxTree() {
   chips(document.querySelector("[data-sx-invest]"), INVESTS, F.invest, "invest", (v) => base.reduce((a, m) => a + countIn(m, v), 0));
   if (SX.sel != null) treeEl.querySelector('.sx-row[data-l="' + SX.sel + '"]')?.classList.add("on");
 }
-document.querySelector("[data-sx-major]").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) (F.major = b.dataset.v), sxTree(); });
-document.querySelector("[data-sx-invest]").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) (F.invest = b.dataset.v), sxTree(); });
+const sxRefresh = () => { sxTree(); if (SX.sel == null) return sxAll(); const n = NODE[SX.sel]; if (n.k !== "scheme" && schemesUnder(n).length) sxCards(schemesUnder(n), n.t); };
+document.querySelector("[data-sx-major]").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) (F.major = b.dataset.v), (SX.sel = null), (document.querySelector("[data-sx-info]").hidden = true), sxRefresh(); });
+document.querySelector("[data-sx-invest]").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) (F.invest = b.dataset.v), sxRefresh(); });
 sxTree();
 const fold = (li, open) => { const ul = li.querySelector(":scope > ul"); if (!ul) return; ul.hidden = !open; li.querySelector(":scope > .sx-row .sx-tog").textContent = open ? "▾" : "▸"; };
 treeEl.addEventListener("click", (e) => {
@@ -341,21 +273,15 @@ treeEl.addEventListener("click", (e) => {
 });
 const frame = document.querySelector("[data-sx-frame]");
 const empty = document.querySelector("[data-sx-empty]");
-const crumbsOf = (l) => { const out = []; for (let p = PARENT[l]; p != null; p = PARENT[p]) out.unshift(NODE[p].t); return out.slice(1); };
 // 方案的效果指标拆解：单项节能比例 × 该单项占系统能耗 = 系统整体节能率（换算值），口径见 data/index-tree.json 的 metric
 function sxMetric(s) {
-  const m = s.metric, D = SX.data.metric;
-  if (!m) return s.indicator ? '<div class="sx-foot"><span>原文写法</span><code>' + sxEsc(s.indicator) + '</code><em class="sx-warn">原文写法无法按口径拆解</em></div>' : '<div class="sx-none">原文未给效果指标</div>';
+  const m = s.metric;
+  if (!m) return '<div class="sx-none">原文未给效果指标</div>';
   const cell = (k, val, cls, bar) => '<div class="sx-cell' + cls + '"><span>' + k + "</span><b>" + sxEsc(val) + "</b>" + (bar != null ? '<i class="sx-bar"><i style="width:' + Math.min(100, bar) + '%"></i></i>' : "") + "</div>";
-  return '<div class="sx-eq">' + cell("单项节能比例", m.a, "", null) + '<span class="sx-op">×</span>' + cell("该单项占系统能耗", m.b, "", m.share) + '<span class="sx-op">=</span>' + cell("系统整体节能率 · 换算值", m.c, " is-out", null) + "</div>" +
-    '<div class="sx-foot"><span>原文写法</span><code>' + sxEsc(s.indicator) + "</code><span>指标所在行 L" + m.line + '</span><em class="sx-ok" title="' + sxEsc(D.source) + '">口径已确认</em><em class="sx-warn" title="' + sxEsc(D.caution) + '">' + sxEsc(m.c) + " 为按口径换算的推算值，非原文数值</em></div>";
+  return '<div class="sx-eq">' + cell("单项节能比例", m.a, "", null) + '<span class="sx-op">×</span>' + cell("该单项占系统能耗", m.b, "", m.share) + '<span class="sx-op">=</span>' + cell("系统整体节能率", m.c, " is-out", null) + "</div>";
 }
-function sxInfo(n, v) {
+function sxInfo(n) {
   const s = SX.data.schemes[n.l];
-  const meta = [];
-  if (s) { if (s.invest && s.invest !== "未标注") meta.push("<span>" + sxEsc(s.invest) + "</span>"); }
-  else if (n.n) meta.push("<span>" + n.n + " 个方案</span>");
-  if (v.slug) meta.push('<span class="sx-go" data-sx-mode>3D：' + sxEsc(SX.data.names[v.slug]) + " · 方案 " + String(v.mode).padStart(2, "0") + "</span>");
   let rows = "";
   if (s) {
     const devs = s.devices.map((d) => '<span class="sx-dev">' + (d[2] ? '<img src="assets/products/' + d[2] + '.png" alt="">' : "") + "<b>" + sxEsc(d[0]) + "</b>" + (d[1] ? "<i>" + sxEsc(d[1]) + "</i>" : "") + "</span>").join("");
@@ -363,9 +289,8 @@ function sxInfo(n, v) {
     rows = '<div class="sx-rows"><div class="sx-k">效果指标（拆解）</div><div class="sx-box">' + sxMetric(s) + '</div>' +
       '<div class="sx-k">配套设备 / 实施要点</div><div class="sx-devs">' + (devs + notes || '<span class="sx-none">原文未列设备</span>') + "</div></div>";
   }
-  const open = v.slug ? '<a class="sx-open" target="_blank" href="exhibits/' + v.slug + "/?mode=" + v.mode + '">新页面打开 ↗</a>' : "";
   const el = document.querySelector("[data-sx-info]");
-  el.innerHTML = '<div class="sx-crumb">' + crumbsOf(n.l).map(sxEsc).join(" › ") + '</div><div class="sx-title"><h2>' + sxEsc(n.t) + "</h2>" + open + '</div><div class="sx-meta">' + meta.join("") + "</div>" + rows;
+  el.innerHTML = '<div class="sx-title"><h2>' + sxEsc(n.t) + "</h2></div>" + rows;
   el.hidden = false;
 }
 // 切到指定方案：标准框架用 window.__scene.setMode；自己写框架的场景（多联机、分体机……）不认 ?mode，就点它底部方案栏的第 N 个按钮
@@ -379,16 +304,6 @@ function sxApply(tries = 0) {
     if (!b) return tries < 20 && setTimeout(() => sxApply(tries + 1), 250);
     if (b.getAttribute("aria-selected") !== "true" && b.getAttribute("aria-pressed") !== "true") b.click();
   }
-  setTimeout(sxModeName, 250);
-}
-// 读出当前方案名，补到信息条上
-function sxModeName() {
-  try {
-    const w = frame.contentWindow, sc = w.__scene, el = document.querySelector("[data-sx-mode]");
-    const b = sxButtons(w)[SX.mode - 1];
-    const name = sc && sc.modes ? sc.modes.find((x) => x.id === SX.mode)?.name : b ? [...b.childNodes].filter((x) => x.nodeType === 3).map((x) => x.textContent).join("").trim() : "";
-    if (name && el) el.textContent = "3D：" + SX.data.names[SX.slug] + " · " + String(SX.mode).padStart(2, "0") + " " + name;
-  } catch (e) {}
 }
 frame.addEventListener("load", () => setTimeout(sxApply, 400));
 // 右边换成 3D 场景（同一个场景只切方案，不重新加载）
@@ -399,28 +314,21 @@ function sxShow3d(slug, mode) {
   SX.slug = slug; SX.mode = mode;
   if (same) sxApply(); else frame.src = "exhibits/" + slug + "/?mode=" + mode;
 }
-// 点方案卡片（缩略图、场景名、某个方案）：不跳走，留着左边目录，在右边打开 3D。
-// 目录里有对应到这个场景 / 方案的项就选中它；没有就只在信息条上写场景名和方案名
-function sxCard(slug, mode, solName) {
-  const hit = Object.keys(SX.data.view).map(Number).filter((l) => { const v = SX.data.view[l]; return v.slug === slug && v.mode === mode; });
-  // 优先选自己写了对应的方案，其次自己写了对应的条目，再其次任意一项
-  const pick = hit.find((l) => SX.data.view[l].own && NODE[l].k === "scheme") ?? hit.find((l) => SX.data.view[l].own) ?? hit[0];
-  if (pick != null) return sxSelect(pick);
-  SX.sel = null;
-  treeEl.querySelectorAll(".sx-row.on").forEach((r) => r.classList.remove("on"));
-  const el = document.querySelector("[data-sx-info]");
-  el.innerHTML = '<div class="sx-crumb">方案卡片</div><div class="sx-title"><h2>' + sxEsc(SX.data.names[slug]) + (solName ? " · " + sxEsc(solName) : "") + '</h2><a class="sx-open" target="_blank" href="exhibits/' + slug + "/?mode=" + mode + '">新页面打开 ↗</a></div><div class="sx-meta"><span class="sx-go" data-sx-mode>3D：' + sxEsc(SX.data.names[slug]) + " · 方案 " + String(mode).padStart(2, "0") + '</span><span>索引目录里暂无对应项</span></div>';
-  el.hidden = false;
-  sxShow3d(slug, mode);
-  updateURL();
+// 没有「场景」这一层了：每个方案就是一个解决方案，几个方案可能共用同一个 3D 场景模型。
+// 点目录里的条目（不是方案），右边列它下面的方案卡片；点卡片等于点目录里的这个方案
+const schemesUnder = (n, out = []) => ((n.k === "scheme" ? (!F.invest || investOf(n) === F.invest) && out.push(n) : (n.c || []).forEach((c) => schemesUnder(c, out))), out);
+const gridEl = document.querySelector("[data-sx-grid]");
+function sxCards(list, title) {
+  document.querySelector("[data-sx-3d]").hidden = true; empty.hidden = true; document.querySelector("[data-sx-cards]").hidden = false;
+  gridEl.innerHTML = list.map((n) => {
+    const s = SX.data.schemes[n.l] || { devices: [] }, m = s.metric;
+    const devs = s.devices.map((d) => '<span class="g-chip">' + (d[2] ? '<img src="assets/products/' + d[2] + '.png" alt="">' : "") + "<span>" + sxEsc(d[0]) + "</span></span>").join("");
+    return '<button type="button" class="sx-card" data-l="' + n.l + '"><span class="sx-card-head"><b>' + sxEsc(n.t) + "</b>" + (m ? '<span class="sx-rate">-' + sxEsc(m.c) + "</span>" : "") + '</span><span class="g-chips">' + devs + '</span><span class="sx-card-foot">' + (s.invest && s.invest !== "未标注" ? "<i>" + sxEsc(s.invest) + "</i>" : "") + "</span></button>";
+  }).join("");
 }
-document.querySelector("[data-sx-cards]").addEventListener("click", (e) => {
-  const a = e.target.closest("a[href^='exhibits/']"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
-  const m = a.getAttribute("href").match(/^exhibits\\/([^/]+)\\/(?:\\?mode=(\\d+))?/); if (!m) return;
-  e.preventDefault();
-  const sol = a.closest("li")?.querySelector(".g-sol")?.textContent || "";
-  sxCard(m[1], Number(m[2] || 1), sol);
-});
+gridEl.addEventListener("click", (e) => { const c = e.target.closest(".sx-card"); if (c) sxSelect(Number(c.dataset.l)); });
+// 没选目录时：按当前筛选列全部方案
+const sxAll = () => sxCards((F.major ? [FLAT.find((m) => m.t === F.major)] : FLAT).flatMap((m) => schemesUnder(NODE[m.l])), F.major);
 function sxSelect(l) {
   SX.sel = l;
   const n = NODE[l], v = SX.data.view[l];
@@ -430,21 +338,12 @@ function sxSelect(l) {
   // 投资档、被合并掉的上级条目不在目录里：高亮最近一个显示出来的下级 / 上级
   if (!row) for (let p = PARENT[l]; p != null && !row; p = PARENT[p]) row = treeEl.querySelector('.sx-row[data-l="' + p + '"]');
   if (row) { row.classList.add("on"); for (let li = row.parentElement.parentElement.closest("li"); li; li = li.parentElement.closest("li")) fold(li, true); }
-  sxInfo(n, v);
-  const cards = document.querySelector("[data-sx-cards]"), box = document.querySelector("[data-sx-3d]");
-  if (v.slug) {
-    sxShow3d(v.slug, v.mode);
-  } else {
-    // 下面没有任何场景（原文还没做 3D 的方案）：空状态；下面有场景：只列这几个场景的卡片
-    const none = v.from || !v.cards.length;
-    cards.hidden = none; box.hidden = true; empty.hidden = !none;
-    const only = none ? null : new Set(v.cards);
-    document.querySelectorAll(".g-card").forEach((c) => (only && !only.has(c.dataset.slug) ? c.setAttribute("data-sx-off", "") : c.removeAttribute("data-sx-off")));
-    const note = document.querySelector("[data-sx-note]");
-    note.hidden = none;
-    note.textContent = only ? "这一项包含 " + only.size + " 个场景，点卡片或方案进入：" : "";
-    applyBuyer(activeBuyer);
-  }
+  sxInfo(n);
+  const list = schemesUnder(n);
+  if (n.k === "scheme" || !list.length) {
+    if (v.slug) sxShow3d(v.slug, v.mode);
+    else (document.querySelector("[data-sx-cards]").hidden = document.querySelector("[data-sx-3d]").hidden = true), (empty.hidden = false);
+  } else sxCards(list, n.t);
   updateURL();
 }
 
@@ -452,7 +351,7 @@ const initParams = new URLSearchParams(location.search);
 const initTab = initParams.get("tab") === "scenes" ? "scenes" : "products";
 show(initTab);
 const initNode = Number(initParams.get("node"));
-if (initTab === "scenes" && NODE[initNode]) sxSelect(initNode);
+if (initTab === "scenes" && NODE[initNode]) sxSelect(initNode); else sxAll();
 </script></body></html>`;
 // node build-index.mjs --check：只比较不写（npm run check 用）
 if (process.argv.includes("--check")) {
