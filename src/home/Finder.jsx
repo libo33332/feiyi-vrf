@@ -1,12 +1,13 @@
 // 首页默认的中间区域：和 AI 对话找方案。
-// 每次用户说完，把整段对话交给 AI（server/parse.mjs）累计成标准格式；信息不够就追问一句并给几个快捷回答，
+// 每次用户说完，把整段对话交给 AI（server/parse.mjs）：AI 回一句话、判断阶段（闲聊 / 追问 / 可以给方案），并累计出标准格式；
 // 够了就锁定，在本地方案库里匹配（match.js），回一张最合适的方案卡片（再附几个备选），点卡片进 3D 和配置清单。
-// AI 接口不通时退回本地：本地规则理解 + 本地追问（先问系统，再问想做什么）。
+// 回复由 AI 自己写（打招呼、闲聊、追问、推荐都能接）；AI 接口不通时退回本地：本地规则理解 + 本地对话（localTurn）。
 import { useEffect, useRef, useState } from "react";
-import { match, parseLocal, chatAI, localAsk, EXAMPLES } from "./match.js";
+import { match, parseTalk, chatAI, localTurn, EXAMPLES } from "./match.js";
 import { NODE, rateOf } from "./model.js";
 
-const userText = (msgs) => msgs.filter((m) => m.role === "user").map((m) => m.text).join("，");
+const userLines = (msgs) => msgs.filter((m) => m.role === "user").map((m) => m.text);
+const userText = (msgs) => userLines(msgs).join("，");
 
 function SchemeCard({ r, onSelect, main }) {
   const rate = rateOf(r.l);
@@ -38,18 +39,19 @@ export default function Finder({ onSelect, query, setQuery }) {
     const next = [...msgs, { role: "user", text: t }];
     setMsgs(next), setText(""), setBusy(true);
     if (!msgs.length) setQuery(t);
-    const asked = next.filter((m) => m.role === "assistant" && m.options).length;
-    const ai = await chatAI(next.map((m) => ({ role: m.role, text: m.text })));
+    const asked = next.slice(-5).filter((m) => m.role === "assistant" && m.stage === "ask").length; // 最近追问了几次
+    const hadResult = msgs.some((m) => m.result);
     const said = userText(next);
-    const std = ai || parseLocal(said);
-    const q = ai ? (ai.ask && asked < 3 ? { ask: ai.ask, options: ai.options } : null) : localAsk(std, asked);
+    const ai = await chatAI(next.map((m) => ({ role: m.role, text: m.text + (m.result ? `（已给出方案：${m.result.map((r) => NODE[r.l].t).join("、")}）` : "") })));
+    const std = ai || parseTalk(userLines(next));
+    const turn = ai || localTurn(std, t, asked, hadResult, parseTalk(userLines(msgs)));
     let reply;
-    if (q) reply = { role: "assistant", text: q.ask, options: q.options };
+    if (turn.stage !== "done") reply = { role: "assistant", stage: turn.stage, text: turn.reply || "能再说具体点吗？", options: turn.options };
     else {
       const res = match(std, said);
       reply = res.list.length
-        ? { role: "assistant", text: res.list.length > 1 ? "按你说的，最合适的是这个方案：" : "找到了这个方案：", result: res.list.slice(0, 4) }
-        : { role: "assistant", text: "方案库里没找到对得上的，换个说法试试，或者在左边目录里找。" };
+        ? { role: "assistant", stage: "done", text: turn.reply || (hadResult ? "按新的条件，换成这个更合适：" : "按你说的，最合适的是这个方案："), result: res.list.slice(0, 4) }
+        : { role: "assistant", stage: "chat", text: "方案库里没找到对得上的，换个说法试试，或者在左边目录里找。" };
     }
     setMsgs([...next, reply]), setBusy(false);
   };

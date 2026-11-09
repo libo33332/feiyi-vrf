@@ -68,7 +68,7 @@ export async function parseAI(text, ms = 6000) {
   }
 }
 
-// 对话：整段对话交给 AI，返回累计的标准格式 + 追问 { …std, ask, options }；出错返回 null。
+// 对话：整段对话交给 AI，返回累计的标准格式 + AI 的回复 { …std, stage, reply, options }；出错返回 null。
 // nginx 那边请求体限 4KB：从最新一条往前留，超了就丢最早的
 export async function chatAI(messages, ms = 9000) {
   const keep = [];
@@ -91,22 +91,47 @@ export async function chatAI(messages, ms = 9000) {
       systems: (j.systems || []).filter((x) => LIB.systems[x]),
       models: (j.models || []).map((m) => String(m).toLowerCase()),
       saving: !!j.saving,
-      ask: j.ask || null,
+      stage: j.stage || "ask",
+      reply: j.reply || "",
       options: j.options || [],
     };
   } catch {
     return null;
   }
 }
-// 没有 AI 时的本地追问：先问是什么系统，再问想做什么；问过两轮或都清楚了就不再问
+// 没有 AI 时按整段对话累计标准格式：最新一句说了别的系统 / 设备（「换成多联机」），就用新的替换掉之前说的系统类信息
+export function parseTalk(userLines) {
+  let std = parseLocal("");
+  for (const line of userLines) {
+    const cur = parseLocal(line);
+    const kind = (x) => /^(专业|系统|设备|场景|位置)/.test(x);
+    const swap = cur.systems.length || cur.tags.some(kind);
+    std = {
+      tags: [...new Set([...(swap ? std.tags.filter((x) => !kind(x)) : std.tags), ...cur.tags])],
+      systems: swap ? cur.systems : std.systems,
+      models: [...new Set([...std.models, ...cur.models])],
+      saving: std.saving || cur.saving,
+    };
+  }
+  return std;
+}
+
+// 没有 AI 时的本地对话：先接住打招呼 / 闲聊 / 道谢，再看信息够不够（先问是什么系统，再问想做什么）。
+// 返回 { stage, reply, options }，stage 同 AI：chat / ask / done
 const KIND = /^(专业|系统|设备|场景|位置)/, DO = /^(动作|目标|策略|现状|约束)/;
-export function localAsk(std, asked) {
-  if (asked >= 2) return null;
-  if (!std.systems.length && !std.tags.some((t) => KIND.test(t)))
-    return { ask: "是什么系统？说说主机或设备类型", options: ["水冷机组", "风冷热泵", "多联机", "冷却塔", "风机盘管", "锅炉供暖"] };
-  if (!std.saving && !std.tags.some((t) => DO.test(t)))
-    return { ask: "主要想解决什么问题？", options: ["省电节能", "远程集中控制", "加变频", "分户计费", "更换老设备"] };
-  return null;
+const GREET = /^(你好|您好|hi|hello|嗨|哈喽|在吗|在不在)/i, THANKS = /^(谢谢|多谢|好的|好|ok|行|收到|明白)/i, WHO = /你是谁|你能做什么|怎么用|能干嘛|干什么的/;
+const SYS_OPTS = ["水冷机组", "风冷热泵", "多联机", "冷却塔"], DO_OPTS = ["省电节能", "远程集中控制", "加变频", "分户计费"];
+export function localTurn(std, last, asked, hadResult, prevStd) {
+  const t = last.trim();
+  const fresh = JSON.stringify(std) !== JSON.stringify(prevStd); // 这句话有没有带来新信息
+  if (!fresh && (GREET.test(t) || WHO.test(t)))
+    return { stage: "chat", reply: hadResult ? "还在呢。想换个条件，或者再看看别的系统？" : "你好，我是飞奕方案顾问。说说你的项目：什么空调系统、想解决什么问题，我帮你在方案库里挑。", options: hadResult ? ["预算再少点", "要能远程控制", "换个系统"] : SYS_OPTS };
+  if (!fresh && THANKS.test(t)) return { stage: "chat", reply: "不客气，点上面的方案卡片能看 3D 演示和配置清单。还有别的项目也可以接着问。", options: [] };
+  if (!fresh && hadResult) return { stage: "chat", reply: "这句我没听出新的条件。可以说说预算、现在有没有变频器、要不要远程控制，我再帮你调整。", options: ["预算再少点", "要能远程控制", "已经有变频器"] };
+  const hasKind = std.systems.length || std.tags.some((x) => KIND.test(x)), hasDo = std.saving || std.tags.some((x) => DO.test(x));
+  if (asked < 2 && !hasKind) return { stage: "ask", reply: hasDo ? "明白。是什么系统？主机或设备是哪种？" : "说说是什么系统？主机或设备是哪种？", options: SYS_OPTS };
+  if (asked < 2 && !hasDo) return { stage: "ask", reply: "主要想解决什么问题？", options: DO_OPTS };
+  return { stage: "done", reply: "", options: [] };
 }
 
 // ② 按标准格式打分；text 是原话，只用来算字面覆盖、相似度（辅助分）
