@@ -102,19 +102,6 @@ const own = PRODUCTS.filter((p) => !p.third);
 const third = PRODUCTS.filter((p) => p.third);
 const productTab = `<h2 class="t-h">自研控制器<span>${own.length} 款 · 产品自带云端平台</span></h2><section class="p-grid">${productCards(own)}</section><h2 class="t-h">第三方配套<span>${third.length} 类</span></h2><section class="p-grid">${productCards(third)}</section>`;
 
-const IC = {
-  "":  `<svg viewBox="0 0 16 16" fill="currentColor" width="22" height="22"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>`,
-  "A": `<svg viewBox="0 0 16 16" fill="currentColor" width="22" height="22"><path d="M8 1L1 6v9h14V6L8 1zm0 2.4L13 8v5H3V8l5-4.6z"/><rect x="6" y="10" width="4" height="5"/></svg>`,
-  "B": `<svg viewBox="0 0 16 16" fill="currentColor" width="22" height="22"><path d="M10.5 1.5L5 9h4l-1.5 5.5L14 7h-4.5z"/></svg>`,
-  "C": `<svg viewBox="0 0 16 16" fill="currentColor" width="22" height="22"><path d="M1.5 5.5L3 3h10l1.5 2.5H1.5zM2 6v8h12V6M6 10h4v4H6z"/></svg>`,
-  "D": `<svg viewBox="0 0 16 16" fill="currentColor" width="22" height="22"><path fill-rule="evenodd" d="M6.8 1.5h2.4l.4 1.7c.4.1.7.3 1 .5l1.6-.8 1.7 1.7-.8 1.6c.2.3.4.6.5 1l1.7.4v2.4l-1.7.4c-.1.4-.3.7-.5 1l.8 1.6-1.7 1.7-1.6-.8c-.3.2-.6.4-1 .5l-.4 1.7H6.8l-.4-1.7c-.4-.1-.7-.3-1-.5l-1.6.8-1.7-1.7.8-1.6c-.2-.3-.4-.6-.5-1L.7 10V7.6l1.7-.4c.1-.4.3-.7.5-1l-.8-1.6 1.7-1.7 1.6.8c.3-.2.6-.4 1-.5zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>`,
-  "E": `<svg viewBox="0 0 16 16" fill="currentColor" width="22" height="22"><path d="M13 1.5a3.5 3.5 0 0 0-3.4 4.2L3.2 12l-.3.3A1.5 1.5 0 1 0 5 14.5l6.3-6.4A3.5 3.5 0 1 0 13 1.5zm0 1.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3.8 14a.8.8 0 1 1 0-1.5.8.8 0 0 1 0 1.5z"/></svg>`,
-  "F": `<svg viewBox="0 0 16 16" fill="currentColor" width="22" height="22"><path d="M8 9a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm-5.5 5.5a5.5 5.5 0 0 1 11 0H2.5z"/></svg>`,
-};
-const buyerBar = `<div class="buyer-bar"><div class="buyer-pills">${[
-  ["","全部"],["A","工程总包"],["B","节能分包"],["C","渠道商"],["D","机电厂家"],["E","售后服务"],["F","终端客户"]
-].map(([k,label],i)=>`<button class="buyer-pill" data-buyer="${k}" aria-pressed="${i===0}">${IC[k]}<span>${label}</span></button>`).join("")}</div></div>`;
-
 const CSS = `
 *{box-sizing:border-box}
 body{margin:0;background:var(--anatomy-page);color:var(--anatomy-text);font:14px/1.6 ui-sans-serif,system-ui,-apple-system,"PingFang SC","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
@@ -174,11 +161,6 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .p-id{font-family:var(--anatomy-mono);font-weight:600;color:var(--anatomy-strong);font-size:14px}
 .p-name{font-size:12px;color:var(--anatomy-text)}
 .p-uses{font-size:11px;color:var(--anatomy-muted)}
-.buyer-bar{margin-bottom:20px}
-.buyer-pills{display:flex;flex-wrap:wrap;gap:8px}
-.buyer-pill{font:inherit;font-size:12px;font-weight:500;padding:10px 14px;border:0;border-radius:10px;background:#fff;color:var(--anatomy-strong);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:72px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-.buyer-pill:hover{background:#f4f4f5;box-shadow:0 2px 8px rgba(0,0,0,.09)}
-.buyer-pill[aria-pressed="true"]{background:#1F65FF;color:#fff;box-shadow:0 2px 8px rgba(31,101,255,.25)}
 .g-page.is-wide{width:min(1680px,100% - 32px)}
 .sx{display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;align-items:start}
 .sx-side{position:sticky;top:64px;max-height:calc(100vh - 80px);display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
@@ -238,8 +220,7 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 `;
 
 const done = SCENARIOS.filter((s) => EXHIBITS[s.name]).length;
-const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕百宝箱</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true">产品</button><button class="tab" role="tab" data-tab="scenes" aria-selected="false">场景</button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden><div class="sx">${indexPane}<div class="sx-main"><div class="sx-info" data-sx-info hidden></div><div data-sx-cards><p class="sx-cards-note" data-sx-note hidden></p>${buyerBar}<section class="g-grid">${cards}</section></div><div class="sx-3d" data-sx-3d hidden><iframe title="3D 场景" data-sx-frame allow="fullscreen"></iframe></div></div></div></div><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main><script type="application/json" id="sx-data">${INDEX_JSON}</script><script>
-const BUYER_LABELS = {A:"工程总包",B:"节能分包",C:"渠道商",D:"机电厂家",E:"售后服务",F:"终端客户"};
+const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕百宝箱</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true">产品</button><button class="tab" role="tab" data-tab="scenes" aria-selected="false">场景</button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden><div class="sx">${indexPane}<div class="sx-main"><div class="sx-info" data-sx-info hidden></div><div data-sx-cards><p class="sx-cards-note" data-sx-note hidden></p><section class="g-grid">${cards}</section></div><div class="sx-3d" data-sx-3d hidden><iframe title="3D 场景" data-sx-frame allow="fullscreen"></iframe></div></div></div></div><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main><script type="application/json" id="sx-data">${INDEX_JSON}</script><script>
 let activeBuyer = null;
 let currentTab = "products";
 
@@ -261,7 +242,6 @@ const show = (tab) => {
 
 function applyBuyer(buyer) {
   activeBuyer = buyer;
-  document.querySelectorAll(".buyer-pill").forEach((p) => p.setAttribute("aria-pressed", String((p.dataset.buyer || null) === buyer)));
   document.querySelectorAll(".g-card[data-buyers]").forEach((card) => {
     const buyers = card.dataset.buyers.split(" ");
     const match = (!buyer || buyers.includes(buyer)) && !card.hasAttribute("data-sx-off");
@@ -284,9 +264,6 @@ function applyBuyer(buyer) {
 }
 
 document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab)));
-document.querySelectorAll(".buyer-pill").forEach((p) => p.addEventListener("click", () => {
-  const b = p.dataset.buyer || null; applyBuyer(activeBuyer === b ? null : b);
-}));
 
 
 // ---------- 方案库索引：左边目录，右边 3D 场景或方案卡片 ----------
@@ -414,8 +391,6 @@ function sxSelect(l) {
 const initParams = new URLSearchParams(location.search);
 const initTab = initParams.get("tab") === "scenes" ? "scenes" : "products";
 show(initTab);
-const initBuyer = initParams.get("buyer");
-if (initBuyer && BUYER_LABELS[initBuyer]) applyBuyer(initBuyer);
 const initNode = Number(initParams.get("node"));
 if (initTab === "scenes" && NODE[initNode]) sxSelect(initNode);
 </script></body></html>`;
