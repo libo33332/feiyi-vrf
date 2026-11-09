@@ -5,9 +5,9 @@ import { MAJORS, INVESTS, majorHas, investHas, visibleTree, rateOf } from "./mod
 function Chips({ items, value, onPick, has }) {
   return (
     <div className="sx-chips">
-      {[["", "全部"], ...items.map((x) => [x, x])].map(([v, t]) => (
-        <button key={t} type="button" aria-pressed={v === value} disabled={!!v && !has(v)} onClick={() => onPick(v)}>
-          {t}
+      {items.map((v) => (
+        <button key={v} type="button" aria-pressed={v === value} disabled={v !== value && !has(v)} onClick={() => onPick(v)}>
+          {v}
         </button>
       ))}
     </div>
@@ -22,6 +22,7 @@ function Row({ n, depth, open, toggle, sel, onSelect }) {
     <li>
       <div
         className={"sx-row" + (sel === n.l ? " on" : "")}
+        data-k={n.k === "scheme" || !kids.length ? "leaf" : depth === 0 ? "top" : "group"}
         onClick={(e) => {
           if (kids.length) return toggle(n.l, !isOpen); // 条目：只展开 / 收起
           onSelect(n.l); // 方案（和「同冷」这类没有下级的引用）：右边打开它
@@ -44,9 +45,8 @@ function Row({ n, depth, open, toggle, sel, onSelect }) {
 
 export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, setOpen, onFold, onProducts }) {
   const list = useMemo(() => visibleTree(filter), [filter]);
-  // 默认展开深度：选了筛选结果少，全部展开；都没选只展开到大类下一层。点过的项按点的为准
-  const deep = filter.major || filter.invest ? 9 : 1;
-  const open = (l, depth) => openMap[l] ?? depth < deep;
+  // 筛选后结果不多，默认全部展开；点过的项按点的为准
+  const open = (l) => openMap[l] ?? true;
   return (
     <aside className="sx-side">
       <div className="sx-side-head">

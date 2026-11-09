@@ -5,7 +5,7 @@ import Sidebar from "./Sidebar.jsx";
 import logo from "./logo.svg"; // 飞奕方案库 logo（原件 ~/Fy/飞奕logo/飞奕方案库.svg）
 import ProductLibrary from "./ProductLibrary.jsx";
 import { SolutionView } from "./Solution.jsx";
-import { NODE, PARENT, SCENE_OF, visibleTree, schemesUnder, firstScheme } from "./model.js";
+import { NODE, PARENT, SCENE_OF, visibleTree, schemesUnder, firstScheme, filterOf, DEFAULT_FILTER, investHas, INVESTS } from "./model.js";
 
 const q = new URLSearchParams(location.search);
 // 打开时选中哪个方案：链接里带的（是条目就取它下面第一个方案），没带就取第一个有 3D 的方案
@@ -23,7 +23,7 @@ function shownIndex(list) {
 
 export default function App() {
   const [tab, setTab] = useState(q.get("tab") === "products" ? "products" : "index");
-  const [filter, setFilterRaw] = useState({ major: "", invest: "" });
+  const [filter, setFilterRaw] = useState(DEFAULT_FILTER);
   const [sel, setSel] = useState(initNode);
   const [openMap, setOpenMap] = useState({});
   const [fold, setFold] = useState(() => !!localStorage.sxFold);
@@ -36,14 +36,20 @@ export default function App() {
   }, [sel, shownUp]);
 
   const setFilter = (f) => {
+    // 换系统时这个系统没有当前投资档的方案：换成它有的第一档
+    if (f.major !== filter.major && !investHas(f.major, f.invest)) f = { ...f, invest: INVESTS.find((v) => investHas(f.major, v)) || f.invest };
     setOpenMap({});
     setFilterRaw(f);
   };
   const select = (l) => {
     // 选中的项被当前筛选藏掉了（从卡片、链接进来），先清掉筛选
-    let up = shownUp, has = false;
-    for (let x = l; x != null; x = PARENT[x]) if (x in up) has = true;
-    if (!has && (filter.major || filter.invest)) (up = shownIndex(visibleTree({ major: "", invest: "" }))), setFilterRaw({ major: "", invest: "" }); // 链接进来的方案被筛掉了：清掉筛选
+    let up = shownUp;
+    if (!(l in up)) {
+      // 链接进来的方案不在当前筛选里：换到它所在的系统和投资档
+      const f = filterOf(l, filter.invest);
+      up = shownIndex(visibleTree(f));
+      setFilterRaw(f);
+    }
     // 展开它在目录里的各级上级
     let row = l;
     while (row != null && !(row in up)) row = PARENT[row];

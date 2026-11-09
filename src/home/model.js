@@ -66,22 +66,31 @@ function flat(n) {
 }
 export const FLAT = TREE[0].c[0].c.map((m) => ({ t: m.t, l: m.l, k: m.k, c: (m.c || []).flatMap(flat) }));
 
-// 按筛选得到要显示的目录：选了投资档，只留这一档的方案和通向它们的条目；不选时全部显示（含「同冷」这类引用）
+// 按筛选得到要显示的目录：系统、投资档各选一个（没有「全部」），只留这一档的方案和通向它们的条目
+// 原文没标投资档的方案（分体机集中控制、工艺降温的冷却塔几条）、「同冷」这类引用不属于任何一档，哪一档都显示，免得筛掉看不到
+const anyInvest = (n) => (n.k === "scheme" ? investOf(n) === "未标注" : !n.c.length);
 function keep(n, invest) {
-  if (n.k === "scheme") return !invest || investOf(n) === invest ? n : null;
+  if (!n.c.length) return n.k !== "scheme" || investOf(n) === invest || anyInvest(n) ? n : null;
   const c = n.c.map((x) => keep(x, invest)).filter(Boolean);
-  if (invest && !c.some((x) => x.k === "scheme" || x.c.length)) return null;
-  return { ...n, c };
+  return c.length ? { ...n, c } : null;
 }
-export const visibleTree = ({ major, invest }) => (major ? FLAT.find((m) => m.t === major).c : FLAT).map((n) => keep(n, invest)).filter(Boolean);
-const countIn = (n, inv) => (n.k === "scheme" ? (!inv || investOf(n) === inv ? 1 : 0) : n.c.reduce((a, c) => a + countIn(c, inv), 0));
+export const visibleTree = ({ major, invest }) => FLAT.find((m) => m.t === major).c.map((n) => keep(n, invest)).filter(Boolean);
+const countIn = (n, inv) => (n.k === "scheme" ? (investOf(n) === inv ? 1 : 0) : n.c.reduce((a, c) => a + countIn(c, inv), 0));
 export const majorHas = (major) => FLAT.find((m) => m.t === major).c.length > 0;
-export const investHas = (major, invest) => (major ? [FLAT.find((m) => m.t === major)] : FLAT).reduce((a, m) => a + countIn(m, invest), 0) > 0;
+export const investHas = (major, invest) => countIn(FLAT.find((m) => m.t === major), invest) > 0;
 
 // 某一项（原文树里的）下面的方案，按投资档筛
 export const schemesUnder = (n, invest, out = []) => (
   n.k === "scheme" ? (!invest || investOf(n) === invest) && out.push(n) : (n.c || []).forEach((c) => schemesUnder(c, invest, out)), out
 );
+// 某个方案所在的筛选：它的大类 + 它的投资档（没标投资档的哪一档都显示，用 fallback）
+export const filterOf = (l, fallback) => {
+  let m = l;
+  while (PARENT[m] != null && PARENT[PARENT[m]] != null && PARENT[PARENT[PARENT[m]]] != null) m = PARENT[m];
+  const inv = investOf(NODE[l]);
+  return { major: NODE[m].t, invest: INVESTS.includes(inv) ? inv : fallback };
+};
+export const DEFAULT_FILTER = { major: "空调", invest: "小投资" };
 export const firstScheme = () => schemesUnder(TREE[0]).find((n) => SCENE_OF[n.l])?.l ?? null;
 export const rateOf = (l) => SCHEMES[l]?.metric?.c || "";
 
