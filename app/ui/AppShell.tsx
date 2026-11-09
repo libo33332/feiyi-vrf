@@ -4,6 +4,7 @@ import type { AnchorHTMLAttributes } from "react";
 import { Link, Outlet, useLocation, useSearchParams } from "react-router";
 import { listLink } from "../data/catalog";
 import PillNav from "./reactbits/PillNav/PillNav";
+import logo from "../../src/assets/feiyi-logo.svg";
 import s from "./AppShell.module.css";
 
 const NAV = [
@@ -21,12 +22,13 @@ export default function AppShell() {
     <div className={`app ${s.shell}`}>
       <header className={s.header}>
         <Link to={listLink("products")} className={s.brand}>
-          <span className={s.mark}>飞</span>
+          <img className={s.logo} src={logo} alt="飞奕" />
+          <span className={s.divider} aria-hidden="true" />
           <span>
-            飞奕百宝箱<small>暖通控制方案三维展厅</small>
+            百宝箱<small>暖通控制方案三维展厅</small>
           </span>
         </Link>
-        <PillNav items={NAV} activeHref={onScenes ? NAV[1].href : NAV[0].href} linkComponent={NavLink} theme="light" layout="joined" size="sm" surface="glass" indicator="pill" highlightColor="#18181b" ariaLabel="主导航" />
+        <PillNav items={NAV} activeHref={onScenes ? NAV[1].href : NAV[0].href} linkComponent={NavLink} theme="light" layout="joined" size="sm" surface="glass" indicator="pill" highlightColor="#0151a4" ariaLabel="主导航" />
       </header>
       <main className={s.main}>
         <Outlet />

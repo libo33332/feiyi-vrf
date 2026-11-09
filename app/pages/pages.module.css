@@ -144,7 +144,7 @@
   color: var(--c-accent);
 }
 .viewerTools button[aria-pressed="true"] {
-  background: var(--c-strong);
+  background: var(--c-brand);
   color: #fff;
 }
 .info {

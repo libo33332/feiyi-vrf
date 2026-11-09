@@ -84,12 +84,12 @@
   left: var(--sp-3);
   padding: 3px 9px;
   border-radius: var(--r-sm);
-  background: var(--c-strong);
+  background: var(--c-brand);
   color: #fff;
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
   font-weight: 600;
-  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 16px -6px rgba(1, 81, 164, 0.55);
 }
 .tiltCount {
   position: absolute;
@@ -239,8 +239,11 @@
   box-shadow: var(--shadow-card);
   transition: background 0.15s, color 0.15s;
 }
+.filter button:hover {
+  color: var(--c-brand);
+}
 .filter button[aria-checked="true"] {
-  background: var(--c-strong);
+  background: var(--c-brand);
   color: #fff;
 }
 

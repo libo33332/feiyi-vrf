@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { sceneShell } from "../../src/scene-shell.js";
+import SHELL_CSS from "../styles/scene-shell.css?inline";
 import { sceneBySlug } from "../data/catalog";
 import NotFound from "./NotFound";
 
@@ -42,7 +43,7 @@ export default function ScenePage() {
     const path = location.pathname;
     const style = document.createElement("style");
     style.dataset.scene = slug;
-    style.textContent = css;
+    style.textContent = css + "\n" + SHELL_CSS; // 统一样式放在场景样式后面，优先生效
     document.head.append(style);
     document.title = `${entry.name} · 飞奕百宝箱`;
     if (!running) {

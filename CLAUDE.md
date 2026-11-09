@@ -86,6 +86,7 @@
 | 客户类型（工程总包……终端客户） | `data/buyers.json` |
 | 场景清单：编号、顺序、文件夹名 | `src/scenes.js` |
 | 场景页的壳：顶栏、返回、左右箭头、标注 / 视角按钮、面板骨架 | `src/scene-shell.js`（17 个场景共用；02 首页不显示，左右箭头跳过它） |
+| 场景页统一样式：左上角「产品 / 场景」切换、方案按钮选中，用飞奕品牌蓝 `#0151A4`（盖过各场景 `kit/fullscreen.css` 里的写法） | `app/styles/scene-shell.css` |
 | 新框架：首页（产品 / 场景两个 tab、客户类型筛选）、产品页、进场景的流程、公共组件、设计变量 | `app/`（说明见 `app/README.md`）、根目录 `index.html` |
 | 各页面入口 html | `build-scenes.mjs`（生成 `exhibits/*/index.html`、`products/index.html`） |
 | 控制柜门上的飞奕标识 | `src/assets/feiyi-logo.svg` |
