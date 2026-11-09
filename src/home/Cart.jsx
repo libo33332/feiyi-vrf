@@ -58,13 +58,14 @@ export default function Cart({ l, onFold }) {
           <b className="cx-scale-t">项目规模</b>
           {bases.map((b) => (
             <div key={b} className="cx-scale-row">
-              <span>{b}</span>
+              <span>
+                {b}（{UNIT(b)}）
+              </span>
               <div className="cx-qty">
                 <button type="button" onClick={() => setScale({ ...scale, [b]: Math.max(1, valOf(b) - 1) })}>−</button>
                 <input type="number" min="1" value={valOf(b)} onChange={(e) => setScale({ ...scale, [b]: num(e.target.value, 1) })} />
                 <button type="button" onClick={() => setScale({ ...scale, [b]: valOf(b) + 1 })}>+</button>
               </div>
-              <i>{UNIT(b)}</i>
             </div>
           ))}
         </div>

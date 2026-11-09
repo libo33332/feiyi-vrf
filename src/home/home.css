@@ -104,4 +104,3 @@ a.cx-img:hover{box-shadow:0 0 0 2px #a1a1aa}
 .cx-scale-row{display:flex;align-items:center;gap:6px;font-size:14px;color:#3f3f46}
 .cx-scale-row>span{flex:1}
 .cx-scale-row .cx-qty input{background:#fff}
-.cx-scale-row i{font-style:normal;color:var(--anatomy-muted);width:14px}
