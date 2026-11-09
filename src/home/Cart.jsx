@@ -1,7 +1,7 @@
 // 每个方案的配置计算器（像购物车），页面右栏：上面填项目规模（主机几台、水泵几台……），中间是配套清单（图、名称、配套规则、数量），下面是合计。
 // 数量按原文的配套规则算（「每2台水泵一个」= 水泵台数 ÷ 2 向上取整），也可以手动改；单价只读，来自 data/prices.json（现在是模拟价）。
 import { useEffect, useMemo, useState } from "react";
-import { SCHEMES } from "./model.js";
+import { SCHEMES, rateOf } from "./model.js";
 import PRICES from "../../data/prices.json"; // 模拟单价，见文件里的说明
 
 // 配套规则 → { base: 按什么算（"" 表示每个项目固定 1）, per: 每几个配一个 }
@@ -92,7 +92,10 @@ export default function Cart({ l, onFold }) {
         <p key={i} className="cx-note">{t}</p>
       ))}
       <div className="cx-foot">
-        合计 <b>{yuan(total)}</b>
+        <span>
+          合计 <b>{yuan(total)}</b>
+        </span>
+        {rateOf(l) && <span className="cx-rate">节能率 {rateOf(l)}</span>}
       </div>
     </div>
   );
