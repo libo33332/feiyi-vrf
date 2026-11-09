@@ -79,14 +79,14 @@ export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, set
             <Btn title="收起目录" onClick={onFold}>‹</Btn>
           </span>
         </div>
-        {/* 回到「一句话找方案」搜索页 */}
+        {/* 回到「AI 找方案」对话页：做成实心按钮，不像输入框 */}
         <button
           type="button"
           onClick={onFind}
-          className={"mb-1 flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-left text-sm " + (finding ? "border-brand/40 bg-brand-soft text-brand" : "border-zinc-200 bg-zinc-50 text-zinc-500 hover:border-brand/40 hover:text-brand")}
+          className={"mb-1 flex cursor-pointer items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold text-white shadow-sm " + (finding ? "bg-brand" : "bg-zinc-900 hover:bg-brand")}
         >
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          一句话找方案
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z" /></svg>
+          AI 帮我找方案
         </button>
         <div className={filterRow}>
           <span className="pt-1.5 text-sm text-zinc-500">系统</span>

@@ -64,7 +64,9 @@ export default function App() {
   };
 
   // 打开时：和点目录一样展开选中方案的上级
-  useEffect(() => void (initNode != null && select(initNode)), []);
+  useEffect(() => {
+    if (initNode != null) select(initNode);
+  }, []);
   useEffect(() => {
     const p = new URLSearchParams();
     if (tab === "products") p.set("tab", "products");

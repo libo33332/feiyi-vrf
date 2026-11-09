@@ -68,6 +68,47 @@ export async function parseAI(text, ms = 6000) {
   }
 }
 
+// 对话：整段对话交给 AI，返回累计的标准格式 + 追问 { …std, ask, options }；出错返回 null。
+// nginx 那边请求体限 4KB：从最新一条往前留，超了就丢最早的
+export async function chatAI(messages, ms = 9000) {
+  const keep = [];
+  let size = 20;
+  for (const m of [...messages].reverse()) {
+    const one = { role: m.role, text: String(m.text).slice(0, 150) };
+    size += new TextEncoder().encode(JSON.stringify(one)).length + 1;
+    if (size > 3800) break;
+    keep.unshift(one);
+  }
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    const r = await fetch("api/parse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: keep }), signal: ctl.signal });
+    clearTimeout(t);
+    if (!r.ok) return null;
+    const j = await r.json();
+    return {
+      tags: (j.tags || []).filter((x) => RULE[x]),
+      systems: (j.systems || []).filter((x) => LIB.systems[x]),
+      models: (j.models || []).map((m) => String(m).toLowerCase()),
+      saving: !!j.saving,
+      ask: j.ask || null,
+      options: j.options || [],
+    };
+  } catch {
+    return null;
+  }
+}
+// 没有 AI 时的本地追问：先问是什么系统，再问想做什么；问过两轮或都清楚了就不再问
+const KIND = /^(专业|系统|设备|场景|位置)/, DO = /^(动作|目标|策略|现状|约束)/;
+export function localAsk(std, asked) {
+  if (asked >= 2) return null;
+  if (!std.systems.length && !std.tags.some((t) => KIND.test(t)))
+    return { ask: "是什么系统？说说主机或设备类型", options: ["水冷机组", "风冷热泵", "多联机", "冷却塔", "风机盘管", "锅炉供暖"] };
+  if (!std.saving && !std.tags.some((t) => DO.test(t)))
+    return { ask: "主要想解决什么问题？", options: ["省电节能", "远程集中控制", "加变频", "分户计费", "更换老设备"] };
+  return null;
+}
+
 // ② 按标准格式打分；text 是原话，只用来算字面覆盖、相似度（辅助分）
 export function match(std, text) {
   if (!std || !(std.tags.length || std.systems.length || std.models.length || norm(text))) return { list: [], systems: [] };
