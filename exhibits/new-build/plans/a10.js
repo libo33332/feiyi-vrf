@@ -25,7 +25,7 @@ export default function planA10(ctx) {
   const has = (k) => LIB.installed.has(k);
   const C1 = CHLS[0], C2 = CHLS[1], K1 = CHL_CABS[0], K2 = CHL_CABS[1];
   const GX = C1.gx, BASE_Y = 0.15; // 主机底面（机座顶）
-  const MOVE = 4.3, LIFT = 0.06; // 旧机往东运出的距离、顶起高度
+  const MOVE = 3.0, LIFT = 0.06; // 旧机往东运出的距离（原来 4.3 m 走出主机区、被前面虚化的水泵、总管罩住，看着半透明，11-09 回归）、顶起高度
   const T = (html, at, cls = "tag tag-main tag-lib", parent = G) => X.tag(parent, html, at, cls);
   const hide = (t, off) => t && t.userData.hidden !== off && (t.userData.hidden = off);
 

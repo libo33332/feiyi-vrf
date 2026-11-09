@@ -8,7 +8,8 @@
 //     用法照 lib-row.js：const rooms = mountRooms(ctx, { modes: [5], count: () => LIB.qty?.rooms ?? 2 })；每帧 rooms.tick(dt, mode)；这一块写 roomRow: true；镜头框 rooms.box()。
 // 第 4 条要用：roomExtras 已经按 [5, 7] 登记；mountRooms 由第 4 条自己调（modes: [7]）。
 import { THREE } from '../kit/exhibit-kit.js';
-import { block, pipe, guestRoom, mat } from '../kit/equipment.js';
+import { block, pipe, mat } from '../kit/equipment.js';
+import { hotelRoom } from './room-kit.js';
 import { waves, link, BLUE } from '../signals.js';
 
 export const ROOM_MAX = 6;
@@ -98,7 +99,7 @@ export function mountRooms(ctx, { modes, count, fit, more: moreText = more4G }) 
     G.add(g);
     block(g, [bx - 0.15, 0, -2.99], [bx + 3.85, 0.03, 0.5], FLOOR); // 一间 4 m 宽，间与间留 0.1 m 缝
     block(g, [bx - 0.15, 0.03, -3.0], [bx + 3.85, 2.75, -2.98], WALL);
-    guestRoom(g, bx, 0.03, -2.98);
+    hotelRoom(g, bx, 0.03, -2.98, { floor: [-0.15, 3.85, 3.49], partition: -0.15, desk: false, wardrobe: false, lounge: { dx: 2.95, dz: 2.6 } }); // 一间 4 m：西边隔墙，书桌、衣柜放不下
     const { label, tip: tp } = put(g, sx, bx, k);
     X.tag(g, `<b>房间 ${k + 1}</b> · ${label}`, [sx - 0.2, 2.2, -2.9], 'tag tag-main tag-lib tag-rule');
     const tip = new THREE.Object3D();

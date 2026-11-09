@@ -21,6 +21,7 @@ import { mountEast, EAST_X1, DEF_Z0 } from "./campus-east.js";
 import { mountCampus } from "./campus.js";
 import { buildLibA, LIB_MODES } from "./lib-a.js";
 import { mountLibrary } from "./plan-library.js";
+import { hotelRoom } from "./plans/room-kit.js"; // 酒店客房（11-09 01-1：原来的 guestRoom 只有一张床和一个床头柜，太简陋）
 import { buildChillerCabs } from "./chiller-cabs.js";
 import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, outdoorUnit, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, ahu, duct, cassette, fanStack, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "./kit/equipment.js";
 
@@ -592,7 +593,7 @@ const CARD = { in: true, t: 1, timer: 0, period: 5 };
 const FCU_ON = (i) => i === 2 || CARD.in;
 const FCUS = [2, 3].map((i) => {
   const y = FLOORS[i];
-  guestRoom(world, -11.2, y);
+  hotelRoom(world, -11.2, y, -3, { wardrobe: false }); // 留空：4G 温湿度 x -8.2～-7.4、F18G / 插卡 x -6.7～-6.2（见 plans/room-kit.js）；衣柜不画：从南边看会挡住 F18G
   const F = ceilingFcu(world, [-5.55, y, -2.65]);
   F.led.material.emissiveIntensity = 2;
   const air = airFlow(F.outlet);
@@ -1095,7 +1096,7 @@ function fd02Plug(parent) {
 [0, 1, 2, 3].forEach((i) => {
   const y = FLOORS[i];
   // 住宿房间：双人床 + 床头柜（靠后墙）、小茶几和两把椅子
-  guestRoom(world, 21.6, y);
+  hotelRoom(world, 21.6, y, -3, { floor: [-3.75, 4.15, 6], desk: { dx: 2.45 }, wardrobe: false, lounge: false, partition: null }); // C 楼：西边有柜机 / 挂机、FD02G、茶几椅子，不画沙发、衣柜、隔墙
   block(world, [19.6, y, 0.2], [20.4, y + 0.45, 0.8], MAT.wood); // 茶几
   for (const x of [19.25, 20.75]) box(world, [0.5, 0.45, 0.5], [x, y + 0.22, 0.5], MAT.fabric);
   if (i < 2) {

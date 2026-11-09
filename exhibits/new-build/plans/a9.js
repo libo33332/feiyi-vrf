@@ -196,7 +196,8 @@ export default function planA9(ctx) {
       for (const r of sl.green) r.visible = live && st === 4 && joined;
       // 牌子
       hide(sl.tOld, !(live && !row && (st === 1 || st === 2)));
-      hide(sl.tNew, !(live && !row && hN && un > 0.95 && (st === 3 || st === 4) && !(st === 4 && has("run"))));
+      const near1 = st === 3 && (LIB.tourI ?? 0) > 0; // ③ 第 2 段只看冷冻泵 1#：别的泵的铭牌收起（不然在面板边上露出半截，11-09 回归）
+      hide(sl.tNew, !(live && !row && hN && un > 0.95 && (st === 3 || st === 4) && !(st === 4 && has("run")) && !(near1 && j > 0)));
       hide(sl.tRun, !(live && st === 4 && has("run")));
       // ⑤ 柱状图：1.0～2.2 秒从原功率降到 80%
       const k = fx ? 1 - 0.2 * ease((t - 1.0) / 1.2) : 1;
@@ -211,7 +212,7 @@ export default function planA9(ctx) {
         if (sl.tKw.element.innerHTML !== h) sl.tKw.element.innerHTML = h;
       }
     }
-    for (const s of SP) hide(s.t, !(live && !row && (st === 2 || st === 3)));
+    for (const s of SP) hide(s.t, !(live && !row && (st === 2 || (st === 3 && (LIB.tourI ?? 0) === 0))));
     hide(tShare, !(live && st === 1));
     hide(tPre, !(live && st === 2));
     hide(tNot, !(live && st === 3));

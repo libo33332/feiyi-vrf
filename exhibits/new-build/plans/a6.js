@@ -262,9 +262,9 @@ world, `<b>F18G 4G 温控器</b><br>控风盘高 / 中 / 低速和水阀<br>装�
       3: { say: "每个原温控器换一个 F18G，装在原来的位置。", keys: [...ALL, "f18rule", "f18rec"], doors: [], cam: "b6rec3", quiet: true,
         tour: [{ label: "3F · F18G", cam: "b6rec3", hold: 3.6 }, { label: "两间客房", cam: "b6rooms" }] },
       4: { say: "跟着中上方「下一步」一步步换：先 3F、再 4F，最后上云。", cloudScale: 1.8 },
-      5: { say: "平台看到每间房 → 远程改设定、关空房风盘 → 风盘少开、少开高速。", keys: ["cloud"], doors: [], cam: "b6up", fx: true, quiet: true, cloudScale: 1.8,
+      5: { say: "平台看到每间房 → 远程改设定、关空房风盘 → 风盘少开、少开高速。", keys: ["cloud"], hide: ["f18rule"], doors: [], cam: "b6up", fx: true, quiet: true, cloudScale: 1.8, // hide：④ 上云那一步的配套牌 ⑤ 里不要（近看会盖住 4F 的 F18G，11-09 回归）
         tour: [{ label: "平台 → 客房", cam: "b6up", hold: 3.4 }, { label: "3F 改成 26 ℃", cam: "b6th3", hold: 2.2 }, { label: "4F 风盘关掉", cam: "b6fx4" }] },
-      6: { say: "填原温控器个数，画面里的房间跟着加减，清单跟着变。", keys: ["cloud"], doors: [], cam: "b6row", row: true, roomRow: true, quiet: true, cloudAt: CLOUD_ROW, cloudScale: 2.2 },
+      6: { say: "填原温控器个数，画面里的房间跟着加减，清单跟着变。", keys: ["cloud"], hide: ["f18rule"], doors: [], cam: "b6row", row: true, roomRow: true, quiet: true, cloudAt: CLOUD_ROW, cloudScale: 2.2 },
     },
     steps: [
       { text: "3F 客房：先关掉这一路电，拆下原来的普通温控器，墙上 86 盒里露出原来的线", show: ["rm1"], cam: "b6th3", doors: [] },
