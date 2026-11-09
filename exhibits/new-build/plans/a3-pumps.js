@@ -4,6 +4,9 @@
 // 泵后面按 LIB.qty.systems 排水系统（1～4 个）：每个水系统一段供水（蓝）、回水（橙）总管，各装一支温度传感器（和总管上的同一个模型），旁边一个落地小控制箱装 FQ31，
 //   温度传感器的 485 线接进去，FQ31 经 4G 连到云平台（蓝色飞线）。
 // 用法：const row = mountPumpRow(ctx, { modes: [6] })；每帧 row.tick(dt, mode)；镜头 VIEW.xx = row.view；⑥ 那一块写 row: true、cloudAt: row.cloud。
+// 第 4 条（方案号 7，原文没有 FQ31）：mountPumpRow(ctx, { modes: [6, 7], fq31: (mode) => mode === 6 })。fq31 返回 false 时水系统那组不画 FQ31 箱和天线、不画蓝色上云线、不画云朵，
+//   sysZ：水系统那一排的 z（默认在泵后面 2.3 m；和主机一排同时出现时会挨着 1# 主机，可以挪）。
+//   两支温度传感器的线改接到水泵一排的 FQ24 箱（水系统 1 接泵 1#、2# 那个，水系统 2 接泵 3#、4# 那个……FQ24 不够就都接最后一个）。原文第 4 条没写温度传感器怎么接，标「待核」。
 // 这一块原来装好的控制箱、总管上的传感器、线和云平台图标由 a3.js 用 stages[6].hide 收起来，云平台图标这里自己画一个（不会出现两朵云）。第 4 条要用时 modes 写 [6, 7]。
 import { THREE } from '../kit/exhibit-kit.js';
 import { block, cyl, pipe, mat, M as MAT, SUP, RET } from '../kit/equipment.js';
@@ -13,11 +16,11 @@ import { cloneVisual, sprite, drawCloud } from '../lib-icons.js';
 export const PUMP_MAX = 8;
 export const SYS_MAX = 4;
 
-export function mountPumpRow(ctx, { modes }) {
+export function mountPumpRow(ctx, { modes, fq31 = () => true, sysZ = null }) {
   const { X, world, LIB, CHWP, HDR, SIG, CLOUDV, ptBox, union } = ctx;
   const V3 = THREE.Vector3;
   const PZ = CHWP[0].g.position.z, X0 = CHWP[0].gx, GAP = Math.abs(CHWP[1].gx - CHWP[0].gx) || 1.6;
-  const SZ = PZ - 2.3, SGAP = 2.8, BH = 1.0, PR = 0.09, PY = 0.95, DZ = 0.5, BX = -1.35; // 水系统那一排的 z（在泵后面）、系统间距、小控制箱高、管半径、管高、供回水管间距、FQ31 箱的 x
+  const SZ = sysZ ?? PZ - 2.3, SGAP = 2.8, BH = 1.0, PR = 0.09, PY = 0.95, DZ = 0.5, BX = -1.35; // 水系统那一排的 z（在泵后面）、系统间距、小控制箱高、管半径、管高、供回水管间距、FQ31 箱的 x
   const nP = () => Math.max(1, Math.min(PUMP_MAX, Math.round(Number(LIB.qty?.pumps ?? 3))));
   const nS = () => Math.max(1, Math.min(SYS_MAX, Math.round(Number(LIB.qty?.systems ?? 1))));
   const px = (n) => Array.from({ length: n }, (_, k) => X0 - GAP * k);
@@ -65,15 +68,13 @@ export function mountPumpRow(ctx, { modes }) {
       pipe(g, [[-0.8, PY, dz], [0.8, PY, dz]], PR, color);
       for (const x of [-0.6, 0.6]) block(g, [x - 0.025, 0, dz - 0.05], [x + 0.025, PY - PR, dz + 0.05], MAT.steel); // 管架
     }
-    stand(g, [BX, 0, 0], 'FQ31');
-    cyl(g, 0.008, 0.2, [BX + 0.08, BH + 0.1, -0.04], MAT.dark, { segments: 8 }); // 4G 天线
+    const fqBox = [stand(g, [BX, 0, 0], 'FQ31'), cyl(g, 0.008, 0.2, [BX + 0.08, BH + 0.1, -0.04], MAT.dark, { segments: 8 })]; // FQ31 箱 + 4G 天线
     const tag = X.tag(g, '', [0, 2.35, 0], 'tag tag-main tag-lib tag-rule');
-    html(tag, `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · FQ31 × 1`);
     const sub = [['供水', -DZ], ['回水', DZ]].map(([n, dz]) => X.tag(g, n, [0.95, PY + 0.3, dz], 'tag tag-main tag-lib'));
     const tip = new THREE.Object3D();
     tip.position.set(BX + 0.08, BH + 0.2, -0.04);
     g.add(tip);
-    return { g, tag, sub, sens: null, wv: waves(g, tip.position.toArray(), { size: 0.35 }), ln: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.9, dots: 5, speed: 0.5, opacity: 1, near: 0.05, far: 0.2 }) };
+    return { g, s, tag, sub, fqBox, sens: null, toFq31: [], toFq24: null, wv: waves(g, tip.position.toArray(), { size: 0.35 }), ln: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.9, dots: 5, speed: 0.5, opacity: 1, near: 0.05, far: 0.2 }) };
   });
   function buildSensors() {
     const src = HDR?.CS;
@@ -96,7 +97,10 @@ export function mountPumpRow(ctx, { modes }) {
           }
         }
         // 485 线：温度传感器接线盒 → 往上 → 横到 FQ31 箱顶 → 往下接进去
-        sl.sens.push(pipe(sl.g, [[x, top, dz], [x, 1.6, dz], [x, 1.6, 0], [BX, 1.6, 0], [BX, BH, 0]], 0.012, GREEN));
+        sl.top = top;
+        const w = pipe(sl.g, [[x, top, dz], [x, 1.6, dz], [x, 1.6, 0], [BX, 1.6, 0], [BX, BH, 0]], 0.012, GREEN);
+        sl.sens.push(w);
+        sl.toFq31.push(w);
       }
     }
   }
@@ -129,6 +133,21 @@ export function mountPumpRow(ctx, { modes }) {
     });
   }
 
+  // 没有 FQ31 时（第 4 条）：水系统 s 的两支温度传感器 → 泵一排里第 min(s, FQ24 个数 − 1) 个 FQ24 箱（待核）。台数、系统数变了重画
+  const SX = 0.15; // 传感器在水系统组里的 x
+  function wireToFq24(sl, n) {
+    const nFq = Math.ceil(n / 2), k = Math.min(sl.s, nFq - 1) * 2; // 第 k 台泵头上那个箱子
+    const want = `${n}|${k}`;
+    if (sl.toFq24?.key === want) return sl.toFq24;
+    if (sl.toFq24) for (const m of sl.toFq24.objs) G.remove(m), m.geometry.dispose();
+    const bx = px(n)[k] - GAP / 2, x0 = sx(sl.s) + SX, top = sl.top ?? PY + PR + 0.27;
+    const objs = [-DZ, DZ].map((dz, i) => {
+      const y = 1.7 + i * 0.05, zx = PZ - 0.04 + i * 0.08; // 两根线错开一点
+      return pipe(G, [[x0, top, SZ + dz], [x0, y, SZ + dz], [x0, y, zx], [bx, y, zx], [bx, BH, zx]], 0.012, GREEN);
+    });
+    return (sl.toFq24 = { key: want, objs });
+  }
+
   function tick(dt, mode) {
     const want = LIB.open && modes.includes(mode) && !!LIB.plan?.stages?.[LIB.stage]?.row;
     S.frames = want ? S.frames + 1 : 0;
@@ -139,7 +158,9 @@ export function mountPumpRow(ctx, { modes }) {
       S.hid = live;
     }
     G.visible = live;
-    icon.visible = live;
+    const withFq = fq31(mode);
+    if (live) S.withFq = withFq;
+    icon.visible = live && withFq; // 第 4 条没有 FQ31：水泵这边不上云，不画云朵（也免得和主机一排的云重了）
     const n = nP(), ns = nS(), xs = px(n);
     cloud[0] = (Math.min(xs[n - 1], sx(ns - 1) - 1.4) + xs[0]) / 2;
     icon.position.set(...cloud);
@@ -163,15 +184,20 @@ export function mountPumpRow(ctx, { modes }) {
       sl.g.visible = on;
       sl.tag.userData.hidden = !on;
       for (const t of sl.sub) t.userData.hidden = !on;
-      sl.wv(dt, on ? 1 : 0, X.camera);
-      sl.ln(dt, on ? 1 : 0, X.camera);
+      for (const o of sl.fqBox) o.visible = withFq;
+      for (const o of sl.toFq31) o.visible = withFq;
+      html(sl.tag, withFq ? `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · FQ31 × 1` : `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · 线接 FQ24（待核）`);
+      if (on && !withFq && sl.sens) wireToFq24(sl, n);
+      if (sl.toFq24) for (const o of sl.toFq24.objs) o.visible = on && !withFq;
+      sl.wv(dt, on && withFq ? 1 : 0, X.camera);
+      sl.ln(dt, on && withFq ? 1 : 0, X.camera);
     });
   }
 
   // 镜头：按现在的台数、系统数取景（数一变，plan-library.js 重新取景）
   const view = () => {
     const xs = px(nP());
-    const x0 = Math.min(Math.min(...xs) - 1.1, sx(nS() - 1) - 1.8);
+    const x0 = Math.min(Math.min(...xs) - 1.1, sx(nS() - 1) - (S.withFq === false ? 1.0 : 1.8));
     return { box: union(new THREE.Box3(new V3(x0, 0, SZ - 0.7), new V3(Math.max(...xs) + 1.1, 2.6, PZ + 0.9)), ptBox(cloud, 0.8)), dir: [0.15, 0.62, 1] };
   };
   return { tick, view, cloud };
