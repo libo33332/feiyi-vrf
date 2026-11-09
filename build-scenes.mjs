@@ -1,5 +1,5 @@
 // 生成每个场景的全屏页面 exhibits/<slug>/index.html：内容都一样，只差标题和左右箭头指向。
-// 嵌在首页「方案库索引」右边的 iframe 里时（html 带 embedded），藏掉顶部 tab、标题（含返回）、左右箭头和整个底部面板：方案由首页左侧目录切换，产品在首页 3D 下面的配套设备里列。
+// 嵌在首页「方案库索引」右边的 iframe 里时（html 带 embedded），藏掉顶部 tab、标题（含返回）、左右箭头、整个底部面板、操作提示和「回到默认视角」：方案由首页左侧目录切换，产品在首页 3D 下面的配套设备里列。
 // 场景清单在 src/scenes.js。生成出来的 html 不要手改，要改就改这里的模板，再跑 npm run gen。
 // node build-scenes.mjs          写文件
 // node build-scenes.mjs --check  只比较，不一致时退出码 1（npm run check 用）
@@ -22,7 +22,7 @@ SCENES.forEach((scene) => {
 <title>${scene.name} · 飞奕百宝箱</title>
 <link rel="stylesheet" href="./kit/fullscreen.css">
 <script>if (window.top !== window) document.documentElement.classList.add("embedded");</script>
-<style>.embedded .toptabs,.embedded .fs-title,.embedded .fs-arrow,.embedded .fs-panel{display:none!important}</style>
+<style>.embedded .toptabs,.embedded .fs-title,.embedded .fs-arrow,.embedded .fs-panel,.embedded .fs-tools>span,.embedded [data-reset]{display:none!important}</style>
 </head>
 <body>
 <div class="stage"></div>
