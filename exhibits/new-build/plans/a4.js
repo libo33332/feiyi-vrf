@@ -27,13 +27,15 @@ export default function planA4(ctx) {
   const S5 = () => LIB.stage === 5 && LIB.fx;
   const now = (t) => () => LIB.stage === 1 || (S5() && LIB.fxT < t);
   const after = (t) => () => S5() && LIB.fxT >= t;
+  // 水泵读数只在 ⑤ 后半段（镜头转到水泵那段，4.2 秒起）出现，前半段远景里不和主机的指令牌挤在一起
+  const pumpNow = (t) => () => LIB.stage === 1 || (S5() && LIB.fxT >= 4.2 && LIB.fxT < t);
   const hzAt = [CHWP[1].gx, 1.75, 3.4], dtAt = [CHWP[1].gx, 2.5, 3.4];
   item('a4rooms', [M], ...ROOMS.map((r, i) => X.tag(world, `${i + 3}F 客房 <b>24.5 ℃</b> · 已经够凉，没人看得到`, r.at, `${TG} tag-warn`)));
   item(now(T_KW), [M], X.tag(world, '1# 主机功率 <b>168 kW</b>', KW_AT, TG));
   item(after(T_KW), [M], X.tag(world, '1# 主机功率 <b>151 kW ↓ 约 10%</b>', KW_AT, `${TG} tag-cmd`));
-  item(now(T_HZ), [M], X.tag(world, '冷冻泵 <b>50 Hz（满转）</b>', hzAt, TG));
+  item(pumpNow(T_HZ), [M], X.tag(world, '冷冻泵 <b>50 Hz（满转）</b>', hzAt, TG));
   item(after(T_HZ), [M], X.tag(world, '冷冻泵 <b>40 Hz ↓</b>', hzAt, `${TG} tag-cmd`));
-  item(now(T_DT), [M], X.tag(world, '冷冻水供 / 回水温差 <b>2.5 ℃</b>', dtAt, TG));
+  item(pumpNow(T_DT), [M], X.tag(world, '冷冻水供 / 回水温差 <b>2.5 ℃</b>', dtAt, TG));
   item(after(T_DT), [M], X.tag(world, '冷冻水供 / 回水温差 <b>4.5 ℃</b>', dtAt, `${TG} tag-cmd`));
   item(() => S5() && LIB.fxT >= 3.0 && LIB.fxT < 4.2, [M], X.tag(c1.g, 'W01L → 主控板：出水设定 <b>7 → 9 ℃</b>', [0, c1.h + 0.5, c1.d / 2 + 0.05], `${TG} tag-cmd`));
   item(after(5.4), [M], X.tag(world, 'FQ24 → 变频器：频率 <b>50 → 40 Hz</b>', [AX0 + 0.5, 3.3, -0.3], `${TG} tag-cmd`));

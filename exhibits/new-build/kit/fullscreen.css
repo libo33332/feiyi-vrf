@@ -263,7 +263,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .lib-chip.on { background: #0151A4; color: #fff; }
 .lib-chip.on span { color: #cfe0ff; }
 .pcard .lib-qty { position: absolute; left: 3px; top: 2px; padding: 0 4px; border-radius: 3px; background: #0151A4; color: #fff; font-style: normal; font-size: 11px; font-family: var(--mono); }
-.lib-guide { position: fixed; z-index: 32; top: 76px; left: 50%; transform: translate(-50%, -8px); display: flex; align-items: center; gap: 12px; width: min(620px, calc(100vw - 720px)); min-width: 420px;
+.lib-guide { position: fixed; z-index: 32; top: 186px; left: 50%; transform: translate(-50%, -8px); display: flex; align-items: center; gap: 12px; width: min(620px, calc(100vw - 720px)); min-width: 420px;
   padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.82); backdrop-filter: blur(10px); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.14);
   opacity: 0; pointer-events: none; transition: opacity 0.3s, transform 0.3s; color: #1b2430; font-size: 14px; }
 .lib-guide.on { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }

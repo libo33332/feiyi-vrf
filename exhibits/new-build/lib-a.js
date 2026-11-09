@@ -98,7 +98,7 @@ export function buildLibA(X, ctx0) {
   const KW_AT = [CHLS[0].gx + 0.55, 1.75, CHL_Z - 0.75];
   item("kw", W_S, X.tag(world, `1# 主机功率 <b data-screen="libKw"></b>`, KW_AT, "tag tag-main tag-lib"));
   item("out7", W_S, X.tag(c1.g, `主机出水 <b>7 ℃</b> · 常年不调`, [0, c1.h + 0.22, c1.d / 2 + 0.05], "tag tag-main tag-lib tag-warn"));
-  item("rec", W_S, X.tag(c1.g, `<b>W01L 水机控制器</b><br>接主控板 485 口 · 读运行数据<br>远程改出水温度 · 自带 4G 上云`, [0.03, c1.h * 0.98, c1.d / 2 + 0.06], "tag tag-main tag-lib tag-note tag-rec"));
+  item("rec", W_S, X.tag(c1.g, `<b>W01L 水机控制器</b><br>接主控板 485 口 · 读运行数据<br>远程改出水温度 · 自带 4G 上云`, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3], "tag tag-main tag-lib tag-note tag-rec")); // 放在打开的柜门外侧（照 01-1 的 b2rec），不压柜顶天线
 
   // ---------- 3F、4F 客房后墙 1.5 m 各一台 4G 温湿度，下面插座插 24V 电源适配器。步骤键：r1 / r1p（3F）、r2 / r2p（4F） ----------
   // roomRow：某一块（stages[n].roomRow）由方案自己画一排「典型房间」（第 2、4 条 ⑥ 房间数跟着变），这时原来 3F、4F 的件和上云飞线收起
@@ -217,7 +217,7 @@ export function buildLibA(X, ctx0) {
   const VIEW = {
     in1: () => ({ box: cabBox(c1), dir: [1, 0.32, -0.28] }),
     in2: () => ({ box: cabBox(c2), dir: [1, 0.32, -0.28] }),
-    rec1: () => ({ box: cabBox(c1, 0.12), dir: [1, 0.26, -0.34], pad: 1.02 }),
+    rec1: () => ({ box: cabBox(c1, 0.12).union(ptBox(V(c1, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3]), 0.3)), dir: [1, 0.26, -0.34], pad: 1.02 }), // 柜子 + 门外侧的说明牌
     top1: () => ({ box: cabBox(c1, 0.3), dir: [1, 0.75, -0.2] }),
   };
 
