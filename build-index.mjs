@@ -102,7 +102,6 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .g-sol-link:hover .g-sol{color:var(--anatomy-strong)}
 .g-list li:has(.g-sol-link){cursor:pointer}
 .g-list li:has(.g-sol-link):hover{background:#ebebec}
-.g-foot{margin-top:40px;font-size:12px;color:var(--anatomy-muted)}
 .tabs{display:inline-flex;gap:4px;padding:4px;margin:0 0 24px;background:#e4e4e7;border-radius:10px}
 .tab{font:inherit;padding:7px 22px;border:0;border-radius:7px;background:transparent;font-size:15px;font-weight:600;letter-spacing:.1em;color:#6b6b70;cursor:pointer}
 .tab:hover{background:rgba(255,255,255,.55)}
@@ -154,7 +153,7 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .sx-dev img{width:26px;height:26px;object-fit:cover;border-radius:4px}
 .sx-dev i{font-style:normal;color:var(--anatomy-muted)}
 .sx-dev:not(:has(img)){padding-left:8px}
-.sx-rows{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px 14px;align-items:start;padding-top:4px}
+.sx-rows{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px 14px;align-items:start}
 .sx-k{font-size:13px;color:#64748b;padding-top:8px}
 .sx-box{border:1px solid #dfe6f2;border-radius:10px;padding:10px;display:grid;gap:8px;background:#fbfcfe}
 .sx-eq{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:8px;align-items:stretch}
@@ -188,7 +187,7 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 `;
 
 const done = SCENARIOS.filter((s) => EXHIBITS[s.name]).length;
-const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕百宝箱</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true">产品</button><button class="tab" role="tab" data-tab="scenes" aria-selected="false">场景</button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden><div class="sx">${indexPane}<div class="sx-main"><div class="sx-info" data-sx-info hidden></div><div data-sx-cards><section class="sx-grid" data-sx-grid></section></div><div class="sx-blank" data-sx-empty hidden><svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#c3cad6" stroke-width="2.5" stroke-linejoin="round"><path d="M32 6 56 19v26L32 58 8 45V19z"/><path d="M8 19l24 13 24-13M32 32v26" stroke-dasharray="4 4"/></svg><b>暂无 3D 场景</b><span>这一项还没有做 3D 演示，上面的方案信息照常可看</span></div><div class="sx-3d" data-sx-3d hidden><iframe title="3D 场景" data-sx-frame allow="fullscreen"></iframe></div></div></div></div><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main><script type="application/json" id="sx-data">${INDEX_JSON}</script><script>
+const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕百宝箱</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true">产品</button><button class="tab" role="tab" data-tab="scenes" aria-selected="false">场景</button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden><div class="sx">${indexPane}<div class="sx-main"><div class="sx-info sx-head" data-sx-title hidden></div><div data-sx-cards><section class="sx-grid" data-sx-grid></section></div><div class="sx-blank" data-sx-empty hidden><svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#c3cad6" stroke-width="2.5" stroke-linejoin="round"><path d="M32 6 56 19v26L32 58 8 45V19z"/><path d="M8 19l24 13 24-13M32 32v26" stroke-dasharray="4 4"/></svg><b>暂无 3D 场景</b><span>这一项还没有做 3D 演示，上面的方案信息照常可看</span></div><div class="sx-3d" data-sx-3d hidden><iframe title="3D 场景" data-sx-frame allow="fullscreen"></iframe></div><div class="sx-info" data-sx-info hidden></div></div></div></div></main><script type="application/json" id="sx-data">${INDEX_JSON}</script><script>
 let currentTab = "products";
 
 function updateURL() {
@@ -260,7 +259,7 @@ function sxTree() {
   if (SX.sel != null) treeEl.querySelector('.sx-row[data-l="' + SX.sel + '"]')?.classList.add("on");
 }
 const sxRefresh = () => { sxTree(); if (SX.sel == null) return sxAll(); const n = NODE[SX.sel]; if (n.k !== "scheme" && schemesUnder(n).length) sxCards(schemesUnder(n), n.t); };
-document.querySelector("[data-sx-major]").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) (F.major = b.dataset.v), (SX.sel = null), (document.querySelector("[data-sx-info]").hidden = true), sxRefresh(); });
+document.querySelector("[data-sx-major]").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) (F.major = b.dataset.v), (SX.sel = null), (document.querySelector("[data-sx-info]").hidden = document.querySelector("[data-sx-title]").hidden = true), sxRefresh(); });
 document.querySelector("[data-sx-invest]").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) (F.invest = b.dataset.v), sxRefresh(); });
 sxTree();
 const fold = (li, open) => { const ul = li.querySelector(":scope > ul"); if (!ul) return; ul.hidden = !open; li.querySelector(":scope > .sx-row .sx-tog").textContent = open ? "▾" : "▸"; };
@@ -289,9 +288,12 @@ function sxInfo(n) {
     rows = '<div class="sx-rows"><div class="sx-k">效果指标（拆解）</div><div class="sx-box">' + sxMetric(s) + '</div>' +
       '<div class="sx-k">配套设备 / 实施要点</div><div class="sx-devs">' + (devs + notes || '<span class="sx-none">原文未列设备</span>') + "</div></div>";
   }
-  const el = document.querySelector("[data-sx-info]");
-  el.innerHTML = '<div class="sx-title"><h2>' + sxEsc(n.t) + "</h2></div>" + rows;
-  el.hidden = false;
+  // 顺序：方案名 → 3D 场景 → 效果指标和配套设备
+  const head = document.querySelector("[data-sx-title]"), el = document.querySelector("[data-sx-info]");
+  head.innerHTML = '<div class="sx-title"><h2>' + sxEsc(n.t) + "</h2></div>";
+  head.hidden = false;
+  el.innerHTML = rows;
+  el.hidden = !rows;
 }
 // 切到指定方案：标准框架用 window.__scene.setMode；自己写框架的场景（多联机、分体机……）不认 ?mode，就点它底部方案栏的第 N 个按钮
 const sxButtons = (w) => w.document.querySelectorAll("[data-modes] .mode, [data-modes] button");
