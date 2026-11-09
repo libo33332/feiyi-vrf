@@ -14,7 +14,7 @@ function Chips({ items, value, onPick, has }) {
   );
 }
 
-function Row({ n, depth, open, toggle, sel, onSelect }) {
+function Row({ n, depth, open, toggle, sel, onSelect, head }) {
   const kids = n.c || [];
   const isOpen = kids.length > 0 && open(n.l, depth);
   const rate = n.k === "scheme" && rateOf(n.l);
@@ -31,7 +31,7 @@ function Row({ n, depth, open, toggle, sel, onSelect }) {
         <span className="sx-tog">{kids.length ? (isOpen ? "▾" : "▸") : ""}</span>
         <span className="sx-t">{n.t}</span>
         {rate && <span className="sx-rate" title="系统整体节能率（换算值）">-{rate}</span>}
-        {depth === 0 && <span className="sx-colhead">节能率</span>/* 顶层条目右边标出下面这一列数字是什么 */}
+        {head === n.l && <span className="sx-colhead">节能率</span>}
       </div>
       {isOpen && (
         <ul>
@@ -48,6 +48,8 @@ export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, set
   const list = useMemo(() => visibleTree(filter), [filter]);
   // 筛选后结果不多，默认全部展开；点过的项按点的为准
   const open = (l) => openMap[l] ?? true;
+  // 「节能率」列名只标在第一个展开着的顶层条目后面，说明右边那一列数字是什么；全部收起时不显示
+  const head = list.find((n) => n.c?.length && open(n.l))?.l;
   return (
     <aside className="sx-side">
       <div className="sx-side-head">
@@ -71,7 +73,7 @@ export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, set
         {list.length ? (
           <ul>
             {list.map((n) => (
-              <Row key={n.l} n={n} depth={0} open={open} toggle={setOpen} sel={sel} onSelect={onSelect} />
+              <Row key={n.l} n={n} depth={0} open={open} toggle={setOpen} sel={sel} onSelect={onSelect} head={head} />
             ))}
           </ul>
         ) : (
