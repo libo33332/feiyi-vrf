@@ -129,7 +129,7 @@ export function buildLibA(X, ctx0) {
   door("pbox", pbox);
   CABS.push([pbox, "pb"]);
   [-0.12, 0.1].forEach((x, i) => {
-    const g = X.din(pbox, "FQ24", [x, 0.31], { scale: 0.9, text: i ? "FQ24 · 冷冻泵 3#" : "FQ24 · 冷冻泵 1#、2#", labelAt: [0, 0.14, 0.12] });
+    const g = X.din(pbox, "FQ24", [x, 0.31], { scale: 0.9, text: i ? "FQ24 · 冷冻泵 3#" : "FQ24 · 冷冻泵 1#、2#", labelAt: [0, i ? 0.24 : 0.14, 0.12] }); // 两块牌上下错开，不叠在一起
     tagLib(g, "pb", PUMP_S);
     g.userData.libOnly = true;
   });

@@ -385,7 +385,10 @@ export function mountLibrary(X, { A, retro, campus }) {
   const setRetro = (hide) => {
     for (const o of retro) {
       if (o.isCSS2DObject) o.userData.hidden = hide;
-      else o.visible = !hide;
+      else {
+        o.visible = !hide;
+        o.traverse((c) => c.isCSS2DObject && (c.userData.hidden = hide)); // 父件藏了标签不会跟着藏（CSS2D 照样画子标签），要单独藏：例如冷机机壳上的振动 / 噪声传感器牌
+      }
     }
   };
   function open() {
@@ -404,7 +407,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     LIB.installed = new Set();
     LIB.fx = false;
     LIB.plan = null;
-    document.body.classList.remove("lib-open");
+    document.body.classList.remove("lib-open", "lib-near");
     tree.classList.remove("on");
     detail.classList.remove("on");
     guide.classList.remove("on");
@@ -423,8 +426,11 @@ export function mountLibrary(X, { A, retro, campus }) {
     tree.style.maxHeight = `${Math.max(200, top - tree.getBoundingClientRect().top - 14)}px`;
     detail.style.maxHeight = `${Math.max(200, top - 76 - 14)}px`;
   }
-  addEventListener("resize", () => LIB.open && fit());
-  new ResizeObserver(() => LIB.open && fit()).observe(panel);
+  // 底部面板上沿：右侧园区面板（A 楼 · 水机系统）按它限高，不压住底部面板的「收起」（产品多时底部面板会变成两行）
+  const panelTop = () => document.documentElement.style.setProperty("--fs-panel-top", `${Math.round(panel.getBoundingClientRect().top)}px`);
+  panelTop();
+  addEventListener("resize", () => (panelTop(), LIB.open && fit()));
+  new ResizeObserver(() => (panelTop(), LIB.open && fit())).observe(panel);
 
   // ---------- 点击 ----------
   // 捕获阶段：在方案库里点了楼号条 / 楼名（会换楼或回园区），先退出方案库，再让园区照常处理
@@ -488,7 +494,8 @@ export function mountLibrary(X, { A, retro, campus }) {
     const b = e.target.closest("[data-lib-inc],[data-lib-dec]");
     if (!b || !S.seq) return;
     const key = b.dataset.libInc ?? b.dataset.libDec;
-    setQty(key, S.qty[S.seq][key] + (b.dataset.libInc ? 1 : -1), detail.querySelector(`[data-lib-qty="${key}"]`));
+    const step = PLANS[S.seq].calc.find((c) => c.key === key)?.step ?? 1; // calc 里可写 step（例如点位数一次加减 100）
+    setQty(key, S.qty[S.seq][key] + (b.dataset.libInc ? step : -step), detail.querySelector(`[data-lib-qty="${key}"]`));
   });
 
   // 每帧开关方案库的件；出错只提醒一次，不让整个场景停下（帧循环里抛错会停掉后面所有刷新）
@@ -496,6 +503,9 @@ export function mountLibrary(X, { A, retro, campus }) {
   X.onFrame((dt, r, st) => {
     const P = S.seq && PLANS[S.seq];
     banner.classList.toggle("on", !!(LIB.open && P && S.stage === 5 && (P.v2 ? LIB.fxDone : true) && banner.innerHTML));
+    // 近景时收起楼层牌（会被画面边缘、面板切成碎片）
+    const near = LIB.open && X.camera.position.distanceTo(X.controls.target) < 11;
+    if (document.body.classList.contains("lib-near") !== near) document.body.classList.toggle("lib-near", near);
     const tour = LIB.open && P?.v2 && S.stage !== 4 && P.stages[S.stage]?.tour;
     if (tour && S.tour.auto && S.tour.i < tour.length - 1 && (S.tour.t += dt) > (tour[S.tour.i].hold ?? 3.2)) tourGo(S.tour.i + 1);
     try {
