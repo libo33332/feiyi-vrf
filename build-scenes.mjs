@@ -7,9 +7,12 @@ import { SCENES } from "./src/scenes.js";
 
 const check = process.argv.includes("--check");
 const stale = [];
-SCENES.forEach((scene, i) => {
-  const prev = SCENES[(i + SCENES.length - 1) % SCENES.length];
-  const next = SCENES[(i + 1) % SCENES.length];
+// 左右箭头只在首页显示的场景之间切（hidden 的场景跳过）；hidden 的场景自己的页面照常生成，箭头指向它前后的场景
+const SHOWN = SCENES.filter((s) => !s.hidden);
+SCENES.forEach((scene) => {
+  const at = SCENES.indexOf(scene);
+  const prev = [...SCENES.slice(0, at)].reverse().find((s) => !s.hidden) ?? SHOWN[SHOWN.length - 1];
+  const next = SCENES.slice(at + 1).find((s) => !s.hidden) ?? SHOWN[0];
   const html = `<!doctype html>
 <html lang="zh-CN">
 <head>

@@ -26,12 +26,12 @@
 
 ## 场景编号
 
-编号 = 矩阵序号 = `src/scenes.js` 里的顺序。用户说「08 号」就是 `exhibits/efficiency/`。场景文件开头注释里的「场景 NN」有些是旧编号，以本表为准。
+编号写在 `src/scenes.js` 每一项的 `no` 里（分支名、改动检查都按它认）。删掉的场景编号空着，后面的不往前挪。02 高效机房改造/搭建 2026-11-06 起首页不显示（方案并入 01），文件夹和分支 scene/02 都保留，直接打开 `exhibits/efficiency-room/` 还能看。用户说「08 号」就是 `exhibits/efficiency/`。场景文件开头注释里的「场景 NN」有些是旧编号，以本表为准。
 
 | 编号 | 场景 | 文件夹 | 编号 | 场景 | 文件夹 |
 | --- | --- | --- | --- | --- | --- |
-| 01 | 新建项目群控 | `new-build` | 09 | 直膨机控制 | `dx` |
-| 02 | 高效机房改造/搭建 | `efficiency-room` | 10 | 风管机控制 | `fan-coil` |
+| 01 | 全品类空调群控 | `new-build` | 09 | 直膨机控制 | `dx` |
+| 02 | 高效机房改造/搭建（首页不显示） | `efficiency-room` | 10 | 风管机控制 | `fan-coil` |
 | 03 | 风冷模块类小机房 | `air-cooled` | 11 | 多联机控制 | `vrf` |
 | 04 | 水泵控制 | `pumps` | 12 | 分体机控制 | `split-ac` |
 | 05 | 冷却塔控制 | `tower` | 13 | 风机控制 | `fans` |
@@ -84,8 +84,8 @@
 | 产品模型、照片、缩略图（场景面板用 `public/thumbs/`，首页用 `assets/products/`） | `public/models/`、`public/photos/`、`public/thumbs/`、`assets/products/` |
 | 方案矩阵：场景 × 方案 × 卖给谁 × 产品 | `data/scenarios.json` |
 | 客户类型（工程总包……终端客户） | `data/buyers.json` |
-| 场景清单：编号顺序、文件夹名 | `src/scenes.js` |
-| 场景页的壳：顶栏、返回、左右箭头、标注 / 视角按钮、面板骨架 | `build-scenes.mjs`（生成 17 个 `index.html`） |
+| 场景清单：编号、顺序、文件夹名 | `src/scenes.js` |
+| 场景页的壳：顶栏、返回、左右箭头、标注 / 视角按钮、面板骨架 | `build-scenes.mjs`（生成 17 个 `index.html`，02 首页不显示） |
 | 首页（产品 / 场景两个 tab、客户类型筛选） | `build-index.mjs`（生成根目录 `index.html`） |
 | 产品展厅页 | `products/`、`src/exhibit.css` |
 | 控制柜门上的飞奕标识 | `src/assets/feiyi-logo.svg` |

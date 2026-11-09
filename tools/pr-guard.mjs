@@ -6,7 +6,7 @@
 //   其他分支名、在 main 上直接改：不通过。
 // 只读，不改任何文件。不通过时退出码 1。
 import { execFileSync } from "node:child_process";
-import { SCENES } from "../src/scenes.js";
+import { SCENES, RETIRED } from "../src/scenes.js";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const fail = (lines) => {
@@ -42,8 +42,8 @@ const m = branch.match(/^scene\/(\d{2})$/);
 if (!m) fail([`分支名「${branch}」不合规。场景分支要写成 scene/<两位编号>，例如 scene/08`]);
 
 const no = m[1];
-const scene = SCENES[Number(no) - 1];
-if (!scene) fail([`编号 ${no} 不存在，场景编号是 01–${String(SCENES.length).padStart(2, "0")}`]);
+const scene = SCENES.find((s) => s.no === Number(no)); // 编号写在 scenes.js 的 no 里（撤掉的编号空着，不按排第几个算）
+if (!scene) fail([RETIRED[Number(no)] ? `编号 ${no} 已经撤掉：${RETIRED[Number(no)]}` : `编号 ${no} 不存在，现有编号：${SCENES.map((s) => String(s.no).padStart(2, "0")).join(" ")}`]);
 
 const allowed = (f) => f.startsWith(`exhibits/${scene.slug}/`) || f === `assets/scenes/${scene.slug}.png` || f === "index.html";
 const outside = unique.filter((f) => !allowed(f));

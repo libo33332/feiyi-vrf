@@ -33,11 +33,15 @@ for (const script of ["build-scenes.mjs", "build-index.mjs"]) {
 // ---------- 2. 场景清单 ↔ 矩阵数据 ↔ 场景目录 ----------
 const byName = new Map(SCENARIOS.map((s) => [s.name, s]));
 const slugs = new Set();
+const nos = new Set();
 for (const s of SCENES) {
+  if (!Number.isInteger(s.no)) fail(`src/scenes.js 的「${s.name}」没写编号 no`);
+  else if (nos.has(s.no)) fail(`src/scenes.js 里编号 no 重复：${s.no}`);
+  nos.add(s.no);
   if (slugs.has(s.slug)) fail(`src/scenes.js 里 slug 重复：${s.slug}`);
   slugs.add(s.slug);
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.slug)) fail(`场景目录名要用小写英文和 -：${s.slug}`);
-  if (!byName.has(s.name)) fail(`src/scenes.js 的「${s.name}」在 data/scenarios.json 里找不到同名场景`);
+  if (!s.hidden && !byName.has(s.name)) fail(`src/scenes.js 的「${s.name}」在 data/scenarios.json 里找不到同名场景`); // hidden 的场景（首页不显示）可以不在矩阵里
   if (!has(`exhibits/${s.slug}/main.js`)) fail(`缺 exhibits/${s.slug}/main.js`);
 }
 for (const s of SCENARIOS) if (!SCENES.some((x) => x.name === s.name)) warn("公共", `矩阵里的「${s.name}」还没有场景（src/scenes.js 没登记）`);
@@ -76,7 +80,7 @@ for (const s of SCENES) {
   if (!has(kit)) { fail(`缺 ${kit}（每个场景自带一份框架）`); continue; }
   const LEGEND = new Set([...block(read(kit), "const LEGEND = {").matchAll(/^\s+"?([^\s:"]+)"?:\s*"#[0-9a-f]{6}"/gim)].map((m) => m[1]));
   const code = read(path) + (has(`exhibits/${s.slug}/model.mjs`) ? read(`exhibits/${s.slug}/model.mjs`) : "");
-  if (!has(`assets/scenes/${s.slug}.png`)) warn(s.name, `缺首页缩略图 assets/scenes/${s.slug}.png（首页显示「预览 →」占位），做法见 CLAUDE.md「写场景速查」`);
+  if (!s.hidden && !has(`assets/scenes/${s.slug}.png`)) warn(s.name, `缺首页缩略图 assets/scenes/${s.slug}.png（首页显示「预览 →」占位），做法见 CLAUDE.md「写场景速查」`);
   // 图例：括号配平取出整个数组；["名称", "#颜色"] 是自带颜色的写法，只检查单独写的名字
   const at = code.search(/legend:\s*\[/);
   let legend = "";
@@ -97,7 +101,7 @@ for (const s of SCENES) {
 }
 
 // ---------- 输出 ----------
-const number = Object.fromEntries(SCENES.map((s, i) => [s.name, `${String(i + 1).padStart(2, "0")} `]));
+const number = Object.fromEntries(SCENES.map((s) => [s.name, `${String(s.no).padStart(2, "0")} `]));
 const rank = ["公共", ...SCENES.map((s) => s.name)];
 for (const [who, list] of [...warns].sort((a, b) => rank.indexOf(a[0]) - rank.indexOf(b[0]))) {
   console.log(`\n⚠️  ${number[who] ?? ""}${who}`);
