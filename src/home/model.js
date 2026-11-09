@@ -122,7 +122,6 @@ export const filterOf = (l, fallback) => {
   return { major: NODE[m].t, invest: INVESTS.includes(inv) ? inv : fallback };
 };
 export const DEFAULT_FILTER = { major: "空调", invest: "小投资" };
-export const firstScheme = () => schemesUnder(TREE[0]).find((n) => SCENE_OF[n.l])?.l ?? null;
 export const rateOf = (l) => SCHEMES[l]?.metric?.c || "";
 
 // ---------- 产品库 ----------

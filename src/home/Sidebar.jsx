@@ -59,7 +59,7 @@ function Row({ n, depth, open, toggle, sel, onSelect, head }) {
   );
 }
 
-export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, setOpen, onFold, onProducts, logo }) {
+export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, setOpen, onFold, onProducts, logo, onFind, finding }) {
   const list = useMemo(() => visibleTree(filter), [filter]);
   // 筛选后结果不多，默认全部展开；点过的项按点的为准
   const open = (l) => openMap[l] ?? true;
@@ -77,6 +77,15 @@ export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, set
             <Btn title="收起目录" onClick={onFold}>‹</Btn>
           </span>
         </div>
+        {/* 回到「一句话找方案」搜索页 */}
+        <button
+          type="button"
+          onClick={onFind}
+          className={"mb-1 flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-left text-sm " + (finding ? "border-brand/40 bg-brand-soft text-brand" : "border-zinc-200 bg-zinc-50 text-zinc-500 hover:border-brand/40 hover:text-brand")}
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          一句话找方案
+        </button>
         <div className={filterRow}>
           <span className="pt-1.5 text-sm text-zinc-500">系统</span>
           <Chips items={MAJORS} value={filter.major} has={majorHas} onPick={(major) => setFilter({ ...filter, major })} />

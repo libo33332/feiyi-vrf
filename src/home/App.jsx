@@ -1,4 +1,4 @@
-// 首页：左中右三栏——左边方案目录，中间选中方案的 3D 场景，右边它的配置清单（计算器），目录标题旁的「产品库」进产品列表。
+// 首页：左中右三栏——左边方案目录，中间选中方案的 3D 场景（没选方案时是「一句话找方案」搜索页），右边它的配置清单（计算器），目录标题旁的「产品库」进产品列表。
 // 网址：?tab=products 产品库；?node=<原文行号> 选中目录里的一项（可以直接发给别人）
 import { useEffect, useMemo, useState } from "react";
 import Sidebar from "./Sidebar.jsx";
@@ -6,12 +6,13 @@ import logo from "./logo.svg"; // 飞奕方案库 logo（原件 ~/Fy/飞奕logo/
 import ProductLibrary from "./ProductLibrary.jsx";
 import { SolutionView } from "./Solution.jsx";
 import Cart from "./Cart.jsx";
-import { NODE, PARENT, SCENE_OF, visibleTree, schemesUnder, firstScheme, filterOf, DEFAULT_FILTER, investHas, INVESTS } from "./model.js";
+import Finder from "./Finder.jsx";
+import { NODE, PARENT, SCENE_OF, visibleTree, schemesUnder, filterOf, DEFAULT_FILTER, investHas, INVESTS } from "./model.js";
 
 const q = new URLSearchParams(location.search);
-// 打开时选中哪个方案：链接里带的（是条目就取它下面第一个方案），没带就取第一个有 3D 的方案
+// 打开时：链接里带了方案（?node=，是条目就取它下面第一个方案）就打开它；没带就是「一句话找方案」搜索页（?q= 带上次的搜索）
 const pick = (l) => (NODE[l] && (NODE[l].k === "scheme" || !NODE[l].c) ? l : NODE[l] && schemesUnder(NODE[l])[0]?.l);
-const initNode = pick(Number(q.get("node"))) ?? firstScheme();
+const initNode = pick(Number(q.get("node"))) ?? null;
 
 // 目录里显示出来的各项的上级（展开选中项的上级用）；被合并 / 筛掉的项找最近一个显示出来的上级
 function shownIndex(list) {
@@ -27,6 +28,7 @@ export default function App() {
   const [filter, setFilterRaw] = useState(DEFAULT_FILTER);
   const [sel, setSel] = useState(initNode);
   const [openMap, setOpenMap] = useState({});
+  const [query, setQuery] = useState(q.get("q") || "");
   // 左边目录、右边清单都能收起，收起后在网页边缘留一个小梯形把手，点它展开；状态记在本机
   const [fold, setFold] = useState(() => ({ l: !!localStorage.sxFold, r: !!localStorage.sxFoldR }));
 
@@ -67,8 +69,9 @@ export default function App() {
     const p = new URLSearchParams();
     if (tab === "products") p.set("tab", "products");
     else if (sel != null) p.set("node", sel);
+    else if (query) p.set("q", query);
     history.replaceState(null, "", p.size ? "?" + p : location.pathname);
-  }, [tab, sel]);
+  }, [tab, sel, query]);
   useEffect(() => {
     document.body.classList.toggle("overflow-hidden", tab === "index" && innerWidth > 900); // 方案库占满一屏，页面本身不滚：目录、清单各自在框里滚
     scrollTo(0, 0);
@@ -95,7 +98,7 @@ export default function App() {
     <main
       className={
         "grid h-screen max-[900px]:h-auto max-[900px]:grid-cols-1 " +
-        (fold.l ? (fold.r ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_376px]") : fold.r ? "grid-cols-[340px_minmax(0,1fr)]" : "grid-cols-[340px_minmax(0,1fr)_376px]")
+        (fold.l ? (fold.r || !n ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_376px]") : fold.r || !n ? "grid-cols-[340px_minmax(0,1fr)]" : "grid-cols-[340px_minmax(0,1fr)_376px]") // 搜索页没有右栏
       }
     >
         {!fold.l && (
@@ -109,10 +112,12 @@ export default function App() {
             onFold={() => setFolded("l", true)}
             onProducts={() => setTab("products")}
             logo={logo}
+            onFind={() => setSel(null)}
+            finding={sel == null}
           />
         )}
         <div className="flex min-h-0 min-w-0 flex-col overflow-hidden max-[900px]:h-[70vh]">
-          {n && <SolutionView n={n} scene={SCENE_OF[n.l]} />}
+          {n ? <SolutionView n={n} scene={SCENE_OF[n.l]} /> : <Finder onSelect={select} query={query} setQuery={setQuery} />}
         </div>
                 {n && !fold.r && (
           <div className="flex min-h-0 flex-col py-4 pr-4">
