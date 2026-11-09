@@ -97,9 +97,11 @@ a.cx-img:hover{box-shadow:0 0 0 2px #a1a1aa}
 .cx-qty input::-webkit-inner-spin-button{display:none}
 .cx-rate{font-size:14px;font-weight:600;color:#fff;background:#1F65FF;border-radius:6px;padding:2px 10px}
 .sx-colhead{flex-shrink:0;margin-left:auto;font-size:12px;font-weight:400;color:#1F65FF;padding-right:6px}
-/* 项目规模：两列，每项名称靠左、输入框和单位靠右 */
-.cx-scale{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;padding:12px 14px;background:#f6f8fb;border-top:1px solid #eef0f3;border-bottom:1px solid #eef0f3}
-.cx-scale label{display:flex;align-items:center;gap:6px;font-size:14px;color:#3f3f46}
-.cx-scale label span{flex:1}
-.cx-scale input{width:64px;font:inherit;font-size:15px;padding:4px 8px;border:1px solid #dfe3ea;border-radius:6px;text-align:right;background:#fff}
-.cx-scale i{font-style:normal;color:var(--anatomy-muted);width:14px}
+
+/* 项目规模速算：清单卡片里再套一张浅底卡片（无描边），一行一项，左边名称、右边计数器 */
+.cx-scale{margin:0 14px 6px;padding:10px 12px;background:#f4f5f7;border-radius:10px;display:grid;gap:4px}
+.cx-scale-t{font-size:13px;color:var(--anatomy-muted);font-weight:500}
+.cx-scale-row{display:flex;align-items:center;gap:6px;font-size:14px;color:#3f3f46}
+.cx-scale-row>span{flex:1}
+.cx-scale-row .cx-qty input{background:#fff}
+.cx-scale-row i{font-style:normal;color:var(--anatomy-muted);width:14px}
