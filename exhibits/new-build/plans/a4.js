@@ -3,10 +3,11 @@
 // 共用件都在 lib-a.js：W01L（rail1 / w1 / w1w / ant1、rail2 / w2 / w2w / ant2）、客房（r1 / r1p、r2 / r2p）、水泵控制箱 pb 和线 pbw、总管温度传感器 tCS / tEV 和线 tCSw / tEVw、云平台 cloud。
 // 水泵控制箱、温度传感器的数据怎么上云，原文没写，待核：画面里水泵这边不画 4G，只画本地的一条线 温度传感器 → FQ24 → 变频器（温度传感器怎么接进 FQ24，也待核）。
 // 数字（出水 7 → 9 ℃、冷冻泵 50 → 40 Hz、温差 2.5 → 4.5 ℃、主机功率 168 → 151 kW）都是教学示意，不是实测。
-// ⑥ 典型房间数：用 01-1 的 a2-rooms.js（mountRooms），三维里的房间跟着加减；水泵台数的一排等 01-2 交上来再拼，现在水泵台数只变清单。
+// ⑥ 主机台数用 lib-row.js，典型房间数用 01-1 的 a2-rooms.js，水泵台数、水系统个数用 01-2 的 a3-pumps.js（不画 FQ31），三维里都跟着加减。
 // 并行开发：一个窗口只改自己那条的 plans/aN.js；lib-a.js、plan-library.js、main.js 是共用的，要改先说。
 import { mountRow } from '../lib-row.js';
-import { mountRooms } from './a2-rooms.js'; // 01-1 做的客房件：插座、24V 线接到温湿度出线口、说明牌、⑥ 一排典型房间
+import { mountRooms } from './a2-rooms.js';
+import { mountPumpRow } from './a3-pumps.js'; // 01-2 做的水泵一排、水系统一排（第 4 条没有 FQ31：fq31 关掉，温度传感器的线接 FQ24，待核） // 01-1 做的客房件：插座、24V 线接到温湿度出线口、说明牌、⑥ 一排典型房间
 
 export const META = { mode: 7, name: '水冷机组 · 主机 + 已有变频器 + 室内温度计', products: ['W01L', '4G温湿度', 'FQ24', '温度传感器'] };
 
@@ -52,10 +53,15 @@ export default function planA4(ctx) {
   // 客房件用 01-1 的 a2-rooms.js：插座、24V 线接头、rsock / rrule / rrec 三块牌由 plans/a2.js 的 roomExtras(ctx, [5, 7]) 一并给本条登记，这里不再调（调两次会叠两套）
   const rooms = mountRooms(ctx, { modes: [M], count: () => LIB.qty?.rooms ?? 2 }); // ⑥ 一排典型房间，填几间亮几间
   const row = mountRow(ctx, { modes: [M] });
+  // 水系统那一排放到水泵前面（z = 6.4），默认在水泵后面会叠在 1# 主机前面、牌子挤在一起
+  const prow = mountPumpRow(ctx, { modes: [M], fq31: () => false, sysZ: 6.4 });
 
   // ---------- 镜头 ----------
   VIEW.a4chl = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.35), cabBox(c2, 0.35)), dir: [1, 0.42, 0.62] });
   VIEW.row ??= row.view;
+  // ⑥ 主机一排 + 水泵一排 + 水系统一排一起框进来（改主机、水泵、水系统任一个数都用这个镜头）
+  VIEW.a4row6 = () => { const a = row.view(), b = prow.view(); return { box: a.box.clone().union(b.box), dir: [0.25, 0.55, 1] }; };
+  VIEW.a4pump6 = () => ({ ...prow.view(), dir: [0.2, 0.5, 1] }); // 改水泵台数、水系统个数：镜头拉近水泵和水系统
   // ⑥ 改房间数时云平台挪到这排房间正上方（不然云在机房里、在画面外），镜头把一排房间和云一起框进来
   const ROOMS_CLOUD = [-13.5, FLOORS[3] + 3.5, -1.0];
   VIEW.rooms6 = () => ({ box: union(rooms.box(), ptBox(ROOMS_CLOUD, 0.7)), dir: [0.15, 0.2, 1] });
@@ -83,7 +89,7 @@ export default function planA4(ctx) {
       3: { say: '四样产品：主机柜里的 W01L、客房的 4G 温湿度、水泵控制箱里的 FQ24、总管上的温度传感器。', keys: ['rail1', 'w1', 'w1w', 'ant1', 'rail2', 'w2', 'w2w', 'ant2', 'rule', 'rec', 'r1', 'r1p', 'r2', 'r2p', 'pb', 'pbw', 'tCS', 'tEV', 'tCSw', 'tEVw', 'rrule', 'rrec'], doors: ['c1', 'c2', 'pbox'], cam: 'rec1', tour: [{ label: 'W01L · 主机柜', cam: 'rec1', hold: 3.2 }, { label: '4G 温湿度 · 3F 客房', cam: 'a4rm3', hold: 3 }, { label: '4G 温湿度 · 4F 客房', cam: 'a4rm4', hold: 3 }, { label: 'FQ24 · 水泵控制箱', cam: 'pbox', hold: 3 }, { label: '温度传感器 · 总管', cam: 'hdr', hold: 3 }] },
       4: { say: '跟着中上方「下一步」一步步装。' },
       5: { say: '房间够凉 → 云平台让 W01L 调高出水温度；供回水温差小 → FQ24 让水泵降频。', keys: ['cloud'], doors: [], cam: 'a4up', fx: true, quiet: true, tour: [{ label: '房间 → 云平台 → 主机', cam: 'a4up', hold: 4.2 }, { label: '温度传感器 → FQ24 → 变频器', cam: 'a4pump', hold: 3.4 }] },
-      6: { say: '点 − / + 改台数，机房里的主机、客房里的典型房间跟着加减，清单跟着变。', keys: ['cloud'], hide: ['pb', 'pbw', 'tCS', 'tEV', 'tCSw', 'tEVw'], roomRow: true, doors: ['c1', 'c2'], cam: 'row', row: true, quiet: true, hideUplink: true, cloudAt: row.cloud, cloudScale: 1.6 },
+      6: { say: '点 − / + 改台数，机房里的主机、水泵、客房里的典型房间跟着加减，清单跟着变。', keys: ['cloud'], hide: ['pb', 'pbw', 'tCS', 'tEV', 'tCSw', 'tEVw'], roomRow: true, doors: ['c1', 'c2'], cam: 'a4row6', row: true, quiet: true, hideUplink: true, cloudAt: row.cloud, cloudScale: 1.6 },
     },
     steps: [
       { text: '打开 1# 主机控制柜，在主控板右边装一段导轨', show: ['rail1'], cam: 'in1', doors: ['c1'] },
@@ -101,10 +107,10 @@ export default function planA4(ctx) {
     ],
     fx: { text: '房间够凉 → 云平台让 W01L 把出水从 7 调到 9 ℃；供回水温差只有 2.5 ℃ → FQ24 把冷冻泵从 50 降到 40 Hz', dur: 7.6, screen: { out: '9.0 ℃', load: '52 %', hi: true } },
     calc: [
-      { key: 'chillers', label: '主机台数', def: 2, min: 1, max: 8 },
+      { key: 'chillers', label: '主机台数', def: 2, min: 1, max: 8, cam: 'a4row6' },
       { key: 'rooms', label: '典型房间数', def: 2, min: 1, max: 8, cam: 'rooms6' },
-      { key: 'pumps', label: '带变频器的水泵台数', def: 3, min: 1, max: 8 },
-      { key: 'systems', label: '水系统个数', def: 1, min: 1, max: 4 },
+      { key: 'pumps', label: '带变频器的水泵台数', def: 3, min: 1, max: 8, cam: 'a4pump6' },
+      { key: 'systems', label: '水系统个数', def: 1, min: 1, max: 4, cam: 'a4pump6' },
     ],
     bom: (v) => [['W01L', v.chillers, '每台主机一个'], ['4G温湿度', v.rooms, '每个典型房间装一个'], ['FQ24', Math.ceil(v.pumps / 2), '每 2 台水泵一个'], ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）']],
   };
@@ -130,6 +136,7 @@ export default function planA4(ctx) {
     toVfd(fx && t > 5.4 && t < 6.4 ? t - 5.4 : null);
     row.tick(dt, mode);
     rooms.tick(dt, mode);
+    prow.tick(dt, mode);
     if (LIB.stage !== 6) LIB.qtyKey = null;
     plan.stages[6].cloudAt = LIB.qtyKey === 'rooms' ? ROOMS_CLOUD : row.cloud; // ⑥ 改房间数时云去房间上方，其余时候在机房
   }
