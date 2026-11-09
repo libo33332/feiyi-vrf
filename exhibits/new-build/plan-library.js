@@ -124,7 +124,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     }
     detail.innerHTML = `<div class="lib-head"><span>${p.seq}　${esc(p.name)}</span></div>
       <div class="lib-crumbs">${esc(p.path.join(" › "))} · ${esc(p.invest)}</div>
-      <div class="lib-metric">系统约省 <b>${pct(p.c)}</b></div>
+      <div class="lib-metric">${p.c != null ? `系统约省 <b>${pct(p.c)}</b>` : `<b>${esc(p.invest)}</b> · 不算节能`}</div>
       <div class="lib-stagehead">${NUM[S.stage - 1]} ${STAGES[S.stage - 1]}</div><div class="lib-say">${esc(st.say)}</div>${tourHtml(st)}${more}${nav}`;
   }
   // 巡看：一块里要看好几处（例如 ③ 产品装在三个地方），镜头每隔 hold 秒自己走到下一处；点圆点直接去那一处
