@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>产品 · 飞奕百宝箱</title>
+<title>产品 · 飞奕方案库</title>
 <link rel="stylesheet" href="../src/exhibit.css">
 <link rel="stylesheet" href="./products.css">
 </head>
 <body>
 <main class="page pv">
-  <nav class="toptabs"><a href="../index.html?tab=products" aria-current="page">产品</a><a href="../index.html?tab=scenes">场景</a></nav>
+  <nav class="pv-top"><a href="../index.html" data-back>← 返回</a><a href="../index.html">方案库</a><a href="../index.html?tab=products">产品库</a></nav>
   <div class="pv-grid">
     <nav class="pv-list" data-list></nav>
     <section class="pv-main">
@@ -28,6 +28,10 @@
     <aside class="pv-info" data-info></aside>
   </div>
 </main>
+<script>
+// 从首页（方案库 / 产品库）点进来的，「返回」回到原来的位置（含选中的方案）；直接打开的回首页
+document.querySelector("[data-back]").addEventListener("click", (e) => { if (document.referrer.startsWith(location.origin) && history.length > 1) (e.preventDefault(), history.back()); });
+</script>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

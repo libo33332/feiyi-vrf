@@ -35,3 +35,8 @@
 .pv-targets{display:inline-flex;flex-wrap:wrap;gap:3px;margin-left:6px;vertical-align:middle}
 .pv-target{font-size:10px;font-weight:600;padding:1px 5px;border-radius:3px;background:var(--card);border:1px solid var(--line);color:var(--muted);cursor:default;white-space:nowrap}
 .pv-target:hover{background:var(--sup);color:#1d5fb3;border-color:#1d5fb3}
+
+/* 顶部导航：返回、方案库、产品库（原来的产品 / 场景两个 tab 已撤掉） */
+.pv-top{display:flex;gap:6px;margin:0 0 16px}
+.pv-top a{font-size:13px;padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--strong);text-decoration:none}
+.pv-top a:hover{background:#f1f4f9}

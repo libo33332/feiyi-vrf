@@ -14,14 +14,45 @@ for (const [k, v] of Object.entries(MAP)) if (!k.startsWith("_") && !SLUGS.has(v
 const PNG = import.meta.glob("../../assets/products/*.png", { eager: true, query: "?url", import: "default" });
 const THUMBS = Object.fromEntries(Object.entries(PNG).map(([p, url]) => [p.split("/").pop().replace(/\.png$/, ""), url]));
 export const thumbOf = (id) => THUMBS[id.replace(/\//g, "_")] || "";
-// 设备名配图：名字对得上的才配；W03 / FD01 这类少了尾巴 G 的也认
-const IDS = new Set(PRODUCTS.map((p) => p.id));
-const deviceId = (name) => [name, `${name}G`].find((x) => IDS.has(x)) || ""; // 产品库里有这个型号才能点进详情页
-const deviceThumb = (name) => thumbOf(name) || thumbOf(`${name}G`);
+// ---------- 原文设备名 → 产品库（data/products.json）：模糊匹配，对上的用产品库的命名、图和详情页 ----------
+// 型号类（W01L、FQ71、A13、FD01）：同前缀的型号（W01G、FQ71A、A13FG、FD01G）；
+// 配套类（回水温度+变送器、4G室外温湿度计）：去掉「+变送器」等写法后和第三方配套按字比对；少数比对不准的写在 ALIAS 里。对不上的照原文显示、不能点
+const ALIAS = { 回风温度变送器: "风道温度传感器", 公区4G温度传感器: "4G温湿度", 比例调节阀: "电动阀", 变频柜: "变频器" };
+const IDS = PRODUCTS.map((p) => p.id);
+const isCode = (s) => /^[A-Z0-9/]+$/i.test(s);
+const stem = (s) => s.replace(/[A-Z/]+$/i, "");
+const bigrams = (s) => new Set([...s].slice(0, -1).map((c, i) => c + s[i + 1]));
+const similar = (a, b) => {
+  const A = bigrams(a), B = bigrams(b);
+  let n = 0;
+  A.forEach((x) => B.has(x) && n++);
+  return n / Math.max(1, Math.min(A.size, B.size));
+};
+function productOf(raw) {
+  const name = raw.replace(/[（(].*$/, "").trim(); // 原文有的把用量写进了设备名括号里
+  const key = name.replace(/\+/g, "");
+  if (ALIAS[key] || ALIAS[name]) return ALIAS[key] || ALIAS[name];
+  if (IDS.includes(name)) return name;
+  if (isCode(name))
+    return IDS.filter((id) => isCode(id) && (id.startsWith(name) || stem(id) === stem(name))).sort((a, b) => a.length - b.length)[0] || "";
+  const n = key.replace(/变送器/g, "传感器").replace(/计$/, "传感器");
+  let best = "", score = 0;
+  for (const p of PRODUCTS.filter((p) => p.third)) {
+    const s = Math.max(similar(n, p.id), similar(n, p.name));
+    if (s > score) (score = s), (best = p.id);
+  }
+  return score >= 0.5 ? best : "";
+}
+const PRODUCT = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
+function deviceOf(raw, use) {
+  const id = productOf(raw), p = PRODUCT[id];
+  if (!p) return { name: raw.replace(/[（(].*$/, "").trim(), use, img: "", id: "" };
+  return { name: p.third ? p.name : p.id, use, img: thumbOf(id), id };
+}
 
 export const TREE = INDEX.tree;
 export const SCHEMES = Object.fromEntries(
-  Object.entries(INDEX.schemes).map(([l, s]) => [l, { ...s, devices: s.devices.map(([name, use]) => ({ name, use, img: deviceThumb(name), id: deviceId(name) })) }]),
+  Object.entries(INDEX.schemes).map(([l, s]) => [l, { ...s, devices: s.devices.map(([name, use]) => deviceOf(name, use)) }]),
 );
 export const NODE = {}, PARENT = {};
 (function index(nodes, up) {
