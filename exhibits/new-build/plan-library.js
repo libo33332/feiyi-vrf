@@ -189,7 +189,7 @@ export function mountLibrary(X, { A, retro, campus }) {
   function unghost() {
     for (const [m, st] of ghosted) (m.material = st.mat), (m.castShadow = st.cast), delete m.userData.preGhost;
     ghosted.clear();
-    for (const t of muted) t.userData.hidden = false;
+    for (const t of muted) (t.userData.hidden = false), (t.userData.ghostMuted = false);
     muted.length = 0;
     for (const o of hiddenFx) o.visible = true;
     hiddenFx.length = 0;
@@ -208,7 +208,7 @@ export function mountLibrary(X, { A, retro, campus }) {
       if (o.isCSS2DObject) {
         const cls = o.element.classList;
         if (o.userData.hidden || (regs.length && cls.contains("tag-floor")) || cls.contains("campus-bldtag") || isHero(o)) return;
-        if (!inside(o.getWorldPosition(cc), regs)) (o.userData.hidden = true), muted.push(o);
+        if (!inside(o.getWorldPosition(cc), regs)) (o.userData.hidden = true), (o.userData.ghostMuted = true), muted.push(o);
         return;
       }
       if (!o.isMesh || o.material === GHOST || isHero(o)) return;

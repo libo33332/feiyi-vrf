@@ -296,7 +296,12 @@ export function buildLibA(X, ctx0) {
     LIB.fxDone = fxOn && LIB.fxT >= (P.fx?.dur ?? 3.4);
     // quiet：这一块收起主机名、柜子「点击开门」这几块牌子，免得和天气卡片、功率、指令牌叠在一起
     { const quiet = LIB.open && !!st?.quiet;
-      for (const t of [CHLS[0].tagObj, CHLS[1].tagObj, ...CHL_CABS.flatMap((C) => [C.cc.tag, C.pc.tag])]) if (t && t.userData.libQuiet !== quiet) (t.userData.hidden = quiet), (t.userData.libQuiet = quiet); }
+      // 每帧都按 quiet 摆：切方案时虚化还原（unghost）会把标签重新打开，只在 quiet 变化时设一次就会漏（11-09 从第 3 条切到第 4 条，1# 主机名压在功率牌上）
+      for (const t of [CHLS[0].tagObj, CHLS[1].tagObj, ...CHL_CABS.flatMap((C) => [C.cc.tag, C.pc.tag])]) {
+        if (!t) continue;
+        if (quiet) (t.userData.hidden = true), (t.userData.libQuiet = true);
+        else if (t.userData.libQuiet) (t.userData.hidden = !!t.userData.ghostMuted), (t.userData.libQuiet = false); // 收起前要是被虚化藏着，还藏着
+      } }
     for (const w of W01) {
       // 指示灯：装上天线（通电）后电源常亮、运行慢闪；上云后 4G 灯快闪
       const powered = LIB.open && W_S.includes(mode) && LIB.installed.has(`ant${w.n}`);
