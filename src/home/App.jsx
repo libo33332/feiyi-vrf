@@ -113,6 +113,7 @@ export default function App() {
             onProducts={() => setTab("products")}
             logo={logo}
             onFind={() => setSel(null)}
+            onHome={() => (setSel(null), setQuery(""))} // logo 回首页：清空搜索的「一句话找方案」页
             finding={sel == null}
           />
         )}

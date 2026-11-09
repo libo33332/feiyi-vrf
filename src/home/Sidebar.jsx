@@ -59,7 +59,7 @@ function Row({ n, depth, open, toggle, sel, onSelect, head }) {
   );
 }
 
-export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, setOpen, onFold, onProducts, logo, onFind, finding }) {
+export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, setOpen, onFold, onProducts, logo, onFind, finding, onHome }) {
   const list = useMemo(() => visibleTree(filter), [filter]);
   // 筛选后结果不多，默认全部展开；点过的项按点的为准
   const open = (l) => openMap[l] ?? true;
@@ -71,7 +71,9 @@ export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, set
       <div className="grid gap-1 border-b border-zinc-200 px-4 pb-3 pt-3.5">
         {/* 顶部：logo + 产品库、收起（和中间 3D 上的方案名同一行） */}
         <div className="flex h-12 items-center justify-between">
-          <img src={logo} alt="飞奕方案库" className="block h-7 w-auto" />
+          <button type="button" title="回首页" onClick={onHome} className="cursor-pointer">
+            <img src={logo} alt="飞奕方案库" className="block h-7 w-auto" />
+          </button>
           <span className="flex gap-1">
             <Btn onClick={onProducts}>产品库</Btn>
             <Btn title="收起目录" onClick={onFold}>‹</Btn>

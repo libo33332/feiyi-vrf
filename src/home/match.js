@@ -1,6 +1,8 @@
-// 自然语言找方案：按 data/match-rules.json 的语义库在浏览器本地打分，不联网。
-// 打分照《方案库索引.html》的「智能找方案」：规则命中（分类 / 方案名 / 投资档 / 设备）+ 字面覆盖 + 字对相似度 + 型号精确命中；
-// 先定空调类型（说了「多联机」就只在氟系统里比），比不出来再放开。
+// 自然语言找方案，分两步：
+// ① 理解：把用户的话转成「标准格式」——从语义库 data/match-rules.json 的词表里挑出的标签（位置、专业、系统、设备、动作、现状、预算……）、
+//    锁定的空调类型、提到的型号。有 AI 接口（server/parse.mjs，DeepSeek）就让 AI 转，没有或出错就用本地规则转（说到 say 里的词就打上那个标签）；
+// ② 匹配：拿标准格式在浏览器本地给 78 个方案打分，打分照《方案库索引.html》的「智能找方案」：
+//    标签命中（分类 / 方案名 / 投资档 / 设备）+ 原话的字面覆盖 + 字对相似度 + 型号精确命中；先在锁定的空调类型里比，比不出来再放开。
 import LIB from "../../data/match-rules.json";
 import { TREE, SCHEMES, NODE, PARENT, schemesUnder } from "./model.js";
 
@@ -11,6 +13,10 @@ const bigrams = (s) => {
   return out;
 };
 const RULES = LIB.rules.map((r) => ({ ...r, say: r.say.map(norm), hit: r.hit.map((x) => x.toLowerCase()) }));
+const RULE = Object.fromEntries(RULES.map((r) => [r.dim, r]));
+export const TAGS = RULES.map((r) => r.dim); // 标准格式的标签词表
+export const SYSTEMS = Object.keys(LIB.systems); // 可锁定的空调类型
+export const EXAMPLES = LIB.examples;
 
 // 每个方案参与比对的文字
 const crumbsOf = (l) => {
@@ -32,26 +38,51 @@ const ITEMS = schemesUnder(TREE[0]).map((n) => {
   };
 });
 
-export const EXAMPLES = LIB.examples;
+// ① 本地规则理解：标准格式 { tags, systems, models, saving }
+export function parseLocal(text) {
+  const q = norm(text);
+  return {
+    tags: RULES.filter((r) => r.say.some((k) => q.includes(k))).map((r) => r.dim),
+    systems: SYSTEMS.filter((k) => LIB.systems[k].some((w) => q.includes(norm(w)))),
+    models: [...new Set((q.match(/[a-z]{1,3}\d{1,3}[a-z]{0,2}/g) || []).filter((m) => m.length >= 3))],
+    saving: LIB.generic.some((k) => q.includes(norm(k))) || /节能|省电|降耗/.test(q), // 有没有明确的节能诉求
+  };
+}
+// AI 接口：返回同样的标准格式；只收词表里有的，超时 / 出错返回 null（调用方退回本地理解）
+export async function parseAI(text, ms = 6000) {
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    const r = await fetch("api/parse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }), signal: ctl.signal });
+    clearTimeout(t);
+    if (!r.ok) return null;
+    const j = await r.json();
+    return {
+      tags: (j.tags || []).filter((x) => RULE[x]),
+      systems: (j.systems || []).filter((x) => LIB.systems[x]),
+      models: (j.models || []).map((m) => String(m).toLowerCase()),
+      saving: !!j.saving,
+    };
+  } catch {
+    return null;
+  }
+}
 
-export function match(query) {
-  const q = norm(query);
-  if (!q) return { list: [], systems: [], dims: [] };
-  const qbg = bigrams(q), qsize = qbg.size || 1;
-  const hits = RULES.filter((r) => r.say.some((k) => q.includes(k)));
-  const generic = LIB.generic.some((k) => q.includes(norm(k)));
-  const models = (q.match(/[a-z]{1,3}\d{1,3}[a-z]{0,2}/g) || []).filter((m) => m.length >= 3);
-  // 先定空调类型
-  const systems = Object.entries(LIB.systems).filter(([, ws]) => ws.some((w) => q.includes(norm(w)))).map(([k]) => k);
+// ② 按标准格式打分；text 是原话，只用来算字面覆盖、相似度（辅助分）
+export function match(std, text) {
+  if (!std || !(std.tags.length || std.systems.length || std.models.length || norm(text))) return { list: [], systems: [] };
+  const q = norm(text), qbg = bigrams(q), qsize = qbg.size || 1;
+  const hits = std.tags.map((d) => RULE[d]).filter(Boolean);
+  const generic = std.saving && !hits.some((r) => !/^预算|^类型/.test(r.dim)); // 只说了要节能，没说具体做什么
   const score = (it) => {
     let v = 0;
     const why = [];
     for (const r of hits) {
-      let w = 0, where = "";
-      if (r.hit.some((t) => it.f.crumbs.includes(t))) (w = r.w), (where = "分类");
-      else if (r.hit.some((t) => it.f.name.includes(t))) (w = r.w * 1.15), (where = "方案名");
-      else if (r.hit.some((t) => it.f.invest.includes(t))) (w = r.w), (where = "投资档");
-      else if (r.hit.some((t) => it.f.devices.includes(t))) (w = r.w * 0.65), (where = "配套");
+      let w = 0;
+      if (r.hit.some((t) => it.f.crumbs.includes(t))) w = r.w;
+      else if (r.hit.some((t) => it.f.name.includes(t))) w = r.w * 1.15;
+      else if (r.hit.some((t) => it.f.invest.includes(t))) w = r.w;
+      else if (r.hit.some((t) => it.f.devices.includes(t))) w = r.w * 0.65;
       if (w) (v += w), why.push(r.dim);
     }
     let cover = 0;
@@ -60,9 +91,9 @@ export function match(query) {
     let dice = 0;
     it.bg.forEach((g) => qbg.has(g) && dice++);
     v += it.bg.size ? (dice / (qsize + it.bg.size)) * 8 : 0;
-    for (const m of models) if (it.f.all.includes(m)) (v += 8), why.push("型号 " + m.toUpperCase());
-    if (generic) (v += (it.s.metric ? 4 : 0) + (it.s.invest === "小投资" ? 2.5 : 0)), why.push("通用节能诉求");
-    if (/节能|省电|降耗|省能耗|省电费/.test(q) && it.s.invest === "非节能需求") v -= 6; // 明确要节能时，非节能需求类往后排
+    for (const m of std.models) if (it.f.all.includes(m)) (v += 8), why.push("型号 " + m.toUpperCase());
+    if (generic) v += (it.s.metric ? 4 : 0) + (it.s.invest === "小投资" ? 2.5 : 0);
+    if (std.saving && it.s.invest === "非节能需求") v -= 6; // 明确要节能时，非节能需求类往后排
     return { l: it.l, score: v, why: [...new Set(why)], crumbs: it.crumbs };
   };
   const run = (list) => {
@@ -71,7 +102,7 @@ export function match(query) {
     const top = all[0].score;
     return all.filter((x) => x.score >= Math.max(1.5, top * 0.28)).slice(0, 12).map((x) => ({ ...x, pct: Math.max(8, Math.round((x.score / top) * 100)) }));
   };
-  const inType = systems.length ? ITEMS.filter((it) => systems.some((k) => it.crumbs.includes(k) || it.f.crumbs.includes(k.toLowerCase()))) : [];
+  const inType = std.systems.length ? ITEMS.filter((it) => std.systems.some((k) => it.crumbs.includes(k))) : [];
   const res = (inType.length && run(inType)) || [];
-  return { list: res.length ? res : run(ITEMS), systems: res.length ? systems : [], dims: [...new Set(hits.map((r) => r.dim))] };
+  return { list: res.length ? res : run(ITEMS), systems: res.length ? std.systems : [] };
 }
