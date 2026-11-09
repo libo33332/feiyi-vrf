@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { match, parseTalk, chatAI, localTurn, EXAMPLES } from "./match.js";
 import { NODE, rateOf } from "./model.js";
+import GradientWaves from "./GradientWaves.jsx";
 
 const userLines = (msgs) => msgs.filter((m) => m.role === "user").map((m) => m.text);
 const userText = (msgs) => userLines(msgs).join("，");
@@ -83,11 +84,31 @@ export default function Finder({ onSelect, query, setQuery }) {
     </div>
   );
 
+  // 背景：蓝色波浪（白底浅色模式），铺满整块、不挡点击
+  const waves = (
+    <GradientWaves
+      className="pointer-events-none !absolute inset-0"
+      horizonColor="#1f65ff"
+      waveColor="#93c5fd"
+      crestColor="#ffffff"
+      speed={0.4}
+      amplitude={2.5}
+      relief={1}
+      lightAngle={120}
+      opacity={0.75}
+      mouseInteraction
+      swellOnClick
+      lightMode
+    />
+  );
+
   // 还没开始：居中的问题 + 输入框 + 示例
   if (!msgs.length)
     return (
-      <div className="flex min-h-0 flex-1 flex-col items-center overflow-auto bg-gradient-to-b from-blue-50/70 via-page to-page px-6 pb-10">
-        <div className="w-full max-w-[760px] pt-[18vh]">
+      <div className="relative flex min-h-0 flex-1 flex-col items-center overflow-auto bg-white px-6">
+        {waves}
+        {/* 问题、输入框、示例整组上下居中 */}
+        <div className="relative my-auto w-full max-w-[760px] py-10">
           <h1 className="mb-6 text-center text-[28px] font-semibold text-zinc-900">想解决什么问题？</h1>
           {input}
           <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -104,8 +125,9 @@ export default function Finder({ onSelect, query, setQuery }) {
   // 对话中：上面消息，下面贴底的输入框
   const last = msgs.length - 1;
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-gradient-to-b from-blue-50/50 via-page to-page">
-      <div className="min-h-0 flex-1 overflow-auto px-6">
+    <div className="relative flex min-h-0 flex-1 flex-col bg-white">
+      {waves}
+      <div className="relative min-h-0 flex-1 overflow-auto px-6">
         <div className="mx-auto grid w-full max-w-[760px] gap-4 py-8">
           {msgs.map((m, i) =>
             m.role === "user" ? (
@@ -144,7 +166,7 @@ export default function Finder({ onSelect, query, setQuery }) {
           <div ref={end} />
         </div>
       </div>
-      <div className="px-6 pb-5">
+      <div className="relative px-6 pb-5">
         <div className="mx-auto w-full max-w-[760px]">{input}</div>
       </div>
     </div>
