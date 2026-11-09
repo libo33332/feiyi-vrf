@@ -162,21 +162,11 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .sx-dev:not(:has(img)){padding-left:8px}
 .sx-rows{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px 14px;align-items:start}
 .sx-k{font-size:13px;color:#64748b;padding-top:8px}
-.sx-box{border:1px solid #dfe6f2;border-radius:10px;padding:10px;display:grid;gap:8px;background:#fbfcfe}
-.sx-eq{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:8px;align-items:stretch}
-.sx-cell{border:1px solid #e1e7f0;border-radius:8px;background:#fff;padding:7px 12px;display:grid;gap:2px;align-content:start}
-.sx-cell span{font-size:12px;color:#64748b}
-.sx-cell b{font-size:24px;line-height:1.15;color:#2f4f8f;font-weight:700}
-.sx-cell.is-out{background:#e8f4ec;border-color:#bfdcc8}
-.sx-cell.is-out b{color:#2f7a45}
-.sx-bar{display:block;height:6px;border-radius:3px;background:#e7ebf2;overflow:hidden;margin-top:4px}
-.sx-bar i{display:block;height:100%;background:#7f9fd6}
-.sx-op{align-self:center;font-size:20px;font-weight:700;color:#4472c4}
 .sx-none{font-size:12px;color:var(--anatomy-muted);padding:6px 0}
 .sx-rows .sx-dev{border:1px solid #dfe6f2;background:#fbfcfe;border-radius:8px;padding:5px 12px 5px 5px;font-size:13px}
 .sx-rows .sx-dev b{color:#2f4f8f;font-size:15px}
 .sx-tip{font-size:12px;background:#fff4d9;color:#8a5a00;border-radius:6px;padding:6px 10px;align-self:center}
-@media (max-width:1100px){.sx-rows{grid-template-columns:1fr}.sx-eq{grid-template-columns:1fr}.sx-op{justify-self:center}}
+@media (max-width:1100px){.sx-rows{grid-template-columns:1fr}}
 .sx-3d{position:relative;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
 .sx-3d iframe{display:block;width:100%;height:calc(100vh - 120px);min-height:560px;border:0}
 .sx-blank{position:relative;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);min-height:420px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
@@ -184,6 +174,7 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .sx-blank b{font-size:16px;color:var(--anatomy-strong);font-weight:600}
 .sx-blank span{font-size:13px;color:var(--anatomy-muted)}
 .sx-over{position:absolute;top:18px;left:22px;right:340px;margin:0;font-size:24px;font-weight:700;color:var(--anatomy-strong);line-height:1.3;pointer-events:none;z-index:2}
+.sx-over .sx-rate{margin-left:12px;font-size:18px;padding:2px 10px;vertical-align:4px}
 .sx-blank .sx-over{text-align:left;right:22px}
 .sx-head{background:none;box-shadow:none;padding:0 2px}
 .sx-info[hidden]{display:none}
@@ -288,26 +279,20 @@ treeEl.addEventListener("click", (e) => {
 });
 const frame = document.querySelector("[data-sx-frame]");
 const empty = document.querySelector("[data-sx-empty]");
-// 方案的效果指标拆解：单项节能比例 × 该单项占系统能耗 = 系统整体节能率（换算值），口径见 data/index-tree.json 的 metric
-function sxMetric(s) {
-  const m = s.metric;
-  if (!m) return '<div class="sx-none">原文未给效果指标</div>';
-  const cell = (k, val, cls, bar) => '<div class="sx-cell' + cls + '"><span>' + k + "</span><b>" + sxEsc(val) + "</b>" + (bar != null ? '<i class="sx-bar"><i style="width:' + Math.min(100, bar) + '%"></i></i>' : "") + "</div>";
-  return '<div class="sx-eq">' + cell("单项节能比例", m.a, "", null) + '<span class="sx-op">×</span>' + cell("该单项占系统能耗", m.b, "", m.share) + '<span class="sx-op">=</span>' + cell("系统整体节能率", m.c, " is-out", null) + "</div>";
-}
 function sxInfo(n) {
   const s = SX.data.schemes[n.l];
   let rows = "";
   if (s) {
     const devs = s.devices.map((d) => '<span class="sx-dev">' + (d[2] ? '<img src="assets/products/' + d[2] + '.png" alt="">' : "") + "<b>" + sxEsc(d[0]) + "</b>" + (d[1] ? "<i>" + sxEsc(d[1]) + "</i>" : "") + "</span>").join("");
     const notes = s.notes.map((t) => '<span class="sx-tip">' + sxEsc(t) + "</span>").join("");
-    rows = '<div class="sx-rows"><div class="sx-k">效果指标（拆解）</div><div class="sx-box">' + sxMetric(s) + '</div>' +
-      '<div class="sx-k">配套设备 / 实施要点</div><div class="sx-devs">' + (devs + notes || '<span class="sx-none">原文未列设备</span>') + "</div></div>";
+    rows = '<div class="sx-rows"><div class="sx-k">配套设备 / 实施要点</div><div class="sx-devs">' + (devs + notes || '<span class="sx-none">原文未列设备</span>') + "</div></div>";
   }
   // 顺序：方案名 → 3D 场景 → 效果指标和配套设备
   const head = document.querySelector("[data-sx-title]"), el = document.querySelector("[data-sx-info]");
   // 方案名压在 3D 场景（或空状态）左上角，不单独占一张卡片；条目的卡片列表上方用不带底的标题
-  document.querySelectorAll("[data-sx-over]").forEach((h) => (h.textContent = n.t));
+  // 标题后面跟系统整体节能率
+  const m = s && s.metric;
+  document.querySelectorAll("[data-sx-over]").forEach((h) => (h.innerHTML = sxEsc(n.t) + (m ? '<span class="sx-rate">-' + sxEsc(m.c) + "</span>" : "")));
   head.innerHTML = '<div class="sx-title"><h2>' + sxEsc(n.t) + "</h2></div>";
   head.hidden = n.k === "scheme" || !schemesUnder(n).length;
   el.innerHTML = rows;
