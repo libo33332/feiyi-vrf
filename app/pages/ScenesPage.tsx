@@ -15,8 +15,9 @@ export default function ScenesPage() {
       <div className={s.toolbar}>
         <BuyerFilter value={buyer} onChange={(v) => setParams(v ? { tab: "scenes", buyer: v } : { tab: "scenes" }, { replace: true })} />
       </div>
-      <Reveal className={s.sceneGrid} stagger={0.05}>
-        {scenes.map((scene) => (
+      {/* 和原来的首页一样：选了客户类型，没有对应方案的场景整张不显示 */}
+      <Reveal key={buyer} className={s.sceneGrid} stagger={0.05}>
+        {scenes.filter((scene) => !buyer || scene.solutions.some((sol) => sol.targets.includes(buyer))).map((scene) => (
           <SceneCard key={scene.slug} scene={scene} buyer={buyer} />
         ))}
       </Reveal>

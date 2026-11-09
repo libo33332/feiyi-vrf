@@ -1,20 +1,36 @@
-// 产品详情：左边产品列表，中间三维，右边资料和用到它的方案。
-import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+// 产品页 products/?id=型号：左边产品列表，中间三维，右边资料和用到它的方案。功能和原来的产品展厅页一样：
+//   上一个 / 下一个、键盘方向键换产品（换产品不新增浏览记录），点三维画面停止自动旋转，?shot=1 打开时不自动旋转（截图用）
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { SOURCE_TEXT } from "../../src/product-models.js";
 import { productById, productLink, products, productThumb, publicUrl, sceneLink, usesOf, BUYER_SHORT } from "../data/catalog";
 import ProductViewer, { type ViewName } from "../three/ProductViewer";
 import Card from "../ui/Card";
 import s from "./pages.module.css";
 
-const SOURCE: Record<string, string> = { model: "产品 3D 模型", render: "按产品渲染图重建", photo: "按产品照片重建", "model-related": "相近产品的模型", sketch: "示意造型" };
-const VIEWS: [ViewName, string][] = [["three", "三维"], ["front", "正面"], ["side", "侧面"], ["top", "顶部"]];
+const SOURCE = SOURCE_TEXT as Record<string, string>;
+const VIEWS: [ViewName, string][] = [["three", "三维"], ["front", "正面"], ["side", "侧面"], ["top", "俯视"]];
 
 export default function ProductPage() {
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const id = params.get("id") ?? "";
+  const shot = !!params.get("shot");
   const p = productById(id) ?? products[0];
+  const index = products.indexOf(p);
+  const hrefOf = (i: number) => productLink(products[(i + products.length) % products.length].id) + (shot ? "&shot=1" : "");
   const [view, setView] = useState<ViewName>("three");
-  const [spin, setSpin] = useState(true);
+  const [spin, setSpin] = useState(!shot);
+  // 键盘：→ / ↓ 下一个，← / ↑ 上一个
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select")) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") navigate(hrefOf(index + 1), { replace: true });
+      if (e.key === "ArrowUp" || e.key === "ArrowLeft") navigate(hrefOf(index - 1), { replace: true });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   const [loading, setLoading] = useState(false);
   const uses = usesOf(p.id);
   const groups = [...new Set(products.map((x) => (x.third ? "第三方配套" : x.cat)))];
@@ -28,7 +44,7 @@ export default function ProductPage() {
             {products
               .filter((x) => (x.third ? "第三方配套" : x.cat) === g)
               .map((x) => (
-                <Link key={x.id} to={productLink(x.id)} className={s.listItem} aria-current={x.id === p.id ? "page" : undefined}>
+                <Link key={x.id} to={productLink(x.id) + (shot ? "&shot=1" : "")} replace className={s.listItem} aria-current={x.id === p.id ? "page" : undefined}>
                   {productThumb(x.id) && <img src={productThumb(x.id)} alt="" loading="lazy" />}
                   <span>
                     <b>{x.third ? x.name : x.id}</b>
@@ -41,7 +57,7 @@ export default function ProductPage() {
       </nav>
 
       <section className={s.viewer}>
-        <ProductViewer id={p.id} view={view} spin={spin} onLoading={setLoading} />
+        <ProductViewer id={p.id} view={view} spin={spin} onLoading={setLoading} onGrab={() => setSpin(false)} />
         {loading && <div className={s.loading}>加载模型…</div>}
         <div className={s.viewerTools}>
           {VIEWS.map(([v, label]) => (
@@ -53,13 +69,24 @@ export default function ProductPage() {
             自动旋转
           </button>
         </div>
+        <div className={s.viewerNav}>
+          <Link to={hrefOf(index - 1)} replace>
+            ← 上一个
+          </Link>
+          <span>
+            {index + 1} / {products.length}
+          </span>
+          <Link to={hrefOf(index + 1)} replace>
+            下一个 →
+          </Link>
+        </div>
       </section>
 
       <aside className={s.info}>
         <p className={s.cat}>{p.third ? `第三方配套 · ${p.iface}` : `自研控制器 · ${p.cat}`}</p>
         <h1 className={s.pTitle}>{p.third ? p.name : p.id}</h1>
         {!p.third && <p className={s.pSub}>{p.name}</p>}
-        <span className={s.badge}>{SOURCE[p.source ?? ""] ?? "造型待做"}</span>
+        <span className={s.badge}>{SOURCE[p.source ?? "placeholder"] ?? SOURCE.placeholder}</span>
         {p.note && <p className={s.note}>{p.note}</p>}
         {p.role && <p>{p.role}</p>}
         {p.desc && (
@@ -75,16 +102,29 @@ export default function ProductPage() {
             </ul>
           </Card>
         )}
-        {p.ports?.length ? (
+        {p.third && p.iface && (
           <Card flat className={s.block}>
-            <h3>接口</h3>
-            <ul>
-              {p.ports.map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ul>
+            <h3>对接方式</h3>
+            <p>{p.iface}</p>
           </Card>
-        ) : null}
+        )}
+        {(
+          [
+            [p.photo ? "接口（读自产品照片）" : "接口", p.ports],
+            ["指示灯 / 按键", p.leds],
+          ] as [string, string[] | undefined][]
+        ).map(([title, items]) =>
+          items?.length ? (
+            <Card key={title} flat className={s.block}>
+              <h3>{title}</h3>
+              <ul>
+                {items.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            </Card>
+          ) : null,
+        )}
         {p.photo && (
           <Card flat className={s.block}>
             <h3>参考照片</h3>

@@ -8,15 +8,18 @@ import { useStage } from "./useStage";
 export type ViewName = "three" | "front" | "side" | "top";
 const DIRS: Record<ViewName, [number, number, number]> = { three: [0.55, 0.42, 1], front: [0, 0.0001, 1], side: [1, 0.0001, 0], top: [0, 1, 0.0001] };
 
-export default function ProductViewer({ id, view, spin, onLoading }: { id: string; view: ViewName; spin: boolean; onLoading?: (loading: boolean) => void }) {
+// onGrab：用户在画面上按下鼠标（拖动查看）时调用，产品页用它停止自动旋转
+export default function ProductViewer({ id, view, spin, onLoading, onGrab }: { id: string; view: ViewName; spin: boolean; onLoading?: (loading: boolean) => void; onGrab?: () => void }) {
   const stageRef = useRef<Stage | null>(null);
   const holder = useRef(new THREE.Group());
   const turntable = useRef(new THREE.Group());
   const spinRef = useRef(spin);
   const loadingCb = useRef(onLoading);
+  const grabCb = useRef(onGrab);
   useEffect(() => {
     spinRef.current = spin;
     loadingCb.current = onLoading;
+    grabCb.current = onGrab;
   });
 
   const frame = (name: ViewName) => {
@@ -58,7 +61,10 @@ export default function ProductViewer({ id, view, spin, onLoading }: { id: strin
       const stop = stage.onFrame((dt) => {
         if (spinRef.current) turntable.current.rotation.y += dt * 0.35;
       });
+      const grab = () => grabCb.current?.();
+      renderer.domElement.addEventListener("pointerdown", grab);
       return () => {
+        renderer.domElement.removeEventListener("pointerdown", grab);
         stop();
         scene.remove(turntable.current);
         stageRef.current = null;

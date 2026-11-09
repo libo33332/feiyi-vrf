@@ -26,6 +26,14 @@ body,
   font: inherit;
 }
 
+.app-foot {
+  max-width: var(--content-w);
+  margin: calc(-1 * var(--sp-5)) auto 0;
+  padding: 0 var(--sp-5) var(--sp-6);
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
+
 /* 产品三维查看（app/three/stage.ts）的标签层 */
 .stage-labels {
   position: absolute;

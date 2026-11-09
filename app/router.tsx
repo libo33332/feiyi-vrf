@@ -12,7 +12,12 @@ import NotFound from "./pages/NotFound";
 
 function Home() {
   const [params] = useSearchParams();
-  return params.get("tab") === "scenes" ? <ScenesPage /> : <ProductsPage />;
+  return (
+    <>
+      {params.get("tab") === "scenes" ? <ScenesPage /> : <ProductsPage />}
+      <p className="app-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p>
+    </>
+  );
 }
 
 export const router = createBrowserRouter(

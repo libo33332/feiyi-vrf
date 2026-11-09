@@ -120,6 +120,29 @@
   font-size: var(--fs-sm);
   cursor: pointer;
 }
+.viewerNav {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sp-5) + 52px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+.viewerNav a {
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  background: var(--c-glass);
+  color: var(--c-text);
+  text-decoration: none;
+  box-shadow: var(--shadow-card);
+}
+.viewerNav a:hover {
+  color: var(--c-accent);
+}
 .viewerTools button[aria-pressed="true"] {
   background: var(--c-strong);
   color: #fff;
