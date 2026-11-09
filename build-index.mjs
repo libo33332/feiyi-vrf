@@ -91,7 +91,7 @@ const VIEW = {};
 const THUMB = (name) => [name, `${name}G`].map((x) => x.replace(/\//g, "_")).find((x) => existsSync(`assets/products/${x}.png`));
 const SCHEMES = Object.fromEntries(Object.entries(INDEX.schemes).map(([l, s]) => [l, { ...s, devices: s.devices.map(([n, sub]) => [n, sub, THUMB(n) || ""]) }]));
 const INDEX_JSON = JSON.stringify({ tree: INDEX.tree, view: VIEW, schemes: SCHEMES, names: SLUG_NAME, metric: INDEX.metric }).replace(/</g, "\\u003c");
-const indexPane = `<aside class="sx-side"><div class="sx-side-head"><b>方案库索引</b></div><div class="sx-tree" data-sx-tree></div></aside>`;
+const indexPane = `<aside class="sx-side"><div class="sx-side-head"><b>方案库索引</b><div class="sx-filter"><span>系统</span><div class="sx-chips" data-sx-major></div></div><div class="sx-filter"><span>投资</span><div class="sx-chips" data-sx-invest></div></div></div><div class="sx-tree" data-sx-tree></div></aside>`;
 
 const productCards = (list) => list.map((p) => {
   const href = `products/?id=${encodeURIComponent(p.id)}`;
@@ -166,6 +166,14 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .sx-side{position:sticky;top:64px;max-height:calc(100vh - 80px);display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
 .sx-side-head{padding:14px 14px 10px;border-bottom:1px solid var(--anatomy-faint);display:grid;gap:4px}
 .sx-side-head b{font-size:16px;color:var(--anatomy-strong)}
+.sx-filter{display:grid;grid-template-columns:30px 1fr;gap:6px;align-items:start;margin-top:4px}
+.sx-filter>span{font-size:12px;color:var(--anatomy-muted);padding-top:3px}
+.sx-chips{display:flex;flex-wrap:wrap;gap:4px}
+.sx-chips button{font:inherit;font-size:12px;padding:2px 9px;border:1px solid #dfe3ea;border-radius:999px;background:#fff;color:#334155;cursor:pointer}
+.sx-chips button:hover{background:#f1f4f9}
+.sx-chips button[aria-pressed="true"]{background:#1F65FF;border-color:#1F65FF;color:#fff}
+.sx-chips button:disabled{opacity:.35;cursor:default}
+.sx-empty{padding:14px 8px;font-size:12px;color:var(--anatomy-muted)}
 .sx-tree{overflow:auto;padding:8px 6px 16px;font-size:13px}
 .sx-tree ul{list-style:none;margin:0;padding:0 0 0 14px;border-left:1px dashed #dfe3ea;margin-left:7px}
 .sx-tree>ul{border:0;margin:0;padding:0}
@@ -271,13 +279,51 @@ const SX = { data: JSON.parse(document.getElementById("sx-data").textContent), s
 const sxEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const NODE = {}, PARENT = {};
 (function index(nodes, up) { nodes.forEach((n) => { NODE[n.l] = n; PARENT[n.l] = up; if (n.c) index(n.c, n.l); }); })(SX.data.tree, null);
-function sxRow(n, depth) {
+// 目录显示做了三处简化，原文条目一个不少：
+// ① 「产品方案 › 系统级」每个方案都有，不占层级（信息条的路径里照常显示）；② 大类（空调、供暖……）和投资档改成上方两排筛选，
+//    投资档不再单独占一层，方案直接挂在设备下面；③ 只有一个下级的条目和下级合成一行（「在机房 · 水冷机组」）。
+const MAJORS = SX.data.tree[0].c[0].c; // 系统级下面的大类
+const investOf = (n) => (SX.data.schemes[n.l] || {}).invest || "未标注";
+function flat(n) {
+  if (n.k === "invest") return (n.c || []).flatMap(flat);
+  const c = (n.c || []).flatMap(flat);
+  let o = { t: n.t, l: n.l, k: n.k, c };
+  // 只有一个下级、下级也是条目：合成一行，点它等于点下级
+  while (o.k !== "scheme" && o.c.length === 1 && !["scheme", "ref", "pending"].includes(o.c[0].k)) o = { t: o.t + " · " + o.c[0].t, l: o.c[0].l, k: o.c[0].k, c: o.c[0].c };
+  return [o];
+}
+const FLAT = MAJORS.map((m) => ({ t: m.t, l: m.l, k: m.k, c: (m.c || []).flatMap(flat) })); // 大类本身不合并，筛选按钮按它的名字找
+const F = { major: "", invest: "" };
+const INVESTS = ["小投资", "中投资", "大投资", "非节能需求"];
+// 按投资档筛：只留这一档的方案和通向它们的条目；不筛时全部显示（含「同冷」这类引用）
+function keep(n) {
+  if (n.k === "scheme") return !F.invest || investOf(n) === F.invest ? n : null;
+  const c = n.c.map(keep).filter(Boolean);
+  if (F.invest && !c.some((x) => x.k === "scheme" || x.c.length)) return null;
+  return { ...n, c };
+}
+const countIn = (n, inv) => n.k === "scheme" ? (!inv || investOf(n) === inv ? 1 : 0) : n.c.reduce((a, c) => a + countIn(c, inv), 0);
+function sxRow(n, depth, open) {
   const kids = n.c || [];
-  const open = depth < 4;
-  return '<li data-l="' + n.l + '"' + (kids.length && !open ? " data-closed" : "") + '><div class="sx-row" data-k="' + n.k + '" data-l="' + n.l + '"><span class="sx-tog">' + (kids.length ? (open ? "▾" : "▸") : "") + '</span><span class="sx-t">' + sxEsc(n.t) + '</span></div>' + (kids.length ? "<ul" + (open ? "" : " hidden") + ">" + kids.map((c) => sxRow(c, depth + 1)).join("") + "</ul>" : "") + "</li>";
+  const o = kids.length && depth < open;
+  return '<li data-l="' + n.l + '"><div class="sx-row" data-k="' + n.k + '" data-l="' + n.l + '"><span class="sx-tog">' + (kids.length ? (o ? "▾" : "▸") : "") + '</span><span class="sx-t">' + sxEsc(n.t) + '</span></div>' + (kids.length ? "<ul" + (o ? "" : " hidden") + ">" + kids.map((c) => sxRow(c, depth + 1, open)).join("") + "</ul>" : "") + "</li>";
 }
 const treeEl = document.querySelector("[data-sx-tree]");
-treeEl.innerHTML = "<ul>" + SX.data.tree.map((n) => sxRow(n, 0)).join("") + "</ul>";
+function sxTree() {
+  const roots = F.major ? FLAT.find((m) => m.t === F.major).c : FLAT;
+  const list = roots.map(keep).filter(Boolean);
+  // 选了大类或投资档，结果少，全部展开；都没选只展开到大类下一层
+  const open = F.major || F.invest ? 9 : 1;
+  treeEl.innerHTML = list.length ? "<ul>" + list.map((n) => sxRow(n, 0, open)).join("") + "</ul>" : '<div class="sx-empty">这个系统下没有该投资档的方案</div>';
+  const chips = (el, items, cur, key, count) => (el.innerHTML = [["", "全部"], ...items.map((x) => [x, x])].map(([v, t]) => '<button type="button" data-v="' + v + '" aria-pressed="' + (v === cur) + '"' + (v && !count(v) ? " disabled" : "") + ">" + t + "</button>").join(""));
+  const base = F.major ? [FLAT.find((m) => m.t === F.major)] : FLAT;
+  chips(document.querySelector("[data-sx-major]"), MAJORS.map((m) => m.t), F.major, "major", (v) => FLAT.find((m) => m.t === v).c.length);
+  chips(document.querySelector("[data-sx-invest]"), INVESTS, F.invest, "invest", (v) => base.reduce((a, m) => a + countIn(m, v), 0));
+  if (SX.sel != null) treeEl.querySelector('.sx-row[data-l="' + SX.sel + '"]')?.classList.add("on");
+}
+document.querySelector("[data-sx-major]").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) (F.major = b.dataset.v), sxTree(); });
+document.querySelector("[data-sx-invest]").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) (F.invest = b.dataset.v), sxTree(); });
+sxTree();
 const fold = (li, open) => { const ul = li.querySelector(":scope > ul"); if (!ul) return; ul.hidden = !open; li.querySelector(":scope > .sx-row .sx-tog").textContent = open ? "▾" : "▸"; };
 treeEl.addEventListener("click", (e) => {
   const row = e.target.closest(".sx-row"); if (!row) return;
@@ -370,7 +416,10 @@ function sxSelect(l) {
   SX.sel = l;
   const n = NODE[l], v = SX.data.view[l];
   treeEl.querySelectorAll(".sx-row.on").forEach((r) => r.classList.remove("on"));
-  const row = treeEl.querySelector('.sx-row[data-l="' + l + '"]');
+  let row = treeEl.querySelector('.sx-row[data-l="' + l + '"]');
+  if (!row && (F.major || F.invest)) { F.major = F.invest = ""; sxTree(); row = treeEl.querySelector('.sx-row[data-l="' + l + '"]'); }
+  // 投资档、被合并掉的上级条目不在目录里：高亮最近一个显示出来的下级 / 上级
+  if (!row) for (let p = PARENT[l]; p != null && !row; p = PARENT[p]) row = treeEl.querySelector('.sx-row[data-l="' + p + '"]');
   if (row) { row.classList.add("on"); for (let li = row.parentElement.parentElement.closest("li"); li; li = li.parentElement.closest("li")) fold(li, true); }
   sxInfo(n, v);
   const cards = document.querySelector("[data-sx-cards]"), box = document.querySelector("[data-sx-3d]");
