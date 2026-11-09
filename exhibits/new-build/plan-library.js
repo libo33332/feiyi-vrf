@@ -294,10 +294,12 @@ export function mountLibrary(X, { A, retro, campus }) {
       LIB.stage = S.stage;
       LIB.rowN = S.qty[S.seq].chillers ?? 2;
       LIB.preview = false;
+      // 柜门：doors 里写门名（A.DOORS：c1 / c2 主机控制柜、duty4 配电室 4# 柜、pbox 水泵控制箱，方案文件可用 ctx.door(名, 柜) 再登记）
       const open = new Set(doors);
-      A.doorCabs.forEach((cab, i) => X.toggle(cab, open.has(`c${i + 1}`)));
-      for (const [cab] of A.CABS) if (!A.doorCabs.includes(cab)) X.toggle(cab, false);
-      if (A.DUTY4) X.toggle(A.DUTY4, false);
+      const named = new Set(Object.values(A.DOORS ?? {}));
+      for (const [name, cab] of Object.entries(A.DOORS ?? {})) X.toggle(cab, open.has(name));
+      for (const [cab] of A.CABS) if (!named.has(cab)) X.toggle(cab, false);
+      if (A.DUTY4 && !named.has(A.DUTY4)) X.toggle(A.DUTY4, false);
       const gk = P.stages[S.stage].row ? "row" : "plan";
       if (ghostKey !== gk) ghost(gk === "row" ? [] : A.REGIONS[S.seq]), (ghostKey = gk);
       banner.innerHTML = bannerHtml(INDEX.find((x) => x.seq === S.seq), P);

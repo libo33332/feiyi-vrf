@@ -83,6 +83,9 @@ export function buildLibA(X, ctx0) {
     return { C, cc, ctl, g, leds, hand, n };
   });
   const c1 = W01[0].cc, c2 = W01[1].cc;
+  // 方案 v2 的 doors 里能写的门名；方案文件用 ctx.door(名, 柜) 再登记自己的柜子（柜子要是 X.cabinet() 建的）
+  const DOORS = { c1, c2 };
+  const door = (name, cab) => ((DOORS[name] = cab), cab);
   // has485：1# 主机控制柜里原厂主控板的 485 口（绿色端子）一闪一闪 + 说明牌
   const zb = W01[0].ctl.labelAt.port[2] - 0.03;
   const PORT = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false });
@@ -120,6 +123,7 @@ export function buildLibA(X, ctx0) {
   const PB = { z: -0.85, x: AX0 + 0.11 };
   const pbox = X.cabinet({ at: [PB.x, 1.45, PB.z], rotY: Math.PI / 2, w: 0.52, h: 0.46, d: 0.2, plate: ["水泵", "控制箱"], name: "水泵控制箱", near: true, fly: true, rails: [0.1, 0.29] });
   item("pb", PUMP_S, pbox.g);
+  door("pbox", pbox);
   CABS.push([pbox, "pb"]);
   [-0.12, 0.1].forEach((x, i) => {
     const g = X.din(pbox, "FQ24", [x, 0.31], { scale: 0.9, text: i ? "FQ24 · 冷冻泵 3#" : "FQ24 · 冷冻泵 1#、2#", labelAt: [0, 0.14, 0.12] });
@@ -223,17 +227,19 @@ export function buildLibA(X, ctx0) {
     duty: [box(-20.1, 0, -1.5, -17.7, 2.7, 1.7)], // 配电室 4#、5#、6# 柜
     headers: [box(-16, 2.7, Z.CS - 0.15, -2, 3.2, Z.CS + 0.15), box(-16, 2.7, Z.EV - 0.15, -2, 3.2, Z.EV + 0.15)].map((b) => [...b, [SUP, RET]]), // 冷冻水供水、回水总管（只留冷冻水管）
   };
+  if (DUTY4) door("duty4", DUTY4);
   const DROP = [box(-12.8, 0, -3.05, -10.25, 2.4, -2.25)]; // 1# 主机西边的冷机配电柜、电表柜：和这几条方案无关，虚化
 
   // ---------- 读进四条方案 ----------
-  const ctx = { ...ctx0, X, THREE, LIB, item, anim, cable, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
+  const ctx = { ...ctx0, X, THREE, LIB, R, box, door, DOORS, item, anim, cable, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   for (const [seq, [make]] of Object.entries(PLAN_FILES)) {
     try {
       const r = make(ctx);
       if (!r?.plan) continue; // 还没做的条：照旧只有文字卡
       PLANS[seq] = r.plan;
-      REGIONS[seq] = (r.region ?? []).flatMap((k) => R[k] ?? []);
+      // region：R 里的名字（chillers / rooms / pumps / duty / headers），或者直接给范围 box(x0, y0, z0, x1, y1, z1)
+      REGIONS[seq] = (r.region ?? []).flatMap((k) => (typeof k === "string" ? R[k] ?? [] : [k]));
       if (r.tick) TICKS.push(r.tick);
     } catch (err) {
       console.warn(`方案库：序号 ${seq} 的方案文件出错，先跳过（其他方案照常）：`, err); // 一个窗口改坏了自己那条，不让整个场景停下
@@ -318,5 +324,5 @@ export function buildLibA(X, ctx0) {
   };
   window.__libA = { ITEMS }; // 调试：方案库的非产品件
   // hero：方案库自己的非产品件（主机的 485 线等主机模型加载完才加进来，用时现算）
-  return { PLANS, CAM, VIEW, tick, screens, DUTY4, REGIONS, DROP, CABS, doorCabs: [c1, c2], hero: () => new Set(ITEMS.flatMap((it) => it.objs)), flowFactor: () => (LIB.open && LIB.fx && LIB.plan?.fxFlow ? LIB.plan.fxFlow : 1) };
+  return { PLANS, CAM, VIEW, tick, screens, DUTY4, REGIONS, DROP, CABS, DOORS, doorCabs: [c1, c2], hero: () => new Set(ITEMS.flatMap((it) => it.objs)), flowFactor: () => (LIB.open && LIB.fx && LIB.plan?.fxFlow ? LIB.plan.fxFlow : 1) };
 }
