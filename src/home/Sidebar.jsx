@@ -72,7 +72,7 @@ export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, set
         {/* 顶部：logo + 产品库、收起（和中间 3D 上的方案名同一行） */}
         <div className="flex h-12 items-center justify-between">
           <button type="button" title="回首页" onClick={onHome} className="cursor-pointer">
-            <img src={logo} alt="飞奕方案库" className="block h-7 w-auto" />
+            <img src={logo} alt="飞奕方案库" className="block h-7 w-auto dark:invert" /* 深色模式下 logo 反白 */ />
           </button>
           <span className="flex gap-1">
             <Btn onClick={onProducts}>产品库</Btn>

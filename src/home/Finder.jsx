@@ -128,14 +128,17 @@ export default function Finder({ onSelect, query, setQuery }) {
   const waves = (
     <GradientWaves
       className="pointer-events-none !absolute inset-0"
-      horizonColor="#1f65ff"
-      waveColor="#93c5fd"
-      crestColor="#ffffff"
+      // 深色下压暗：浪身深蓝、浪尖不用白，整体亮度和不透明度都降，免得发白
+      horizonColor={dark ? "#0a1633" : "#1f65ff"}
+      waveColor={dark ? "#1e3a8a" : "#93c5fd"}
+      crestColor={dark ? "#3b5bdb" : "#ffffff"}
+      brightness={dark ? 0.7 : 1}
+      grain={dark ? 0.1 : 0.2}
       speed={0.4}
       amplitude={2.5}
       relief={1}
       lightAngle={120}
-      opacity={0.75}
+      opacity={dark ? 0.6 : 0.75}
       mouseInteraction
       swellOnClick
       lightMode={!dark}
