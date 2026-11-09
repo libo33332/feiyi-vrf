@@ -1,31 +1,249 @@
-// 方案库 · 水冷机组 · 小投资 · 序号 3「单控水泵已有变频器」（新版原文 10%*30%：FQ24 每 2 台水泵一个；进回水温度 + 变送器 每个水系统一套；FQ31（没写配套原则））。A 楼 B1，方案号 6。
-// 现在还是第一版做法（右侧文字为主）。要改成画面为主，照 plans/a1.js 的写法：加 v2: true、stages、本条自己的三维和 tick。
-// 可直接用的共用件（lib-a.js）：配电室 6# 柜上方的水泵控制箱 pb（FQ24 × 2 + FQ31）、控制箱 → 4# 柜变频器的线 pbw、
-//   冷冻水供 / 回水总管温度传感器 tCS / tEV 和它们的线 tCSw / tEVw、控制箱天线 pant、云平台 cloud；效果牌 fx（变频器频率、供回水温差）。
-// 并行开发：一个窗口只改自己那条的 plans/aN.js；lib-a.js、plan-library.js、main.js 是共用的，要改先说。
-export const META = { mode: 6, name: "水冷机组 · 单控水泵已有变频器", products: ["FQ24", "温度传感器", "FQ31"] };
+// 方案库 · 水冷机组 · 小投资 · 序号 3「单控水泵已有变频器」（原文 10%*30%：FQ24 每 2 台水泵一个；进回水温度 + 变送器 每个水系统一套；FQ31 没写配套原则）。A 楼 B1，方案号 6。
+// 画面为主（v2，照 plans/a1.js 写）。故事：① 冷冻泵有变频器却一直 50 Hz，温差只有 2.5 ℃ → ② 4# 柜里客户原有的变频器（485 / 端子）、总管上有位置 →
+//   ③ 水泵控制箱（FQ24 × 2 + FQ31）+ 两支温度传感器 → ④ 照施工顺序一步步装（485 线绿、上云蓝、云平台下发橙）→
+//   ⑤ 温度传感器测温差 → FQ31 上云 → 云平台判断、下发 → FQ24 经 485 把变频器 50 → 40 Hz → 冷冻泵转慢、温差回升 → ⑥ 水泵、FQ24、水系统按填的数加减（a3-pumps.js）。
+// 产品怎么连（产品知识库 15 的 FQ24-KZ PRD，待核）：FQ24 装在变频柜里，经 RS-485 接变频器，自己没有 4G；温度传感器（485 / 模拟量）接 FQ31；上云靠 FQ31。FQ31 和 FQ24 之间怎么连，手册没写，待核（画面里画一根示意线）。
+// 新做的读数牌、规则牌方案号写 [6, 7]（第 4 条能用，动态读数目前只在方案 6 里刷新）；FQ31 相关的只写 [6]。步骤键 pb / pbw / tCS / tEV / tCSw / tEVw 第 4 条在用，不改名。
+// 总管上带青环的灰色件是原有「冷冻出水总管电动阀」（main.js），不是我们装的：region 里把总管区在它那里断开，让它被虚化。
+// 数字（50 → 40 Hz、2.5 → 4.5 ℃、30 → 27 kW）都是教学示意，不是实测；27 kW 按原文「水泵自己省 10%」算，不是按水泵相似定律算。
+import { pipe, SUP, RET } from '../kit/equipment.js';
+import { mountPumpRow, PUMP_MAX, SYS_MAX } from './a3-pumps.js';
+
+export const META = { mode: 6, name: '水冷机组 · 单控水泵已有变频器', products: ['FQ24', '温度传感器', 'FQ31'] };
 
 export default function planA3(ctx) {
-  const plan = {
-    mode: META.mode,
-    item: "水泵",
-    fxFlow: 0.8, // 看效果时水流慢一点（泵降频）
-    before: "冷冻泵配了变频器（配电室 4# 柜），但一直 50 Hz 满转，变频器没用起来；供回水温差只有 2.5 ℃ 左右，水量明显过大。",
-    beforeCam: "b1",
-    preset: ["冷冻泵 3 台（2 用 1 备），已有变频器（配电室 4# 柜）", "变频器支持 485 通讯或端子控制", "冷冻水供水、回水总管上有位置装温度传感器", "1 个冷冻水系统"],
-    presetCam: "duty",
-    roles: { FQ24: "接变频器，按供回水温差调水泵频率，带本地 / 远程切换", "温度传感器": "装在冷冻水供水、回水总管上，测温差判断负荷（进回水温度 + 变送器）", FQ31: "把温度传感器的 485 信号接进来，经 4G 上云（新版索引加的，配套原则原文没写）" },
-    steps: [
-      { text: "配电室 6# 柜上方挂一台水泵控制箱：FQ24 × 2（每 2 台泵一个）+ FQ31", show: ["pb"], cam: "pbox" },
-      { text: "FQ24 接 4# 柜里冷冻泵变频器的 485 / 控制端子（每 2 台泵一个 FQ24）", show: ["pbw"], cam: "duty" },
-      { text: "冷冻水供水总管装一支温度传感器（进回水温度 + 变送器）", show: ["tCS"], cam: "hdr" },
-      { text: "冷冻水回水总管装一支温度传感器（同一套的另一支）", show: ["tEV"], cam: "hdr" },
-      { text: "两支温度传感器的线沿顶板拉回控制箱，接 FQ31", show: ["tCSw", "tEVw"], cam: "b1" },
-      { text: "装 4G 天线，通电上云：FQ31 经 4G 连到飞奕云平台", show: ["pant", "cloud"], cam: "up" },
-    ],
-    fx: { text: "供回水温差只有 2.5 ℃，说明水量过大 → FQ24 把冷冻泵从 50 Hz 降到 40 Hz，温差回到 4.5 ℃ 左右。水泵转慢一点，电费省下来。", cam: "b1", hz: "50 Hz → 40 Hz", dt: "2.5 ℃ → 4.5 ℃" },
-    calc: [{ key: "pumps", label: "带变频器的水泵台数", def: 3 }, { key: "systems", label: "水系统个数", def: 1 }],
-    bom: (v) => [["FQ24", Math.ceil(v.pumps / 2), "每 2 台水泵一个"], ["温度传感器", v.systems * 2, "进回水温度 + 变送器：每个水系统一套（进、回各 1 支）"], ["FQ31", v.systems, "原文没写配套原则，先按每个水系统 1 个（待核）"]],
+  const { X, THREE, LIB, item, world, pbox, DUTY4, HDR, AX0, Z, CHWP, PUMP_ON, VIEW, V, cabBox, ptBox, union, link, waves, pulse, sprite, drawCloud, SIG, GREEN, BLUE, ORANGE } = ctx;
+  const M = META.mode, B6 = [M], B67 = [M, 7];
+  const V3 = THREE.Vector3, TG = 'tag tag-main tag-lib';
+  const bx = (x0, y0, z0, x1, y1, z1) => new THREE.Box3(new V3(x0, y0, z0), new V3(x1, y1, z1));
+  const PB = { x: AX0 + 0.11, z: -0.85 }; // 水泵控制箱的位置（lib-a.js 里定的）
+  const PZ = CHWP[0].g.position.z; // 冷冻泵所在的 z
+  const sp = (k) => (HDR[k] ? HDR[k].g.position.toArray() : [-5.05, 3.0, k === 'CS' ? Z.CS : Z.EV]); // 冷冻水供 / 回水总管温度传感器的位置
+  const mid = () => {
+    const a = sp('CS'), b = sp('EV');
+    return [(a[0] + b[0]) / 2, 3.55, (a[2] + b[2]) / 2];
   };
-  return { plan, region: ["pumps", "duty", "headers"] };
+  const ruleAt = () => [sp('EV')[0] + 1.5, 3.4, sp('EV')[2]]; // 「温度传感器 × 2」规则牌：放在回水那支的东边，不压住两支传感器自己的牌
+  const CLOUD = [AX0 + 0.9, 3.0, PB.z + 1.6]; // 本条的云：4# 柜上方偏东，让开顶板上的线
+  const CV = new V3(...CLOUD);
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const ease = (x) => x * x * (3 - 2 * x);
+  const setTag = (t, h, warn) => {
+    if (!t) return;
+    if (t.element.dataset.h !== h) (t.element.innerHTML = h), (t.element.dataset.h = h);
+    t.element.classList.toggle('tag-warn', !!warn);
+  };
+
+  // ---------- 现在在哪一块 / 哪一站（牌子只在相关那一站出，免得被面板切半、互相压） ----------
+  const tourI = () => LIB.tourI ?? 0;
+  const stepNow = () => (LIB.stage === 4 ? (window.__lib?.S?.step ?? -1) : -1); // 安装第几步（0 起）
+  const fxNow = () => LIB.stage === 5 && LIB.fx;
+  const onPumps = () => (LIB.stage === 1 && tourI() === 0) || (LIB.stage === 5 && (tourI() === 0 || tourI() === 3)); // 镜头在冷冻泵这边
+  const onHdr = () => (LIB.stage === 2 && tourI() === 1) || (LIB.stage === 3 && tourI() === 1) || (LIB.stage === 4 && (stepNow() === 2 || stepNow() === 3)); // 镜头在总管上
+  // ⑤ 时间线（秒）。镜头巡看四站：总管 0～2.8 → 控制箱和云平台 2.8～5.8 → 变频器 5.8～9.0 → 水泵 9.0 起（tour 的 hold 照这个排）
+  //   0.4～2.4 温度读数（485 绿光点）跑回控制箱；3.2 起 FQ31 上云（蓝）；3.9 起云平台判断；4.0～5.2 云平台 → FQ31（橙，下发）；
+  //   6.9～8.2 FQ24 → 变频器（485）；7.6～8.6 变频器 50 → 40 Hz（4# 柜这一站里掉下去）；9.9～11.0 水泵转慢、功率降；10.8～12.4 温差回升；13.0 放完（出节能横条）
+  const TL = { s: [2.8, 5.8, 9.0], dots: [0.4, 2.4], say: 3.9, dn: [4.0, 5.2], vfd: [6.9, 8.2], hz0: 7.6, pump0: 9.9, dt0: 10.8, dur: 13.0 };
+
+  // ---------- 读数牌（动态：tick 里按 ⑤ 的时间线改字；一开始就是改造前的样子） ----------
+  const pumpText = (i, hz) => (PUMP_ON(i) ? `冷冻泵 ${i + 1}# · <b>${hz} Hz</b>${hz >= 49 ? ' 满转' : ''}` : `冷冻泵 ${i + 1}#（备用）· 停`);
+  const pumpTags = CHWP.map((P) => X.tag(world, '', [P.gx, 1.2, PZ + 0.3], TG));
+  pumpTags.forEach((t, i) => setTag(t, pumpText(i, 50), PUMP_ON(i)));
+  item('pHz', B67, ...pumpTags);
+  const powTag = X.tag(world, '', [(CHWP[0].gx + CHWP[1].gx) / 2, 2.05, PZ + 0.3], TG);
+  setTag(powTag, '冷冻泵合计 <b>30 kW</b>（示意）', false);
+  item('pPow', B67, powTag);
+  const dtText = (dT) => `供水 7 ℃ → 回水 ${(7 + dT).toFixed(1)} ℃<br>供回水温差 <b>${dT.toFixed(1)} ℃</b> · ${dT < 3 ? '偏小，水量过大' : '合适，水量够用'}`;
+  const dtTag = X.tag(world, '', mid(), TG);
+  setTag(dtTag, dtText(2.5), true);
+  item('pDt', B67, dtTag);
+
+  // ---------- 4# 柜里客户原有的变频器（柜子局部坐标：x 往北、z 往东；两台变频器在 x = ±0.2、y 约 1.3～2.1） ----------
+  const vfdTag = DUTY4 ? X.tag(DUTY4.g, '', [-0.2, 1.885, 0.15], TG) : null;
+  if (vfdTag) (setTag(vfdTag, '冷冻泵变频器 <b>50 Hz</b> 满转', true), item(() => LIB.installed.has('vfdHz') && !onPumps(), B67, vfdTag));
+  // ② 变频器自带 485 口：下方端子一闪一闪（位置是示意，不按产品模型里的零件找）
+  const PORT = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.7, toneMapped: false }); // 要写深度：柜里的变频器比它后画，不写深度会被整块盖掉
+  if (DUTY4) {
+    const port = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.012), PORT);
+    port.position.set(-0.2, 1.53, 0.06); // 变频器底部的端子（截图量出变频器大约在 1.49～2.08 m），放在变频器正面前面
+    port.renderOrder = 20;
+    DUTY4.g.add(port);
+    item('vfd485', B67, port, X.tag(DUTY4.g, '变频器自带 <b>485</b> 口（也支持端子控制）', [-0.2, 1.3, 0.15], `${TG} tag-note`));
+    // ④ 第 2 步：485 线从 4# 柜顶（lib-a.js 的 pbw 线到这里为止）接进柜里，一直接到变频器的 485 口
+    item('pbw', B67, pipe(DUTY4.g, [[0, 2.2, -0.165], [0, 2.2, 0.055], [0, 1.53, 0.055], [-0.16, 1.53, 0.055]], 0.014, GREEN));
+  }
+  // ② 总管上要装传感器的位置：一圈绿色半透明的环，一闪一闪
+  const slotTags = ['CS', 'EV'].map((k) => {
+    const p = sp(k);
+    return X.tag(world, `<b>这里</b>装温度传感器（${k === 'CS' ? '供' : '回'}水）`, [p[0], 3.5, p[2]], `${TG} tag-note`);
+  });
+  const RING = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const rings = ['CS', 'EV'].map((k) => {
+    const p = sp(k);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.09, 28, 1, true), RING);
+    m.rotation.z = Math.PI / 2; // 套在沿 x 走的总管上
+    m.position.set(p[0], p[1] - 0.11, p[2]);
+    world.add(m);
+    return m;
+  });
+  item('slots', B67, ...slotTags, ...rings);
+  // ③ 配套原则牌（原文照抄；FQ31 原文没写配套原则，标待核）
+  item('pRuleBox', B6, X.tag(pbox.g, '<b>FQ24 × 2</b> · 每 2 台水泵一个<br><b>FQ31 × 1</b> · 每个水系统一个（待核）', [0.55, 0.3, 0.12], `${TG} tag-rule`));
+  item('pRuleSen', B6, X.tag(world, '<b>温度传感器 × 2</b> · 每个水系统一套<br>供水、回水总管各一支，485 接到 FQ31', ruleAt(), `${TG} tag-rule`));
+
+  // ---------- ⑤ 云平台（本条自己画：这一块把 lib-a 的云收起来，云只在「控制箱和云平台」那一站出现） ----------
+  const cloudIcon = sprite(drawCloud, 1.2, 0.72);
+  cloudIcon.position.copy(CV);
+  SIG.add(cloudIcon);
+  item(() => fxNow() && tourI() === 1, B6, cloudIcon);
+  const cloudSay = X.tag(SIG, '<b>云平台：</b>温差偏小，水量过大<br>→ 把冷冻泵降到 40 Hz', [CLOUD[0], CLOUD[1] + 0.65, CLOUD[2]], `${TG} tag-cmd`);
+  item(() => fxNow() && tourI() === 1 && LIB.fxT > TL.say, B6, cloudSay);
+  item(() => fxNow() && tourI() === 2 && LIB.fxT > TL.s[1] + 0.8 && LIB.fxT < TL.s[2] + 0.3, B6, X.tag(pbox.g, '<b>FQ31 → FQ24 → 变频器</b><br>降到 40 Hz', [0, 0.62, 0.14], `${TG} tag-cmd`));
+  item(() => LIB.installed.has('tCSw') && stepNow() === 4, B67, X.tag(world, '温度传感器的 <b>485 线</b> → 控制箱 FQ31', [-12, 4.05, PB.z], TG));
+
+  // ---------- 控制箱里的线（箱外的线在 lib-a.js）：温度传感器线进 FQ31（绿），FQ24 的 485 线从箱顶出去（绿） ----------
+  // pbox.inside 的局部坐标：x 往北、y 从箱底算、z 在安装板前面；FQ24 在 x = -0.12、0.1（y 0.31～0.4），FQ31 在 x = 0（y 0.12～0.25）
+  const W = (pts) => pipe(pbox.inside, pts, 0.004, GREEN);
+  const MINE = new Set([item('tCSw', B6, W([[0.05, 0.46, 0.02], [0.05, 0.44, 0.02], [0.015, 0.44, 0.02], [0.015, 0.248, 0.02]])), item('tEVw', B6, W([[-0.05, 0.46, 0.02], [-0.05, 0.44, 0.02], [-0.015, 0.44, 0.02], [-0.015, 0.248, 0.02]]))]);
+  item('pbw', B67, W([[-0.12, 0.4, 0.02], [-0.12, 0.425, 0.02], [0.12, 0.425, 0.02], [0.12, 0.425, 0.12], [0.12, 0.46, 0.12]]), W([[0.1, 0.4, 0.02], [0.1, 0.425, 0.02]]));
+  // FQ31 ↔ 两个 FQ24：箱内通讯（手册没写 FQ24 上行 HBS 是不是接 FQ31，待核，这里只画示意线）
+  item('pb', B6, W([[-0.03, 0.25, 0.02], [-0.03, 0.285, 0.02], [-0.12, 0.285, 0.02], [-0.12, 0.31, 0.02]]), W([[0.03, 0.25, 0.02], [0.03, 0.285, 0.02], [0.1, 0.285, 0.02], [0.1, 0.31, 0.02]]));
+
+  // ---------- 通讯光点和云平台下发 ----------
+  const path = (pts) => {
+    const p = new THREE.CurvePath();
+    for (let i = 1; i < pts.length; i++) p.add(new THREE.LineCurve3(new V3(...pts[i - 1]), new V3(...pts[i])));
+    return p;
+  };
+  const dots = (curve, color) => [0, 1, 2].map(() => pulse(SIG, curve, { color, r: 0.06 }));
+  const senKeys = ['CS', 'EV'].filter((k) => HDR[k]);
+  const senPts = (k) => {
+    const e = HDR[k].exit, dz = k === 'CS' ? -0.05 : 0.05; // 和 lib-a.js 里 tCSw / tEVw 那根线同一条路
+    return [[e[0], e[1], e[2]], [e[0], 3.55, e[2]], [e[0], 3.55, PB.z + dz], [AX0 + 0.06, 3.55, PB.z + dz], [AX0 + 0.06, 1.91, PB.z + dz]];
+  };
+  const senDots = senKeys.map((k) => dots(path(senPts(k)), '#b8ffcf'));
+  // ④ 第 5 步：这两根线又长又细，叠一根粗的绿线让镜头拉远了也看得清（只在这一步出，免得后面压住云平台）
+  item(() => LIB.installed.has('tCSw') && stepNow() === 4, B67, ...senKeys.map((k) => pipe(world, senPts(k), 0.045, GREEN)));
+  const pbwDots = dots(path([[AX0 + 0.16, 1.91, PB.z - 0.12], [AX0 + 0.16, 2.36, PB.z - 0.12], [AX0 + 0.16, 2.36, 1.09], [AX0 + 0.16, 2.2, 1.09], [AX0 + 0.16, 2.2, 1.09 - 0.0]]), '#b8ffcf'); // FQ24 → 4# 柜变频器
+  const ANT = new V3(AX0 + 0.16, 1.45 + 0.46 + 0.02 + 0.2, PB.z + 0.2); // 控制箱天线尖
+  const upW = waves(SIG, ANT.toArray(), { size: 0.4 });
+  const up = link(SIG, ANT, CV, { color: BLUE, lift: 0.8, dots: 5, speed: 0.5, opacity: 1, near: 0.05, far: 0.2 }); // FQ31 → 云平台（蓝色：上云），比 lib-a 的那根粗亮
+  const down = link(SIG, CV, ANT, { color: ORANGE, lift: 0.5, dots: 4, speed: 0.6, opacity: 1, near: 0.05, far: 0.2 }); // 云平台 → FQ31（橙色：下发）
+  const row = mountPumpRow(ctx, { modes: [M] });
+  const onBox = () => (LIB.stage === 3 && tourI() === 0) || stepNow() === 0; // 镜头只框水泵控制箱（4# 柜的牌会被切在画面边上）
+  // 顶板上那两根温度传感器线（lib-a.js 画的，一直走到控制箱顶）：镜头贴着它时会从眼前斜穿过画面，这时先收起，箱顶换成两小段接头 + 说明牌
+  const RUN = { x0: AX0 + 0.06, x1: sp('CS')[0], y: 3.55, z: PB.z }, cp = new V3();
+  const nearRun = () => {
+    const c = X.camera.position, x = Math.max(RUN.x0, Math.min(RUN.x1, c.x));
+    return cp.set(x, RUN.y, RUN.z).distanceTo(c) < 2.4;
+  };
+  let runObjs = null, hideRun = false;
+  const stubs = [-0.05, 0.05].map((dz) => pipe(world, [[AX0 + 0.06, 1.91, PB.z + dz], [AX0 + 0.06, 2.5, PB.z + dz]], 0.014, GREEN));
+  item(() => LIB.installed.has('tCSw') && hideRun, B6, ...stubs, X.tag(world, '温度传感器的 485 线（来自供 / 回水总管）', [AX0 + 0.06, 2.62, PB.z], `${TG} tag-note`));
+
+  // ---------- 镜头（自动取景） ----------
+  VIEW.p3pumps = () => ({ box: union(bx(-8.8, 0, PZ - 1.1, -3.9, 3.7, PZ + 1.0), ptBox(sp('CS'), 0.5)), dir: [0.45, 0.5, 1] });
+  VIEW.p3duty = () => ({ box: cabBox(DUTY4, 0.1), dir: [1, 0.25, -0.3] });
+  VIEW.p3vfd = () => ({ box: union(ptBox(V(DUTY4, [-0.2, 1.75, 0]), 0.45), ptBox(V(DUTY4, [0.2, 1.75, 0]), 0.45), ptBox(V(DUTY4, [-0.2, 1.3, 0.15]), 0.25)), dir: [1, 0.15, -0.25] }); // ② 两台变频器近景，看得清 485 口
+  VIEW.p3box = () => ({ box: union(cabBox(pbox, 0.25), ptBox(V(pbox, [0.55, 0.3, 0.12]), 0.2)), dir: [1, 0.2, -0.25], pad: 1.04 }); // 连旁边的配套原则牌一起框；镜头别超过 4.5 m，柜里产品的名字牌才显示
+  VIEW.p3hdr = () => ({ box: union(ptBox(sp('CS'), 0.7), ptBox(sp('EV'), 0.7), ptBox(ruleAt(), 0.35)), dir: [0.5, 0.5, 1] });
+  VIEW.p3sCS = () => ({ box: ptBox(sp('CS'), 0.9), dir: [0.3, 0.45, 1] });
+  VIEW.p3sEV = () => ({ box: ptBox(sp('EV'), 0.9), dir: [0.3, 0.45, 1] });
+  VIEW.p3link = () => ({ box: union(cabBox(pbox, 0.5), cabBox(DUTY4, 0.1), ptBox(V(pbox, [0, 0.62, 0.14]), 0.55)), dir: [1, 0.3, -0.1] });
+  VIEW.p3wires = () => ({ box: union(cabBox(pbox, 0.2), ptBox(sp('CS'), 0.4), ptBox(sp('EV'), 0.4), bx(-20.2, 1.4, -1.1, -4.6, 4.2, 3.4)), dir: [0.12, 0.32, 1] }); // 从南边略高处看：顶板上那段线横着穿过画面
+  VIEW.p3fx = () => ({ box: union(cabBox(pbox, 0.15), ptBox([CLOUD[0], CLOUD[1] + 0.5, CLOUD[2]], 0.7)), dir: [1, 0.3, -0.3] });
+  VIEW.p3row = row.view;
+
+  const plan = {
+    v2: true,
+    mode: M,
+    item: '水泵',
+    fxFlow: 1, // 看效果时水流跟着变慢：tick 里按降频进度改这个数
+    cloudAt: CLOUD,
+    roles: {
+      FQ24: '装在水泵控制箱里，485 线接变频器，按温差调水泵频率；每 2 台水泵一个（自己没有 4G）',
+      '温度传感器': '装在冷冻水供水、回水总管上，测温差判断水量够不够（进回水温度 + 变送器）；485 接 FQ31',
+      FQ31: '收两支温度传感器的 485 信号，经 4G 上云，再把云平台的指令转给 FQ24（新版索引加的，配套原则原文没写）',
+    },
+    gap: '水泵控制箱里 FQ31 和 FQ24 怎么连、掉电后变频器怎么回到原控制，手册没写，待核；画面里 FQ31 和 FQ24 之间只画一根示意线。',
+    stages: {
+      1: { say: '冷冻泵配了变频器，却一直 50 Hz 满转；供回水温差只有约 2.5 ℃，水量过大。', keys: ['pHz', 'pDt', 'vfdHz'], doors: ['duty4'], cam: 'p3pumps', quiet: true, tour: [{ label: '冷冻泵和总管', cam: 'p3pumps', hold: 3.6 }, { label: '4# 柜里的变频器', cam: 'p3duty' }] },
+      2: { say: '4# 柜里是客户原有的变频器，自带 485 口、也支持端子控制；总管上有位置装温度传感器。', keys: ['vfdHz', 'vfd485', 'slots'], doors: ['duty4'], cam: 'p3vfd', quiet: true, tour: [{ label: '4# 柜 · 变频器的 485 口', cam: 'p3vfd', hold: 3.4 }, { label: '总管上的安装位', cam: 'p3hdr' }] },
+      3: { say: '一个水泵控制箱（FQ24 × 2 + FQ31）加两支温度传感器，就是这一条要装的全部。', keys: ['pb', 'pbw', 'tCS', 'tEV', 'tCSw', 'tEVw', 'pant', 'pRuleBox', 'pRuleSen'], doors: ['pbox'], cam: 'p3box', quiet: true, tour: [{ label: '水泵控制箱', cam: 'p3box', hold: 3.4 }, { label: '总管上的温度传感器', cam: 'p3hdr' }] },
+      4: { say: '跟着中上方「下一步」一步步装。', quiet: true, cloudScale: 1.8 },
+      5: { say: '温度传感器测到温差偏小 → 云平台下发 → FQ24 把冷冻泵降频。', keys: ['pHz', 'pDt', 'vfdHz', 'pPow'], hide: ['cloud'], doors: ['pbox', 'duty4'], cam: 'p3pumps', fx: true, quiet: true, tour: [{ label: '总管测温差', cam: 'p3pumps', hold: TL.s[0] }, { label: '控制箱和云平台', cam: 'p3fx', hold: TL.s[1] - TL.s[0] }, { label: '变频器降频', cam: 'p3link', hold: TL.s[2] - TL.s[1] }, { label: '水泵转慢', cam: 'p3pumps' }] },
+      6: { say: '点 − / + 改水泵台数、水系统个数，画面里的水泵、FQ24、温度传感器跟着加减，清单跟着变。', keys: [], hide: ['pb', 'pbw', 'tCS', 'tEV', 'tCSw', 'tEVw', 'pant', 'cloud'], doors: [], cam: 'p3row', row: true, quiet: true, hideUplink: true, cloudAt: row.cloud, cloudScale: 1.4 },
+    },
+    steps: [
+      { text: '配电室 6# 柜上方挂一台水泵控制箱，打开柜门：FQ24 × 2（每 2 台泵一个）+ FQ31', show: ['pb'], cam: 'p3box', doors: ['pbox'] },
+      { text: 'FQ24 的 485 线（绿）从控制箱拉到 4# 柜，进柜接冷冻泵变频器的 485 口', show: ['pbw'], cam: 'p3link', doors: ['pbox', 'duty4'], hand: true },
+      { text: '冷冻水供水总管装一支温度传感器（进回水温度的「进」）', show: ['tCS'], cam: 'p3sCS', doors: [] },
+      { text: '冷冻水回水总管装一支温度传感器（同一套的另一支）', show: ['tEV'], cam: 'p3sEV', doors: [] },
+      { text: '两支温度传感器的 485 线沿顶板拉回控制箱，接 FQ31', show: ['tCSw', 'tEVw'], cam: 'p3wires', doors: ['pbox'] },
+      { text: '装 4G 天线，通电上云：FQ31 经 4G 连到飞奕云平台', show: ['pant', 'cloud'], cam: 'p3fx', doors: ['pbox'] },
+    ],
+    fx: { text: '温差只有 2.5 ℃ → FQ31 把读数送上云平台 → 云平台判断水量过大，下发 → FQ24 经 485 把变频器从 50 Hz 降到 40 Hz → 冷冻泵转慢，温差回到约 4.5 ℃（数字是示意）', dur: TL.dur },
+    calc: [
+      { key: 'pumps', label: '带变频器的水泵台数', def: 3, min: 1, max: PUMP_MAX, cam: 'p3row' },
+      { key: 'systems', label: '水系统个数', def: 1, min: 1, max: SYS_MAX, cam: 'p3row' },
+    ],
+    bom: (v) => [['FQ24', Math.ceil(v.pumps / 2), '每 2 台水泵一个'], ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）'], ['FQ31', v.systems, '原文没写配套原则，先按每个水系统 1 个（待核）']],
+  };
+
+  // ---------- 每帧（每帧都会调，不管现在是不是本条；不是本条时把自己的动画收掉） ----------
+  let T = 0, lastT = 0;
+  function tick(dt, mode) {
+    T += dt;
+    const on = LIB.open && mode === M, fx = on && fxNow(), t = fx ? LIB.fxT : 0;
+    if (fx && t < lastT - 0.3) { // 点了「再放一遍」：镜头巡看也回到开头
+      try {
+        const L = window.__lib;
+        if (L) (L.S.tour.auto = true), L.tourGo(0);
+      } catch (err) {
+        console.warn('方案库 3：重放时巡看没能回到开头', err);
+      }
+    }
+    lastT = t;
+    const kV = fx ? ease(clamp01((t - TL.hz0) / 1.0)) : 0; // 变频器 50 → 40 Hz
+    const kP = fx ? ease(clamp01((t - TL.pump0) / 1.1)) : 0; // 水泵转慢、功率降
+    const kD = fx ? ease(clamp01((t - TL.dt0) / 1.6)) : 0; // 温差回升
+    const hzV = Math.round(50 - 10 * kV), hzP = Math.round(50 - 10 * kP), dT = 2.5 + 2 * kD;
+    plan.fxFlow = 1 - 0.2 * kP;
+    if (on) {
+      pumpTags.forEach((tg, i) => setTag(tg, pumpText(i, hzP), PUMP_ON(i) && hzP >= 49));
+      setTag(dtTag, dtText(dT), dT < 3);
+      setTag(vfdTag, `冷冻泵变频器 <b>${hzV} Hz</b>${hzV >= 49 ? ' 满转' : ''}`, hzV >= 49);
+      setTag(powTag, kP > 0.5 ? '冷冻泵合计 <b>27 kW</b> ↓ 约 10%（示意）' : '冷冻泵合计 <b>30 kW</b>（示意）', false);
+    }
+    // 柜子的「点击开门」牌：镜头在冷冻泵、总管或 ⑥ 时收起（用 pieceVis，不动 hidden，免得和虚化互相踩）
+    const away = on && (onPumps() || onHdr() || LIB.stage === 6);
+    if (DUTY4?.tag) DUTY4.tag.userData.pieceVis = !(away || (on && onBox()));
+    pbox.tag.userData.pieceVis = !away;
+    // 顶板那两根线：镜头贴近就收起（lib-a.js 的共用件在共用部分每帧先开好，这里本条再关掉，只在本条生效）
+    runObjs ??= window.__libA?.ITEMS.filter((it) => (it.key === 'tCSw' || it.key === 'tEVw') && it.objs[0]?.geometry?.attributes?.along && !MINE.has(it.objs[0])).flatMap((it) => it.objs) ?? null; // 园区会把它们挪进「楼 A」组，按管子找、排除本条箱内那两根
+    // 镜头在柜子这边（从东往西看）时，这两根线正好朝镜头伸过来、斜着劈开画面，也收起
+    const atCab = onBox() || stepNow() === 5 || (LIB.stage === 5 && (tourI() === 1 || tourI() === 2));
+    hideRun = on && LIB.installed.has('tCSw') && (nearRun() || atCab);
+    if (hideRun) for (const o of runObjs ?? []) o.visible = false;
+    PORT.opacity = 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(T * 5));
+    RING.opacity = 0.25 + 0.4 * (0.5 + 0.5 * Math.sin(T * 5));
+    // 485 光点：⑤ 按时间线单程；④ 第 2 步起 FQ24 → 变频器那根线里来回跑；④ 第 5 步温度读数一路跑回控制箱
+    const hand = on && LIB.handOn;
+    const k = (T % 2.4) / 1.2, u = k <= 1 ? k : 2 - k;
+    const wired = on && stepNow() === 4, w = (T % 2.6) / 2.2;
+    senDots.forEach((ds) => ds.forEach((f, i) => f(fx && t > TL.dots[0] && t < TL.dots[1] + 0.6 ? (t - TL.dots[0]) / 2.0 - i * 0.15 : wired && w <= 1 ? w - i * 0.15 : null)));
+    pbwDots.forEach((f, i) => f(fx ? (t > TL.vfd[0] && t < TL.vfd[1] ? (t - TL.vfd[0]) / 1.3 - i * 0.12 : null) : hand && i === 0 ? u : null));
+    // 上云（蓝）和下发（橙）：④ 最后一步、⑤ 「控制箱和云平台」这一站才画
+    const s2 = fx && tourI() === 1;
+    const upOn = on && ((LIB.stage === 4 && LIB.installed.has('cloud') && stepNow() === 5) || (s2 && t > TL.s[0] + 0.6)) ? 1 : 0;
+    upW(dt, upOn, X.camera);
+    up(dt, upOn, X.camera);
+    down(dt, s2 && t > TL.dn[0] && t < TL.dn[1] ? 1 : 0, X.camera);
+    row.tick(dt, mode);
+  }
+
+  // region：总管只留水泵这一段（x ≥ -9，近处那根通到主机的粗管虚化），并在原有「冷冻出水总管电动阀」（x = -4.4）那里断开，让阀被虚化；供水管 / 回水管只留冷冻水的颜色（和 lib-a.js 的 headers 一样）
+  const HDRS = [];
+  for (const [zc, xs] of [[Z.CS, [[-9, -4.8], [-4.0, -2]]], [Z.EV, [[-9, -2]]]]) for (const [x0, x1] of xs) HDRS.push([[x0, 2.7, zc - 0.15], [x1, 3.2, zc + 0.15], [SUP, RET]]);
+  return { plan, tick, region: ['pumps', 'duty', ...HDRS] };
 }
