@@ -88,7 +88,7 @@ a.cx-img:hover{box-shadow:0 0 0 2px #1F65FF}
 .cx-foot{display:flex;justify-content:flex-end;align-items:baseline;gap:6px;padding:12px 14px 14px;border-top:1px solid #eef0f3;font-size:13px;color:var(--anatomy-muted)}
 .cx-foot b{font-size:24px;color:#1F65FF}
 /* 清单一行照购物车：大图 | 名称、配套规则标签、价格 + 数量 */
-.cx-list li{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:stretch;padding:12px 0;border-bottom:1px solid #f0f1f3}
+.cx-list li{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:stretch;padding:12px 0}
 .cx-img{display:block;width:96px;height:96px;border-radius:10px;background:#f4f4f5;overflow:hidden}
 .cx-rule{align-self:flex-start;font-size:12px;color:#1F65FF;background:#e8efff;border-radius:5px;padding:1px 8px;line-height:1.6}
 .cx-price{font-size:18px;font-weight:700;color:#1F65FF;line-height:1}
