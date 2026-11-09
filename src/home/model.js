@@ -82,8 +82,7 @@ export const investHas = (major, invest) => (major ? [FLAT.find((m) => m.t === m
 export const schemesUnder = (n, invest, out = []) => (
   n.k === "scheme" ? (!invest || investOf(n) === invest) && out.push(n) : (n.c || []).forEach((c) => schemesUnder(c, invest, out)), out
 );
-export const allSchemes = ({ major, invest }) =>
-  TREE[0].c[0].c.filter((m) => !major || m.t === major).flatMap((m) => schemesUnder(m, invest));
+export const firstScheme = () => schemesUnder(TREE[0]).find((n) => SCENE_OF[n.l])?.l ?? null;
 export const rateOf = (l) => SCHEMES[l]?.metric?.c || "";
 
 // ---------- 产品库 ----------

@@ -1,44 +1,6 @@
-// 右边的三种内容：方案卡片网格；某个方案（3D 场景，没做 3D 的是空状态），方案名和节能率压在左上角、配套设备压在底部
+// 右边：选中方案的 3D 场景（没做 3D 的是空状态），方案名和节能率压在左上角、配套设备压在底部
 import SceneFrame from "./SceneFrame.jsx";
 import { SCHEMES, rateOf } from "./model.js";
-
-export function SolutionGrid({ title, list, onSelect }) {
-  return (
-    <>
-      {title && (
-        <div className="sx-head">
-          <h2>{title}</h2>
-        </div>
-      )}
-      <section className="sx-grid">
-        {list.map((n) => {
-          const s = SCHEMES[n.l] || { devices: [] }, rate = rateOf(n.l);
-          return (
-            <button key={n.l} type="button" className="sx-card" onClick={() => onSelect(n.l)}>
-              <span className="sx-card-head">
-                <b>{n.t}</b>
-                {rate && <span className="sx-rate">-{rate}</span>}
-              </span>
-              <span className="g-chips">
-                {s.devices.map((d, i) => (
-                  <span key={i} className="g-chip">
-                    {d.img && <img src={d.img} alt="" />}
-                    <span>{d.name}</span>
-                  </span>
-                ))}
-              </span>
-              {s.invest && s.invest !== "未标注" && (
-                <span className="sx-card-foot">
-                  <i>{s.invest}</i>
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </section>
-    </>
-  );
-}
 
 function DeviceBar({ l }) {
   const s = SCHEMES[l];

@@ -23,9 +23,8 @@ function Row({ n, depth, open, toggle, sel, onSelect }) {
       <div
         className={"sx-row" + (sel === n.l ? " on" : "")}
         onClick={(e) => {
-          if (kids.length && e.target.closest(".sx-tog")) return toggle(n.l, !isOpen);
-          if (kids.length && !isOpen) toggle(n.l, true);
-          onSelect(n.l);
+          if (kids.length) return toggle(n.l, !isOpen); // 条目：只展开 / 收起
+          onSelect(n.l); // 方案（和「同冷」这类没有下级的引用）：右边打开它
         }}
       >
         <span className="sx-tog">{kids.length ? (isOpen ? "▾" : "▸") : ""}</span>

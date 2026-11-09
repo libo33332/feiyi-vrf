@@ -1,14 +1,16 @@
-// 首页：默认是方案库索引（左边目录，右边方案卡片 / 3D 场景），目录标题旁的「产品库」进产品列表。
+// 首页：默认是方案库索引（左边目录，右边选中方案的 3D 场景），目录标题旁的「产品库」进产品列表。
 // 网址：?tab=products 产品库；?node=<原文行号> 选中目录里的一项（可以直接发给别人）
 import { useEffect, useMemo, useState } from "react";
 import Sidebar from "./Sidebar.jsx";
 import logo from "./logo.svg"; // 飞奕方案库 logo（原件 ~/Fy/飞奕logo/飞奕方案库.svg）
 import ProductLibrary from "./ProductLibrary.jsx";
-import { SolutionGrid, SolutionView } from "./Solution.jsx";
-import { NODE, PARENT, SCENE_OF, visibleTree, schemesUnder, allSchemes } from "./model.js";
+import { SolutionView } from "./Solution.jsx";
+import { NODE, PARENT, SCENE_OF, visibleTree, schemesUnder, firstScheme } from "./model.js";
 
 const q = new URLSearchParams(location.search);
-const initNode = NODE[Number(q.get("node"))] ? Number(q.get("node")) : null;
+// 打开时选中哪个方案：链接里带的（是条目就取它下面第一个方案），没带就取第一个有 3D 的方案
+const pick = (l) => (NODE[l] && (NODE[l].k === "scheme" || !NODE[l].c) ? l : NODE[l] && schemesUnder(NODE[l])[0]?.l);
+const initNode = pick(Number(q.get("node"))) ?? firstScheme();
 
 // 目录里显示出来的各项的上级（展开选中项的上级用）；被合并 / 筛掉的项找最近一个显示出来的上级
 function shownIndex(list) {
@@ -35,14 +37,13 @@ export default function App() {
 
   const setFilter = (f) => {
     setOpenMap({});
-    if (f.major !== filter.major) setSel(null); // 换系统：右边回到这个系统的全部方案
     setFilterRaw(f);
   };
   const select = (l) => {
     // 选中的项被当前筛选藏掉了（从卡片、链接进来），先清掉筛选
     let up = shownUp, has = false;
     for (let x = l; x != null; x = PARENT[x]) if (x in up) has = true;
-    if (!has && (filter.major || filter.invest)) (up = shownIndex(visibleTree({ major: "", invest: "" }))), setFilterRaw({ major: "", invest: "" });
+    if (!has && (filter.major || filter.invest)) (up = shownIndex(visibleTree({ major: "", invest: "" }))), setFilterRaw({ major: "", invest: "" }); // 链接进来的方案被筛掉了：清掉筛选
     // 展开它在目录里的各级上级
     let row = l;
     while (row != null && !(row in up)) row = PARENT[row];
@@ -52,7 +53,7 @@ export default function App() {
     setSel(l);
   };
 
-  // 从链接进来（?node=）：和点目录一样展开它的上级
+  // 打开时：和点目录一样展开选中方案的上级
   useEffect(() => void (initNode != null && select(initNode)), []);
   useEffect(() => {
     const p = new URLSearchParams();
@@ -78,15 +79,8 @@ export default function App() {
       </main>
     );
 
-  // 右边：没选 → 当前筛选下全部方案；选了条目 → 它下面的方案；选了方案（或下面没方案的项）→ 它的 3D 场景
+  // 右边只有选中方案的 3D 场景（没做 3D 的是空状态）；方案都在左边目录里切
   const n = sel != null ? NODE[sel] : null;
-  const under = n ? schemesUnder(n, filter.invest) : allSchemes(filter);
-  const right =
-    n && (n.k === "scheme" || !under.length) ? (
-      <SolutionView n={n} scene={SCENE_OF[n.l]} />
-    ) : (
-      <SolutionGrid title={n?.t} list={under} onSelect={select} />
-    );
 
   return (
     <main className="g-page is-wide">
@@ -111,7 +105,7 @@ export default function App() {
           {fold && (
             <button type="button" className="sx-unfold" onClick={() => setFolded(false)}>☰ 方案目录</button>
           )}
-          {right}
+          {n && <SolutionView n={n} scene={SCENE_OF[n.l]} />}
         </div>
       </div>
     </main>
