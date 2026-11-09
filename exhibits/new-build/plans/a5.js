@@ -98,7 +98,7 @@ export default function planA5(ctx) {
   roomExtras(ctx, [M]); // 客房的插座、24V 线接头、rsock / rrule / rrec 三块牌（01-1 的 a2-rooms.js；a2.js 只给方案 5、7 登记了，本条自己登记一份）
   const rooms = mountRooms(ctx, { modes: [M], count: () => LIB.qty?.rooms ?? 2 });
   const row = mountRow(ctx, { modes: [M] });
-  const prow = mountPumpRow(ctx, { modes: [M], fq31: () => false, sysZ: 6.4 });
+  const prow = mountPumpRow(ctx, { modes: [M], fq31: () => false, sysZ: 6.9, compact: true }); // compact：⑥ 泵、FQ24、水系统只出短牌，不叠成一团
 
   // ---------- 镜头 ----------
   const gBox = (up = 0) => { gcab.g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(gcab.g); b.max.y += up; return b; };
