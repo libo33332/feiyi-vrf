@@ -67,7 +67,7 @@ export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, set
   const head = list.find((n) => n.c?.length && open(n.l))?.l;
   const filterRow = "mt-2 grid grid-cols-[38px_1fr] items-start gap-2";
   return (
-    <aside className="flex min-h-0 flex-col overflow-hidden border-r border-zinc-200 bg-white max-[900px]:max-h-[60vh]">
+    <aside className="my-4 ml-4 mr-2 flex min-h-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/70 bg-white/70 shadow-lg backdrop-blur-xl max-[900px]:m-2 max-[900px]:max-h-[60vh]">
       <div className="grid gap-1 border-b border-zinc-200 px-4 pb-3 pt-3.5">
         {/* 顶部：logo + 产品库、收起（和中间 3D 上的方案名同一行） */}
         <div className="flex h-12 items-center justify-between">
