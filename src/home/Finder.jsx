@@ -7,6 +7,40 @@ import { match, parseTalk, chatAI, localTurn, EXAMPLES } from "./match.js";
 import { NODE, rateOf } from "./model.js";
 import GradientWaves from "./GradientWaves.jsx";
 import { useDark } from "./ui.jsx";
+import BorderGlow from "./BorderGlow.jsx";
+import SplitText from "./SplitText.jsx";
+
+// 首屏标题轮换：不同问法，逐字动画（SplitText）切换
+const TITLES = ["想解决什么问题？", "对预算有没有要求？", "是水机还是氟机？", "想省电，还是想管得更省心？", "现在用的是什么空调系统？", "有没有想先试点的楼层或机房？"];
+function RotatingTitle() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((x) => (x + 1) % TITLES.length), 4200);
+    return () => clearInterval(t);
+  }, []);
+  return <SplitText key={i} tag="h1" text={TITLES[i]} trigger="load" effect="rise" delay={45} duration={0.9} className="mb-6 block w-full text-center text-[28px] font-semibold text-zinc-900" />;
+}
+
+// AI 的回复逐字打出来（流式效果）；打完才显示下面的快捷回答和方案卡片
+function Stream({ text, live, onDone }) {
+  const [n, setN] = useState(live ? 0 : text.length);
+  useEffect(() => {
+    if (!live) return;
+    let k = 0;
+    const t = setInterval(() => {
+      k += 1 + (Math.random() < 0.3 ? 1 : 0);
+      setN(Math.min(k, text.length));
+      if (k >= text.length) clearInterval(t), onDone?.();
+    }, 28);
+    return () => clearInterval(t);
+  }, [text, live]);
+  return (
+    <>
+      {text.slice(0, n)}
+      {n < text.length && <span className="ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[2px] animate-pulse bg-zinc-400" />}
+    </>
+  );
+}
 
 const userLines = (msgs) => msgs.filter((m) => m.role === "user").map((m) => m.text);
 const userText = (msgs) => userLines(msgs).join("，");
@@ -30,6 +64,7 @@ export default function Finder({ onSelect, query, setQuery }) {
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState(-1); // 最后一条 AI 回复打完了没（存它的序号）
   const box = useRef(null), end = useRef(null);
   const dark = useDark();
   useEffect(() => {
@@ -64,8 +99,10 @@ export default function Finder({ onSelect, query, setQuery }) {
   }, []);
   const reset = () => (setMsgs([]), setText(""), setQuery(""), box.current?.focus());
 
+  // 输入框：外面套 React Bits 的 BorderGlow，鼠标靠近边缘时沿边发蓝光
   const input = (
-    <div className="rounded-[28px] bg-white p-4 shadow-[0_8px_30px_rgba(31,101,255,.10)] ring-1 ring-zinc-200 focus-within:ring-brand/40">
+    <BorderGlow backgroundColor={dark ? "#18181b" : "#ffffff"} borderRadius={28} glowRadius={36} glowColor="220 100 70" glowIntensity={1} edgeSensitivity={25} coneSpread={25} colors={["#1f65ff", "#60a5fa", "#93c5fd"]} fillOpacity={0.35}>
+    <div className="p-4">
       <textarea
         ref={box}
         rows={msgs.length ? 1 : 3}
@@ -84,9 +121,10 @@ export default function Finder({ onSelect, query, setQuery }) {
         </button>
       </div>
     </div>
+    </BorderGlow>
   );
 
-  // 背景：蓝色波浪（白底浅色模式），铺满整块、不挡点击
+  // 背景：蓝色波浪（只在首屏用，进入对话后换成素净底色），铺满整块、不挡点击
   const waves = (
     <GradientWaves
       className="pointer-events-none !absolute inset-0"
@@ -111,7 +149,7 @@ export default function Finder({ onSelect, query, setQuery }) {
         {waves}
         {/* 问题、输入框、示例整组上下居中 */}
         <div className="relative my-auto w-full max-w-[760px] py-10">
-          <h1 className="mb-6 text-center text-[28px] font-semibold text-zinc-900">想解决什么问题？</h1>
+          <RotatingTitle />
           {input}
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {EXAMPLES.map((t) => (
@@ -127,8 +165,7 @@ export default function Finder({ onSelect, query, setQuery }) {
   // 对话中：上面消息，下面贴底的输入框
   const last = msgs.length - 1;
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col bg-white">
-      {waves}
+    <div className="relative flex min-h-0 flex-1 flex-col bg-page">
       <div className="relative min-h-0 flex-1 overflow-auto px-6">
         <div className="mx-auto grid w-full max-w-[760px] gap-4 py-8">
           {msgs.map((m, i) =>
@@ -138,16 +175,18 @@ export default function Finder({ onSelect, query, setQuery }) {
               <div key={i} className="grid max-w-[90%] gap-2.5">
                 <div className="flex items-start gap-2.5">
                   <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold text-white">AI</span>
-                  <p className="m-0 rounded-2xl rounded-tl-md bg-white px-4 py-2.5 text-[15px] leading-relaxed text-zinc-800 shadow-sm ring-1 ring-zinc-100">{m.text}</p>
+                  <p className="m-0 rounded-2xl rounded-tl-md bg-white px-4 py-2.5 text-[15px] leading-relaxed text-zinc-800 shadow-sm ring-1 ring-zinc-100">
+                    <Stream text={m.text} live={i === last} onDone={() => setTyped(i)} />
+                  </p>
                 </div>
-                {m.options?.length > 0 && i === last && (
+                {m.options?.length > 0 && i === last && typed === i && (
                   <div className="flex flex-wrap gap-2 pl-9.5">
                     {m.options.map((o) => (
                       <button key={o} type="button" onClick={() => send(o)} className="cursor-pointer rounded-full border border-brand/30 bg-white px-3 py-1 text-[13px] text-brand hover:bg-brand-soft">{o}</button>
                     ))}
                   </div>
                 )}
-                {m.result && (
+                {m.result && (i !== last || typed === i) && (
                   <div className="grid gap-2 pl-9.5">
                     <SchemeCard r={m.result[0]} onSelect={onSelect} main />
                     {m.result.length > 1 && <span className="mt-1 text-xs text-zinc-400">其他相近的方案</span>}
