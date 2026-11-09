@@ -1,4 +1,4 @@
-# 每个提到 main 的 PR 自动检查：分支名和改动范围、npm run check、打包。没通过时 PR 页面显示红叉 ✗，主理人不合并。
+# 每个提到 main 的 PR 自动检查：分支名和改动范围、npm run check、新框架类型和代码检查、打包。没通过时 PR 页面显示红叉 ✗，主理人不合并。
 # 合并进 main 以后再跑一次检查和打包，main 一旦出问题马上能看到。
 name: PR 检查
 on:
@@ -27,5 +27,7 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
       - name: 一键检查
         run: npm run check
+      - name: 新框架类型检查和代码检查（app/）
+        run: npm run typecheck && npm run lint
       - name: 打包
         run: npm run build

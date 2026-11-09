@@ -1,0 +1,42 @@
+/* 全站基础样式。
+   html / body 只定高度和外边距；字体、颜色、盒模型、链接样式只作用在新框架页面的根 .app 里面，
+   场景页（exhibits/<文件夹>/）用场景自己的 kit/fullscreen.css，这里的规则不会改到场景的外观。 */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+.app,
+.app *,
+.app *::before,
+.app *::after {
+  box-sizing: border-box;
+}
+.app {
+  background: var(--c-page);
+  color: var(--c-text);
+  font: var(--fs-md) / 1.5 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+.app a {
+  color: inherit;
+}
+.app button {
+  font: inherit;
+}
+
+.app-foot {
+  max-width: var(--content-w);
+  margin: calc(-1 * var(--sp-5)) auto 0;
+  padding: 0 var(--sp-5) var(--sp-6);
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
+
+/* 产品三维查看（app/three/stage.ts）的标签层 */
+.stage-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}

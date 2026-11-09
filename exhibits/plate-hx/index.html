@@ -4,24 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>供暖场景 · 飞奕百宝箱</title>
-<link rel="stylesheet" href="./kit/fullscreen.css">
 </head>
 <body>
-<div class="stage"></div>
-<header class="fs-top">
-  <nav class="toptabs"><a href="../../index.html?tab=products">产品</a><a href="../../index.html?tab=scenes" aria-current="page">场景</a></nav>
-  <div class="fs-title"><a class="fs-back" href="../../index.html?tab=scenes">← 返回</a><h1>供暖场景</h1></div>
-  <div class="fs-tools"><span>拖拽旋转 · 滚轮缩放 · 右键平移 · 点设备聚焦</span><button type="button" data-labels aria-pressed="true">标注：开</button><button type="button" data-reset>回到默认视角</button></div>
-</header>
-<a class="fs-arrow fs-prev" href="../hot-water/" aria-label="上一个场景：生活热水系统"><span>‹</span><small>生活热水系统</small></a>
-<a class="fs-arrow fs-next" href="../floor-heat/" aria-label="下一个场景：地暖系统"><span>›</span><small>地暖系统</small></a>
-<section class="fs-panel" data-panel>
-  <button type="button" class="fs-fold" data-fold aria-expanded="true">收起</button>
-  <div class="modes" data-modes></div>
-  <div class="kit" data-kit></div>
-  <div class="controls" data-inputs></div>
-  <p class="legend" data-legend></p>
-</section>
-<script type="module" src="./main.js"></script>
+<div id="root"></div>
+<script type="module" src="../../app/main.tsx"></script>
 </body>
 </html>

@@ -3,29 +3,29 @@
 // 恒温恒湿靠四个动作（照吊顶式恒温恒湿机组的结构：表冷段、电加热段、加湿段、风机段）：
 //   降温 = 压缩机开、蒸发器盘管制冷；加温 = 电加热管通电；加湿 = 电极加湿器烧水出蒸汽，喷管喷进送风；除湿 = 压缩机开、风机低速，盘管冷到露点以下析出冷凝水。
 //   除湿时温度往下掉，就同时开电加热补回来（再热除湿）。机身前面板拆开，四段都看得见，哪段在工作就亮哪段。
-// W03（2026-11-05 用户要求把 B25LG 换成 W03，其余照第五版）：用户定「W03 装在墙上的电箱里，接一根通讯线到电控盒即可」。照《产品手册-水机-W03-V1.4_20240902》：
-//   导轨安装、装在配电箱内、DC12~24V 供电（推荐 12V）——所以后墙上挂一个电箱，箱里一根导轨，卡 W03 和导轨电源（220V → DC12V），电箱就近取 220V。
+// W03G（2026-11-05 用户要求把 B25LG 换成 W03G，其余照第五版）：用户定「W03G 装在墙上的电箱里，接一根通讯线到电控盒即可」。照《产品手册-水机-W03G-V1.4_20240902》：
+//   导轨安装、装在配电箱内、DC12~24V 供电（推荐 12V）——所以后墙上挂一个电箱，箱里一根导轨，卡 W03G 和导轨电源（220V → DC12V），电箱就近取 220V。
 //   和内机之间只有一根 2 芯屏蔽双绞线（≥ 0.75 mm²）：一头并到内机主板线控通讯端子（WIRED，原线控器的线也在这），从电控盒前侧板出来，在吊顶里走到后墙、
-//   顺墙下到电箱，接 W03 下排空调口 X1 Y1（无极性）。方案 1 网线插 WAN 口，从电箱进墙接库房网络上云（手册：WAN 口进以太网，远程服务器用 Modbus TCP / JSON 访问）。
-//   F1 F2 内外机线照旧接外机。线是黑色圆护套线，两头剥开、芯线插端子。平时外壳装着、检修口盖着，点电控盒才开盖；「看 W03 怎么装」放一遍安装步骤。
+//   顺墙下到电箱，接 W03G 下排空调口 X1 Y1（无极性）。方案 1 网线插 WAN 口，从电箱进墙接库房网络上云（手册：WAN 口进以太网，远程服务器用 Modbus TCP / JSON 访问）。
+//   F1 F2 内外机线照旧接外机。线是黑色圆护套线，两头剥开、芯线插端子。平时外壳装着、检修口盖着，点电控盒才开盖；「看 W03G 怎么装」放一遍安装步骤。
 // 4G 温湿度：贴后墙，挨着原线控器、和它一样高（用户 2026-11-04 定），给空调做控制用；内置 4G，读数走 4G 上云平台（和 10 一样画电波 + 弧线）。
 //   客户原有的 GSP 温湿度监测测点另画两个（灰），独立运行、不接空调——附录 3 第十一条：监测系统不得与温湿度调控设施设备联动。
-// 方案 1「主机搭配末端 4G 温度」（W03 + 4G 温湿度）：4G 温湿度每 5 分钟把读数报上云；云平台判断要降温 / 加温 / 加湿 / 除湿，经网线下发给 W03，
-//   W03 改内机；设定温度按「回风比货架区高多少」修正。断网后策略停在最后一次指令。
-// 方案 2「本地闭环控制策略」（再加 FQ12）：FQ12 装在库房后墙的本地控制箱里，485 接 W03 设备 2 口 A2 B2，在现场每分钟读一次温湿度、跑同样的策略；
-//   断网照常闭环，记录先存本地，联网后补传。方案 2 的 W03 不接网线（上云走 FQ12 的 4G）。
+// 方案 1「主机搭配末端 4G 温度」（W03G + 4G 温湿度）：4G 温湿度每 5 分钟把读数报上云；云平台判断要降温 / 加温 / 加湿 / 除湿，经网线下发给 W03G，
+//   W03G 改内机；设定温度按「回风比货架区高多少」修正。断网后策略停在最后一次指令。
+// 方案 2「本地闭环控制策略」（再加 FQ12）：FQ12 装在库房后墙的本地控制箱里，485 接 W03G 设备 2 口 A2 B2，在现场每分钟读一次温湿度、跑同样的策略；
+//   断网照常闭环，记录先存本地，联网后补传。方案 2 的 W03G 不接网线（上云走 FQ12 的 4G）。
 // 依据：GSP（2016）第八十三条储存药品相对湿度 35%–75%，温度按包装标示、没标的按药典；《中国药典》凡例「阴凉处」不超过 20 ℃。
-// 待核：W03 手册 V1.4 写的是控制风冷热泵机组（模块机），品牌接线表里没有直膨机——W03 接直膨机接哪个口、哪些品牌能接、能不能和原线控器共存，要问工程师；
-//   W03 能不能下发电加热 / 加湿 / 除湿（手册只写开关、模式、制冷 / 制热目标温度）；上云走网线 WAN 还是 ANT 外接天线 4G（手册写 ANT 是「预留」）；
-//   FQ12 接 W03 哪个 485 口（画到设备 2 A2 B2）；4G 温湿度的读数在本地怎么交给 FQ12（画成本地虚线）；控制用 4G 温湿度的上报间隔。
+// 待核：W03G 手册 V1.4 写的是控制风冷热泵机组（模块机），品牌接线表里没有直膨机——W03G 接直膨机接哪个口、哪些品牌能接、能不能和原线控器共存，要问工程师；
+//   W03G 能不能下发电加热 / 加湿 / 除湿（手册只写开关、模式、制冷 / 制热目标温度）；上云走网线 WAN 还是 ANT 外接天线 4G（手册写 ANT 是「预留」）；
+//   FQ12 接 W03G 哪个 485 口（画到设备 2 A2 B2）；4G 温湿度的读数在本地怎么交给 FQ12（画成本地虚线）；控制用 4G 温湿度的上报间隔。
 // 教学示意参数：目标 16 ℃ / 55%，企业内控 14–18 ℃、45–65%（GSP 附录 3 第六条的「临界值」由企业自定）；温度偏离 0.6 ℃ 开降温 / 加温，湿度 ≥ 60% 开除湿、≤ 50% 开加湿；
 //   吊顶回风比 1.6 m 处高约 1 ℃；四种天气：梅雨季 28 ℃ / 90%、夏季干热 34 ℃ / 15%、冬季 2 ℃ / 45%、回南天 18 ℃ / 95%（墙面地面返潮）；
 //   09:10、15:10 工作人员进库拣货，开门 8 分钟；场景时钟每秒走 4 分钟。房间模型：渗风 0.15 次/h（开门时 +1.4 次/h），货物、包装吸放潮把变化放慢。
-// 方案 1 演示（2026-11-06 用户要求照 10 风管机控制：先原来的场景 → 需要 → W03 的作用 → 安装 → 效果，轻量化；用户定「直膨机用哪种不重要，重要的是 W03 的作用表达出来」）：
-//   点底部「▶ 演示：W03 解决什么问题」才开始；页面中上方毛玻璃引导框带「上一步 / 下一步」，也能自动播放；右侧卡片顶上点章节跳着看、随时结束。
+// 方案 1 演示（2026-11-06 用户要求照 10 风管机控制：先原来的场景 → 需要 → W03G 的作用 → 安装 → 效果，轻量化；用户定「直膨机用哪种不重要，重要的是 W03G 的作用表达出来」）：
+//   点底部「▶ 演示：W03G 解决什么问题」才开始；页面中上方毛玻璃引导框带「上一步 / 下一步」，也能自动播放；右侧卡片顶上点章节跳着看、随时结束。
 //   ① 原来：只有墙上的原线控器，白天设成制冷 17 ℃；回南天夜里潮气重，没人改成除湿，湿度 21:00 左右超过 75%（GSP 上限），GSP 测点报警也不能联动空调。
-//   ② 需要 ③ W03（浮在墙上电箱前面亮相，再配 4G 温湿度）④ 安装 6 步 ⑤ 效果：同样的回南天夜里，云平台按货架区读数经 W03 自动除湿（湿度稳在约 54–61%）；
-//   换到冬季自动加温 + 加湿。数字都按本文件的房间模型算，是教学示意。原来的「▶ 看 W03 怎么装」并进第 ④ 章；左上角特写框默认关掉（顶栏「特写」能打开）。
+//   ② 需要 ③ W03G（浮在墙上电箱前面亮相，再配 4G 温湿度）④ 安装 6 步 ⑤ 效果：同样的回南天夜里，云平台按货架区读数经 W03G 自动除湿（湿度稳在约 54–61%）；
+//   换到冬季自动加温 + 加湿。数字都按本文件的房间模型算，是教学示意。原来的「▶ 看 W03G 怎么装」并进第 ④ 章；左上角特写框默认关掉（顶栏「特写」能打开）。
 import { createExhibit, modesOf, ease, clamp, THREE } from "./kit/exhibit-kit.js";
 import { waves } from "./signals.js";
 import { M as MAT, REFRIG, CABLE, DRAIN, outdoorUnit, duct, pipe, block, box, cyl, ball, mat, label } from "./kit/equipment.js";
@@ -33,9 +33,9 @@ import { w03Model, psuModel, W03_T, PSU_T } from "./w03.js";
 import w03Thumb from "./w03.png";
 import { weatherFx, mistFx } from "./weather.js";
 
-// 方案名、卖给谁读 data/scenarios.json（矩阵）；产品在本场景把矩阵里的 B25LG 换成 W03（用户 2026-11-05 要求；矩阵本身没改，要改矩阵找主理人）：
-//   方案 1 W03 + 4G温湿度；方案 2 W03 + FQ12 + 4G温湿度
-const MODES = modesOf("直膨机控制").map((m) => ({ ...m, products: m.products.map((p) => (p === "B25LG" ? "W03" : p)) }));
+// 方案名、卖给谁读 data/scenarios.json（矩阵）；产品在本场景把矩阵里的 B25LG 换成 W03G（用户 2026-11-05 要求；矩阵本身没改，要改矩阵找主理人）：
+//   方案 1 W03G + 4G温湿度；方案 2 W03G + FQ12 + 4G温湿度
+const MODES = modesOf("直膨机控制").map((m) => ({ ...m, products: m.products.map((p) => (p === "B25LG" ? "W03G" : p)) }));
 const fmt = (v, d = 1) => v.toFixed(d);
 const day = (m) => ((m % 1440) + 1440) % 1440;
 const hhmm = (m) => {
@@ -118,7 +118,7 @@ const SIM = {
   cloud: true, door: false, doorUntil: 0,
   next: { rep: 0, hist: 0, sync: 0 }, lastSeen: 0, pending: 0,
   hist: [], log: [], outSince: null, alarmed: false, fc: null, rnd: rng(5),
-  // 方案 1 演示里用：cut 内机断电（安装时）；powered W03 上电（PWR 常亮、RUN 闪，屏幕先「启动中」再显示搜到的空调）；online W03 上线、云平台开始按读数管；
+  // 方案 1 演示里用：cut 内机断电（安装时）；powered W03G 上电（PWR 常亮、RUN 闪，屏幕先「启动中」再显示搜到的空调）；online W03G 上线、云平台开始按读数管；
   //   fast 演示时钟在快进（指令立刻生效，光点照走、时钟不停）；quick 一下子算到某个时刻（点「下一步」跳过动画时），不放光点；overAt 湿度从什么时候起超过 75%
   cut: false, powered: true, powerT: 9, online: true, fast: false, quick: false, overAt: null,
 };
@@ -181,12 +181,12 @@ const X = createExhibit({
   inputs: [
     { type: "choice", key: "season", label: "天气", options: SEASONS.map((s) => s.name) },
     { type: "button", key: "cloud", label: "", on: "模拟断网", off: "恢复联网" },
-    { type: "action", key: "story", text: "▶ 演示：W03 解决什么问题", only: [1], run: () => story.start() },
+    { type: "action", key: "story", text: "▶ 演示：W03G 解决什么问题", only: [1], run: () => story.start() },
   ],
   legend: [["降温", "#2f7fe0"], ["加温", "#e8622c"], ["加湿", "#13a3b8"], ["除湿", "#8e6bd8"], "冷媒管", "冷凝水", ["加湿进水", "#6fb6e8"], ["电线（黑护套）", "#1e2124"], ["网线", "#3d6fb0"], ["4G 上云", "#3fb6ff"], ["本地数据", "#2fbf71"]],
   solve,
-  // W03 还没进公共产品库：缩略图用用户给的产品图（exhibits/dx/w03.png），说明照手册 V1.4
-  localProducts: { W03: { name: "中央空调智能控制器", role: "接空调通讯口（空调 X1 Y1），控制开关机、模式、制冷 / 制热目标温度，读回运行状态和报警；网线 WAN 上云，设备口可接 485 设备（手册 V1.4；接直膨机待核）", thumb: w03Thumb } },
+  // 点 W03G 卡片的说明：产品库里写的是接风冷模块机（通用说法），这里讲它在直膨机上干什么（照手册 V1.4，11-09 用户要卡片换成直膨机的说法）
+  roles: { W03G: "接直膨机内机电控盒的线控通讯口（空调 X1 Y1），控制开关机、模式、制冷 / 制热目标温度，读回运行状态和报警；网线 WAN 上云，设备口可接 485 设备（手册 V1.4；接直膨机待核）" },
 });
 const { world, piece, tag, din, cabinet, focusable, airFlow, onFrame, camera } = X;
 const THUMB = document.body.classList.contains("is-thumb");
@@ -435,8 +435,8 @@ const weather = weatherFx({
 });
 const mist = mistFx(world, [-0.35, -2.3, -4.2].map((x) => [x, CEIL - 0.05, UZ]), { drop: 1.3 });
 
-// ---------- 电控盒 + 接线 + 墙上 W03 电箱：电控盒和盒里接线照 10 风管机控制（飞奕《B25LG 安装调试》视频 E08、用户 2026-11-04 定）；2026-11-05 产品换成 W03、W03 挪到墙上电箱 ----------
-// 电控盒在内机东端板外侧的后半边（BZ：整盒往里挪，前半边空着——第五版挂 B25LG 的地方；W03 不装在这，装在墙上电箱里）。ER 是相对东端板外侧、机身底面高度的点；ERb 再往里挪 BZ（电控盒里的点）
+// ---------- 电控盒 + 接线 + 墙上 W03G 电箱：电控盒和盒里接线照 10 风管机控制（飞奕《B25LG 安装调试》视频 E08、用户 2026-11-04 定）；2026-11-05 产品换成 W03G、W03G 挪到墙上电箱 ----------
+// 电控盒在内机东端板外侧的后半边（BZ：整盒往里挪，前半边空着——第五版挂 B25LG 的地方；W03G 不装在这，装在墙上电箱里）。ER 是相对东端板外侧、机身底面高度的点；ERb 再往里挪 BZ（电控盒里的点）
 const EX = UX + 0.625, BZ = -0.24;
 const ER = (dx, dy, dz) => [EX + dx, UY + dy, UZ + dz];
 const ERb = (dx, dy, dz) => ER(dx, dy, dz + BZ);
@@ -633,7 +633,7 @@ function core(P, pts, color) {
   return [m, tip];
 }
 // 会「长出来」、会发光的线：f 是画出来的比例（安装演示用），hot 是发光强度（指令走过时亮一下）
-// starts：起点那头的芯线（线一开始长就显示）；ends：终点那头的芯线（长完、并且 endOn 才显示，比如 W03 装上之后）
+// starts：起点那头的芯线（线一开始长就显示）；ends：终点那头的芯线（长完、并且 endOn 才显示，比如 W03G 装上之后）
 const CABLES = [];
 function growable(mesh, color, { starts = [], ends = [] } = {}) {
   const p = mesh.geometry.parameters;
@@ -656,18 +656,18 @@ function updateCables(dt) {
 }
 
 // ---------- 电控盒：外壳 + 安装板 + 主板 + 端子排 + 过线孔；盖板四颗螺丝固定，整块取下 ----------
-// TERM：端子排螺丝那一排（相对电控盒，米）；WIRED：主板上的线控通讯端子（原线控器的线插在这里，接 W03 的 2 芯屏蔽双绞线也并到这里）
+// TERM：端子排螺丝那一排（相对电控盒，米）；WIRED：主板上的线控通讯端子（原线控器的线插在这里，接 W03G 的 2 芯屏蔽双绞线也并到这里）
 const TERM = { x: 0.026, y: 0.071 };
-// W03 电箱（用户 2026-11-05 定：W03 装在墙上的电箱里）：后墙上、内机下方偏西（西边是 FQ12 本地控制箱，东边是 4G 温湿度和原线控器），门一直开着。
-//   箱里一根 35 mm 导轨，左边卡 W03、右边卡导轨电源；W03、电源放大 1.8 倍（W03 实物 108 × 90 × 68 mm）。模型是毫米、背面贴导轨、正面朝库房（+z），不用转
+// W03G 电箱（用户 2026-11-05 定：W03G 装在墙上的电箱里）：后墙上、内机下方偏西（西边是 FQ12 本地控制箱，东边是 4G 温湿度和原线控器），门一直开着。
+//   箱里一根 35 mm 导轨，左边卡 W03G、右边卡导轨电源；W03G、电源放大 1.8 倍（W03G 实物 108 × 90 × 68 mm）。模型是毫米、背面贴导轨、正面朝库房（+z），不用转
 const WBX = 1.45, WBY = 1.0, WBW = 0.42, WBH = 0.5, WBD = 0.18; // 电箱底边中点 x、离地高度、宽、高、深（背面贴后墙）
 const IN0 = [WBX, WBY, Z0 + 0.1 - WBD / 2 + 0.03]; //              箱里安装板正面（cabinet 的 inside 原点）
 const IN = (x, y, z) => [IN0[0] + x, IN0[1] + y, IN0[2] + z]; //   箱里的点 → 世界坐标
 const WS = 1.8, WK = 0.001 * WS;
-const W_AT = [-0.06, 0.17, 0.012], P_AT = [0.09, 0.17, 0.012]; //   W03、电源的底边背面中点（相对安装板）
+const W_AT = [-0.06, 0.17, 0.012], P_AT = [0.09, 0.17, 0.012]; //   W03G、电源的底边背面中点（相对安装板）
 const toIN = (at) => (lx, ly, lz) => IN(at[0] + lx * WK, at[1] + ly * WK, at[2] + lz * WK);
 const wAt = toIN(W_AT), pAt = toIN(P_AT);
-// 端子（世界坐标）：W03 上排电源 + −、WAN 网口在顶面，下排 X1 Y1、A2 B2 在底面（芯线从开孔插进去）；导轨电源 L N、V+ V− 都在顶面
+// 端子（世界坐标）：W03G 上排电源 + −、WAN 网口在顶面，下排 X1 Y1、A2 B2 在底面（芯线从开孔插进去）；导轨电源 L N、V+ V− 都在顶面
 const W_P = wAt(W03_T.top["+"], 90, W03_T.holeZ), W_N = wAt(W03_T.top["−"], 90, W03_T.holeZ);
 const W_X1 = wAt(W03_T.bottom.X1, 0, W03_T.holeZ), W_Y1 = wAt(W03_T.bottom.Y1, 0, W03_T.holeZ);
 const W_A2 = wAt(W03_T.bottom.A2, 0, W03_T.holeZ), W_B2 = wAt(W03_T.bottom.B2, 0, W03_T.holeZ);
@@ -698,7 +698,7 @@ world.add(bg);
   strip.rotation.y = Math.PI / 2;
   strip.position.set(0.0245, 0.064, 0.11);
   bg.add(strip);
-  // 过线孔上的黑色橡胶护线圈：前侧板一个走 W03 的通讯线，顶板一个走内外机线，后侧板一个走原线控器的线
+  // 过线孔上的黑色橡胶护线圈：前侧板一个走 W03G 的通讯线，顶板一个走内外机线，后侧板一个走原线控器的线
   const gm = mat("#2a2e31", { rough: 0.7 });
   cyl(bg, 0.0065, 0.01, [0.075, 0.235, -0.06], gm, { segments: 16 });
   cyl(bg, 0.0065, 0.01, [WB, 0.13, 0.3], gm, { axis: "z", segments: 16 });
@@ -733,20 +733,20 @@ const lidToggle = () => {
 const ebTag = tag(bg, `电控盒 <i class="hint">点击开盖</i>`, [0.14, -0.035, 0.05], "tag tag-dim");
 const ebHint = ebTag.element.querySelector(".hint");
 const ebFocus = focusable(bg, { dir: [0.85, 0.12, 0.5], dist: 0.85, tag: ebTag, action: lidToggle });
-// 盒里的接点：盖板装回后藏起来（W03 不从内机取电，只标线控通讯端子）
+// 盒里的接点：盖板装回后藏起来（W03G 不从内机取电，只标线控通讯端子）
 const inTags = [tag(bg, "主板线控通讯端子", [0.03, 0.1, 0.2], "tag tag-dim")];
 
-// 墙上 W03 电箱：照本地控制箱（FQ12）的画法（cabinet），门一直开着；两个方案都有
-const WBOX = cabinet({ at: [WBX, WBY, Z0 + 0.1], w: WBW, h: WBH, d: WBD, plate: ["空调控制", "电箱"], name: "W03 电箱", rails: [W_AT[1] + 45 * WK - 0.015] });
+// 墙上 W03G 电箱：照本地控制箱（FQ12）的画法（cabinet），门一直开着；两个方案都有
+const WBOX = cabinet({ at: [WBX, WBY, Z0 + 0.1], w: WBW, h: WBH, d: WBD, plate: ["空调控制", "电箱"], name: "W03G 电箱", rails: [W_AT[1] + 45 * WK - 0.015] });
 X.toggle(WBOX, true);
 WBOX.tag.userData.hidden = WBOX.tag.userData.noId = true;
-// W03：装好之前不显示（安装演示）；点产品卡片飞到它、只让它闪
-const w03 = piece("W03", WBOX.inside);
+// W03G：装好之前不显示（安装演示）；点产品卡片飞到它、只让它闪
+const w03 = piece("W03G", WBOX.inside);
 w03.position.set(...W_AT);
 w03.userData.lift = 0.12;
 const W = w03Model();
 W.g.scale.setScalar(WK);
-// 演示第 ③ 章：W03 先浮在电箱前面慢慢转着亮相，第 ④ 章第 1 步才卡到导轨上（照 10 的 B25LG）。转轴放在机身中心（模型原点在底边背面，机身 108 × 90 × 68 mm）
+// 演示第 ③ 章：W03G 先浮在电箱前面慢慢转着亮相，第 ④ 章第 1 步才卡到导轨上（照 10 的 B25LG）。转轴放在机身中心（模型原点在底边背面，机身 108 × 90 × 68 mm）
 const W_MID = [0, 45 * WK, 34 * WK];
 const wPivot = new THREE.Group();
 wPivot.position.set(...W_MID);
@@ -754,14 +754,14 @@ w03.add(wPivot);
 W.g.position.set(-W_MID[0], -W_MID[1], -W_MID[2]);
 wPivot.add(W.g);
 const WF = { t: 1, goal: 1 }; // 0 浮在电箱前面，1 卡在导轨上
-const w03Tag = tag(w03, `W03 · 墙上电箱 <b data-screen="w03"></b>`, [0.06, WBH - W_AT[1] + 0.1, 0.17], "tag tag-hl"); // 放在电箱上方：电箱下方的高度上是 4G 温湿度的标签
+const w03Tag = tag(w03, `W03G · 墙上电箱 <b data-screen="w03"></b>`, [0.06, WBH - W_AT[1] + 0.1, 0.17], "tag tag-hl"); // 放在电箱上方：电箱下方的高度上是 4G 温湿度的标签
 focusable(w03, { dir: [0.35, 0.12, 1], dist: 0.9, tag: w03Tag });
-w03Tag.userData.rank = 75; // 和 4G 温湿度的标签挤在一起时，留 W03 的
+w03Tag.userData.rank = 75; // 和 4G 温湿度的标签挤在一起时，留 W03G 的
 const PS = psuModel();
 PS.g.position.set(...P_AT);
 PS.g.scale.setScalar(WK);
 WBOX.inside.add(PS.g);
-// 电源出 DC12V 接 W03 电源 + −：两根短跳线（红 +、黑 −），跟着 W03 一起出现；V+ 走外圈、高一点，两根不交叉
+// 电源出 DC12V 接 W03G 电源 + −：两根短跳线（红 +、黑 −），跟着 W03G 一起出现；V+ 走外圈、高一点，两根不交叉
 const dcG = new THREE.Group();
 world.add(dcG);
 const acG = new THREE.Group(); // 电箱就近取电那根线：电箱没装之前（演示第 ① ② 章）一起藏起来
@@ -780,19 +780,19 @@ world.add(acG);
 
 // 接线：内机这头照安装视频（第五版不变）——主板线控通讯端子 → 黑、蓝芯往前 → 护套线从电控盒前侧板下孔出盒；
 //   出盒后：往外让开电控盒 → 往下到机身底下 → 在吊顶里往后走到后墙（避开原线控器的线）→ 沿后墙往西 → 顺墙往下到电箱顶 → 穿进电箱、沿左边往下 →
-//   在 W03 底下剥开 → 芯线插进空调口 X1 Y1。这是 W03 和内机之间唯一的一根线（用户 2026-11-05 定）
+//   在 W03G 底下剥开 → 芯线插进空调口 X1 Y1。这是 W03G 和内机之间唯一的一根线（用户 2026-11-05 定）
 //   原线控器的线也插在线控通讯端子上，从后侧板出去，沿吊顶里走到后墙，在墙里暗敷到面板；F1 F2 内外机线从顶板出去 → 外机（见冷媒管那段）
 const sc = 0.0022; // 一对芯线的间距（半个）
 const zF1 = 0.2418, zF2 = 0.1953, zWa = 0.186, zWb = 0.178; // 端子排、主板插座上各个接点（对着贴图）
 const busIn = [core(world, [ERb(WB, 0.13 + sc, 0.268), ERb(WB, 0.13 + sc, zWa), ERb(0.008, 0.13 + sc, zWa)], CORE_A), core(world, [ERb(WB, 0.13 - sc, 0.268), ERb(WB, 0.13 - sc, zWb), ERb(0.008, 0.13 - sc, zWb)], CORE_B), foil(world, ERb(WB, 0.13, 0.265), [0, 0, -1])];
-const SE = IN(-0.15, 0.12, 0.01); // 通讯线在电箱里剥开的位置（W03 左下方）
+const SE = IN(-0.15, 0.12, 0.01); // 通讯线在电箱里剥开的位置（W03G 左下方）
 const busSheath = [ERb(WB, 0.13, 0.265), ER(WB, 0.13, 0.1), ER(0.076, 0.13, 0.1), ER(0.076, -0.035, 0.1), ER(0.076, -0.035, Z0 + 0.015 - UZ), [WBX - 0.175, UY - 0.035, Z0 + 0.015], [WBX - 0.175, BOX_TOP - 0.01, Z0 + 0.015], [WBX - 0.175, BOX_TOP - 0.01, SE[2]], IN(-0.175, 0.12, 0.01), SE];
 const busOut = [core(world, [[SE[0] - 0.003, SE[1] - sc, SE[2]], [W_X1[0], SE[1] - sc, SE[2]], [W_X1[0], SE[1] - sc, W_X1[2]], W_X1], CORE_A), core(world, [[SE[0] - 0.003, SE[1] + sc, SE[2]], [W_Y1[0], SE[1] + sc, SE[2]], [W_Y1[0], SE[1] + sc, W_Y1[2]], W_Y1], CORE_B), foil(world, SE, [1, 0, 0])];
 const bus = growable(cable(world, busSheath, { own: true, r: 0.003, bend: 0.03 }), G_BUS, { starts: busIn, ends: busOut });
 const XY = [(W_X1[0] + W_Y1[0]) / 2, SE[1], SE[2]];
 const busRoute = [ERb(0.008, 0.13, zWa), ERb(WB, 0.13, zWa), ...busSheath, XY, [XY[0], XY[1], W_X1[2]], [XY[0], W_X1[1], W_X1[2]]]; // 指令光点走的路
 const busTag = tag(world, "通讯线（2 芯屏蔽双绞线）→ 内机电控盒", [WBX - 0.175, 2.25, Z0 + 0.06], "tag tag-dim");
-// 网线（方案 1）：W03 WAN 口 → 穿电箱顶 → 进墙（库房网络，墙里那段不画）。蓝色网线，安装演示时「长出来」
+// 网线（方案 1）：W03G WAN 口 → 穿电箱顶 → 进墙（库房网络，墙里那段不画）。蓝色网线，安装演示时「长出来」
 const NET_PATH = [[W_WAN[0], W_WAN[1] + 0.02, W_WAN[2]], [W_WAN[0], BOX_TOP, W_WAN[2]], [W_WAN[0], BOX_TOP, Z0 + 0.02], [W_WAN[0], BOX_TOP, Z0 - 0.06]];
 const NETP = [W_WAN[0], BOX_TOP, Z0 + 0.01]; // 上云弧线的起点：网线进墙的地方
 const netG = new THREE.Group();
@@ -813,7 +813,7 @@ core(world, [ERb(0.008, 0.1213, zWb), ERb(0.045, 0.1213, zWb), ERb(0.045, 0.1213
 cable(world, [ERb(0.045, 0.1235, -0.047), ERb(0.045, 0.1235, -0.11), ERb(0.045, -0.06, -0.11), ERb(0.2, -0.06, -0.11), [EX + 0.2, UY - 0.06, Z0 + 0.03], [WCX, UY - 0.06, Z0 + 0.03], [WCX, UY - 0.06, Z0 - 0.06]], { bend: 0.03 });
 
 // 原线控器：空调原厂配的墙上面板（86 盒大小，方形白壳、蓝色背光液晶、下排触摸键），库管员在房间里手动开关、调温用；
-//   线在墙里暗敷，接到内机主板的线控通讯端子，W03 的通讯线也并在这里（W03 和原线控器能否共存待核）。屏幕跟着内机：开机亮背光，显示设定温度和正在做的动作
+//   线在墙里暗敷，接到内机主板的线控通讯端子，W03G 的通讯线也并在这里（W03G 和原线控器能否共存待核）。屏幕跟着内机：开机亮背光，显示设定温度和正在做的动作
 const wc = new THREE.Group();
 wc.position.set(WCX, WCY, Z0);
 world.add(wc);
@@ -1010,7 +1010,7 @@ const LCD = (() => {
 const sensTag = tag(sens, `4G 温湿度 <b data-screen="sens"></b>`, [0.018, -0.03, 0.05], "tag tag-hl"); // 新模型底下挂探头线，标签放在探头下面
 focusable(sens, { dir: [0.25, 0.15, 1], dist: 0.9, tag: sensTag });
 
-// ---------- 方案 2：本地控制箱（FQ12），装在后墙，485 线沿墙接到 W03 电箱 ----------
+// ---------- 方案 2：本地控制箱（FQ12），装在后墙，485 线沿墙接到 W03G 电箱 ----------
 const FQX = 0.25; // 往西挪开一点：东边后墙上是 4G 温湿度和原线控器
 const CAB = cabinet({ at: [FQX, 1.0, Z0 + 0.11], w: 0.5, h: 0.6, d: 0.2, plate: ["本地闭环", "控制箱"], name: "本地控制箱" });
 const FQ = din(CAB, "FQ12", [0, 0.17], { scale: 2.4, text: "FQ12", labelAt: [0, 0.4, 0.2] });
@@ -1018,18 +1018,18 @@ FQ.userData.label.userData.hidden = FQ.userData.label.userData.noId = true; // �
 X.toggle(CAB, true); // 门一直开着，FQ12 露出来
 CAB.tag.userData.hidden = CAB.tag.userData.noId = true;
 const fqTag = tag(CAB.g, `FQ12 本地闭环 <b data-screen="fq"></b>`, [0, 0.75, 0.12], "tag tag-hl"); // 放在箱子上方：箱子下方的高度上是 4G 温湿度的标签
-// FQ12 → W03 设备 2 口 A2 B2（接法待核；手册：设备口是预留的 485 口）：护套线从 FQ12 箱底出来，沿后墙往东走到 W03 电箱底下，从箱底穿进去，剥开、芯线插进 A2 B2
+// FQ12 → W03G 设备 2 口 A2 B2（接法待核；手册：设备口是预留的 485 口）：护套线从 FQ12 箱底出来，沿后墙往东走到 W03G 电箱底下，从箱底穿进去，剥开、芯线插进 A2 B2
 const BUS = new THREE.Group();
 world.add(BUS);
 const A485 = [(W_A2[0] + W_B2[0]) / 2, WBY + 0.05, IN0[2] + 0.03];
 const FQ_PATH = [[FQX + 0.12, 1.0, Z0 + 0.06], [FQX + 0.12, 0.93, Z0 + 0.06], [FQX + 0.12, 0.93, Z0 + 0.015], [A485[0], 0.93, Z0 + 0.015], [A485[0], 0.93, A485[2]], A485];
 const fqEnds = [W_A2, W_B2].map((T, j) => core(BUS, [[A485[0] + (j ? 0.0015 : -0.0015), A485[1] - 0.003, A485[2]], [A485[0] + (j ? 0.0015 : -0.0015), A485[1] + 0.02, A485[2]], [T[0], A485[1] + 0.02, A485[2]], [T[0], A485[1] + 0.02, T[2]], T], j ? CORE_B : CORE_A));
 const fqC = growable(cable(BUS, FQ_PATH, { own: true, bend: 0.03 }), G_BUS, { ends: fqEnds });
-const rsTag = tag(BUS, "485 通讯线 FQ12 → W03", [(FQX + WBX) / 2, 0.85, Z0 + 0.06], "tag tag-dim");
+const rsTag = tag(BUS, "485 通讯线 FQ12 → W03G", [(FQX + WBX) / 2, 0.85, Z0 + 0.06], "tag tag-dim");
 
 // ---------- 数据流（和 10 一样）：4G 链路画成会流动的光带；电线上不另画线，指令光点沿真实电线走，走过的那根线亮一下。云端蓝、本地绿，断网变灰 ----------
-// 方案 1：4G 温湿度 →（4G）→ 云平台；云平台 ⇄（库房网络 + 网线 WAN）⇄ W03 →（通讯线 X1 Y1）→ 内机
-// 方案 2：4G 温湿度 → FQ12（本地，接法待核）；FQ12 →（485 线）→ W03 →（通讯线）→ 内机；FQ12 →（4G）→ 云平台（同步、补传）
+// 方案 1：4G 温湿度 →（4G）→ 云平台；云平台 ⇄（库房网络 + 网线 WAN）⇄ W03G →（通讯线 X1 Y1）→ 内机
+// 方案 2：4G 温湿度 → FQ12（本地，接法待核）；FQ12 →（485 线）→ W03G →（通讯线）→ 内机；FQ12 →（4G）→ 云平台（同步、补传）
 // 云平台挪到画面右上（2026-11-06）：页面中上方是字幕和演示引导框，照 10 让开
 const CLOUD = [3.3, 4.6, -2.4], CLOUD_AT = [CLOUD[0], CLOUD[1] - 0.1, CLOUD[2]];
 // 云平台：几团白「云」+ 名字；断网时变灰
@@ -1100,15 +1100,15 @@ function along(Lk, u) {
   const f = (d - Lk.L[k - 1]) / (Lk.L[k] - Lk.L[k - 1] || 1);
   return Lk.P[k - 1].clone().lerp(Lk.P[k], f);
 }
-// 发射点：4G 温湿度天线顶上、FQ12 控制箱顶上；W03 不发 4G：网线在电箱顶上进墙的地方（库房网络）当上云的起点（NETP），这条弧线不画电波
+// 发射点：4G 温湿度天线顶上、FQ12 控制箱顶上；W03G 不发 4G：网线在电箱顶上进墙的地方（库房网络）当上云的起点（NETP），这条弧线不画电波
 const SENP = [SNX - 0.051, SNY + 0.176, SNZ + 0.014], FQP = [FQX, 1.32, Z0 + 0.12];
-const L_S2C = link([SENP, CLOUD_AT], { kind: "cloud", wireless: true, wave: true, show: (m) => m === 1 && SIM.online }); // 演示里 W03 上线（第 ⑤ 章）才有云平台
+const L_S2C = link([SENP, CLOUD_AT], { kind: "cloud", wireless: true, wave: true, show: (m) => m === 1 && SIM.online }); // 演示里 W03G 上线（第 ⑤ 章）才有云平台
 const L_W2C = link([NETP, CLOUD_AT], { kind: "cloud", wireless: true, lift: 0.5, show: (m) => m === 1 && SIM.online });
-const L_NET = link(NET_PATH, { kind: "cloud", cable: netC, show: () => false }); // W03 WAN →（网线）→ 后墙网络口，只跑光点
+const L_NET = link(NET_PATH, { kind: "cloud", cable: netC, show: () => false }); // W03G WAN →（网线）→ 后墙网络口，只跑光点
 const L_S2F = link([SENP, FQP], { kind: "local", wireless: true, lift: 0.25, show: (m) => m === 2 });
 const L_F2B = link([...FQ_PATH, A485], { kind: "local", cable: fqC, show: (m) => m === 2 && SIM.online, beat: -1, period: 2.4 });
 const L_F2C = link([FQP, CLOUD_AT], { kind: "cloud", wireless: true, wave: true, show: (m) => m === 2 });
-const L_BUS = link(busRoute.slice().reverse(), { kind: "local", cable: bus, show: () => false }); // W03 →（通讯线）→ 内机主板，只跑指令光点
+const L_BUS = link(busRoute.slice().reverse(), { kind: "local", cable: bus, show: () => false }); // W03G →（通讯线）→ 内机主板，只跑指令光点
 // 弧线上的小标签（4G 无线 / 有线网络）：链路亮着才显示
 // 云平台挪到右上后两条弧线挨得近：「网线」标在弧线前段、「4G 无线」标在后段，免得叠在一起
 const CHIPS = [[L_S2C, 0.72, "4G 无线"], [L_W2C, 0.32, "网线 · 有线网络"], [L_F2C, 0.3, "4G 无线"]].map(([Lk, u, text]) => {
@@ -1203,7 +1203,7 @@ function control(st, rd, who) {
   SIM.cmd = next;
   const apply = () => (SIM.R.cmd = { ...next });
   if (SIM.quick) return apply();
-  // 演示快进（每秒 100 分钟）：一夜要改十几次指令，每次都停下等光点会拖半分钟——指令立刻生效，光点照样从云平台经 W03 走到内机（上一趟没走完就不再放）
+  // 演示快进（每秒 100 分钟）：一夜要改十几次指令，每次都停下等光点会拖半分钟——指令立刻生效，光点照样从云平台经 W03G 走到内机（上一趟没走完就不再放）
   if (SIM.fast) {
     apply();
     if (who === "cloud" && !PULSES.length) pulse(L_W2C, { reverse: true, dur: 0.4, onArrive: () => pulse(L_NET, { reverse: true, dur: 0.2, onArrive: () => pulse(L_BUS, { color: C_LOCAL, dur: 0.3 }) }) });
@@ -1214,7 +1214,7 @@ function control(st, rd, who) {
   else pulse(L_F2B, { color: C_LOCAL, dur: 0.7, hold: true, onArrive: bus });
 }
 function report(st) {
-  if (!SIM.online) return; // 演示里 W03 还没装好上线：没人按读数管，机组照墙上原线控器的设定跑
+  if (!SIM.online) return; // 演示里 W03G 还没装好上线：没人按读数管，机组照墙上原线控器的设定跑
   const rd = reading();
   if (st.mode === 2) return control(st, rd, "fq");
   if (!SIM.cloud) return; // 断网：读数传不上去，云端策略停着
@@ -1323,7 +1323,7 @@ function step(dt, st) {
     const first = SIM.season < 0;
     SIM.mode = st.mode;
     enterSeason(st, first ? "进场 · " : "换方案 · ");
-    if (st.mode === 1) cap("W03 已经装好在运行；想看它解决什么问题，点底部「▶ 演示」", { hold: 4.5 });
+    if (st.mode === 1) cap("W03G 已经装好在运行；想看它解决什么问题，点底部「▶ 演示」", { hold: 4.5 });
   }
   else if (st.season !== SIM.season) enterSeason(st, "天气换成");
   if (st.door !== SIM.door) st.door ? openDoor(st, "手动开门拣货") : closeDoor(st);
@@ -1405,7 +1405,7 @@ function updateBoard(st) {
   const R = SIM.R, rh = rhOf(R.T, R.w), S = S_();
   const badT = Math.abs(R.T - TGT_T) > BAND_T, badH = Math.abs(rh - TGT_RH) > BAND_RH;
   const set = (k, v) => refs[k].textContent !== v && (refs[k].textContent = v);
-  set("who", story.running ? "W03 演示" : st.mode === 2 ? "FQ12 · 现场控制" : "云平台 · 远程监控");
+  set("who", story.running ? "W03G 演示" : st.mode === 2 ? "FQ12 · 现场控制" : "云平台 · 远程监控");
   set("title", `医药阴凉库 · ${S.name}`);
   set("clock", hhmm(SIM.t));
   set("sub", `室外 ${S.out[0]} ℃ / ${S.out[1]}%${SIM.door ? " · 库门开着（拣货）" : ""}`);
@@ -1417,7 +1417,7 @@ function updateBoard(st) {
   const ak = ACTS.map(([k]) => +(live && R[k])).join("");
   if (ak !== actKey) (actKey = ak), refs.acts.querySelectorAll("i").forEach((e) => e.classList.toggle("on", live && !!R[e.dataset.a]));
   // 一行状态：在线时说策略在哪儿跑；断网时直接说后果
-  const net = !SIM.online ? ["loc", "W03 上线中…", ""] : st.mode === 1
+  const net = !SIM.online ? ["loc", "W03G 上线中…", ""] : st.mode === 1
     ? SIM.cloud ? ["ok", "云平台控制 · 在线", ""] : ["bad", `断网 · 机组停在「${cmdText(SIM.cmd)}」`, SIM.alarmed ? "已超出范围，告警发不出去" : fcText()]
     : SIM.cloud ? ["loc", "FQ12 现场控制 · 在线", ""] : ["loc", "断网 · FQ12 照常控制", `${SIM.pending} 条记录等联网补传`];
   const nk = net.join("|");
@@ -1473,7 +1473,7 @@ function flash(el, cls = "flash") {
 }
 const flashBad = (el) => flash(el, "flash-bad");
 
-// ---------- 左侧画中画：两个页签——「机组怎么调」从正面看剖开的内机四段；「W03 怎么装」正对墙上电箱，看 W03、电源和进出电箱的几根线 ----------
+// ---------- 左侧画中画：两个页签——「机组怎么调」从正面看剖开的内机四段；「W03G 怎么装」正对墙上电箱，看 W03G、电源和进出电箱的几根线 ----------
 // 主画布按框的位置再画一遍，框里的小标签跟着三维位置走
 // CLOSE：电控盒（开盖后能看到盒里）近景，镜头在吊顶里、楼板下面（安装演示开盖、接线控端子时用）
 const closeView = (dist) => {
@@ -1483,7 +1483,7 @@ const closeView = (dist) => {
 const CLOSE = closeView(1.35);
 const PIP_VIEWS = {
   unit: { pos: U(-0.1, 0.22, 1.55), target: U(-0.1, 0.13, 0.1), fov: 36, title: "剖开的内机 · 哪段在工作" },
-  w03: { ...BOXV, fov: 36, title: "W03 在墙上电箱里 · 一根通讯线接电控盒" },
+  w03: { ...BOXV, fov: 36, title: "W03G 在墙上电箱里 · 一根通讯线接电控盒" },
 };
 const pipCam = new THREE.PerspectiveCamera(36, 1.5, 0.02, 60);
 let pipTab = "unit";
@@ -1497,7 +1497,7 @@ aimPip();
 window.__pip = { cam: pipCam, PIP_VIEWS }; // 调试：控制台里调画中画镜头
 const pipEl = document.createElement("div");
 pipEl.className = "dx-pip";
-pipEl.innerHTML = `<header><span>${Object.entries({ unit: "机组怎么调", w03: "W03 怎么装" }).map(([k, t]) => `<button type="button" data-tab="${k}" class="${k === pipTab ? "on" : ""}">${t}</button>`).join("")}</span><span>点击放大</span></header>`;
+pipEl.innerHTML = `<header><span>${Object.entries({ unit: "机组怎么调", w03: "W03G 怎么装" }).map(([k, t]) => `<button type="button" data-tab="${k}" class="${k === pipTab ? "on" : ""}">${t}</button>`).join("")}</span><span>点击放大</span></header>`;
 document.body.appendChild(pipEl);
 pipEl.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -1505,7 +1505,7 @@ pipEl.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", 
   pipEl.querySelectorAll("[data-tab]").forEach((x) => x.classList.toggle("on", x === b));
   aimPip();
 }));
-// 点框：镜头飞过去（「W03 怎么装」这页飞到墙上电箱正面）
+// 点框：镜头飞过去（「W03G 怎么装」这页飞到墙上电箱正面）
 pipEl.addEventListener("click", () => {
   if (pipTab === "unit") return window.__scene?.focusOn(unit.userData.focus);
   X.flyTo(BOXV.pos, BOXV.target);
@@ -1523,8 +1523,8 @@ const PIPL = [
   { tab: "w03", at: IN(-0.175, 0.56, 0.0), text: "通讯线 → 内机电控盒", cls: "up" },
   { tab: "w03", at: IN(-0.073, 0.46, 0.05), text: "网线 → WAN", cls: "up", only: 1 },
   { tab: "w03", at: IN(0.09, 0.38, 0.1), text: "12V 电源", cls: "up" },
-  { tab: "w03", at: IN(-0.06, 0.15, 0.13), text: "W03 · X1 Y1 接通讯线", cls: "hl lo", only: 1 },
-  { tab: "w03", at: IN(-0.06, 0.15, 0.13), text: "W03 · A2 B2 ← FQ12", cls: "hl lo", only: 2 },
+  { tab: "w03", at: IN(-0.06, 0.15, 0.13), text: "W03G · X1 Y1 接通讯线", cls: "hl lo", only: 1 },
+  { tab: "w03", at: IN(-0.06, 0.15, 0.13), text: "W03G · A2 B2 ← FQ12", cls: "hl lo", only: 2 },
 ].map((d) => {
   const el = document.createElement("i");
   el.className = `pl ${d.cls ?? ""}`;
@@ -1577,7 +1577,7 @@ X.onRender((renderer, scene) => {
 });
 // ---------- 标签去重叠（2026-11-06 用户：标签重叠显示效果很糟糕）----------
 // 每帧按重要程度排：点产品弹出的说明 > 云平台等主标签 > 报警 > 蓝色产品标签 > 4G 小标签 > 普通标签 > 淡色说明；被更重要的压住就先藏起来。
-//   落在引导框、字幕、右侧卡片、特写框底下的也藏。藏起来的要离开 3 px 才重新出来，镜头转动时不会一闪一闪；userData.rank 可以单独抬高（W03 的标签）
+//   落在引导框、字幕、右侧卡片、特写框底下的也藏。藏起来的要离开 3 px 才重新出来，镜头转动时不会一闪一闪；userData.rank 可以单独抬高（W03G 的标签）
 const RANK = [["tag-callout", 100], ["tag-main", 90], ["tag-floor", 85], ["tag-alarm", 80], ["tag-hl", 70], ["tag-4g", 65], ["tag-product", 60], ["tag-dim", 40], ["tag-close", 30]];
 const rankOf = (cls) => RANK.find(([c]) => cls.contains(c))?.[1] ?? 50;
 let frameNo = 0;
@@ -1625,9 +1625,9 @@ function declutter() {
 // ---------- 方案 1 演示：五章的小故事（照 10 风管机控制；点「▶ 演示」才开始，不自动播放；右侧卡片上可以点章节跳着看、随时结束） ----------
 // ① 原来：只有墙上的原线控器，白天设成制冷 17 ℃；回南天夜里潮气重，没人改成除湿，湿度一路涨过 75%（GSP 上限）；GSP 测点报警也不能联动空调（附录 3 第十一条）
 // ② 需要：按货架区实际温湿度自动调、人不在也能看能管、不换空调不重新布线
-// ③ W03：浮在墙上电箱前面转着亮相；再配 4G 温湿度测货架区
-// ④ 安装（照 W03 产品手册 V1.4 第三、四章，压成 6 步）：W03 卡上导轨 → 内机断电开壳 → 通讯线接 X1 Y1 → 网线插 WAN → 上电、蓝牙配置 → 没问题再装回外壳
-// ⑤ 效果：上线 → 同样的回南天夜里，湿度一过 60% 云平台就经 W03 开除湿（对比第 ① 章）→ 换到冬季自动加温 + 加湿 → 交给观众自己点
+// ③ W03G：浮在墙上电箱前面转着亮相；再配 4G 温湿度测货架区
+// ④ 安装（照 W03G 产品手册 V1.4 第三、四章，压成 6 步）：W03G 卡上导轨 → 内机断电开壳 → 通讯线接 X1 Y1 → 网线插 WAN → 上电、蓝牙配置 → 没问题再装回外壳
+// ⑤ 效果：上线 → 同样的回南天夜里，湿度一过 60% 云平台就经 W03G 开除湿（对比第 ① 章）→ 换到冬季自动加温 + 加湿 → 交给观众自己点
 // 每一步：go 放这一步的动画；end 直接摆成这一步做完的样子（点「下一步」跳过动画、点「上一步」倒回去时用）；
 //   clock 是这一步的场景时钟 [[每秒走几分钟, 走到哪（时刻，或者返回 true 就停的函数）]]；d 是这一步至少放几秒；wait：等光点走完
 // 不自动往下走：这一步放完，「下一步」按钮亮起来，观众点了才往下（10 号用户 11-06 的要求，这里照做）；开了「自动播放」就停 1.6 秒自动下一步
@@ -1652,9 +1652,9 @@ function frame(at, dir, dist) {
 const V = {
   wc: () => frame([WCX - 0.1, WCY, Z0], [0.25, 0.1, 1], 1.5), //                原线控器
   room: () => frame([-1.0, 1.1, -0.9], [0.42, 0.45, 1], 15), //                 整间库房：货架、后墙上的两个 GSP 测点
-  w3: () => frame(IN(-0.03, 0.26, 0.16), [0.35, 0.12, 1], 1.7), //                 第 ③ 章：W03 浮在电箱前面亮相
-  wall: () => frame([2.0, 1.3, Z0], [0.3, 0.12, 1], 3.0), //                   后墙：W03 电箱、4G 温湿度、原线控器
-  box: () => frame(IN(0, 0.27, 0.06), [0.35, 0.12, 1], 1.45), //                 墙上电箱里：W03、导轨电源、进箱的线
+  w3: () => frame(IN(-0.03, 0.26, 0.16), [0.35, 0.12, 1], 1.7), //                 第 ③ 章：W03G 浮在电箱前面亮相
+  wall: () => frame([2.0, 1.3, Z0], [0.3, 0.12, 1], 3.0), //                   后墙：W03G 电箱、4G 温湿度、原线控器
+  box: () => frame(IN(0, 0.27, 0.06), [0.35, 0.12, 1], 1.45), //                 墙上电箱里：W03G、导轨电源、进箱的线
   unit: () => frame(ERb(0.06, 0.13, 0.11), [0.85, 0.12, 0.5], 1.6), // 内机电控盒（开盖后看得到盒里）
   all: () => VIEW0, //                                                        全景
   wire: () => frame([1.62, 2.12, -2.62], [0.5, 0.14, 1], 8.5), //              通讯线全程：吊顶里的电控盒 → 后墙 → 墙上电箱；镜头在前方、略高于吊顶，垂下来的检修口盖板挡不住
@@ -1713,7 +1713,7 @@ function toWinter() {
   X.sync();
   enterSeason(X.state, "天气换成");
 }
-// 上线：镜头拉回全景，W03 的数据沿网线进库房网络、再上云平台；4G 温湿度的读数也走 4G 上去
+// 上线：镜头拉回全景，W03G 的数据沿网线进库房网络、再上云平台；4G 温湿度的读数也走 4G 上去
 function goOnline() {
   X.flyTo(VIEW0.pos, VIEW0.target, () => {
     if (!story.running || story.ch !== 5) return; // 已经跳到别的章了
@@ -1752,24 +1752,24 @@ const CHAPTERS = [
   { name: "需要", steps: [
     { d: 2.2, view: V.all, text: "需要：按货架区温湿度自动调，人不在也能管，不换空调" },
   ] },
-  { name: "W03", steps: [
-    // 第 ③ 章第 1 步自己把 W03、4G 温湿度放出来：一路点「下一步」进来时不会经过 prep（10 号踩过同一个坑）
-    { d: 1.6, view: V.w3, text: "飞奕 W03 中央空调智能控制器，装在墙上电箱里", go: () => (showW03(true), showSens(true), (WF.goal = WF.t = 0)), end: () => (showW03(true), showSens(true)) },
+  { name: "W03G", steps: [
+    // 第 ③ 章第 1 步自己把 W03G、4G 温湿度放出来：一路点「下一步」进来时不会经过 prep（10 号踩过同一个坑）
+    { d: 1.6, view: V.w3, text: "飞奕 W03G 中央空调智能控制器，装在墙上电箱里", go: () => (showW03(true), showSens(true), (WF.goal = WF.t = 0)), end: () => (showW03(true), showSens(true)) },
     { d: 1.4, view: V.wall, text: "一根通讯线接内机就能控制；再配 4G 温湿度测货架区", go: () => flash(sensTag.element) },
   ] },
   // 安装：电箱 → 内机 → 顺着线走回电箱 → 内机，镜头每次挪动都跟着要做的事走；线从内机这头一路长到电箱，那一步镜头拉远看全程
   { name: "安装", steps: [
-    { d: 1.4, view: V.box, text: "W03 卡到电箱导轨上，12V 电源就近取 220V", go: () => (WF.goal = 1), end: () => (WF.goal = WF.t = 1) },
+    { d: 1.4, view: V.box, text: "W03G 卡到电箱导轨上，12V 电源就近取 220V", go: () => (WF.goal = 1), end: () => (WF.goal = WF.t = 1) },
     { d: 1.8, view: V.unit, text: "内机断电，打开检修口，取下电控盒外壳", go: () => ((SIM.cut = true), (COVER.goal = COVER.hatchGoal = 1)), end: () => ((SIM.cut = true), (COVER.goal = COVER.hatchGoal = COVER.t = COVER.hatchT = 1)) },
     { d: 1.6, text: "2 芯屏蔽线一头并到主板线控通讯端子，从电控盒引出", go: () => (bus.goal = BUS_OUT), end: () => (bus.goal = bus.f = BUS_OUT) },
     { d: 1.2, view: V.wire, wait: () => (story.t > 1.1 && (bus.goal = 1), bus.f < 0.999), text: "沿吊顶、顺后墙走到墙上电箱", end: () => (bus.goal = bus.f = 1) }, // 镜头先拉远（1.1 秒），线再从电控盒一路长到电箱
-    { d: 1.8, view: V.box, text: "芯线接 W03 空调口 X1 Y1，网线插 WAN 口", go: () => ((bus.endOn = true), (netC.goal = 1)), end: () => ((bus.endOn = true), (netC.goal = netC.f = 1)) },
-    { d: 2.2, text: "上电（外壳先不装），小程序蓝牙配置 W03，试开关机", go: () => ((SIM.cut = false), (SIM.powered = true), (SIM.powerT = 0)), end: () => ((SIM.cut = false), (SIM.powered = true), (SIM.powerT = 2)) },
+    { d: 1.8, view: V.box, text: "芯线接 W03G 空调口 X1 Y1，网线插 WAN 口", go: () => ((bus.endOn = true), (netC.goal = 1)), end: () => ((bus.endOn = true), (netC.goal = netC.f = 1)) },
+    { d: 2.2, text: "上电（外壳先不装），小程序蓝牙配置 W03G，试开关机", go: () => ((SIM.cut = false), (SIM.powered = true), (SIM.powerT = 0)), end: () => ((SIM.cut = false), (SIM.powered = true), (SIM.powerT = 2)) },
     { d: 1.6, view: V.unit, text: "没问题了，装回外壳，盖上检修口", go: () => (COVER.goal = COVER.hatchGoal = 0), end: () => (COVER.goal = COVER.hatchGoal = COVER.t = COVER.hatchT = 0) },
   ] },
   { name: "效果", steps: [
-    { d: 2.4, wait: () => !SIM.online || PULSES.length > 0, text: "W03 经网线连上云平台，4G 温湿度开始上报", go: goOnline, end: () => ((SIM.online = true), (SIM.lastSeen = SIM.t)) },
-    { d: 3.0, view: V.all, text: "同样的回南天夜里：湿度一过 60%，云平台就经 W03 开除湿", clock: [[100, NIGHT]], end: () => runTo(NIGHT) },
+    { d: 2.4, wait: () => !SIM.online || PULSES.length > 0, text: "W03G 经网线连上云平台，4G 温湿度开始上报", go: goOnline, end: () => ((SIM.online = true), (SIM.lastSeen = SIM.t)) },
+    { d: 3.0, view: V.all, text: "同样的回南天夜里：湿度一过 60%，云平台就经 W03G 开除湿", clock: [[100, NIGHT]], end: () => runTo(NIGHT) },
     { d: 2.0, text: "换到冬季：云平台自动改成加温 + 加湿，不用人去墙上改", go: toWinter, clock: [[8, () => SIM.settled]], end: () => (SIM.season === WINTER || toWinter(), runUntil(() => SIM.settled)) },
     { d: 0.5, text: "演示完了：底部可以自己换天气、模拟断网" },
   ] },
@@ -1899,7 +1899,7 @@ document.body.appendChild(stEl);
 let stHtml = "";
 function storyCard() {
   const ch = story.ch, si = FLAT[story.k]?.si ?? 0;
-  const head = `<div class="ph-head"><span class="ph-who">W03 演示</span><span class="ph-clock">场景时间 <b data-st-clock></b></span></div>${chipsHtml()}`;
+  const head = `<div class="ph-head"><span class="ph-who">W03G 演示</span><span class="ph-clock">场景时间 <b data-st-clock></b></span></div>${chipsHtml()}`;
   if (ch === 1)
     return `${head}<div class="ph-title"><small>原来</small>只有墙上的原线控器</div>
       <div class="st-big" data-st-big><b data-st-now></b><span>货架区 · GSP 监测测点读数</span></div>
@@ -1909,7 +1909,7 @@ function storyCard() {
     return `${head}<div class="ph-title"><small>需要</small>想让这间库房做到</div>
       ${["按货架区实际温湿度，自动降温、加温、加湿、除湿", "天气变了、换季了，不用人去墙上改", "人不在库房，也能看到温湿度、远程调空调", "不换空调、不重新布线"].map((x, i) => `<div class="st-need" style="animation-delay:${i * 0.5}s">${x}</div>`).join("")}${endBtn}`;
   if (ch === 3)
-    return `${head}<div class="st-prod"><img src="${w03Thumb}" alt=""><div><small>飞奕产品</small><b>W03</b><span>中央空调智能控制器</span></div></div>
+    return `${head}<div class="st-prod"><img src="${w03Thumb}" alt=""><div><small>飞奕产品</small><b>W03G</b><span>中央空调智能控制器</span></div></div>
       <div class="st-fns">
         <div class="st-fn"><b>接线</b><span>一根通讯线接内机线控通讯端子</span></div>
         <div class="st-fn"><b>控制</b><span>开关机、模式、目标温度</span></div>
@@ -1918,7 +1918,7 @@ function storyCard() {
         <div class="st-fn"><b>配套</b><span>4G 温湿度测货架区温湿度</span></div>
       </div>${endBtn}`;
   const steps = CHAPTERS[3].steps;
-  return `${head}<div class="ph-title"><small>安装（照飞奕 W03 产品手册）</small>装在墙上电箱里</div>
+  return `${head}<div class="ph-title"><small>安装（照飞奕 W03G 产品手册）</small>装在墙上电箱里</div>
     ${steps.map((x, i) => `<div class="ph-step ${i < si ? "ok" : i === si ? "run" : ""}">${x.text.replace(/（.*?）/g, "")}</div>`).join("")}${endBtn}`;
 }
 // 卡片里会一直变的数字（时钟、温湿度、超了几小时）单独刷新，不重画整块：重画会让正在点的按钮失效
@@ -2070,15 +2070,15 @@ onFrame((dt, r, st) => {
   LCD(R.T, rh, lost);
   cloudTag.element.classList.toggle("tag-alarm", !SIM.cloud);
   w03Tag.element.classList.toggle("tag-alarm", lost);
-  // W03 指示灯（手册 2.2）：PWR 绿常亮 = 供电正常；RUN 绿闪 = 系统正常；NET 绿闪 = 网络连接正常、灭 = 没连网（方案 2 不接网线，也灭）
+  // W03G 指示灯（手册 2.2）：PWR 绿常亮 = 供电正常；RUN 绿闪 = 系统正常；NET 绿闪 = 网络连接正常、灭 = 没连网（方案 2 不接网线，也灭）
   const up = SIM.powered, netOn = up && st.mode === 1 && SIM.online && SIM.cloud;
   setLed(W.leds.pwr, "#2fbf71", up);
   setLed(W.leds.run, "#2fbf71", up && T_ % 1 < 0.5);
   setLed(W.leds.net, "#2fbf71", netOn && T_ % 0.6 < 0.3);
   setLed(PS.led, "#2fbf71", up);
-  // W03 屏幕（手册 2.3）：上电先显示本机，再显示通讯状态、搜到几台空调；方案 1 加一行网络状态
-  W.lcd(SIM.powerT < 1.5 ? ["飞奕 W03", "启动中…"] : ["空调通道 · 1 台", "通讯正常", st.mode === 2 ? "485 ← FQ12" : netOn ? "网络 已连接" : "网络 未连接"], up);
-  // 演示第 ① ② 章还没装：电箱、W03、取电线、通讯线、网线都不显示；云平台第 ⑤ 章上线才出现
+  // W03G 屏幕（手册 2.3）：上电先显示本机，再显示通讯状态、搜到几台空调；方案 1 加一行网络状态
+  W.lcd(SIM.powerT < 1.5 ? ["飞奕 W03G", "启动中…"] : ["空调通道 · 1 台", "通讯正常", st.mode === 2 ? "485 ← FQ12" : netOn ? "网络 已连接" : "网络 未连接"], up);
+  // 演示第 ① ② 章还没装：电箱、W03G、取电线、通讯线、网线都不显示；云平台第 ⑤ 章上线才出现
   const bx = boxOn();
   WBOX.g.visible = acG.visible = bx;
   busTag.userData.hidden = bus.f < 0.99;

@@ -7,17 +7,36 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5188",
-    "gen": "node build-scenes.mjs && node build-index.mjs",
+    "gen": "node build-scenes.mjs",
     "check": "node tools/check.mjs",
     "guard": "node tools/pr-guard.mjs",
     "build": "vite build",
-    "verify": "npm run guard && npm run check && npm run build",
-    "preview": "vite preview --host 127.0.0.1 --port 5188"
+    "verify": "npm run guard && npm run check && npm run typecheck && npm run lint && npm run build",
+    "preview": "vite preview --host 127.0.0.1 --port 5188",
+    "typecheck": "tsc",
+    "lint": "eslint app"
   },
   "dependencies": {
+    "@hugeicons/core-free-icons": "4.4.0",
+    "@hugeicons/react": "1.1.10",
+    "gsap": "3.15.1",
+    "motion": "12.43.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "7.18.5",
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.180.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "eslint": "9.39.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.14.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.72.1",
     "vite": "^7.1.7"
   }
 }
