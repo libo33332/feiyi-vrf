@@ -50,7 +50,7 @@ export default function Cart({ l, onFold }) {
   return (
     <div className="cx-cart">
       <div className="cx-head">
-        <b>配置清单 <small>按配套规则算数量，可手动改</small></b>
+        <b>配置清单</b>
         <button type="button" className="sx-fold" onClick={onFold}>收起 ›</button>
       </div>
       {bases.length > 0 && (
