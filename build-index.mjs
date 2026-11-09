@@ -288,7 +288,7 @@ function sxInfo(n) {
   // 方案名压在 3D 场景（或空状态）左上角，不单独占一张卡片；条目的卡片列表上方用不带底的标题
   // 标题后面跟系统整体节能率
   const m = s && s.metric;
-  document.querySelectorAll("[data-sx-over]").forEach((h) => (h.innerHTML = sxEsc(n.t) + (m ? '<span class="sx-rate">-' + sxEsc(m.c) + "</span>" : "")));
+  document.querySelectorAll("[data-sx-over]").forEach((h) => (h.innerHTML = sxEsc(n.t) + (m ? '<span class="sx-rate">节能率 -' + sxEsc(m.c) + "</span>" : "")));
   head.innerHTML = '<div class="sx-title"><h2>' + sxEsc(n.t) + "</h2></div>";
   head.hidden = n.k === "scheme" || !schemesUnder(n).length;
   document.querySelectorAll("[data-sx-devs]").forEach((d) => ((d.innerHTML = rows), (d.hidden = !rows)));
