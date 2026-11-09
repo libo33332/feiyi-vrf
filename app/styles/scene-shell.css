@@ -1,0 +1,33 @@
+/* 场景页外壳的统一样式（新框架在加载场景自己的 kit/fullscreen.css 之后再加载这一份，所以这里的写法优先）。
+   只管 17 个场景共用的那几样：左上角「产品 / 场景」切换、方案按钮的选中状态。颜色和首页一致，用飞奕品牌蓝（取自 logo）。
+   只改颜色和圆角，不改大小和位置：场景里别的东西是按这几个元素原来的位置摆的。
+   场景自己画的面板、按钮、看板不在这里管，归各场景的 kit/fullscreen.css。 */
+.toptabs {
+  background: rgba(250, 250, 250, 0.86) !important;
+  border-radius: 999px !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), inset 0 0 0 1px rgba(24, 24, 27, 0.06);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.toptabs a {
+  border-radius: 999px !important;
+  color: #52525b !important;
+  transition: background 0.15s, color 0.15s;
+}
+.toptabs a:hover {
+  background: #e7eff9 !important;
+  color: #0151a4 !important;
+}
+.toptabs a[aria-current="page"] {
+  background: #0151a4 !important;
+  color: #fff !important;
+  box-shadow: 0 4px 12px -4px rgba(1, 81, 164, 0.55) !important;
+}
+.fs-panel .mode[aria-selected="true"] {
+  background: #e7eff9;
+  color: #0151a4;
+  box-shadow: inset 0 0 0 1px rgba(1, 81, 164, 0.25);
+}
+.fs-panel .mode[aria-selected="true"] span {
+  color: #0151a4;
+}

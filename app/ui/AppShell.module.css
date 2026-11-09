@@ -1,0 +1,50 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.header {
+  flex: none;
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  padding: 0 var(--sp-5);
+  background: var(--c-glass);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--c-line);
+  z-index: 10;
+}
+/* 品牌区：飞奕 logo ｜ 百宝箱 */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  text-decoration: none;
+  color: var(--c-brand);
+  font-weight: 700;
+  font-size: var(--fs-md);
+  letter-spacing: 0.04em;
+}
+.logo {
+  display: block;
+  height: 34px;
+  width: auto;
+}
+.divider {
+  width: 1px;
+  height: 26px;
+  background: var(--c-line-strong);
+}
+.brand small {
+  display: block;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  letter-spacing: 0;
+  color: var(--c-muted);
+}
+.main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
