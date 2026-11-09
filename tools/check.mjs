@@ -22,7 +22,7 @@ const BUYERS = json("data/buyers.json");
 const ids = new Set(PRODUCTS.map((p) => p.id));
 
 // ---------- 1. 生成的页面和生成脚本是否同步 ----------
-for (const script of ["build-scenes.mjs", "build-index.mjs"]) {
+for (const script of ["build-scenes.mjs"]) {
   try {
     execFileSync(process.execPath, [script, "--check"], { cwd: root, stdio: "pipe" });
   } catch (e) {

@@ -1,0 +1,94 @@
+// 首页（方案库索引 + 产品库）用到的数据和计算，和界面无关。
+// data/index-tree.json：《方案库索引.md》的层级（l 是原文行号，k：cat 分类 / node 条目 / invest 投资档 / scheme 方案 / ref 复用引用 / pending 未展开）；
+// data/index-map.json：目录项 → [场景文件夹, 方案号]，规则见它的「_说明」。没有「场景」这一层：每个方案就是一个解决方案，几个方案可能共用同一个 3D 场景模型。
+import INDEX from "../../data/index-tree.json";
+import MAP from "../../data/index-map.json";
+import PRODUCTS from "../../data/products.json";
+import SCENARIOS from "../../data/scenarios.json";
+import { SCENES } from "../scenes.js";
+
+const SLUGS = new Set(SCENES.map((s) => s.slug));
+for (const [k, v] of Object.entries(MAP)) if (!k.startsWith("_") && !SLUGS.has(v[0])) console.error(`data/index-map.json 第 ${k} 行对应的场景文件夹 ${v[0]} 不在 src/scenes.js 里`);
+
+// 首页产品缩略图：assets/products/<型号>.png（型号里的 / 换成 _）
+const PNG = import.meta.glob("../../assets/products/*.png", { eager: true, query: "?url", import: "default" });
+const THUMBS = Object.fromEntries(Object.entries(PNG).map(([p, url]) => [p.split("/").pop().replace(/\.png$/, ""), url]));
+export const thumbOf = (id) => THUMBS[id.replace(/\//g, "_")] || "";
+// 设备名配图：名字对得上的才配；W03 / FD01 这类少了尾巴 G 的也认
+const IDS = new Set(PRODUCTS.map((p) => p.id));
+const deviceId = (name) => [name, `${name}G`].find((x) => IDS.has(x)) || ""; // 产品库里有这个型号才能点进详情页
+const deviceThumb = (name) => thumbOf(name) || thumbOf(`${name}G`);
+
+export const TREE = INDEX.tree;
+export const SCHEMES = Object.fromEntries(
+  Object.entries(INDEX.schemes).map(([l, s]) => [l, { ...s, devices: s.devices.map(([name, use]) => ({ name, use, img: deviceThumb(name), id: deviceId(name) })) }]),
+);
+export const NODE = {}, PARENT = {};
+(function index(nodes, up) {
+  for (const n of nodes) (NODE[n.l] = n), (PARENT[n.l] = up), n.c && index(n.c, n.l);
+})(TREE, null);
+
+// ---------- 目录项 → 3D 场景 ----------
+const mapOf = (n) => MAP[n.l] && { slug: MAP[n.l][0], mode: MAP[n.l][1] || 1 };
+const below = (n, set = new Set()) => (mapOf(n) && set.add(mapOf(n).slug), (n.c || []).forEach((c) => below(c, set)), set);
+// 下面每个方案落到的场景（上级写了对应的方案算上级的场景，"" 表示没对应）
+const schemeSlugs = (n, up = null, set = new Set()) => {
+  const at = mapOf(n)?.slug ?? up;
+  if (n.k === "scheme") set.add(at ?? "");
+  (n.c || []).forEach((c) => schemeSlugs(c, at, set));
+  return set;
+};
+// 每一项能打开的 3D：自己写了对应 → 它；下面每个方案都落到同一个场景 → 它；否则用最近一个写了对应的上级；都没有 → null
+export const SCENE_OF = {};
+(function walk(nodes, up) {
+  for (const n of nodes) {
+    const sub = [...below(n)];
+    const leaves = schemeSlugs(n);
+    let v = mapOf(n);
+    if (!v && leaves.size === 1 && !leaves.has("")) v = { slug: sub[0], mode: (n.c || []).map(mapOf).find((x) => x && x.slug === sub[0])?.mode || 1 };
+    if (!v) v = [...up].reverse().map(mapOf).find(Boolean);
+    SCENE_OF[n.l] = v || null;
+    if (n.c) walk(n.c, [...up, n]);
+  }
+})(TREE, []);
+
+// ---------- 目录显示：原文条目一个不少，做了三处简化 ----------
+// ① 「产品方案 › 系统级」每个方案都有，不占层级；② 大类（空调、供暖……）和投资档改成上方两排筛选，投资档不占一层，方案直接挂在设备下面；
+// ③ 只有一个下级的条目和下级合成一行（「在机房 · 水冷机组」），点它等于点下级
+export const MAJORS = TREE[0].c[0].c.map((m) => m.t);
+export const INVESTS = ["小投资", "中投资", "大投资", "非节能需求"];
+export const investOf = (n) => SCHEMES[n.l]?.invest || "未标注";
+function flat(n) {
+  if (n.k === "invest") return (n.c || []).flatMap(flat);
+  let o = { t: n.t, l: n.l, k: n.k, c: (n.c || []).flatMap(flat) };
+  while (o.k !== "scheme" && o.c.length === 1 && !["scheme", "ref", "pending"].includes(o.c[0].k)) o = { ...o.c[0], t: o.t + " · " + o.c[0].t };
+  return [o];
+}
+export const FLAT = TREE[0].c[0].c.map((m) => ({ t: m.t, l: m.l, k: m.k, c: (m.c || []).flatMap(flat) }));
+
+// 按筛选得到要显示的目录：选了投资档，只留这一档的方案和通向它们的条目；不选时全部显示（含「同冷」这类引用）
+function keep(n, invest) {
+  if (n.k === "scheme") return !invest || investOf(n) === invest ? n : null;
+  const c = n.c.map((x) => keep(x, invest)).filter(Boolean);
+  if (invest && !c.some((x) => x.k === "scheme" || x.c.length)) return null;
+  return { ...n, c };
+}
+export const visibleTree = ({ major, invest }) => (major ? FLAT.find((m) => m.t === major).c : FLAT).map((n) => keep(n, invest)).filter(Boolean);
+const countIn = (n, inv) => (n.k === "scheme" ? (!inv || investOf(n) === inv ? 1 : 0) : n.c.reduce((a, c) => a + countIn(c, inv), 0));
+export const majorHas = (major) => FLAT.find((m) => m.t === major).c.length > 0;
+export const investHas = (major, invest) => (major ? [FLAT.find((m) => m.t === major)] : FLAT).reduce((a, m) => a + countIn(m, invest), 0) > 0;
+
+// 某一项（原文树里的）下面的方案，按投资档筛
+export const schemesUnder = (n, invest, out = []) => (
+  n.k === "scheme" ? (!invest || investOf(n) === invest) && out.push(n) : (n.c || []).forEach((c) => schemesUnder(c, invest, out)), out
+);
+export const allSchemes = ({ major, invest }) =>
+  TREE[0].c[0].c.filter((m) => !major || m.t === major).flatMap((m) => schemesUnder(m, invest));
+export const rateOf = (l) => SCHEMES[l]?.metric?.c || "";
+
+// ---------- 产品库 ----------
+const usesOf = (id) => SCENARIOS.reduce((n, s) => n + s.solutions.filter((x) => x.products.includes(id)).length, 0);
+export const PRODUCT_GROUPS = [
+  { title: "自研控制器", note: (n) => `${n} 款 · 产品自带云端平台`, list: PRODUCTS.filter((p) => !p.third) },
+  { title: "第三方配套", note: (n) => `${n} 类`, list: PRODUCTS.filter((p) => p.third) },
+].map((g) => ({ ...g, list: g.list.map((p) => ({ ...p, uses: usesOf(p.id), img: thumbOf(p.id) })) }));
