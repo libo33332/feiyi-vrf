@@ -1,4 +1,5 @@
-// 展馆首页 index.html 的生成脚本：两个 tab。「产品」是全部飞奕产品和第三方配套（3D 缩略图，点进产品展厅）；「场景」是矩阵里的全部暖通场景。
+// 展馆首页 index.html 的生成脚本：两个 tab。「产品」是全部飞奕产品和第三方配套（3D 缩略图，点进产品展厅）；「场景」左边是方案库索引目录，
+// 右边默认是矩阵里全部暖通场景的方案卡片，点目录里能对应到一个场景的项就在右边直接打开 3D 场景（iframe）。
 // 生成出来的 index.html 不要手改，改这里再跑 npm run gen。
 // 数据来自《飞奕产品解决方案矩阵（群控+氟机）》（data/scenarios.json、data/products.json）
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -9,7 +10,7 @@ const PRODUCTS = JSON.parse(readFileSync("data/products.json", "utf8"));
 const usesOf = (id) => SCENARIOS.reduce((n, s) => n + s.solutions.filter((x) => x.products.includes(id)).length, 0);
 // 已经做好的教具
 import { SCENES } from "./src/scenes.js";
-const EXHIBITS = Object.fromEntries(SCENES.map((s) => [s.name, { href: `exhibits/${s.slug}/`, thumb: `assets/scenes/${s.slug}.png` }]));
+const EXHIBITS = Object.fromEntries(SCENES.map((s) => [s.name, { slug: s.slug, href: `exhibits/${s.slug}/`, thumb: `assets/scenes/${s.slug}.png` }]));
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 const cards = SCENARIOS.map((scenario, index) => {
@@ -48,8 +49,49 @@ const cards = SCENARIOS.map((scenario, index) => {
     ? ` data-buyers="${buyerSet.join(" ")}" data-counts='${JSON.stringify(counts)}'`
     : "";
 
-  return `<article class="g-card${ready ? " is-ready" : ""}"${dataAttrs}>${media}${head}<ol class="g-list">${list}</ol></article>`;
+  return `<article class="g-card${ready ? " is-ready" : ""}"${exhibit ? ` data-slug="${exhibit.slug}"` : ""}${dataAttrs}>${media}${head}<ol class="g-list">${list}</ol></article>`;
 }).join("");
+
+// ---------- 方案库索引（场景 tab 左侧目录）：data/index-tree.json 是《方案库索引.md》的层级，data/index-map.json 是目录 → 3D 场景 ----------
+const INDEX = JSON.parse(readFileSync("data/index-tree.json", "utf8"));
+const MAP = JSON.parse(readFileSync("data/index-map.json", "utf8"));
+const SLUG_NAME = Object.fromEntries(SCENES.map((s) => [s.slug, s.name]));
+const SHOWN_SLUGS = new Set(SCENES.filter((s) => !s.hidden).map((s) => s.slug));
+for (const [k, v] of Object.entries(MAP)) if (!k.startsWith("_") && !SLUG_NAME[v[0]]) throw new Error(`data/index-map.json 第 ${k} 行对应的场景文件夹 ${v[0]} 不在 src/scenes.js 里`);
+const mapOf = (n) => MAP[n.l] && { slug: MAP[n.l][0], mode: MAP[n.l][1] || 1 };
+// 下面各项（含自己）对应到的场景
+const below = (n, set = new Set()) => (mapOf(n) && set.add(mapOf(n).slug), (n.c || []).forEach((c) => below(c, set)), set);
+// 下面每个方案落到的场景（上级写了对应的方案算上级的场景，"" 表示没对应）
+const schemeSlugs = (n, up = null, set = new Set()) => {
+  const at = mapOf(n)?.slug ?? up;
+  if (n.k === "scheme") set.add(at ?? "");
+  (n.c || []).forEach((c) => schemeSlugs(c, at, set));
+  return set;
+};
+// 每一项右边显示什么：3D 场景 { slug, mode } 或方案卡片 { cards: [slug…] }（cards 为空 = 全部）
+const VIEW = {};
+(function walk(nodes, up) {
+  for (const n of nodes) {
+    const sub = [...below(n)];
+    const near = [...up].reverse();
+    let v = mapOf(n);
+    // ② 只有下面每个方案都对应到同一个场景时才直接打开（有一个没对应就列卡片，免得误导）
+    const leaves = schemeSlugs(n);
+    if (!v && leaves.size === 1 && !leaves.has("")) v = { slug: sub[0], mode: (n.c || []).map(mapOf).find((x) => x && x.slug === sub[0])?.mode || 1 };
+    if (!v) v = near.map(mapOf).find(Boolean);
+    // 方案卡片：自己下面没对应的，借最近一个有对应的上级（跳过投资档，最多借到「水系统」这一层；大类以上不借，直接列全部）
+    const from = sub.length ? null : near.find((a) => a.k !== "invest" && up.indexOf(a) >= 3 && below(a).size);
+    if (!v) v = from ? { cards: [...below(from)], from: from.t } : { cards: sub };
+    if (v.cards) v.cards = v.cards.filter((x) => SHOWN_SLUGS.has(x));
+    VIEW[n.l] = v;
+    if (n.c) walk(n.c, [...up, n]);
+  }
+})(INDEX.tree, []);
+// 设备名 → 首页产品缩略图（名字对得上的才配图；W03 / FD01 这类少了尾巴 G 的也认）
+const THUMB = (name) => [name, `${name}G`].map((x) => x.replace(/\//g, "_")).find((x) => existsSync(`assets/products/${x}.png`));
+const SCHEMES = Object.fromEntries(Object.entries(INDEX.schemes).map(([l, s]) => [l, { ...s, devices: s.devices.map(([n, sub]) => [n, sub, THUMB(n) || ""]) }]));
+const INDEX_JSON = JSON.stringify({ tree: INDEX.tree, view: VIEW, schemes: SCHEMES, names: SLUG_NAME }).replace(/</g, "\\u003c");
+const indexPane = `<aside class="sx-side"><div class="sx-side-head"><b>方案库索引</b><span>${INDEX.tree[0].n} 个方案 · 点一项，右边打开对应的 3D 场景；对应不到具体场景的，列出相关场景的方案卡片</span><div class="sx-side-ops"><button type="button" data-tree="open">全部展开</button><button type="button" data-tree="close">全部折叠</button></div></div><div class="sx-tree" data-sx-tree></div></aside>`;
 
 const productCards = (list) => list.map((p) => {
   const href = `products/?id=${encodeURIComponent(p.id)}`;
@@ -137,10 +179,55 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 .buyer-pill{font:inherit;font-size:12px;font-weight:500;padding:10px 14px;border:0;border-radius:10px;background:#fff;color:var(--anatomy-strong);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:72px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .buyer-pill:hover{background:#f4f4f5;box-shadow:0 2px 8px rgba(0,0,0,.09)}
 .buyer-pill[aria-pressed="true"]{background:#1F65FF;color:#fff;box-shadow:0 2px 8px rgba(31,101,255,.25)}
+.g-page.is-wide{width:min(1680px,100% - 32px)}
+.sx{display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;align-items:start}
+.sx-side{position:sticky;top:64px;max-height:calc(100vh - 80px);display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
+.sx-side-head{padding:14px 14px 10px;border-bottom:1px solid var(--anatomy-faint);display:grid;gap:4px}
+.sx-side-head b{font-size:16px;color:var(--anatomy-strong)}
+.sx-side-head span{font-size:12px;color:var(--anatomy-muted);line-height:1.5}
+.sx-side-ops{display:flex;gap:6px;margin-top:4px}
+.sx-side-ops button,.sx-open{font:inherit;font-size:12px;padding:4px 10px;border:1px solid #c9d3e3;border-radius:6px;background:#fff;color:#2f5597;cursor:pointer}
+.sx-side-ops button:hover,.sx-open:hover{background:#eef3fb}
+.sx-tree{overflow:auto;padding:8px 6px 16px;font-size:13px}
+.sx-tree ul{list-style:none;margin:0;padding:0 0 0 14px;border-left:1px dashed #dfe3ea;margin-left:7px}
+.sx-tree>ul{border:0;margin:0;padding:0}
+.sx-row{display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:6px;cursor:pointer;line-height:1.45}
+.sx-row:hover{background:#f1f4f9}
+.sx-row.on{background:#e6eefc;box-shadow:inset 0 0 0 1px #b9cdf3}
+.sx-tog{width:16px;flex-shrink:0;color:#6b7686;font-size:12px;text-align:center}
+.sx-t{color:var(--anatomy-strong)}
+.sx-row[data-k="scheme"] .sx-t{color:#334155}
+.sx-b{flex-shrink:0;font-size:10.5px;padding:0 5px;border-radius:4px;background:#eef1f5;color:#64748b;line-height:1.6}
+.sx-b[data-k="cat"]{background:#e6eefb;color:#2f5597}
+.sx-b[data-k="invest"]{background:#fff4d9;color:#8a5a00}
+.sx-b[data-k="scheme"]{background:#e6f4ea;color:#1a7f4b}
+.sx-b[data-k="ref"]{background:#f1ecfd;color:#6d28d9}
+.sx-b[data-k="pending"]{background:#fff1e6;color:#c2410c}
+.sx-n{flex-shrink:0;font-size:11px;color:#94a3b8}
+.sx-3dmark{flex-shrink:0;margin-left:auto;font-size:10px;font-weight:700;color:#1F65FF;letter-spacing:.04em}
+.sx-main{min-width:0;display:grid;gap:12px}
+.sx-info{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:12px 16px;display:grid;gap:6px}
+.sx-crumb{font-size:12px;color:var(--anatomy-muted)}
+.sx-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sx-title h2{margin:0;font-size:20px;color:var(--anatomy-strong)}
+.sx-title .sx-open{margin-left:auto;text-decoration:none}
+.sx-meta{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
+.sx-meta span{background:#f4f4f5;border-radius:4px;padding:2px 8px}
+.sx-meta .sx-go{background:#e8efff;color:#1F65FF}
+.sx-devs{display:flex;flex-wrap:wrap;gap:6px}
+.sx-dev{display:inline-flex;align-items:center;gap:6px;background:#f4f4f5;border-radius:6px;padding:3px 8px 3px 3px;font-size:12px}
+.sx-dev img{width:26px;height:26px;object-fit:cover;border-radius:4px}
+.sx-dev i{font-style:normal;color:var(--anatomy-muted)}
+.sx-dev:not(:has(img)){padding-left:8px}
+.sx-note{font-size:12px;color:#8a5a00}
+.sx-3d{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
+.sx-3d iframe{display:block;width:100%;height:calc(100vh - 230px);min-height:520px;border:0}
+.sx-cards-note{font-size:13px;color:var(--anatomy-muted);margin:0 0 12px}
+@media (max-width:900px){.sx{grid-template-columns:1fr}.sx-side{position:static;max-height:50vh}}
 `;
 
 const done = SCENARIOS.filter((s) => EXHIBITS[s.name]).length;
-const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕百宝箱</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true">产品</button><button class="tab" role="tab" data-tab="scenes" aria-selected="false">场景</button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden>${buyerBar}<section class="g-grid">${cards}</section></div><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main><script>
+const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕百宝箱</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true">产品</button><button class="tab" role="tab" data-tab="scenes" aria-selected="false">场景</button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden><div class="sx">${indexPane}<div class="sx-main"><div class="sx-info" data-sx-info hidden></div><div data-sx-cards><p class="sx-cards-note" data-sx-note hidden></p>${buyerBar}<section class="g-grid">${cards}</section></div><div class="sx-3d" data-sx-3d hidden><iframe title="3D 场景" data-sx-frame allow="fullscreen"></iframe></div></div></div></div><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main><script type="application/json" id="sx-data">${INDEX_JSON}</script><script>
 const BUYER_LABELS = {A:"工程总包",B:"节能分包",C:"渠道商",D:"机电厂家",E:"售后服务",F:"终端客户"};
 let activeBuyer = null;
 let currentTab = "products";
@@ -149,6 +236,7 @@ function updateURL() {
   const p = new URLSearchParams();
   p.set("tab", currentTab);
   if (activeBuyer) p.set("buyer", activeBuyer);
+  if (currentTab === "scenes" && SX.sel != null) p.set("node", SX.sel);
   history.replaceState(null, "", "?" + p.toString());
 }
 
@@ -156,6 +244,7 @@ const show = (tab) => {
   currentTab = tab;
   document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
   document.querySelectorAll("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== tab));
+  document.querySelector(".g-page").classList.toggle("is-wide", tab === "scenes");
   updateURL();
 };
 
@@ -164,7 +253,7 @@ function applyBuyer(buyer) {
   document.querySelectorAll(".buyer-pill").forEach((p) => p.setAttribute("aria-pressed", String((p.dataset.buyer || null) === buyer)));
   document.querySelectorAll(".g-card[data-buyers]").forEach((card) => {
     const buyers = card.dataset.buyers.split(" ");
-    const match = !buyer || buyers.includes(buyer);
+    const match = (!buyer || buyers.includes(buyer)) && !card.hasAttribute("data-sx-off");
     if (match) card.removeAttribute("data-hidden"); else card.setAttribute("data-hidden", "");
     card.querySelectorAll(".g-list li[data-buyers]").forEach((li) => {
       const liBuyers = li.dataset.buyers.split(" ");
@@ -188,11 +277,104 @@ document.querySelectorAll(".buyer-pill").forEach((p) => p.addEventListener("clic
   const b = p.dataset.buyer || null; applyBuyer(activeBuyer === b ? null : b);
 }));
 
+
+// ---------- 方案库索引：左边目录，右边 3D 场景或方案卡片 ----------
+const SX = { data: JSON.parse(document.getElementById("sx-data").textContent), sel: null, slug: null, mode: null };
+const KIND = { cat: "分类", node: "条目", invest: "投资档", scheme: "方案", ref: "复用引用", pending: "未展开" };
+const sxEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const NODE = {}, PARENT = {};
+(function index(nodes, up) { nodes.forEach((n) => { NODE[n.l] = n; PARENT[n.l] = up; if (n.c) index(n.c, n.l); }); })(SX.data.tree, null);
+function sxRow(n, depth) {
+  const v = SX.data.view[n.l], kids = n.c || [];
+  const open = depth < 4;
+  const count = n.k !== "scheme" && n.n ? '<span class="sx-n">' + n.n + ' 方案</span>' : "";
+  const mark = v && v.slug && (n.k === "scheme" || (MAPPED_SELF(n))) ? '<span class="sx-3dmark">3D</span>' : "";
+  return '<li data-l="' + n.l + '"' + (kids.length && !open ? " data-closed" : "") + '><div class="sx-row" data-k="' + n.k + '" data-l="' + n.l + '"><span class="sx-tog">' + (kids.length ? (open ? "▾" : "▸") : "") + '</span><span class="sx-t">' + sxEsc(n.t) + '</span><span class="sx-b" data-k="' + n.k + '">' + KIND[n.k] + '</span>' + count + mark + '</div>' + (kids.length ? "<ul" + (open ? "" : " hidden") + ">" + kids.map((c) => sxRow(c, depth + 1)).join("") + "</ul>" : "") + "</li>";
+}
+// 目录上标「3D」的：自己能直接打开一个 3D 场景的项（方案，或对应得上单个场景的条目）
+function MAPPED_SELF(n) { const v = SX.data.view[n.l]; if (!v || !v.slug) return false; const p = PARENT[n.l]; const pv = p != null && SX.data.view[p]; return !(pv && pv.slug === v.slug && pv.mode === v.mode); }
+const treeEl = document.querySelector("[data-sx-tree]");
+treeEl.innerHTML = "<ul>" + SX.data.tree.map((n) => sxRow(n, 0)).join("") + "</ul>";
+const fold = (li, open) => { const ul = li.querySelector(":scope > ul"); if (!ul) return; ul.hidden = !open; li.querySelector(":scope > .sx-row .sx-tog").textContent = open ? "▾" : "▸"; };
+document.querySelectorAll("[data-tree]").forEach((b) => b.addEventListener("click", () => treeEl.querySelectorAll("li").forEach((li) => fold(li, b.dataset.tree === "open"))));
+treeEl.addEventListener("click", (e) => {
+  const row = e.target.closest(".sx-row"); if (!row) return;
+  const li = row.parentElement, ul = li.querySelector(":scope > ul");
+  if (e.target.closest(".sx-tog") && ul) return fold(li, ul.hidden);
+  if (ul && ul.hidden) fold(li, true);
+  sxSelect(Number(row.dataset.l));
+});
+const frame = document.querySelector("[data-sx-frame]");
+const crumbsOf = (l) => { const out = []; for (let p = PARENT[l]; p != null; p = PARENT[p]) out.unshift(NODE[p].t); return out.slice(1); };
+function sxInfo(n, v) {
+  const s = SX.data.schemes[n.l];
+  const meta = [];
+  if (s) { if (s.invest && s.invest !== "未标注") meta.push("<span>" + sxEsc(s.invest) + "</span>"); if (s.indicator) meta.push("<span>节能指标 " + sxEsc(s.indicator) + (s.overall ? " → 系统约 " + sxEsc(s.overall) : "") + "</span>"); }
+  else if (n.n) meta.push("<span>" + n.n + " 个方案</span>");
+  if (v.slug) meta.push('<span class="sx-go" data-sx-mode>3D：' + sxEsc(SX.data.names[v.slug]) + " · 方案 " + String(v.mode).padStart(2, "0") + "</span>");
+  const devs = s && s.devices.length ? '<div class="sx-devs">' + s.devices.map((d) => '<span class="sx-dev">' + (d[2] ? '<img src="assets/products/' + d[2] + '.png" alt="">' : "") + "<b>" + sxEsc(d[0]) + "</b>" + (d[1] ? "<i>" + sxEsc(d[1]) + "</i>" : "") + "</span>").join("") + "</div>" : "";
+  const notes = s && s.notes.length ? '<div class="sx-note">' + s.notes.map(sxEsc).join("；") + "</div>" : "";
+  const open = v.slug ? '<a class="sx-open" target="_blank" href="exhibits/' + v.slug + "/?mode=" + v.mode + '">新页面打开 ↗</a>' : "";
+  const el = document.querySelector("[data-sx-info]");
+  el.innerHTML = '<div class="sx-crumb">' + crumbsOf(n.l).map(sxEsc).join(" › ") + '</div><div class="sx-title"><h2>' + sxEsc(n.t) + "</h2>" + open + '</div><div class="sx-meta">' + meta.join("") + "</div>" + devs + notes;
+  el.hidden = false;
+}
+// 切到指定方案：标准框架用 window.__scene.setMode；自己写框架的场景（多联机、分体机……）不认 ?mode，就点它底部方案栏的第 N 个按钮
+const sxButtons = (w) => w.document.querySelectorAll("[data-modes] .mode, [data-modes] button");
+function sxApply(tries = 0) {
+  let w; try { w = frame.contentWindow; w.document; } catch (e) { return; }
+  const sc = w && w.__scene;
+  if (sc && sc.setMode) { if (sc.state && sc.state.mode !== SX.mode) sc.setMode(SX.mode); }
+  else {
+    const b = sxButtons(w)[SX.mode - 1];
+    if (!b) return tries < 20 && setTimeout(() => sxApply(tries + 1), 250);
+    if (b.getAttribute("aria-selected") !== "true" && b.getAttribute("aria-pressed") !== "true") b.click();
+  }
+  setTimeout(sxModeName, 250);
+}
+// 读出当前方案名，补到信息条上
+function sxModeName() {
+  try {
+    const w = frame.contentWindow, sc = w.__scene, el = document.querySelector("[data-sx-mode]");
+    const b = sxButtons(w)[SX.mode - 1];
+    const name = sc && sc.modes ? sc.modes.find((x) => x.id === SX.mode)?.name : b ? [...b.childNodes].filter((x) => x.nodeType === 3).map((x) => x.textContent).join("").trim() : "";
+    if (name && el) el.textContent = "3D：" + SX.data.names[SX.slug] + " · " + String(SX.mode).padStart(2, "0") + " " + name;
+  } catch (e) {}
+}
+frame.addEventListener("load", () => setTimeout(sxApply, 400));
+function sxSelect(l) {
+  SX.sel = l;
+  const n = NODE[l], v = SX.data.view[l];
+  treeEl.querySelectorAll(".sx-row.on").forEach((r) => r.classList.remove("on"));
+  const row = treeEl.querySelector('.sx-row[data-l="' + l + '"]');
+  if (row) { row.classList.add("on"); for (let li = row.parentElement.parentElement.closest("li"); li; li = li.parentElement.closest("li")) fold(li, true); }
+  sxInfo(n, v);
+  const cards = document.querySelector("[data-sx-cards]"), box = document.querySelector("[data-sx-3d]");
+  if (v.slug) {
+    cards.hidden = true; box.hidden = false;
+    // 同一个场景只切方案，不重新加载
+    const same = SX.slug === v.slug;
+    SX.slug = v.slug; SX.mode = v.mode;
+    if (same) sxApply(); else frame.src = "exhibits/" + v.slug + "/?mode=" + v.mode;
+  } else {
+    cards.hidden = false; box.hidden = true;
+    const only = v.cards.length ? new Set(v.cards) : null;
+    document.querySelectorAll(".g-card").forEach((c) => (only && !only.has(c.dataset.slug) ? c.setAttribute("data-sx-off", "") : c.removeAttribute("data-sx-off")));
+    const note = document.querySelector("[data-sx-note]");
+    note.hidden = false;
+    note.textContent = v.from ? "这一项还没有对应的 3D 场景，下面是「" + v.from + "」相关的 " + only.size + " 个场景：" : only ? "这一项包含 " + only.size + " 个场景，点卡片或方案进入：" : "这一项还没有对应的 3D 场景，下面是全部场景：";
+    applyBuyer(activeBuyer);
+  }
+  updateURL();
+}
+
 const initParams = new URLSearchParams(location.search);
 const initTab = initParams.get("tab") === "scenes" ? "scenes" : "products";
 show(initTab);
 const initBuyer = initParams.get("buyer");
 if (initBuyer && BUYER_LABELS[initBuyer]) applyBuyer(initBuyer);
+const initNode = Number(initParams.get("node"));
+if (initTab === "scenes" && NODE[initNode]) sxSelect(initNode);
 </script></body></html>`;
 // node build-index.mjs --check：只比较不写（npm run check 用）
 if (process.argv.includes("--check")) {
