@@ -74,7 +74,11 @@ export function mountRow(ctx, { modes }) {
     ROW.frames = want ? ROW.frames + 1 : 0;
     if (want && ROW.frames === 4) build(); // 等几帧：柜门、W01L 先摆到位再复制
     const live = !!(want && ROW.slots && ROW.frames >= 4);
-    for (let i = 0; i < CHLS.length; i++) for (const o of [CHLS[i].g, CHLS[i].plinth, CHL_CABS[i].cc.g, CHL_CABS[i].pc.g]) if (o && o.visible === live) o.visible = !live;
+    // 只在自己藏过原来的主机时才还原（几条方案各有一个 mountRow，不能互相把对方藏起来的主机又显示出来）
+    if (live || ROW.hid) {
+      for (let i = 0; i < CHLS.length; i++) for (const o of [CHLS[i].g, CHLS[i].plinth, CHL_CABS[i].cc.g, CHL_CABS[i].pc.g]) if (o && o.visible === live) o.visible = !live;
+      ROW.hid = live;
+    }
     ROWG.visible = live;
     if (!ROW.slots) return;
     const n = count(), xs = rowX(n);

@@ -176,7 +176,7 @@ export function buildLibA(X, ctx0) {
     const w = waves(SIG, at, { size: 0.35 });
     const l = link(SIG, new THREE.Vector3(...at), CLOUDV, { color: BLUE, lift: 1.0, dots: 4, speed: 0.45, opacity: 0.85, near: 0.04, far: 0.14 }); // link 要的是 Vector3（给数组算不出弧线）
     updates.push((dt, camera, mode) => {
-      const on = LIB.open && schemes.includes(mode) && LIB.installed.has("cloud") && !(isRoom && roomRow()) ? 1 : 0;
+      const on = LIB.open && schemes.includes(mode) && LIB.installed.has("cloud") && !(isRoom && (roomRow() || LIB.plan?.stages?.[LIB.stage]?.hideUplink)) ? 1 : 0;
       w(dt, on, camera);
       l(dt, on, camera);
     });

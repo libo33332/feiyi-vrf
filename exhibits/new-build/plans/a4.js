@@ -1,30 +1,123 @@
-// 方案库 · 水冷机组 · 小投资 · 序号 4「主机 + 已有变频器 + 室内温度计」（原文 10%*80%：W01L、4G温湿度、FQ24、进回水温度 + 变送器；原文这一条没有 FQ31）。A 楼，方案号 7。
-// 现在还是第一版做法（右侧文字为主）。要改成画面为主，照 plans/a1.js 的写法：加 v2: true、stages、本条自己的三维和 tick。
-// 这一条 = 第 1～3 条合起来，共用件都能用（见 plans/a2.js、a3.js 开头）；但只装原文写的，FQ31 和水泵控制箱的 4G 不画（怎么上云原文没写，待核）。
+// 方案库 · 水冷机组 · 小投资 · 序号 4「主机 + 已有变频器 + 室内温度计」（原文 10%*80%：W01L 每台主机一个；4G温湿度 每个典型房间装一个；FQ24 每 2 台水泵一个；进回水温度 + 变送器 每个水系统一套）。A 楼 B1，方案号 7。原文第 25-34 行。
+// 画面为主（v2），写法照 plans/a1.js。这一条 = 第 1 条（W01L 进主机控制柜）+ 第 2 条（客房 4G 温湿度）+ 第 3 条（水泵控制箱 FQ24 + 总管温度传感器）合起来，只装原文写的：原文这一条没有 FQ31。
+// 共用件都在 lib-a.js：W01L（rail1 / w1 / w1w / ant1、rail2 / w2 / w2w / ant2）、客房（r1 / r1p、r2 / r2p）、水泵控制箱 pb 和线 pbw、总管温度传感器 tCS / tEV 和线 tCSw / tEVw、云平台 cloud。
+// 水泵控制箱、温度传感器的数据怎么上云，原文没写，待核：画面里水泵这边不画 4G，只画本地的一条线 温度传感器 → FQ24 → 变频器（温度传感器怎么接进 FQ24，也待核）。
+// 数字（出水 7 → 9 ℃、冷冻泵 50 → 40 Hz、温差 2.5 → 4.5 ℃、主机功率 168 → 151 kW）都是教学示意，不是实测。
+// 待补（等 01-1 的客房一排、01-2 的水泵一排交上来再拼）：⑥ 改典型房间数、水泵台数时，三维里的客房、水泵也跟着加减；现在 ⑥ 只有主机一排跟着变，其余先变清单。
 // 并行开发：一个窗口只改自己那条的 plans/aN.js；lib-a.js、plan-library.js、main.js 是共用的，要改先说。
-export const META = { mode: 7, name: "水冷机组 · 主机 + 已有变频器 + 室内温度计", products: ["W01L", "4G温湿度", "FQ24", "温度传感器"] };
+import { mountRow } from '../lib-row.js';
+
+export const META = { mode: 7, name: '水冷机组 · 主机 + 已有变频器 + 室内温度计', products: ['W01L', '4G温湿度', 'FQ24', '温度传感器'] };
 
 export default function planA4(ctx) {
-  const plan = {
-    mode: META.mode,
-    item: "主机 + 水泵",
-    fxFlow: 0.8,
-    before: "主机出水温度常年 7 ℃，冷冻泵有变频器却一直 50 Hz 满转，也没人看房间实际多冷。主机和水泵加起来约占空调用电的 80%。",
-    beforeCam: "b1",
-    preset: ["2 台水冷主机（有通讯口、允许远程改出水温度）", "冷冻泵 3 台（2 用 1 备），已有变频器", "2 间典型房间（3F、4F 客房），有插座", "1 个冷冻水系统"],
-    presetCam: "b1",
-    roles: { W01L: "接主机通讯口，按房间温度调出水温度；4G 上云", "4G温湿度": "典型房间测实际温湿度，4G 上云", FQ24: "接变频器，按供回水温差调水泵频率", "温度传感器": "冷冻水供、回水总管测温差（进回水温度 + 变送器）" },
-    gap: "原文第 4 条没有 FQ31（第 3 条有）。水泵控制箱和温度传感器的数据怎么上云，原文没写，待核；画面里水泵控制箱不画 4G。",
-    steps: [
-      { text: "两台主机的控制柜里各装一台 W01L，485 线接主控板，柜顶装 4G 天线", show: ["rail1", "w1", "w1w", "rail2", "w2", "w2w", "ant1", "ant2"], cam: "chlsE" },
-      { text: "3F、4F 客房各装一台 4G 温湿度（24V 电源）", show: ["r1", "r1p", "r2", "r2p"], cam: "rooms" },
-      { text: "配电室挂水泵控制箱（FQ24 × 2，每 2 台泵一个），FQ24 接 4# 柜冷冻泵变频器", show: ["pb", "pbw"], cam: "duty" },
-      { text: "冷冻水供、回水总管各装一支温度传感器（进回水温度 + 变送器），线拉回水泵控制箱", show: ["tCS", "tEV", "tCSw", "tEVw"], cam: "hdr" },
-      { text: "通电上云：W01L、4G 温湿度经 4G 连到飞奕云平台（水泵控制箱怎么上云，原文没写，待核）", show: ["cloud"], cam: "upAll" },
-    ],
-    fx: { text: "云平台同时看房间温度和供回水温差：房间够凉就把出水温度调到 9 ℃，水量过大就把冷冻泵降到 40 Hz。主机和水泵一起省。", cam: "upAll", out: "7 ℃ → 9 ℃", hz: "50 Hz → 40 Hz", dt: "2.5 ℃ → 4.5 ℃", room: "24.5 ℃ · 58%", wx: "按房间温度、温差一起调" },
-    calc: [{ key: "chillers", label: "主机台数", def: 2 }, { key: "rooms", label: "典型房间数", def: 2 }, { key: "pumps", label: "带变频器的水泵台数", def: 3 }, { key: "systems", label: "水系统个数", def: 1 }],
-    bom: (v) => [["W01L", v.chillers, "每台主机一个"], ["4G温湿度", v.rooms, "每个典型房间装一个"], ["FQ24", Math.ceil(v.pumps / 2), "每 2 台水泵一个"], ["温度传感器", v.systems * 2, "进回水温度 + 变送器：每个水系统一套（进、回各 1 支）"]],
+  const { X, THREE, LIB, world, item, c1, c2, CLOUDV, SIG, W01, cabBox, ptBox, union, chlBox, link, pulse, ORANGE, VIEW, KW_AT, ROOMS, HDR, AX0, CHWP, DUTY4, pbox } = ctx;
+  const M = META.mode;
+  const TG = 'tag tag-main tag-lib';
+  const path = (pts) => {
+    const c = new THREE.CurvePath();
+    for (let i = 1; i < pts.length; i++) c.add(new THREE.LineCurve3(new THREE.Vector3(...pts[i - 1]), new THREE.Vector3(...pts[i])));
+    return c;
   };
-  return { plan, region: ["chillers", "rooms", "pumps", "duty", "headers"] };
+
+  // ---------- 本条自己的三维：读数牌（前后两个值按时间换）、客房现状牌、指令牌 ----------
+  // ⑤ 时间线（秒）：0～1.8 客房读数、蓝线上云；1.8～3.0 橙线 云平台 → 两台 W01L；3.0 起指令牌、3.0～3.8 485 光点 W01L → 主控板；3.9 主机功率降；
+  //   4.2 镜头转到机房全景；4.4～5.4 温度传感器 → FQ24；5.4 起指令牌、5.4～6.4 FQ24 → 变频器；6.0 冷冻泵降频；7.0 温差回升；7.6 放完
+  const T_KW = 3.9, T_HZ = 6.0, T_DT = 7.0;
+  const S5 = () => LIB.stage === 5 && LIB.fx;
+  const now = (t) => () => LIB.stage === 1 || (S5() && LIB.fxT < t);
+  const after = (t) => () => S5() && LIB.fxT >= t;
+  const hzAt = [CHWP[1].gx, 1.75, 3.4], dtAt = [CHWP[1].gx, 2.5, 3.4];
+  item('a4rooms', [M], ...ROOMS.map((r, i) => X.tag(world, `${i + 3}F 客房 <b>24.5 ℃</b> · 已经够凉，没人看得到`, r.at, `${TG} tag-warn`)));
+  item(now(T_KW), [M], X.tag(world, '1# 主机功率 <b>168 kW</b>', KW_AT, TG));
+  item(after(T_KW), [M], X.tag(world, '1# 主机功率 <b>151 kW ↓ 约 10%</b>', KW_AT, `${TG} tag-cmd`));
+  item(now(T_HZ), [M], X.tag(world, '冷冻泵 <b>50 Hz（满转）</b>', hzAt, TG));
+  item(after(T_HZ), [M], X.tag(world, '冷冻泵 <b>40 Hz ↓</b>', hzAt, `${TG} tag-cmd`));
+  item(now(T_DT), [M], X.tag(world, '冷冻水供 / 回水温差 <b>2.5 ℃</b>', dtAt, TG));
+  item(after(T_DT), [M], X.tag(world, '冷冻水供 / 回水温差 <b>4.5 ℃</b>', dtAt, `${TG} tag-cmd`));
+  item(() => S5() && LIB.fxT >= 3.0 && LIB.fxT < 4.2, [M], X.tag(c1.g, 'W01L → 主控板：出水设定 <b>7 → 9 ℃</b>', [0, c1.h + 0.5, c1.d / 2 + 0.05], `${TG} tag-cmd`));
+  item(after(5.4), [M], X.tag(world, 'FQ24 → 变频器：频率 <b>50 → 40 Hz</b>', [AX0 + 0.5, 3.3, -0.3], `${TG} tag-cmd`));
+
+  // 橙色下发线（云平台 → 两台 W01L 的天线）、绿色本地信号光点（温度传感器 → 水泵控制箱、水泵控制箱 → 4# 柜变频器，路线和 lib-a.js 里画的线一致）
+  const down = W01.map((w) => link(SIG, CLOUDV, w.ctl.antennaTip, { color: ORANGE, lift: 0.6, dots: 3, speed: 0.6, opacity: 0.95, near: 0.035, far: 0.13 }));
+  const PBZ = -0.85; // 水泵控制箱的位置（lib-a.js 里的 PB.z）
+  const DOT = '#b8ffcf';
+  const sensorWires = [['CS', -0.05], ['EV', 0.05]].filter(([k]) => HDR && HDR[k]).map(([k, dz]) => {
+    const [ex, ey, ez] = HDR[k].exit;
+    return pulse(SIG, path([[ex, ey, ez], [ex, 3.55, ez], [ex, 3.55, PBZ + dz], [AX0 + 0.06, 3.55, PBZ + dz], [AX0 + 0.06, 1.91, PBZ + dz]]), { color: DOT, r: 0.05 });
+  });
+  const toVfd = pulse(SIG, path([[AX0 + 0.16, 1.91, PBZ - 0.12], [AX0 + 0.16, 2.36, PBZ - 0.12], [AX0 + 0.16, 2.36, 1.09], [AX0 + 0.16, 2.2, 1.09]]), { color: DOT, r: 0.05 });
+  const row = mountRow(ctx, { modes: [M] });
+
+  // ---------- 镜头 ----------
+  VIEW.a4chl = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.35), cabBox(c2, 0.35)), dir: [1, 0.42, 0.62] });
+  VIEW.row ??= row.view;
+  // ② 4# 柜里的原有变频器；④ 第 9 步变频器和上面的水泵控制箱一起入画（柜门朝东，从东、略偏北看）
+  VIEW.a4vfd = () => ({ box: cabBox(DUTY4, 0.1), dir: [1, 0.2, -0.3] });
+  VIEW.a4wire = () => ({ box: union(cabBox(DUTY4, 0.1), cabBox(pbox, 0.1)), dir: [1, 0.25, -0.3] });
+  // ⑤ 两段镜头：房间 → 云平台 → 主机；温度传感器 → FQ24 → 变频器（按左右面板中间空出来的地方取景，牌子不被面板挡）
+  VIEW.a4up = () => ({ box: union(chlBox(0), cabBox(c1, 0.3), ptBox(ROOMS[0].at, 0.5), ptBox(ROOMS[1].at, 0.5), ptBox(CLOUDV.toArray(), 0.6), ptBox(KW_AT, 0.2)), dir: [0.75, 0.35, 1] });
+  VIEW.a4pump = () => ({ box: union(chlBox(0), cabBox(c1, 0.3), cabBox(pbox, 0.1), ptBox(hzAt, 0.6), ptBox(dtAt, 0.6), ptBox([AX0 + 0.5, 3.3, -0.3], 0.5)), dir: [0.55, 0.5, 1] });
+
+  const plan = {
+    v2: true,
+    mode: M,
+    item: '主机 + 水泵',
+    fxFlow: 0.8,
+    cloudAt: null,
+    roles: { W01L: '接主机控制板 485 口，按房间温度远程调出水温度；自带 4G 上云', '4G温湿度': '装在典型房间，测实际温湿度，4G 直接上云（24V 供电）', FQ24: '装在水泵控制箱里，接变频器，按供回水温差调水泵频率', '温度传感器': '冷冻水供水、回水总管各一支，测温差（进回水温度 + 变送器）' },
+    gap: '原文这一条没有 FQ31。水泵控制箱和温度传感器的数据怎么上云，原文没写，待核；画面里水泵这边不画 4G。',
+    stages: {
+      1: { say: '主机出水温度常年 7 ℃，水泵一直满转 50 Hz，客房其实已经够凉，却没人看得到。', keys: ['out7', 'a4rooms'], doors: [], cam: 'a4chl', quiet: true, tour: [{ label: '主机', cam: 'a4chl', hold: 3.2 }, { label: '客房', cam: 'rooms', hold: 3.2 }, { label: '水泵', cam: 'pumps', hold: 3.2 }] },
+      2: { say: '主机主控板有 485 口，4# 柜里冷冻泵已有变频器，客房有插座，都能直接接。', keys: ['has485'], doors: ['c1', 'duty4'], cam: 'in1', tour: [{ label: '主机 485 口', cam: 'in1', hold: 3.4 }, { label: '4# 柜 · 原有变频器', cam: 'a4vfd', hold: 3.4 }] },
+      3: { say: '四样产品：主机柜里的 W01L、客房的 4G 温湿度、水泵控制箱里的 FQ24、总管上的温度传感器。', keys: ['rail1', 'w1', 'w1w', 'ant1', 'rail2', 'w2', 'w2w', 'ant2', 'rule', 'rec', 'r1', 'r1p', 'r2', 'r2p', 'pb', 'pbw', 'tCS', 'tEV', 'tCSw', 'tEVw'], doors: ['c1', 'c2', 'pbox'], cam: 'rec1', tour: [{ label: 'W01L · 主机柜', cam: 'rec1', hold: 3.2 }, { label: '4G 温湿度 · 客房', cam: 'rooms', hold: 3 }, { label: 'FQ24 · 水泵控制箱', cam: 'pbox', hold: 3 }, { label: '温度传感器 · 总管', cam: 'hdr', hold: 3 }] },
+      4: { say: '跟着中上方「下一步」一步步装。' },
+      5: { say: '房间够凉 → 云平台让 W01L 调高出水温度；供回水温差小 → FQ24 让水泵降频。', keys: ['cloud'], doors: [], cam: 'a4up', fx: true, quiet: true, tour: [{ label: '房间 → 云平台 → 主机', cam: 'a4up', hold: 4.2 }, { label: '温度传感器 → FQ24 → 变频器', cam: 'a4pump', hold: 3.4 }] },
+      6: { say: '点 − / + 改台数，机房里的主机跟着加减，清单跟着变。', keys: ['cloud'], hide: ['pb', 'pbw', 'tCS', 'tEV', 'tCSw', 'tEVw', 'r1', 'r1p', 'r2', 'r2p'], doors: ['c1', 'c2'], cam: 'row', row: true, quiet: true, hideUplink: true, cloudAt: row.cloud, cloudScale: 1.6 },
+    },
+    steps: [
+      { text: '打开 1# 主机控制柜，在主控板右边装一段导轨', show: ['rail1'], cam: 'in1', doors: ['c1'] },
+      { text: 'W01L 卡上导轨（每台主机一个）', show: ['w1'], cam: 'in1', doors: ['c1'] },
+      { text: '接 485 通讯线：W01L 的 RTU 口 → 主控板 485 口', show: ['w1w'], cam: 'in1', doors: ['c1'], hand: true },
+      { text: '柜顶装 4G 吸盘天线，天线线接到 W01L；接上 12～24V 电源，指示灯亮', show: ['ant1'], cam: 'top1', doors: ['c1'] },
+      { text: '2# 主机同样装一套：导轨、W01L、485 线、4G 天线', show: ['rail2', 'w2', 'w2w', 'ant2'], cam: 'in2', doors: ['c1', 'c2'] },
+      { text: '3F 客房后墙 1.5 m 装一台 4G 温湿度，下面插座插 24V 电源', show: ['r1', 'r1p'], cam: 'room3', doors: [] },
+      { text: '4F 客房同样装一台（每个典型房间一个）', show: ['r2', 'r2p'], cam: 'room4', doors: [] },
+      { text: '配电室 6# 柜上方挂水泵控制箱：里面 FQ24 × 2（每 2 台泵一个）', show: ['pb'], cam: 'pbox', doors: ['pbox'] },
+      { text: 'FQ24 的 485 线接到 4# 柜里冷冻泵的变频器', show: ['pbw'], cam: 'a4wire', doors: ['pbox', 'duty4'] },
+      { text: '冷冻水供水总管装一支温度传感器，线拉回水泵控制箱', show: ['tCS', 'tCSw'], cam: 'hdr', doors: [] },
+      { text: '冷冻水回水总管同样装一支（进、回各一支 = 一套）', show: ['tEV', 'tEVw'], cam: 'hdr', doors: [] },
+      { text: '通电上云：W01L、4G 温湿度经 4G 连到飞奕云平台（水泵控制箱怎么上云，原文没写，待核）', show: ['cloud'], cam: 'upAll', doors: [] },
+    ],
+    fx: { text: '房间够凉 → 云平台让 W01L 把出水从 7 调到 9 ℃；供回水温差只有 2.5 ℃ → FQ24 把冷冻泵从 50 降到 40 Hz', dur: 7.6, screen: { out: '9.0 ℃', load: '52 %', hi: true } },
+    calc: [
+      { key: 'chillers', label: '主机台数', def: 2, min: 1, max: 8 },
+      { key: 'rooms', label: '典型房间数', def: 2, min: 1, max: 8 },
+      { key: 'pumps', label: '带变频器的水泵台数', def: 3, min: 1, max: 8 },
+      { key: 'systems', label: '水系统个数', def: 1, min: 1, max: 4 },
+    ],
+    bom: (v) => [['W01L', v.chillers, '每台主机一个'], ['4G温湿度', v.rooms, '每个典型房间装一个'], ['FQ24', Math.ceil(v.pumps / 2), '每 2 台水泵一个'], ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）']],
+  };
+  if (!plan.cloudAt) delete plan.cloudAt;
+
+  // ---------- 每帧（每帧都会调，不管现在是不是本条） ----------
+  let T = 0;
+  function tick(dt, mode) {
+    T += dt;
+    const on = LIB.open && mode === M, fx = on && LIB.fx, t = LIB.fxT;
+    const dn = fx && t > 1.8 && t < 3.0 ? 1 : 0;
+    for (const d of down) d(dt, dn, X.camera);
+    let u = null;
+    if (on && LIB.handOn) {
+      const k = (T % 1.6) / 0.8;
+      u = k <= 1 ? k : 2 - k;
+    }
+    if (fx && t > 3.0 && t < 3.8) u = 1 - (t - 3.0) / 0.8;
+    if (u !== null) W01[0].hand(u);
+    if (fx && t > 3.0 && t < 3.8) W01[1].hand(1 - (t - 3.0) / 0.8);
+    const k1 = fx && t > 4.4 && t < 5.4 ? t - 4.4 : null;
+    for (const w of sensorWires) w(k1);
+    toVfd(fx && t > 5.4 && t < 6.4 ? t - 5.4 : null);
+    row.tick(dt, mode);
+  }
+  return { plan, tick, region: ['chillers', 'rooms', 'pumps', 'duty', 'headers'] };
 }

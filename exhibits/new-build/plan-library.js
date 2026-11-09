@@ -207,7 +207,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     root.traverse((o) => {
       if (o.isCSS2DObject) {
         const cls = o.element.classList;
-        if (o.userData.hidden || cls.contains("tag-floor") || cls.contains("campus-bldtag") || isHero(o)) return;
+        if (o.userData.hidden || (regs.length && cls.contains("tag-floor")) || cls.contains("campus-bldtag") || isHero(o)) return;
         if (!inside(o.getWorldPosition(cc), regs)) (o.userData.hidden = true), muted.push(o);
         return;
       }
@@ -307,6 +307,7 @@ export function mountLibrary(X, { A, retro, campus }) {
         LIB.preview = !!st.preview;
       }
       keys.forEach((k) => LIB.installed.add(k));
+      for (const k of P.stages[S.stage].hide ?? []) LIB.installed.delete(k); // 这一块不要的件（例如 ⑥ 只看主机一排，水泵、客房的线先收起）
       LIB.fx = !!P.stages[S.stage].fx;
       if (LIB.fx) LIB.fxT = 0;
       LIB.stage = S.stage;

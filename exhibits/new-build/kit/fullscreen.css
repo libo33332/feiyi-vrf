@@ -399,3 +399,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .lib-panel::-webkit-scrollbar { width: 6px; }
 .lib-panel::-webkit-scrollbar-thumb { background: #d7deea; border-radius: 3px; }
 .lib-panel::-webkit-scrollbar-track { background: transparent; }
+.lib-bom td:first-child { white-space: nowrap; }
