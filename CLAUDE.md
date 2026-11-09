@@ -184,6 +184,6 @@ X.start(); // 最后一行
 - PR 由主理人合并。合并后分支保留，以后再改这个场景，下次提交 PR 会自动开新的。
 - 仓库只允许普通合并（Create a merge commit），Squash 和 Rebase 已在设置里关掉，否则同一个分支接着做时会和 main 冲突。不要去改这个设置。
 - 合入最新 main（`git merge origin/main`）时遇到冲突：
-  - 冲突只出在 `exhibits/*/index.html` 或 `products/index.html` 上：`git checkout --theirs -- <这些文件>`，`npm run gen`，`git add` 这些文件，`git commit` 完成合并，再推送。
+  - 冲突只出在 `index.html`、`exhibits/*/index.html` 或 `products/index.html` 上（这些都是入口页，以 main 为准）：`git checkout --theirs -- <这些文件>`，`npm run gen`，`git add` 这些文件，`git commit` 完成合并，再推送。
   - 冲突出在别的文件上：`git merge --abort` 还原，告诉用户是哪些文件冲突，让用户转给主理人。不要自己改别人的代码来解决。
 - `gh` 没登录或没有权限：让用户运行 `! gh auth login`；还不行就告诉用户找主理人开仓库权限。
