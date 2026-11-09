@@ -82,7 +82,7 @@
 .listItem:hover {
   background: var(--c-page);
 }
-.listItem:global(.active) {
+.listItem[aria-current="page"] {
   background: var(--c-accent-soft);
 }
 .viewer {

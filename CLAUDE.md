@@ -1,6 +1,6 @@
 # 飞奕百宝箱 · Claude 开发规范
 
-给客户演示飞奕暖通控制方案的网页三维展厅（Vite + Three.js，多页面）。几个人同时开发，每人负责若干编号的场景，各用自己的 Claude。
+给客户演示飞奕暖通控制方案的网页三维展厅（Vite + React + Three.js）。整个网站是一个 React 程序（`app/`），首页、产品页、17 个场景页都由它打开；网址和原来的多页面一样（`index.html?tab=scenes`、`products/?id=W01G`、`exhibits/<文件夹>/?mode=2`）。几个人同时开发，每人负责若干编号的场景，各用自己的 Claude。
 
 - **各管各的**：每个场景文件夹里有自己的一整套场景组件（方案面板、控制柜、设备零件、页面样式），改了只影响这个场景，不影响别人。
 - **内容不设限制**：方案、产品、布局、样式、文字，都按用户的要求改。
@@ -45,7 +45,7 @@
 `npm run guard`（本机）和 GitHub 上每个 PR 的自动检查会按前三条拦截，不通过 PR 就是红叉 ✗，主理人不会合并。
 
 1. **在自己编号的分支上改**：分支名固定为 `scene/<两位编号>`，例如 `scene/08`。一直用这一个，不另开、不删。一个分支只改它自己那个编号。
-2. **只改自己编号的文件**：`exhibits/<文件夹>/` 里的所有文件（包括 `kit/` 里的组件）随便改、随便加；还有本编号的首页缩略图 `assets/scenes/<文件夹>.png`，以及换缩略图后 `npm run gen` 重新生成的 `index.html`。共用文件（见「共用的部分」）不改；想改就写一段说明给用户：改哪个文件的什么、为什么，由用户转给主理人。只有用户明确说主理人已同意、让你来做时，才另开 `common/<英文简述>` 分支单独提 PR。
+2. **只改自己编号的文件**：`exhibits/<文件夹>/` 里的所有文件（包括 `kit/` 里的组件）随便改、随便加；还有本编号的首页缩略图 `assets/scenes/<文件夹>.png`（首页直接读这张图，换了不用再生成页面）。共用文件（见「共用的部分」）不改；想改就写一段说明给用户：改哪个文件的什么、为什么，由用户转给主理人。只有用户明确说主理人已同意、让你来做时，才另开 `common/<英文简述>` 分支单独提 PR。
 3. **通过 PR 提交**：按「提交 PR」一节做，PR 标题固定为「`<两位编号> <场景名>`」，例如 `08 能效检测`。打包（`npm run build`）不通过不提交，否则整站都会坏。
 4. **不做这些**：推 `main`（仓库管理员见下方例外）、`--force` 推送、合并或关闭 PR、删除分支、部署或上传线上；用 `git reset --hard`、`git clean` 这类会丢改动的命令；往仓库里放密钥、账号、客户名单、价格、合同。
 
@@ -68,8 +68,8 @@
 | `kit/exhibit-kit.js` | 场景框架：底部方案面板（方案按钮、卖给谁标签、产品卡片、开关按钮、图例、收起）、控制柜、点击聚焦、产品闪烁和作用说明、送风流线、每帧刷新、`modesOf()`、图例颜色表 `LEGEND` |
 | `kit/equipment.js` | 设备零件：楼体、主机、水泵、冷却塔、风盘、风管机、外机、阀门、传感器，和管线颜色 `SUP` / `RET` 等 |
 | `kit/cabinet-interior.js` | 控制柜柜内布置（安装板、导轨、线槽、器件、接线） |
-| `kit/fullscreen.css` | 场景页样式：顶栏、左右箭头、底部面板、标签 |
-| `index.html` | 由 `build-scenes.mjs` 生成，不手改 |
+| `kit/fullscreen.css` | 场景页样式：顶栏、左右箭头、底部面板、标签（进场景时由新框架加载） |
+| `index.html` | 由 `build-scenes.mjs` 生成，只是新框架的入口，不手改 |
 
 - `kit/` 里的文件是从同一份模板复制来的，各场景之间已经互不相干。改的时候不要动它们引用共用文件的路径（`../../../src/...`、`../../../data/...`）。
 - 不要 import 别的场景文件夹里的文件。
@@ -85,9 +85,9 @@
 | 方案矩阵：场景 × 方案 × 卖给谁 × 产品 | `data/scenarios.json` |
 | 客户类型（工程总包……终端客户） | `data/buyers.json` |
 | 场景清单：编号、顺序、文件夹名 | `src/scenes.js` |
-| 场景页的壳：顶栏、返回、左右箭头、标注 / 视角按钮、面板骨架 | `build-scenes.mjs`（生成 17 个 `index.html`，02 首页不显示） |
-| 首页（产品 / 场景两个 tab、客户类型筛选） | `build-index.mjs`（生成根目录 `index.html`） |
-| 产品展厅页 | `products/`、`src/exhibit.css` |
+| 场景页的壳：顶栏、返回、左右箭头、标注 / 视角按钮、面板骨架 | `src/scene-shell.js`（17 个场景共用；02 首页不显示，左右箭头跳过它） |
+| 新框架：首页（产品 / 场景两个 tab、客户类型筛选）、产品页、进场景的流程、公共组件、设计变量 | `app/`（说明见 `app/README.md`）、根目录 `index.html` |
+| 各页面入口 html | `build-scenes.mjs`（生成 `exhibits/*/index.html`、`products/index.html`） |
 | 控制柜门上的飞奕标识 | `src/assets/feiyi-logo.svg` |
 | 行业资料（页面暂未使用） | `data/verticals.json` |
 | 规则、检查、提交流程 | `CLAUDE.md`、`README.md`、`tools/`、`.github/`、`.claude/` |
@@ -157,8 +157,9 @@ X.start(); // 最后一行
   - 零件不够用：改自己的 `kit/equipment.js`，或者写在 `main.js` 里。
 - **单位和管线**：单位是米，y 朝上；产品造型是毫米，`X.product()` 自动换算。`pipe(parent, 点列, 半径, 颜色, { circuit })` 只沿 x / z / y 走。颜色常量：`SUP` 供水、`RET` 回水、`COOL_S` 冷却水、`COOL_R` 冷却回水、`REFRIG` 冷媒管、`CABLE` 通讯线、`DRAIN` 冷凝水。
 - **材质**：`mat()` 返回的是缓存材质，直接改它会连带本场景同色的零件一起变；要特殊材质就 `new THREE.MeshStandardMaterial(...)` 自己建。
+- **场景在新框架里怎么跑**：进场景时新框架先加载本场景的 `kit/fullscreen.css`，画出外壳（`src/scene-shell.js`），再运行 `main.js`。一张页面只运行一个场景，离开场景或换场景都会重新载入页面，所以场景照旧可以往 `body` 上加元素、改 `body` 的类名、读 `location.search`，不用自己清理。场景代码在页面载入完成之后才运行，不要等 `DOMContentLoaded` / `load` 事件（等不到）。
 - **调试**：控制台里 `window.__scene`（`setMode(n)`、`pieces`、`camera`）；网址加 `?mode=2` 直接开第 2 个方案；数字键切方案。
-- **首页缩略图**：打开 `exhibits/<文件夹>/?thumb`（藏掉界面），窗口 760×534 截图，存成 `assets/scenes/<文件夹>.png`，再 `npm run gen`。
+- **首页缩略图**：打开 `exhibits/<文件夹>/?thumb`（藏掉界面），窗口 760×534 截图，存成 `assets/scenes/<文件夹>.png`（不用再跑 `npm run gen`）。
 
 ## 素材
 
@@ -183,6 +184,6 @@ X.start(); // 最后一行
 - PR 由主理人合并。合并后分支保留，以后再改这个场景，下次提交 PR 会自动开新的。
 - 仓库只允许普通合并（Create a merge commit），Squash 和 Rebase 已在设置里关掉，否则同一个分支接着做时会和 main 冲突。不要去改这个设置。
 - 合入最新 main（`git merge origin/main`）时遇到冲突：
-  - 冲突只出在 `index.html` 或 `exhibits/*/index.html` 上：`git checkout --theirs -- <这些文件>`，`npm run gen`，`git add` 这些文件，`git commit` 完成合并，再推送。
+  - 冲突只出在 `exhibits/*/index.html` 或 `products/index.html` 上：`git checkout --theirs -- <这些文件>`，`npm run gen`，`git add` 这些文件，`git commit` 完成合并，再推送。
   - 冲突出在别的文件上：`git merge --abort` 还原，告诉用户是哪些文件冲突，让用户转给主理人。不要自己改别人的代码来解决。
 - `gh` 没登录或没有权限：让用户运行 `! gh auth login`；还不行就告诉用户找主理人开仓库权限。

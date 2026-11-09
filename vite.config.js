@@ -3,7 +3,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { SCENES } from "./src/scenes.js";
 
-// 首页 index.html 是新框架（React，app/ 目录）；旧的产品展厅页和 17 个场景页照旧打包，新框架里用嵌入的方式打开，迁移完一个去掉一个。
+// 整个网站是一个 React 程序（app/）。index.html、products/index.html、exhibits/<文件夹>/index.html 都是它的入口（build-scenes.mjs 生成），
+// 网址和原来的多页面一样；进哪个网址，新框架就画哪个页面。场景代码在进场景时才加载。
 export default defineConfig({
   base: "./",
   plugins: [react()],

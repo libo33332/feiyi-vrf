@@ -1,24 +1,33 @@
-// 路由表。用 # 路由（网址形如 index.html#/scenes/efficiency），静态托管不用改服务器配置，直接放到子目录就能用。
-import { createHashRouter, Navigate } from "react-router";
+// 路由表。网址和原来的多页面一样，旧链接全部照常能用：
+//   index.html?tab=products / ?tab=scenes（首页两个 tab，&buyer=B 按客户类型筛选）
+//   products/?id=W01G（产品页）
+//   exhibits/<文件夹>/?mode=2（场景页，不套首页顶栏，用场景自己的外壳）
+// 每个网址都有对应的入口 html（build-scenes.mjs 生成），直接打开、刷新、静态托管放子目录都行。
+import { createBrowserRouter, useSearchParams } from "react-router";
+import { BASENAME } from "./base";
 import AppShell from "./ui/AppShell";
 import ProductsPage from "./pages/ProductsPage";
 import ScenesPage from "./pages/ScenesPage";
 import NotFound from "./pages/NotFound";
 
-// 旧页面的「产品 / 场景」链接是 index.html?tab=scenes，进来时转成新路由
-const legacyTab = new URLSearchParams(location.search).get("tab");
+function Home() {
+  const [params] = useSearchParams();
+  return params.get("tab") === "scenes" ? <ScenesPage /> : <ProductsPage />;
+}
 
-export const router = createHashRouter([
-  {
-    path: "/",
-    element: <AppShell />,
-    children: [
-      { index: true, element: <Navigate to={legacyTab === "scenes" ? "/scenes" : "/products"} replace /> },
-      { path: "products", element: <ProductsPage /> },
-      { path: "products/:id", lazy: async () => ({ Component: (await import("./pages/ProductPage")).default }) },
-      { path: "scenes", element: <ScenesPage /> },
-      { path: "scenes/:slug", lazy: async () => ({ Component: (await import("./pages/ScenePage")).default }) },
-      { path: "*", element: <NotFound /> },
-    ],
-  },
-]);
+export const router = createBrowserRouter(
+  [
+    {
+      path: "/",
+      element: <AppShell />,
+      children: [
+        { index: true, element: <Home /> },
+        { path: "index.html", element: <Home /> },
+        { path: "products", lazy: async () => ({ Component: (await import("./pages/ProductPage")).default }) },
+        { path: "*", element: <NotFound /> },
+      ],
+    },
+    { path: "/exhibits/:slug", lazy: async () => ({ Component: (await import("./pages/ScenePage")).default }) },
+  ],
+  { basename: BASENAME },
+);

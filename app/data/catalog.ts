@@ -30,6 +30,7 @@ export interface SceneEntry {
   hint: string;
   solutions: Solution[];
   thumb?: string;
+  hidden?: boolean;
 }
 
 export const products = PRODUCT_DATA as Product[];
@@ -46,23 +47,28 @@ const SCENE_THUMBS = byFile(import.meta.glob("../../assets/scenes/*.png", { eage
 
 export const productThumb = (id: string): string | undefined => PRODUCT_THUMBS[id.replace(/\//g, "_")];
 export const productById = (id: string) => products.find((p) => p.id === id);
-export const productLink = (id: string) => `/products/${encodeURIComponent(id)}`;
+// 网址和原来一样：products/?id=型号（场景里产品卡片的小箭头也是这个地址）
+export const productLink = (id: string) => `/products/?id=${encodeURIComponent(id)}`;
 
-export const scenes: SceneEntry[] = (SCENES as { slug: string; name: string; hint: string }[]).map((s, i) => ({
+// 全部场景（含首页不显示的 02）；首页列表用 shownScenes。编号用 src/scenes.js 里写的 no（撤掉的编号空着，不按排第几个算）
+export const scenes: SceneEntry[] = (SCENES as { no: number; slug: string; name: string; hint: string; hidden?: boolean }[]).map((s) => ({
   ...s,
-  no: String(i + 1).padStart(2, "0"),
+  no: String(s.no).padStart(2, "0"),
   solutions: scenarios.find((x) => x.name === s.name)?.solutions ?? [],
   thumb: SCENE_THUMBS[s.slug],
 }));
+export const shownScenes = scenes.filter((s) => !s.hidden);
 export const sceneBySlug = (slug: string) => scenes.find((s) => s.slug === slug);
-export const sceneLink = (slug: string, mode?: number) => `/scenes/${slug}${mode ? `?mode=${mode}` : ""}`;
+// 网址和原来一样：exhibits/<文件夹>/?mode=2
+export const sceneLink = (slug: string, mode?: number) => `/exhibits/${slug}/${mode ? `?mode=${mode}` : ""}`;
+export const listLink = (tab: "products" | "scenes") => `/?tab=${tab}`;
 
 // 一个产品用在哪些场景的哪些方案里（按矩阵）
 export function usesOf(id: string) {
-  return scenes.flatMap((scene) =>
+  return shownScenes.flatMap((scene) =>
     scene.solutions.flatMap((solution, i) => (solution.products.includes(id) ? [{ scene, mode: i + 1, solution }] : [])),
   );
 }
 
-// public/ 下的文件（照片、模型）在开发和打包后的地址
-export const publicUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`;
+// public/ 下的文件（照片、模型）的完整地址：页面现在不一定在根目录（products/、exhibits/<文件夹>/），按网站根目录算
+export { publicUrl } from "../base";

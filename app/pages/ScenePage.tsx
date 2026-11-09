@@ -1,59 +1,74 @@
-// 场景页：上面一条场景栏（编号、名称、前后切换），下面是场景本身 —— 迁好的用新写法，没迁的嵌旧页面。
-import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
-import { sceneBySlug, sceneLink, scenes } from "../data/catalog";
-import type { NativeScene } from "../scenes/contract";
-import LegacySceneFrame from "../scenes/LegacySceneFrame";
-import NativeSceneView from "../scenes/NativeSceneView";
-import { nativeScenes } from "../scenes/registry";
+// 场景页（exhibits/<文件夹>/）：先加载场景自己的样式 kit/fullscreen.css，再画外壳（src/scene-shell.js），最后运行场景的 main.js。
+// 场景代码不用改：外壳的结构、类名、网址和原来的单独页面一模一样，场景按原来的方式找元素、读 ?mode= / ?thumb、往 body 上加东西。
+//
+// 每个场景都在一个干净的页面里运行：
+//   - 场景会往 body 上加元素、加类名，还有自己的每帧循环、键盘监听，原来是一个场景一张页面，离开页面浏览器全部清掉；
+//   - 所以这里一张页面最多运行一个场景：离开场景（点链接、浏览器后退）、或者在已经运行过场景的页面里再进场景，都重新载入页面。
+//   - 从首页、产品页点进场景不重新载入（页面里还没运行过场景）。
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router";
+import { sceneShell } from "../../src/scene-shell.js";
+import { sceneBySlug } from "../data/catalog";
 import NotFound from "./NotFound";
-import s from "./pages.module.css";
+
+const CSS = import.meta.glob<string>("../../exhibits/*/kit/fullscreen.css", { query: "?inline", import: "default" });
+const MAIN = import.meta.glob("../../exhibits/*/main.js");
+
+// 这张页面里已经运行的场景（只会有一个）
+let running: string | null = null;
 
 export default function ScenePage() {
   const { slug = "" } = useParams();
-  const [params, setParams] = useSearchParams();
   const entry = sceneBySlug(slug);
-  const mode = Number(params.get("mode")) || 1;
-  const loader = nativeScenes[slug];
-  const [native, setNative] = useState<{ slug: string; scene: NativeScene } | null>(null);
+  const [css, setCss] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const shell = useMemo(() => (entry ? sceneShell(entry) : ""), [entry]);
 
+  // 1. 加载样式。页面里已经运行过别的场景：重新载入，换一张干净的页面
   useEffect(() => {
+    if (!entry) return;
+    if (running && running !== slug) return void location.reload();
+    const load = CSS[`../../exhibits/${slug}/kit/fullscreen.css`];
     let alive = true;
-    loader?.().then((m) => alive && setNative({ slug, scene: m.default }));
+    (load ? load() : Promise.resolve("")).then((text) => alive && setCss(text), (e) => alive && setError(String(e)));
     return () => {
       alive = false;
     };
-  }, [loader, slug]);
+  }, [entry, slug]);
+
+  // 2. 样式到了、外壳画好了：挂上样式，运行场景
+  useEffect(() => {
+    if (!entry || css === null) return;
+    const path = location.pathname;
+    const style = document.createElement("style");
+    style.dataset.scene = slug;
+    style.textContent = css;
+    document.head.append(style);
+    document.title = `${entry.name} · 飞奕百宝箱`;
+    if (!running) {
+      running = slug;
+      // 场景代码自己出错时，和原来的单独页面一样：外壳照常显示，错误写进控制台（不换成报错页面）
+      const run = MAIN[`../../exhibits/${slug}/main.js`];
+      if (run) run().catch((e) => console.error(e));
+      else console.error(new Error(`缺 exhibits/${slug}/main.js`));
+    }
+    // 离开场景：网址已经变了，重新载入新网址（先藏起页面，免得场景留下的东西闪一下）
+    const leave = () => {
+      if (location.pathname === path) return;
+      document.documentElement.style.visibility = "hidden";
+      location.reload();
+    };
+    window.addEventListener("popstate", leave);
+    return () => {
+      window.removeEventListener("popstate", leave);
+      // 开发时 React 会故意卸载再挂一次（网址没变）：只撤掉样式，马上会重新挂上；网址变了就是真离开
+      if (location.pathname === path) style.remove();
+      else leave();
+    };
+  }, [entry, slug, css]);
 
   if (!entry) return <NotFound />;
-  const i = scenes.indexOf(entry);
-  const prev = scenes[(i + scenes.length - 1) % scenes.length];
-  const next = scenes[(i + 1) % scenes.length];
-
-  return (
-    <div className={s.scenePage}>
-      <div className={s.sceneBar}>
-        <Link to="/scenes" className={s.back}>
-          ← 全部场景
-        </Link>
-        <span className={s.sceneNo}>{entry.no}</span>
-        <h1>{entry.name}</h1>
-        <span className={s.sceneTag}>{loader ? "新框架" : "旧页面嵌入"}</span>
-        <span className={s.spacer} />
-        <Link to={sceneLink(prev.slug)} className={s.navBtn} title={prev.name}>
-          ‹ {prev.no} {prev.name}
-        </Link>
-        <Link to={sceneLink(next.slug)} className={s.navBtn} title={next.name}>
-          {next.no} {next.name} ›
-        </Link>
-      </div>
-      <div className={s.sceneBody}>
-        {loader ? (
-          native?.slug === slug && <NativeSceneView entry={entry} scene={native.scene} mode={mode} onMode={(m) => setParams({ mode: String(m) }, { replace: true })} />
-        ) : (
-          <LegacySceneFrame key={`${slug}-${params.get("mode") ?? ""}`} slug={slug} mode={params.get("mode") ? mode : undefined} title={entry.name} />
-        )}
-      </div>
-    </div>
-  );
+  if (error) return <p style={{ padding: 24, fontFamily: "monospace", whiteSpace: "pre-wrap" }}>场景加载失败：{error}</p>;
+  if (css === null) return null;
+  return <div className="scene-root" style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: shell }} />;
 }

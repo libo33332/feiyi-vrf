@@ -1,6 +1,6 @@
 // 产品详情：左边产品列表，中间三维，右边资料和用到它的方案。
 import { useState } from "react";
-import { Link, NavLink, useParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { productById, productLink, products, productThumb, publicUrl, sceneLink, usesOf, BUYER_SHORT } from "../data/catalog";
 import ProductViewer, { type ViewName } from "../three/ProductViewer";
 import Card from "../ui/Card";
@@ -10,7 +10,8 @@ const SOURCE: Record<string, string> = { model: "产品 3D 模型", render: "按
 const VIEWS: [ViewName, string][] = [["three", "三维"], ["front", "正面"], ["side", "侧面"], ["top", "顶部"]];
 
 export default function ProductPage() {
-  const { id = "" } = useParams();
+  const [params] = useSearchParams();
+  const id = params.get("id") ?? "";
   const p = productById(id) ?? products[0];
   const [view, setView] = useState<ViewName>("three");
   const [spin, setSpin] = useState(true);
@@ -27,13 +28,13 @@ export default function ProductPage() {
             {products
               .filter((x) => (x.third ? "第三方配套" : x.cat) === g)
               .map((x) => (
-                <NavLink key={x.id} to={productLink(x.id)} className={s.listItem}>
+                <Link key={x.id} to={productLink(x.id)} className={s.listItem} aria-current={x.id === p.id ? "page" : undefined}>
                   {productThumb(x.id) && <img src={productThumb(x.id)} alt="" loading="lazy" />}
                   <span>
                     <b>{x.third ? x.name : x.id}</b>
                     <small>{x.third ? x.iface : x.name}</small>
                   </span>
-                </NavLink>
+                </Link>
               ))}
           </div>
         ))}

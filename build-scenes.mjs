@@ -1,4 +1,7 @@
-// 生成每个场景的全屏页面 exhibits/<slug>/index.html：内容都一样，只差标题和左右箭头指向。
+// 生成每个场景的入口页 exhibits/<slug>/index.html，和产品页入口 products/index.html。
+// 这些页面现在都只是新框架（app/main.tsx）的入口：打开网址 → 新框架按网址画首页 / 产品页 / 场景页。
+// 场景页的外壳（顶栏、箭头、面板骨架）在 src/scene-shell.js；场景样式 kit/fullscreen.css 由新框架在进场景时加载。
+// 网址和原来一样：exhibits/<文件夹>/?mode=2、products/?id=W01G、index.html?tab=scenes。
 // 场景清单在 src/scenes.js。生成出来的 html 不要手改，要改就改这里的模板，再跑 npm run gen。
 // node build-scenes.mjs          写文件
 // node build-scenes.mjs --check  只比较，不一致时退出码 1（npm run check 用）
@@ -7,48 +10,32 @@ import { SCENES } from "./src/scenes.js";
 
 const check = process.argv.includes("--check");
 const stale = [];
-// 左右箭头只在首页显示的场景之间切（hidden 的场景跳过）；hidden 的场景自己的页面照常生成，箭头指向它前后的场景
-const SHOWN = SCENES.filter((s) => !s.hidden);
-SCENES.forEach((scene) => {
-  const at = SCENES.indexOf(scene);
-  const prev = [...SCENES.slice(0, at)].reverse().find((s) => !s.hidden) ?? SHOWN[SHOWN.length - 1];
-  const next = SCENES.slice(at + 1).find((s) => !s.hidden) ?? SHOWN[0];
-  const html = `<!doctype html>
+const page = (title, entry) => `<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${scene.name} · 飞奕百宝箱</title>
-<link rel="stylesheet" href="./kit/fullscreen.css">
+<title>${title}</title>
 </head>
 <body>
-<div class="stage"></div>
-<header class="fs-top">
-  <nav class="toptabs"><a href="../../index.html?tab=products">产品</a><a href="../../index.html?tab=scenes" aria-current="page">场景</a></nav>
-  <div class="fs-title"><a class="fs-back" href="../../index.html?tab=scenes">← 返回</a><h1>${scene.name}</h1></div>
-  <div class="fs-tools"><span>拖拽旋转 · 滚轮缩放 · 右键平移 · 点设备聚焦</span><button type="button" data-labels aria-pressed="true">标注：开</button><button type="button" data-reset>回到默认视角</button></div>
-</header>
-<a class="fs-arrow fs-prev" href="../${prev.slug}/" aria-label="上一个场景：${prev.name}"><span>‹</span><small>${prev.name}</small></a>
-<a class="fs-arrow fs-next" href="../${next.slug}/" aria-label="下一个场景：${next.name}"><span>›</span><small>${next.name}</small></a>
-<section class="fs-panel" data-panel>
-  <button type="button" class="fs-fold" data-fold aria-expanded="true">收起</button>
-  <div class="modes" data-modes></div>
-  <div class="kit" data-kit></div>
-  <div class="controls" data-inputs></div>
-  <p class="legend" data-legend></p>
-</section>
-<script type="module" src="./main.js"></script>
+<div id="root"></div>
+<script type="module" src="${entry}"></script>
 </body>
 </html>
 `;
-  const path = `exhibits/${scene.slug}/index.html`;
+const files = [
+  ...SCENES.map((scene) => [`exhibits/${scene.slug}`, page(`${scene.name} · 飞奕百宝箱`, "../../app/main.tsx")]),
+  ["products", page("产品 · 飞奕百宝箱", "../app/main.tsx")],
+];
+for (const [dir, html] of files) {
+  const path = `${dir}/index.html`;
   if (check) {
     if (!existsSync(path) || readFileSync(path, "utf8") !== html) stale.push(path);
-    return;
+    continue;
   }
-  mkdirSync(`exhibits/${scene.slug}`, { recursive: true });
+  mkdirSync(dir, { recursive: true });
   writeFileSync(path, html);
-});
+}
 if (check) {
   if (stale.length) (console.log(stale.join("、")), process.exit(1));
-} else console.log("wrote", SCENES.length, "pages");
+} else console.log("wrote", files.length, "pages");
