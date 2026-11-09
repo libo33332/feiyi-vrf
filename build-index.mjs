@@ -224,12 +224,16 @@ a.g-empty:hover span{color:var(--anatomy-text)}
 @media (max-width:1100px){.sx-rows{grid-template-columns:1fr}.sx-eq{grid-template-columns:1fr}.sx-op{justify-self:center}}
 .sx-3d{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
 .sx-3d iframe{display:block;width:100%;height:calc(100vh - 120px);min-height:560px;border:0}
+.sx-blank{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);min-height:420px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
+.sx-blank[hidden]{display:none}
+.sx-blank b{font-size:16px;color:var(--anatomy-strong);font-weight:600}
+.sx-blank span{font-size:13px;color:var(--anatomy-muted)}
 .sx-cards-note{font-size:13px;color:var(--anatomy-muted);margin:0 0 12px}
 @media (max-width:900px){.sx{grid-template-columns:1fr}.sx-side{position:static;max-height:50vh}}
 `;
 
 const done = SCENARIOS.filter((s) => EXHIBITS[s.name]).length;
-const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕百宝箱</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true">产品</button><button class="tab" role="tab" data-tab="scenes" aria-selected="false">场景</button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden><div class="sx">${indexPane}<div class="sx-main"><div class="sx-info" data-sx-info hidden></div><div data-sx-cards><p class="sx-cards-note" data-sx-note hidden></p><section class="g-grid">${cards}</section></div><div class="sx-3d" data-sx-3d hidden><iframe title="3D 场景" data-sx-frame allow="fullscreen"></iframe></div></div></div></div><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main><script type="application/json" id="sx-data">${INDEX_JSON}</script><script>
+const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞奕百宝箱</title><style>${ISO_CSS}${CSS}</style></head><body class="iso" data-theme="light"><main class="g-page"><nav class="tabs" role="tablist"><button class="tab" role="tab" data-tab="products" aria-selected="true">产品</button><button class="tab" role="tab" data-tab="scenes" aria-selected="false">场景</button></nav><div role="tabpanel" data-panel="products">${productTab}</div><div role="tabpanel" data-panel="scenes" hidden><div class="sx">${indexPane}<div class="sx-main"><div class="sx-info" data-sx-info hidden></div><div data-sx-cards><p class="sx-cards-note" data-sx-note hidden></p><section class="g-grid">${cards}</section></div><div class="sx-blank" data-sx-empty hidden><svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#c3cad6" stroke-width="2.5" stroke-linejoin="round"><path d="M32 6 56 19v26L32 58 8 45V19z"/><path d="M8 19l24 13 24-13M32 32v26" stroke-dasharray="4 4"/></svg><b>暂无 3D 场景</b><span>这一项还没有做 3D 演示，上面的方案信息照常可看</span></div><div class="sx-3d" data-sx-3d hidden><iframe title="3D 场景" data-sx-frame allow="fullscreen"></iframe></div></div></div></div><p class="g-foot">数据来源：飞奕产品解决方案矩阵（群控+氟机）。教具中的设备参数为教学示意值。</p></main><script type="application/json" id="sx-data">${INDEX_JSON}</script><script>
 let activeBuyer = null;
 let currentTab = "products";
 
@@ -336,6 +340,7 @@ treeEl.addEventListener("click", (e) => {
   sxSelect(Number(row.dataset.l));
 });
 const frame = document.querySelector("[data-sx-frame]");
+const empty = document.querySelector("[data-sx-empty]");
 const crumbsOf = (l) => { const out = []; for (let p = PARENT[l]; p != null; p = PARENT[p]) out.unshift(NODE[p].t); return out.slice(1); };
 // 方案的效果指标拆解：单项节能比例 × 该单项占系统能耗 = 系统整体节能率（换算值），口径见 data/index-tree.json 的 metric
 function sxMetric(s) {
@@ -388,6 +393,7 @@ function sxModeName() {
 frame.addEventListener("load", () => setTimeout(sxApply, 400));
 // 右边换成 3D 场景（同一个场景只切方案，不重新加载）
 function sxShow3d(slug, mode) {
+  empty.hidden = true;
   document.querySelector("[data-sx-cards]").hidden = true; document.querySelector("[data-sx-3d]").hidden = false;
   const same = SX.slug === slug;
   SX.slug = slug; SX.mode = mode;
@@ -429,12 +435,14 @@ function sxSelect(l) {
   if (v.slug) {
     sxShow3d(v.slug, v.mode);
   } else {
-    cards.hidden = false; box.hidden = true;
-    const only = v.cards.length ? new Set(v.cards) : null;
+    // 下面没有任何场景（原文还没做 3D 的方案）：空状态；下面有场景：只列这几个场景的卡片
+    const none = v.from || !v.cards.length;
+    cards.hidden = none; box.hidden = true; empty.hidden = !none;
+    const only = none ? null : new Set(v.cards);
     document.querySelectorAll(".g-card").forEach((c) => (only && !only.has(c.dataset.slug) ? c.setAttribute("data-sx-off", "") : c.removeAttribute("data-sx-off")));
     const note = document.querySelector("[data-sx-note]");
-    note.hidden = false;
-    note.textContent = v.from ? "这一项还没有对应的 3D 场景，下面是「" + v.from + "」相关的 " + only.size + " 个场景：" : only ? "这一项包含 " + only.size + " 个场景，点卡片或方案进入：" : "这一项还没有对应的 3D 场景，下面是全部场景：";
+    note.hidden = none;
+    note.textContent = only ? "这一项包含 " + only.size + " 个场景，点卡片或方案进入：" : "";
     applyBuyer(activeBuyer);
   }
   updateURL();
