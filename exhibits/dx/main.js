@@ -185,6 +185,8 @@ const X = createExhibit({
   ],
   legend: [["降温", "#2f7fe0"], ["加温", "#e8622c"], ["加湿", "#13a3b8"], ["除湿", "#8e6bd8"], "冷媒管", "冷凝水", ["加湿进水", "#6fb6e8"], ["电线（黑护套）", "#1e2124"], ["网线", "#3d6fb0"], ["4G 上云", "#3fb6ff"], ["本地数据", "#2fbf71"]],
   solve,
+  // 点 W03G 卡片的说明：产品库里写的是接风冷模块机（通用说法），这里讲它在直膨机上干什么（照手册 V1.4，11-09 用户要卡片换成直膨机的说法）
+  roles: { W03G: "接直膨机内机电控盒的线控通讯口（空调 X1 Y1），控制开关机、模式、制冷 / 制热目标温度，读回运行状态和报警；网线 WAN 上云，设备口可接 485 设备（手册 V1.4；接直膨机待核）" },
 });
 const { world, piece, tag, din, cabinet, focusable, airFlow, onFrame, camera } = X;
 const THUMB = document.body.classList.contains("is-thumb");
