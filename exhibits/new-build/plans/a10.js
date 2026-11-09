@@ -3,13 +3,14 @@
 // A 楼 B1 两台离心机：1# 常用、2# 备用（main.js 的 CHL_ON）。原文「常用主机对应一个（不用全换）」：只换 1#，2# 备用不换。
 // 原文备注「调研之前是否超配，一般可选小一号」：② 先看调研（最大负荷只到额定的 60%），新机画成原来的 0.85 倍大小，铭牌写「小一号」。
 //   新机小了，接口位置也变了：④ 接管那一步加 4 段短管（冷冻水进 / 出、冷却水进 / 出）接到原来的管子上。
-// 新机用原来的主机造型复制、缩小、换成浅色（和第 9 条的新泵同一个颜色，和原来运行中的绿色、备用的灰色分开），侧面一个变频柜表示「变频水机」（机组自带，不是飞奕产品）。
+// 新机用原来的主机造型复制、缩小、换成浅蓝机身 + 白色变频柜（和原来运行中的绿色、备用的灰色分开），侧面一个变频柜表示「变频水机」（机组自带，不是飞奕产品）。
 // 旧机组：停机断电、回收冷媒、放水拆管 → 搬运坦克车顶起、往东经运输通道运出（示意）。
 // 数字（额定 700 → 600 kW、近一年最大负荷 420 kW、主机功率 168 → 118 kW）都是教学示意；168 kW 和第 1、2 条一致，降约 30% 照原文「自己省 30%」。
 import { THREE } from "../kit/exhibit-kit.js";
 import { block, pipe, mat, SUP, RET, COOL_S, COOL_R, M as MAT } from "../kit/equipment.js";
 import { cloneTinted, ring, ease } from "./a9-swap.js";
-const NEW_COLOR = "#e4edf7"; // 新主机：浅蓝白（和第 9 条的新泵同一色系，和原来运行中的绿色、备用的灰色分开）
+const NEW_COLOR = "#5fa3e0"; // 新主机机身：明确的浅蓝（11-09 大脑：之前的浅灰白在 ⑥ 里像虚化的影子）；变频柜、铭牌白色。和原来运行中的绿色、备用的灰色分开
+const NEW_WHITE = "#f6f9fc";
 
 export const META = { mode: 14, name: "水冷机组 · 15年以上机组更换新变频水机产品", products: [] };
 
@@ -75,7 +76,7 @@ export default function planA10(ctx) {
     if (color) { // 变频柜（机组自带）：贴在机组东侧
       const vfd = new THREE.Group();
       g.add(vfd);
-      block(vfd, [W / 2 - 0.08, 0.05, -1.05], [W / 2 + 0.22, 1.05, -0.4], mat(NEW_COLOR, { rough: 0.45, metal: 0.2 }));
+      block(vfd, [W / 2 - 0.08, 0.05, -1.05], [W / 2 + 0.22, 1.05, -0.4], mat(NEW_WHITE, { rough: 0.45, metal: 0.1 }));
       block(vfd, [W / 2 + 0.22, 0.62, -0.92], [W / 2 + 0.225, 0.86, -0.62], mat("#1e3a5f", { rough: 0.3 })); // 屏
       block(vfd, [W / 2 + 0.22, 0.12, -0.98], [W / 2 + 0.225, 0.5, -0.47], mat("#c9d1d9", { rough: 0.6 })); // 百叶
     }
@@ -125,7 +126,7 @@ export default function planA10(ctx) {
   G.add(bar);
   const tKw = T("", [GX + 1.7, 1.5, CHL_Z + 1.0]);
 
-  // ---------- ⑥ 一排主机：总台数 n、其中常用 d 台换新机（浅色、小一号），其余备用（灰色，不换） ----------
+  // ---------- ⑥ 一排主机：总台数 n、其中常用 d 台换新机（浅蓝、小一号），其余备用（灰色，不换） ----------
   const ROW = new THREE.Group();
   ROW.userData.campusSkip = true;
   ROW.visible = false;
@@ -170,7 +171,7 @@ export default function planA10(ctx) {
         tour: [{ label: "两台主机", cam: "b10both", hold: 3.6 }, { label: "新的 1#", cam: "b10new" }] },
       4: { say: "跟着中上方「下一步」：拆旧机、运出，新机运进就位，接管、调试。", quiet: true },
       5: { say: "变频机组部分负荷效率高，加上不再超配，同样的冷量，主机耗电降约 30%。", keys: [], doors: [], cam: "b10fx", fx: true, quiet: true },
-      6: { say: "填主机总台数、其中常用的台数：常用的换新机（浅色、小一号），备用的不换（灰色）。", keys: [], doors: [], cam: "b10row", row: true, quiet: true },
+      6: { say: "填主机总台数、其中常用的台数：常用的换新机（浅蓝、小一号），备用的不换（灰色）。", keys: [], doors: [], cam: "b10row", row: true, quiet: true },
     },
     steps: [
       { text: "1# 主机：停机、断电，回收冷媒，关进出水阀门、放水，拆下 4 根接管和电缆", show: ["d"], cam: "b10p", doors: [] },

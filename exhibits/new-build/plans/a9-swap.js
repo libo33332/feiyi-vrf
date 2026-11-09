@@ -14,7 +14,7 @@ const TINTS = new Map();
 const tint = (color, metal = 0.28) => {
   const k = `${color}|${metal}`;
   // metal 为 0 时（主机）加一点自发光：主机模型大、背光面多，不加的话浅色也会发灰，看不出是新机
-  if (!TINTS.has(k)) TINTS.set(k, new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.4 : 0.6, metalness: metal, emissive: metal ? 0x000000 : color, emissiveIntensity: metal ? 0 : 0.32 }));
+  if (!TINTS.has(k)) TINTS.set(k, new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.4 : 0.6, metalness: metal, emissive: metal ? 0x000000 : color, emissiveIntensity: metal ? 0 : 0.14 }));
   return TINTS.get(k);
 };
 
