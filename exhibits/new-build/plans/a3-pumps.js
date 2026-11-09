@@ -5,6 +5,8 @@
 //   温度传感器的 485 线接进去，FQ31 经 4G 连到云平台（蓝色飞线）。
 // 用法：const row = mountPumpRow(ctx, { modes: [6] })；每帧 row.tick(dt, mode)；镜头 VIEW.xx = row.view；⑥ 那一块写 row: true、cloudAt: row.cloud。
 // 第 4 条（方案号 7，原文没有 FQ31）：mountPumpRow(ctx, { modes: [6, 7], fq31: (mode) => mode === 6 })。fq31 返回 false 时水系统那组不画 FQ31 箱和天线、不画蓝色上云线、不画云朵，
+// 第 7 条（方案号 11，定频增加变频器）：mountPumpRow(ctx, { modes: [11], fq31: () => false, vfd: () => true })。vfd 返回 true 时每台常用泵后面一个落地小箱装变频器
+//   （常用台数 = LIB.qty.duty，排在前面，后面的是备用泵、灰色、标「定频」）。变频器小箱放在泵的南头（电机那头、镜头这边），FQ24 的 485 线接过去，电机线（深色）接到泵电机。
 //   sysZ：水系统那一排的 z（默认在泵后面 2.3 m；和主机一排同时出现时会挨着 1# 主机，可以挪）。
 //   两支温度传感器的线改接到水泵一排的 FQ24 箱（水系统 1 接泵 1#、2# 那个，水系统 2 接泵 3#、4# 那个……FQ24 不够就都接最后一个）。原文第 4 条没写温度传感器怎么接，标「待核」。
 // 这一块原来装好的控制箱、总管上的传感器、线和云平台图标由 a3.js 用 stages[6].hide 收起来，云平台图标这里自己画一个（不会出现两朵云）。第 4 条要用时 modes 写 [6, 7]。
@@ -16,7 +18,7 @@ import { cloneVisual, sprite, drawCloud } from '../lib-icons.js';
 export const PUMP_MAX = 8;
 export const SYS_MAX = 4;
 
-export function mountPumpRow(ctx, { modes, fq31 = () => true, sysZ = null }) {
+export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false, sysZ = null }) {
   const { X, world, LIB, CHWP, HDR, SIG, CLOUDV, ptBox, union } = ctx;
   const V3 = THREE.Vector3;
   const PZ = CHWP[0].g.position.z, X0 = CHWP[0].gx, GAP = Math.abs(CHWP[1].gx - CHWP[0].gx) || 1.6;
@@ -113,14 +115,26 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, sysZ = null }) {
     for (const sl of S.pumps ?? []) G.remove(sl.g);
     S.sig = sig;
     S.pumps = Array.from({ length: PUMP_MAX }, (_, k) => {
-      const src = CHWP[k % 3 < 2 ? 0 : 2].g; // 每 3 台里 2 用 1 备（备用泵是灰色的）
-      src.updateMatrixWorld(true);
       const g = new THREE.Group();
       G.add(g);
-      const cl = cloneVisual(src, new Map());
-      if (cl) (cl.position.set(0, 0, 0), cl.scale.set(1, 1, 1), (cl.visible = true), g.add(cl)); // 只要朝向，位置由这一排管
+      // 运行泵（彩色）、备用泵（灰色）各复制一台，按哪台是备用切换（默认每 3 台里第 3 台备用；第 7 条按填的常用台数）
+      const [runCl, stbCl] = [CHWP[0].g, CHWP[2].g].map((src) => {
+        src.updateMatrixWorld(true);
+        const cl = cloneVisual(src, new Map());
+        if (cl) (cl.position.set(0, 0, 0), cl.scale.set(1, 1, 1), (cl.visible = true), g.add(cl)); // 只要朝向，位置由这一排管
+        return cl;
+      });
       block(g, [-0.4, 0, -0.85], [0.4, 0.12, 0.85], MAT.conc);
-      const tag = X.tag(g, `<b>${k + 1}# 冷冻泵</b>${k % 3 === 2 ? ' · 备用' : ''}`, [0, 1.25, 0.55], 'tag tag-main tag-lib');
+      const tag = X.tag(g, '', [0, 1.25, 0.55], 'tag tag-main tag-lib');
+      // 第 7 条：泵后面一个落地小箱装变频器；FQ24 的 485 线（绿）接过来，电机线（深色）接到泵电机（电机在泵的 +z 那头）
+      const vfdG = new THREE.Group();
+      vfdG.visible = false;
+      g.add(vfdG);
+      const VZ = 1.3, VH = 0.8;
+      stand(vfdG, [0, 0, VZ], '变频器', { w: 0.36, h: VH, d: 0.24, scale: 2.0, py: 0.22 });
+      const bxx = k % 2 === 0 ? -GAP / 2 : GAP / 2, hy = k % 2 ? 1.16 : 1.1;
+      pipe(vfdG, [[bxx, BH, 0.04], [bxx, hy, 0.04], [bxx, hy, VZ], [-0.06, hy, VZ], [-0.06, VH, VZ]], 0.012, GREEN); // 485：FQ24 箱 → 变频器
+      pipe(vfdG, [[0.09, VH, VZ - 0.04], [0.09, 0.92, VZ - 0.04], [0.09, 0.92, 0.55], [0.09, 0.62, 0.55]], 0.016, '#2b2f33'); // 电机线：变频器 → 泵电机
       // 485 线（示意）：泵 → 横着接到这一对泵中间的 FQ24 箱（偶数号泵在东、奇数号在西）
       const dx = k % 2 === 0 ? -(GAP / 2 - 0.17) : GAP / 2 - 0.17;
       const wire = pipe(g, [[0, 0.9, 0], [dx, 0.9, 0]], 0.014, GREEN);
@@ -129,7 +143,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, sysZ = null }) {
         fq = stand(g, [-GAP / 2, 0, 0], 'FQ24');
         fqTag = X.tag(fq, '', [0, BH + 0.5, 0], 'tag tag-main tag-lib tag-rule');
       }
-      return { g, x: X0 - GAP * Math.min(k, 2), s: 0, tag, wire, fq, fqTag };
+      return { g, x: X0 - GAP * Math.min(k, 2), s: 0, tag, wire, fq, fqTag, runCl, stbCl, vfdG };
     });
   }
 
@@ -158,8 +172,10 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, sysZ = null }) {
       S.hid = live;
     }
     G.visible = live;
-    const withFq = fq31(mode);
-    if (live) S.withFq = withFq;
+    const withFq = fq31(mode), withVfd = vfd(mode);
+    const duty = withVfd ? Math.max(0, Math.min(nP(), Math.round(Number(LIB.qty?.duty ?? nP())))) : 0;
+    const standby = (k) => (withVfd ? k >= duty : k % 3 === 2);
+    if (live) (S.withFq = withFq), (S.withVfd = withVfd);
     icon.visible = live && withFq; // 第 4 条没有 FQ31：水泵这边不上云，不画云朵（也免得和主机一排的云重了）
     const n = nP(), ns = nS(), xs = px(n);
     cloud[0] = (Math.min(xs[n - 1], sx(ns - 1) - 1.4) + xs[0]) / 2;
@@ -172,11 +188,16 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, sysZ = null }) {
       sl.g.visible = sl.s > 0.02;
       sl.g.position.set(sl.x, (1 - sl.s) * 1.4, PZ);
       sl.tag.userData.hidden = !(on && sl.s > 0.9);
-      sl.wire.visible = on;
+      const sb = standby(k);
+      if (sl.runCl) sl.runCl.visible = !sb;
+      if (sl.stbCl) sl.stbCl.visible = sb;
+      html(sl.tag, withVfd ? `<b>${k + 1}# 泵</b> · ${sb ? '备用 定频' : '变频'}` : `<b>${k + 1}# 冷冻泵</b>${sb ? ' · 备用' : ''}`);
+      sl.vfdG.visible = on && withVfd && !sb;
+      sl.wire.visible = on && !withVfd; // 第 7 条：485 线从 FQ24 接到变频器（在 vfdG 里），不直接画到泵上
       if (sl.fq) {
         const single = k + 1 >= n; // 单数台的最后一台：一个 FQ24 只管它一台
         sl.fqTag.userData.hidden = !(on && sl.s > 0.9);
-        html(sl.fqTag, `<b>FQ24 × 1</b> · ${single ? `泵 ${k + 1}#` : `泵 ${k + 1}#、${k + 2}#`}<br>485 接各自变频器`);
+        html(sl.fqTag, `<b>FQ24 × 1</b> · ${single ? `泵 ${k + 1}#` : `泵 ${k + 1}#、${k + 2}#`}<br>485 接${withVfd ? '变频器' : '各自变频器'}`);
       }
     });
     SYS.forEach((sl, s) => {
@@ -186,7 +207,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, sysZ = null }) {
       for (const t of sl.sub) t.userData.hidden = !on;
       for (const o of sl.fqBox) o.visible = withFq;
       for (const o of sl.toFq31) o.visible = withFq;
-      html(sl.tag, withFq ? `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · FQ31 × 1` : `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · 线接 FQ24（待核）`);
+      html(sl.tag, withFq ? `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · FQ31 × 1` : `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · 接 FQ24（待核）`);
       if (on && !withFq && sl.sens) wireToFq24(sl, n);
       if (sl.toFq24) for (const o of sl.toFq24.objs) o.visible = on && !withFq;
       sl.wv(dt, on && withFq ? 1 : 0, X.camera);
@@ -198,7 +219,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, sysZ = null }) {
   const view = () => {
     const xs = px(nP());
     const x0 = Math.min(Math.min(...xs) - 1.1, sx(nS() - 1) - (S.withFq === false ? 1.0 : 1.8));
-    return { box: union(new THREE.Box3(new V3(x0, 0, SZ - 0.7), new V3(Math.max(...xs) + 1.1, 2.6, PZ + 0.9)), ptBox(cloud, 0.8)), dir: [0.15, 0.62, 1] };
+    return { box: union(new THREE.Box3(new V3(x0, 0, SZ - 0.7), new V3(Math.max(...xs) + 1.1, 2.6, PZ + (S.withVfd ? 1.6 : 0.9))), ptBox(cloud, 0.8)), dir: [0.15, 0.62, 1] };
   };
   return { tick, view, cloud };
 }
