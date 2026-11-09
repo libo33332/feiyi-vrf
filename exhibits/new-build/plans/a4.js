@@ -29,7 +29,7 @@ export default function planA4(ctx) {
   const now = (t) => () => LIB.stage === 1 || (S5() && LIB.fxT < t);
   const after = (t) => () => S5() && LIB.fxT >= t;
   // 水泵读数只在 ⑤ 后半段（镜头转到水泵那段，4.2 秒起）出现，前半段远景里不和主机的指令牌挤在一起
-  const pumpNow = (t) => () => LIB.stage === 1 || (S5() && LIB.fxT >= 4.2 && LIB.fxT < t);
+  const pumpNow = (t) => () => (LIB.stage === 1 && (LIB.tourI ?? 0) === 2) || (S5() && LIB.fxT >= 4.2 && LIB.fxT < t); // ① 只在巡看到「水泵」那一站出（前两站镜头框不到泵，牌子会被底部面板切掉）
   // 水泵读数挂在 1# 冷冻泵正上方（11-09 走查：原来在 1.75 m，从水泵镜头看飘在后面的主机上）；温差牌放到冷冻水回水总管东头，和水泵牌左右分开（⑤ 里两块原来叠在一起）
   const PZ = CHWP[0].g.position.z;
   const hzAt = [CHWP[0].gx, 1.15, PZ + 0.35], dtAt = [-3.7, 3.45, HDR?.EV?.exit?.[2] ?? 3.1];
