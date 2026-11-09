@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown02Icon, ArrowRight01Icon, ArrowUp02Icon, Tick02Icon, Add01Icon } from "@hugeicons/core-free-icons";
-import { NODE, rateOf } from "./model.js";
+import { NODE, SCHEMES, rateOf } from "./model.js";
 
 const cx = (...c) => c.filter(Boolean).join(" ");
 
@@ -215,6 +215,20 @@ function SchemePanel({ r, onOpen, onAnother }) {
       </div>
       <div className={cx(panelBody, "px-3 py-3")}>
         <p className={cx(typeHeadingXs, text1)}>{NODE[r.l].t}</p>
+        {/* 配套产品：缩略图 + 型号，产品库里有的点进详情页 */}
+        {(SCHEMES[r.l]?.devices || []).length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {SCHEMES[r.l].devices.map((d, i) => {
+              const Tag = d.id ? "a" : "span";
+              return (
+                <Tag key={i} {...(d.id && { href: `products/?id=${encodeURIComponent(d.id)}`, title: `查看 ${d.id} 详情` })} className="flex items-center gap-2 rounded-[var(--rb-r-sm,6px)] bg-neutral-900/5 py-1 pe-2.5 ps-1 text-inherit no-underline dark:bg-neutral-100/5">
+                  <span className="block size-8 shrink-0 overflow-hidden rounded-[4px] bg-neutral-900/5 dark:bg-neutral-100/10">{d.img && <img src={d.img} alt="" className="block size-full object-cover" />}</span>
+                  <span className={cx(typeBodySm, text2)}>{d.name}</span>
+                </Tag>
+              );
+            })}
+          </div>
+        )}
       </div>
       <div className={panelFoot}>
         <button type="button" onClick={onAnother} className={cx(secondaryButton, buttonSm)}>换一个</button>

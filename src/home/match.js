@@ -127,6 +127,8 @@ export function localTurn(std, last, asked, hadResult, prevStd) {
   if (!fresh && (GREET.test(t) || WHO.test(t)))
     return { stage: "chat", reply: hadResult ? "还在呢。想换个条件，或者再看看别的系统？" : "你好，我是飞奕方案顾问。说说你的项目：什么空调系统、想解决什么问题，我帮你在方案库里挑。", options: hadResult ? ["预算再少点", "要能远程控制", "换个系统"] : SYS_OPTS };
   if (!fresh && THANKS.test(t)) return { stage: "chat", reply: "不客气，点上面的方案卡片能看 3D 演示和配置清单。还有别的项目也可以接着问。", options: [] };
+  // 给出方案后用户点了快捷选项 / 补充了条件（哪怕和之前累计的重复），都按新条件重新推荐，不再说「没新条件」
+  if (hadResult && (parseLocal(t).tags.length || /换一个|换个|别的|其他/.test(t))) return { stage: "done", reply: "", options: [] };
   if (!fresh && hadResult) return { stage: "chat", reply: "这句我没听出新的条件。可以说说预算、现在有没有变频器、要不要远程控制，我再帮你调整。", options: ["预算再少点", "要能远程控制", "已经有变频器"] };
   const hasKind = std.systems.length || std.tags.some((x) => KIND.test(x)), hasDo = std.saving || std.tags.some((x) => DO.test(x));
   if (asked < 2 && !hasKind) return { stage: "ask", reply: hasDo ? "明白。是什么系统？主机或设备是哪种？" : "说说是什么系统？主机或设备是哪种？", options: SYS_OPTS };
