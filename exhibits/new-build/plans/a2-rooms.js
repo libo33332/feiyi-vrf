@@ -15,11 +15,14 @@ export const ROOM_MAX = 6;
 const SENSOR_DX = 3.4; // 4G 温湿度离床头一侧的距离（和 lib-a.js 原来两间一样：床从 x = -11.2 起，温湿度在 x = -7.8）
 // 槽位 [床的 x, 楼层]：先 3F、4F 原来那两间，再往西每层加一间
 const SLOTS = [[-11.2, 2], [-11.2, 3], [-15.3, 2], [-15.3, 3], [-19.4, 2], [-19.4, 3]];
-const SOCKET = mat('#f4f4f1', { rough: 0.4 }), ADAPTER = mat('#2b2e31', { rough: 0.5 }), CORD = mat('#1e2124', { rough: 0.6 }), FRAME = mat('#7f8790', { rough: 0.6 });
+const SOCKET = mat('#f4f4f1', { rough: 0.4 }), ADAPTER = mat('#2b2e31', { rough: 0.5 }), CORD = mat('#1e2124', { rough: 0.6 }), FRAME = mat('#7f8790', { rough: 0.6 }), HOLE = mat('#3a3f45', { rough: 0.6 });
 
 // 墙上的 86 插座（床头柜旁、离地 1 m），sx 是温湿度的 x
 function socket(parent, sx, y, z = -3.0) {
   block(parent, [sx - 0.043, y + 1.0, z], [sx + 0.043, y + 1.086, z + 0.01], SOCKET);
+  // 插孔：两个扁孔 + 一个接地孔，近看认得出是插座
+  for (const dx of [-0.016, 0.016]) block(parent, [sx + dx - 0.004, y + 1.05, z + 0.0095], [sx + dx + 0.004, y + 1.068, z + 0.0112], HOLE);
+  block(parent, [sx - 0.005, y + 1.02, z + 0.0095], [sx + 0.005, y + 1.034, z + 0.0112], HOLE);
 }
 // 插座外框：深一点的边，远看也认得出这是个插座（装电源前后都在）
 export function socketFrame(parent, sx, y, z = -3.0) {
@@ -59,7 +62,7 @@ export function roomExtras(ctx, schemes = [5, 7]) {
     world.add(cg);
     cord(cg, sx, y, -2.975, -2.96);
     item(() => LIB.installed.has(key) && !ctx.roomRow(), schemes, cg);
-    const sock = item('rsock', schemes, X.tag(world, `<b>${n}F 客房 · 选作典型房间</b><br>床头已有插座，可插 24V 电源`, [sx + 0.05, y + 1.38, -2.85], 'tag tag-main tag-lib tag-note'));
+    const sock = item('rsock', schemes, X.tag(world, `<b>${n}F 客房 · 选作典型房间</b><br>床头已有插座，可插 24V 电源`, [sx + 0.05, y + 1.24, -2.85], 'tag tag-main tag-lib tag-note'));
     const rule = item('rrule', schemes, X.tag(world, '<b>4G 温湿度 × 1</b> · 每个典型房间一个', [sx, y + 2.1, -2.9], 'tag tag-main tag-lib tag-rule'));
     let rec = null;
     if (j === 0) rec = item('rrec', schemes, X.tag(world, '<b>4G 温湿度传感器</b><br>测房间实际温度、湿度<br>自带 4G 直接上云 · 插 24V 电源', [sx + 0.8, y + 1.45, -2.85], 'tag tag-main tag-lib tag-note tag-rec'));
