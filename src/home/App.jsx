@@ -91,17 +91,13 @@ export default function App() {
   const n = sel != null ? NODE[sel] : null;
 
   return (
-    <main className="mx-4 my-4">
-      {/* logo 单独占一行，在目录和右边内容上面 */}
-      <header className="mb-3 flex h-11 items-center px-1">
-        <img src={logo} alt="飞奕方案库" className="block h-7.5 w-auto" />
-      </header>
-      <div
-        className={
-          "grid h-[calc(100vh-88px)] gap-4 max-[900px]:h-auto max-[900px]:grid-cols-1 " +
-          (fold.l ? (fold.r ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_360px]") : fold.r ? "grid-cols-[340px_minmax(0,1fr)]" : "grid-cols-[340px_minmax(0,1fr)_360px]")
-        }
-      >
+    // 照后台管理系统的结构：左边整条侧栏（logo + 目录）贴网页左边，中间 3D 占满整屏高度（方案名和 logo 在同一行），右边配置清单
+    <main
+      className={
+        "grid h-screen max-[900px]:h-auto max-[900px]:grid-cols-1 " +
+        (fold.l ? (fold.r ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_376px]") : fold.r ? "grid-cols-[340px_minmax(0,1fr)]" : "grid-cols-[340px_minmax(0,1fr)_376px]")
+      }
+    >
         {!fold.l && (
           <Sidebar
             filter={filter}
@@ -112,20 +108,23 @@ export default function App() {
             setOpen={(l, v) => setOpenMap((m) => ({ ...m, [l]: v }))}
             onFold={() => setFolded("l", true)}
             onProducts={() => setTab("products")}
+            logo={logo}
           />
         )}
-        <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-auto max-[900px]:overflow-visible">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden max-[900px]:h-[70vh]">
           {n && <SolutionView n={n} scene={SCENE_OF[n.l]} />}
         </div>
-        {/* 右栏：选中方案的配置清单 */}
-        {n && !fold.r && <Cart l={n.l} onFold={() => setFolded("r", true)} />}
+                {n && !fold.r && (
+          <div className="flex min-h-0 flex-col py-4 pr-4">
+            <Cart l={n.l} onFold={() => setFolded("r", true)} />
+          </div>
+        )}
         {fold.l && (
           <button type="button" className="fixed top-1/2 z-20 -translate-y-1/2 cursor-pointer border border-slate-200 bg-white px-[7px] py-4 text-[13px] tracking-[.2em] text-slate-700 shadow-md [writing-mode:vertical-rl] hover:bg-slate-100 hover:text-brand edge-l left-0 rounded-r-[10px] border-l-0" onClick={() => setFolded("l", false)} title="展开方案目录">方案目录</button>
         )}
         {fold.r && n && (
           <button type="button" className="fixed top-1/2 z-20 -translate-y-1/2 cursor-pointer border border-slate-200 bg-white px-[7px] py-4 text-[13px] tracking-[.2em] text-slate-700 shadow-md [writing-mode:vertical-rl] hover:bg-slate-100 hover:text-brand edge-r right-0 rounded-l-[10px] border-r-0" onClick={() => setFolded("r", false)} title="展开配置清单">配置清单</button>
         )}
-      </div>
     </main>
   );
 }

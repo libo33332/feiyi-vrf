@@ -59,7 +59,7 @@ function Row({ n, depth, open, toggle, sel, onSelect, head }) {
   );
 }
 
-export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, setOpen, onFold, onProducts }) {
+export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, setOpen, onFold, onProducts, logo }) {
   const list = useMemo(() => visibleTree(filter), [filter]);
   // 筛选后结果不多，默认全部展开；点过的项按点的为准
   const open = (l) => openMap[l] ?? true;
@@ -67,13 +67,14 @@ export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, set
   const head = list.find((n) => n.c?.length && open(n.l))?.l;
   const filterRow = "mt-2 grid grid-cols-[38px_1fr] items-start gap-2";
   return (
-    <aside className="flex min-h-0 flex-col overflow-hidden rounded-[10px] bg-white shadow-sm max-[900px]:max-h-[50vh]">
-      <div className="grid gap-1 border-b border-zinc-200 px-3.5 pb-2.5 pt-3.5">
-        <div className="flex items-center justify-between">
-          <b className="text-base text-zinc-900">方案目录</b>
+    <aside className="flex min-h-0 flex-col overflow-hidden border-r border-zinc-200 bg-white max-[900px]:max-h-[60vh]">
+      <div className="grid gap-1 border-b border-zinc-200 px-4 pb-3 pt-3.5">
+        {/* 顶部：logo + 产品库、收起（和中间 3D 上的方案名同一行） */}
+        <div className="flex h-12 items-center justify-between">
+          <img src={logo} alt="飞奕方案库" className="block h-7 w-auto" />
           <span className="flex gap-1">
             <Btn onClick={onProducts}>产品库</Btn>
-            <Btn title="收起目录" onClick={onFold}>‹ 收起</Btn>
+            <Btn title="收起目录" onClick={onFold}>‹</Btn>
           </span>
         </div>
         <div className={filterRow}>

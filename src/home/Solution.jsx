@@ -6,7 +6,7 @@ import { RateTag } from "./ui.jsx";
 const Title = ({ n, wide }) => {
   const rate = rateOf(n.l);
   return (
-    <h2 data-ui="title" className={"pointer-events-none absolute left-5.5 top-4.5 z-[2] m-0 text-left text-[32px] font-bold leading-tight text-zinc-900 " + (wide ? "right-5.5" : "right-[340px]")}>
+    <h2 data-ui="title" className={"pointer-events-none absolute left-6 top-[18px] z-[2] m-0 text-left text-[32px] font-bold leading-tight text-zinc-900 " + (wide ? "right-5.5" : "right-[340px]")}>
       {n.t}
       {rate && <RateTag rate={rate} className="mt-2 table" />}
     </h2>
