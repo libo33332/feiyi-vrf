@@ -1,6 +1,5 @@
-// 左侧方案库索引：标题栏（logo、产品库入口、收起）、系统 / 投资两排筛选、目录树（方案后面跟节能率）
+// 左侧方案库索引：标题栏（产品库入口、收起）、系统 / 投资两排筛选、目录树（方案后面跟节能率）
 import { useMemo } from "react";
-import logo from "./logo.svg"; // 飞奕方案库 logo（原件 ~/Fy/飞奕logo/飞奕方案库.svg）
 import { MAJORS, INVESTS, majorHas, investHas, visibleTree, rateOf } from "./model.js";
 
 function Chips({ items, value, onPick, has }) {
@@ -53,7 +52,7 @@ export default function Sidebar({ filter, setFilter, sel, onSelect, openMap, set
     <aside className="sx-side">
       <div className="sx-side-head">
         <div className="sx-side-top">
-          <img className="sx-logo" src={logo} alt="飞奕方案库" />
+          <b>方案目录</b>
           <span>
             <button type="button" className="sx-fold" onClick={onProducts}>产品库</button>{" "}
             <button type="button" className="sx-fold" title="收起目录" onClick={onFold}>‹ 收起</button>

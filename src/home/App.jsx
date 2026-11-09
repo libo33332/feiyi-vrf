@@ -2,6 +2,7 @@
 // 网址：?tab=products 产品库；?node=<原文行号> 选中目录里的一项（可以直接发给别人）
 import { useEffect, useMemo, useState } from "react";
 import Sidebar from "./Sidebar.jsx";
+import logo from "./logo.svg"; // 飞奕方案库 logo（原件 ~/Fy/飞奕logo/飞奕方案库.svg）
 import ProductLibrary from "./ProductLibrary.jsx";
 import { SolutionGrid, SolutionView } from "./Solution.jsx";
 import { NODE, PARENT, SCENE_OF, visibleTree, schemesUnder, allSchemes } from "./model.js";
@@ -89,6 +90,10 @@ export default function App() {
 
   return (
     <main className="g-page is-wide">
+      {/* logo 单独占一行，在目录和右边内容上面 */}
+      <header className="sx-brand">
+        <img src={logo} alt="飞奕方案库" />
+      </header>
       <div className={"sx" + (fold ? " is-fold" : "")}>
         {!fold && (
           <Sidebar

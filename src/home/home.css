@@ -19,11 +19,12 @@ body{margin:0;background:var(--anatomy-page);color:var(--anatomy-text);font:14px
 .g-page.is-wide{width:min(1680px,100% - 32px);margin:16px auto}
 /* 方案库索引占满一屏，页面本身不滚：目录、右边各自在框里滚 */
 body.is-index{overflow:hidden}
-.sx{display:grid;grid-template-columns:380px minmax(0,1fr);gap:18px;height:calc(100vh - 32px)}
+.sx{display:grid;grid-template-columns:380px minmax(0,1fr);gap:18px;height:calc(100vh - 88px)}
 .sx-side{min-height:0;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden}
 .sx-side-head{padding:14px 14px 10px;border-bottom:1px solid var(--anatomy-faint);display:grid;gap:4px}
 .p-back{margin-bottom:16px}
-.sx-logo{height:26px;width:auto;display:block}
+.sx-brand{height:44px;display:flex;align-items:center;padding:0 4px;margin-bottom:12px}
+.sx-brand img{height:30px;width:auto;display:block}
 .sx-side-top{display:flex;align-items:center;justify-content:space-between}
 .sx-fold,.sx-unfold{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #dfe3ea;border-radius:6px;background:#fff;color:#334155;cursor:pointer}
 .sx-fold:hover,.sx-unfold:hover{background:#f1f4f9}
