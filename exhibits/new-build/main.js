@@ -613,7 +613,7 @@ const CARD = { in: true, t: 1, timer: 0, period: 5 };
 const FCU_ON = (i) => i === 2 || CARD.in;
 const FCUS = [2, 3].map((i) => {
   const y = FLOORS[i];
-  hotelRoom(world, -11.2, y, -3, { wardrobe: false }); // 留空：4G 温湿度 x -8.2～-7.4、F18G / 插卡 x -6.7～-6.2（见 plans/room-kit.js）；衣柜不画：从南边看会挡住 F18G
+  hotelRoom(world, -11.2, y, -3, { floor: [AX0 + 11.2, 9.2, 7.5], partition: null, lounge: { dx: -4.0, dz: 2.6 }, wardrobe: false }); // 11-10 用户：别「场景里套场景」，木地板、墙裙、墙布铺满整层（x AX0～-2，前沿留 0.3 m 楼板边；进深 7.5：地板中心 z 0.75 落在方案库 rooms 保留区里，虚化时跟着家具一起留下），不要隔墙；沙发往西摆开。留空：4G 温湿度 x -8.2～-7.4、F18G / 插卡 x -6.7～-6.2；衣柜不画：从南边看会挡住 F18G；立管在 z -2.8 以前，不碰墙布
   const F = ceilingFcu(world, [-5.55, y, -2.65]);
   F.led.material.emissiveIntensity = 2;
   const air = airFlow(F.outlet);
