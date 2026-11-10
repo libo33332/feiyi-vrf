@@ -60,10 +60,13 @@ export default function planA4(ctx) {
   tagLib(fq, 'fq', [M]);
   Object.assign(fq.userData, { libOnly: true, lift: 0.12 });
   const K = relayK(DI, [0.192, 0.48, 0.012]);
-  item('k', [M], K.g, X.tag(DI, '切换继电器 K（待核）', [0.192, 0.4, 0.09], 'tag tag-dim tag-lib'));
+  item('k', [M], K.g, X.tag(DI, '切换继电器 K（待核）', [0.215, 0.4, 0.09], 'tag tag-dim tag-lib'));
   const PSU_TO = [[0.135, 0.416, 0.03], [0.192, 0.444, 0.03]]; // 24V 接 FQ24、切换继电器线圈
   const p50 = psu(DI, [0.245, 0.48, 0], { watt: 50, key: 'fq', schemes: [M], to: PSU_TO });
   const p120 = psu(DI, [0.24, 0.48, 0], { watt: 120, key: 'fq', schemes: [M], to: PSU_TO });
+  // 开关电源的次要牌挪到电源下面、继电器牌再往下（共用部分默认放在电源头顶，在这里会压住 FQ24 和继电器，11-10 大脑查到）
+  if (p50.tag) p50.tag.position.set(0.215 - 0.245, 0.335 - 0.48, 0.076);
+  if (p120.tag) p120.tag.position.set(0.215 - 0.24, 0.335 - 0.48, 0.12);
   // ⑥ 水泵多了，FQ24 跟着多：上面那根导轨（y 0.70）中间空位再画 3 个（每 2 台泵一个，最多画 4 个 = 8 台泵）
   const FQX = [-0.02, 0.045, 0.11];
   const fqMore = FQX.map((x, j) => {
