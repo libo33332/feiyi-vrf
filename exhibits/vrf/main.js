@@ -525,54 +525,80 @@ function knob(parent, r, len, at, m) {
   parent.add(k);
   return k;
 }
-// S74G 多联机控制器：产品库还没有这个型号，按 桌面/产品渲染图/S74G-2024 的渲染图在本场景画一个
-function s74g() {
-  const g = new THREE.Group(), W = 94, H = 110, D = 36;
-  const shellM = new THREE.MeshStandardMaterial({ color: "#3b3e42", roughness: 0.55 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), shellM);
-  body.position.set(0, H / 2 + 10, 0);
-  g.add(body);
-  // 正面面板：浅灰面板 + 三个绿灯（4G / DATA / BLE）+ 橙线 + 深灰标签条（电源、空调 X Y、ANT）
-  const cv = document.createElement("canvas");
-  cv.width = 470; cv.height = 550;
-  const x = cv.getContext("2d");
-  x.fillStyle = "#ececec"; x.beginPath(); x.roundRect(0, 0, 470, 550, 26); x.fill();
-  x.fillStyle = "#6f7175"; x.fillRect(0, 410, 470, 140);
-  x.fillStyle = "#f26a21"; x.fillRect(0, 404, 470, 8);
-  x.fillStyle = "#1a9a48";
-  for (const cx of [135, 235, 335]) { x.beginPath(); x.roundRect(cx - 20, 252, 40, 14, 7); x.fill(); }
-  x.fillStyle = "#666"; x.font = "26px sans-serif"; x.textAlign = "center";
-  x.fillText("4G", 135, 300); x.fillText("DATA", 235, 300); x.fillText("BLE", 335, 300);
-  x.fillStyle = "#77797c"; x.fillRect(130, 316, 210, 5);
-  x.fillStyle = "#fff"; x.font = "bold 26px sans-serif";
-  x.fillText("电源", 80, 455); x.fillText("空调", 300, 455); x.fillText("X  Y", 300, 500); x.fillText("ANT", 410, 500);
-  x.fillText("+  −", 110, 500);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(W - 8, H - 8), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
-  face.position.set(0, H / 2 + 10, D / 2 + 0.3);
-  g.add(face);
-  // 底部 8 位接线端子 + 天线头
-  const termM = new THREE.MeshStandardMaterial({ color: "#8a8d90", roughness: 0.6 });
-  const term = new THREE.Mesh(new THREE.BoxGeometry(48, 12, 18), termM);
-  term.position.set(-12, 5, 4);
-  g.add(term);
-  const ant = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 12, 16), new THREE.MeshStandardMaterial({ color: "#c9a33a", metalness: 0.7, roughness: 0.35 }));
-  ant.position.set(33, 4, 6);
-  g.add(ant);
-  return g;
-}
-const PRODUCT_BUILD = { S74G: s74g };
-// 柜内网关：产品库里有的用产品库造型；A02SG 是 A02S/F/EG 的现名
+// 网关：用产品库造型；A02SG 是 A02S/F/EG 的现名（S74G 11-09 用户要求从本场景删掉）
 function gateway(id, mmScale) {
-  const m = PRODUCT_BUILD[id] ? PRODUCT_BUILD[id]() : PRODUCTS.find((p) => p.id === (id === "A02SG" ? "A02S/F/EG" : id)).build();
+  const m = PRODUCTS.find((p) => p.id === (id === "A02SG" ? "A02S/F/EG" : id)).build();
   m.scale.setScalar(0.001 * mmScale);
   return m;
+}
+// A02SG 接线（参考 参考/20.png）：顶部右侧电源两孔红蓝线向上进上方线槽；底部空调 X Y、电表 A1 B1 / A2 B2、RTU A B 红蓝成对向下进下方线槽；
+// 右下角 4G 天线头接黑色馈线向下。坐标取自模型（毫米，原点在底面中心、背面贴导轨），P 是网关在柜内的位置（米）。
+// 每根线是一根管子，演示时用 drawRange 从端子一头慢慢长出来；平时整根显示。
+const WIRE_M = {};
+// o：线的去处 { up, down, z }（父组坐标，米）；不给就是配电柜第二排上下两道线槽
+function a02Wires(g, P, o = {}) {
+  const k = CW / 600, plateZ = -CD / 2 + 18 * k;
+  const inDuct = o.z ?? plateZ + 34 * k;
+  const ductUp = o.up ?? CH / 2 + (190 - 20) * k + 0.001, ductDown = o.down ?? CH / 2 + (-55 + 20) * k - 0.001; // 上方线槽下沿、下方线槽上沿
+  const at = (x, y, z) => [P.x + x * 0.001, P.y + y * 0.001, P.z + z * 0.001];
+  const RED = "#c8302b", BLUE = "#2457c5";
+  const mk = (pts, color, r = 0.0011) => {
+    const geo = new THREE.TubeGeometry(bend(pts, 0.006), 60, r, 6);
+    const m = new THREE.Mesh(geo, (WIRE_M[color] ??= mat(color, { rough: 0.5 })));
+    g.add(m);
+    return { m, n: geo.index.count };
+  };
+  const out = [];
+  // 电源 DC12~24V：顶部右侧两孔（x = 34.4 / 41.4，孔在 y = 115.5 的前台阶上），先往前出一点再向上
+  [34.4, 41.4].forEach((x, i) => out.push({ grp: "电源", ...mk([at(x, 115.5, 8), at(x, 115.5, 15 + i * 3), at(x, 138 + i * 4, 15 + i * 3), [P.x + x * 0.001, ductUp, inDuct]], i ? BLUE : RED) }));
+  // 底部端子：空调 X Y、电表 A1 B1 A2 B2、RTU A B（端子孔在 y ≈ 12，线从底面向下引出）
+  const bus = [["空调", [-56.8, -49.7]], ["电表", [-36.2, -29.3, -21.9, -14.8]], ["RTU", [-0.2, 6.5]]];
+  for (const [grp, xs] of bus) xs.forEach((x, i) => {
+    const xx = x + (i % 2 ? 0.6 : -0.6);
+    out.push({ grp, ...mk([at(x, 8, 10), at(x, -6 - i * 2, 10), at(xx, -22 - i * 2, 16), [P.x + xx * 0.001, ductDown, inDuct]], i % 2 ? BLUE : RED) });
+  });
+  // 4G 天线：右下角 SMA 金色接头 + 黑色馈线向下进线槽
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.011, 12), mat("#c9a33a", { rough: 0.35, metal: 0.7 }));
+  ant.position.set(...at(50, -4, 22));
+  g.add(ant);
+  out.push({ grp: "4G 天线", cap: ant, ...mk([at(50, -9, 22), at(50, -20, 22), at(53, -34, 18), [P.x + 0.053, ductDown, inDuct]], "#1d1f22", 0.0019) });
+  return out;
+}
+// A03FG 接线（参考 参考/22.png）：模块窄长（宽 29、高 130、深 102 mm），侧面朝外、正面贴牌朝 +z。
+// 顶部后侧绿色电源插头（z ≈ 28～36）红蓝线向上进上方线槽；底部两组绿色端子（z 28～50、58～92）接 X1Y1～X4Y4 四路总线，红蓝成对向下进下方线槽。
+function a03Wires(g, P) {
+  const k = CW / 600, plateZ = -CD / 2 + 18 * k, inDuct = plateZ + 34 * k;
+  const ductUp = CH / 2 + (190 - 20) * k + 0.001, ductDown = CH / 2 + (-55 + 20) * k - 0.001;
+  const at = (x, y, z) => [P.x + x * 0.001, P.y + y * 0.001, P.z + z * 0.001];
+  const RED = "#c8302b", BLUE = "#2457c5";
+  const mk = (pts, color, r = 0.0011) => {
+    const geo = new THREE.TubeGeometry(bend(pts, 0.006), 60, r, 6);
+    const m = new THREE.Mesh(geo, (WIRE_M[color] ??= mat(color, { rough: 0.5 })));
+    g.add(m);
+    return { m, n: geo.index.count };
+  };
+  const out = [];
+  // 电源：插头顶上出线，先竖直向上，再往后退到线槽里（参考图里的线是弯回去的）
+  [-3, 3].forEach((x, i) => out.push({ grp: "电源", ...mk([at(x, 130, 32), at(x, 146, 32), at(x, 160, 26 - i * 4), [P.x + x * 0.001, ductUp, inDuct]], i ? BLUE : RED) }));
+  // 总线：X1Y1～X4Y4 四对，沿深度排在底部端子上（第一组 z 30～48，第二组 z 62～80），向下引出后往后收进线槽
+  const zs = [31, 37, 43, 49, 63, 69, 75, 81];
+  zs.forEach((z, i) => {
+    const x = -6 + (i % 4) * 4;
+    out.push({ grp: `X${(i >> 1) + 1}Y${(i >> 1) + 1}`, ...mk([at(0, 3, z), at(0, -10, z), at(x, -26 - (i % 4) * 2, z - 12), [P.x + x * 0.001, ductDown, inDuct]], i % 2 ? BLUE : RED) });
+  });
+  return out;
+}
+const GW_WIRES = { A02SG: a02Wires, A03FG: a03Wires };
+// 接线长出来的比例 f（0～1）：按管子段数截取，天线头在线开始长时出现
+function wireGrow(w, f) {
+  w.m.geometry.setDrawRange(0, Math.round((w.n / 36) * f) * 36);
+  w.m.visible = f > 0;
+  if (w.cap) w.cap.visible = f > 0;
 }
 // 配电柜：仓库控制柜的外壳和柜门（柜子局部坐标宽 x、高 y、深 z，柜门朝 +z），落地支架 stand 高；
 // 柜内用 cabinet-interior.js 的 PAR-1 布置（空开、滤波器、电源、模块、线槽、接线、指示灯）
 const CW = 0.7, CH = 1.2, CD = 0.32, STAND = 0.3;
-function powerCab(name, x, y, z, odus, { rotY = 0, route, gws = [] } = {}) {
+function powerCab(name, x, y, z, odus, { rotY = 0, route, gws = [], meter = true } = {}) {
   const g = new THREE.Group();
   g.position.set(x, y + STAND, z);
   g.rotation.y = rotY;
@@ -592,7 +618,14 @@ function powerCab(name, x, y, z, odus, { rotY = 0, route, gws = [] } = {}) {
   const k = CW / 600, meterG = PRODUCTS.find((p) => p.id === "电表").build();
   meterG.scale.setScalar(0.001 * 1.25);
   meterG.position.set(0.215, CH / 2 - 185 * k - 0.075, -CD / 2 + 0.03); // 端子排右侧空位
-  g.add(meterG);
+  if (meter) g.add(meterG); // 屋面配电柜不装（11-09 用户：参考/21.png 删掉）
+  // 第二排导轨左边原两只 FQ31 的位置换成电表（11-09 用户），卡在导轨上；电表 82 mm 宽，按导轨左端排开
+  for (const at of [-188, -96]) {
+    const em = PRODUCTS.find((p) => p.id === "电表").build();
+    em.scale.setScalar(0.001);
+    em.position.set(at * k, CH / 2 + 71 * k - 0.05, -CD / 2 + 0.03);
+    g.add(em);
+  }
   // 网关：装在柜内底部空位（接地排右侧），依次排开
   // 网关装在第二排导轨（柜内布置图 y = 71 mm）：at 是图纸 x（mm），参考 参考/11.png、12.png
   //   slot 71：原 FQ31/KZ/II/IO 那组的位置；slot 190：右端空位
@@ -607,9 +640,9 @@ function powerCab(name, x, y, z, odus, { rotY = 0, route, gws = [] } = {}) {
     const ring = new THREE.Mesh(new THREE.BoxGeometry(...box3.getSize(new THREE.Vector3()).addScalar(0.03).toArray()), new THREE.MeshBasicMaterial({ color: "#2a9bff", transparent: true, opacity: 0, depthWrite: false }));
     ring.position.copy(box3.getCenter(new THREE.Vector3()));
     g.add(ring);
-    gwList.push({ id, m, t, ring });
+    gwList.push({ id, m, t, ring, base: m.position.clone(), wires: GW_WIRES[id]?.(g, m.position) ?? [] });
   });
-  const meterTag = tag(g, `总电表 <b></b>`, [0.215, CH / 2 - 185 * k + 0.12, 0.05], "tag tag-dim", 6);
+  const meterTag = meter && tag(g, `总电表 <b></b>`, [0.215, CH / 2 - 185 * k + 0.12, 0.05], "tag tag-dim", 6);
   // 柜门：铰链在左边，开门绕 pivot 转
   const door = new THREE.Group();
   door.position.set(-CW / 2, 0, CD / 2);
@@ -847,7 +880,55 @@ const U3 = []; // 每台内机的三维对象
 const O3 = []; // 每台外机的三维对象
 const BUS = []; // 每层的通讯总线
 const pickables = [];
+const RAILS = []; // 各层外机平台的栏杆（镜头靠近时隐藏）
+const BILL_S = 3; // 计费演示那台外机：2F-B（带 205～208），里面装 A02SG
 
+// 外机电控仓里原有的东西（11-09 用户：线路要丰富些）：仓内 x -0.52～-0.02、y 0.18～1.26，pz 是安装板正面 z（外机局部坐标，米）
+//   上：主控板（绿色 PCB，芯片、电容、插座）→ 横线槽 → 导轨（2P 断路器、A02SG、24 V 电源）→ 横线槽 → 接线端子排（L1 L2 L3 N PE、X Y、P Q）→ 下：变频模块（散热器 + 两只电解电容）
+//   左右两侧竖线槽；原有接线一直显示，A02SG 自己的线在演示里长出来
+function oduBay(g, pz) {
+  const B = (w, h, d, c, x, y, z = 0) => box(w, h, d, WIRE_M[c] ??= mat(c, { rough: 0.55 }), [x, y, pz + z + d / 2], g);
+  const wire = (pts, c, r = 0.0011) => { const m = new THREE.Mesh(new THREE.TubeGeometry(bend(pts.map(([x, y, z]) => [x, y, pz + z]), 0.008), 40, r, 6), WIRE_M[c] ??= mat(c, { rough: 0.5 })); g.add(m); };
+  const duct = (w, h, x, y) => { B(w, h, 0.045, "#c5c9cc", x, y); B(w + 0.002, h + 0.002, 0.003, "#d6d9db", x, y, 0.045); };
+  // 线槽：上下两道横的（A02SG 上下）、左右两道竖的
+  duct(0.42, 0.04, -0.27, 0.95);
+  duct(0.42, 0.04, -0.27, 0.65);
+  duct(0.03, 1.02, -0.495, 0.72);
+  duct(0.03, 1.02, -0.045, 0.72);
+  // 主控板
+  B(0.38, 0.2, 0.002, "#2f7a4b", -0.27, 1.12, 0.006);
+  for (const [w, h, x, y] of [[0.05, 0.05, -0.33, 1.15], [0.03, 0.03, -0.24, 1.17], [0.06, 0.025, -0.16, 1.08], [0.025, 0.025, -0.4, 1.08]]) B(w, h, 0.004, "#1d1f22", x, y, 0.008); // 芯片
+  for (const [x, y] of [[-0.2, 1.17], [-0.18, 1.17], [-0.42, 1.18]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.018, 12).rotateX(Math.PI / 2), WIRE_M["#20365e"] ??= mat("#20365e", { rough: 0.4 })); c.position.set(x, y, pz + 0.019); g.add(c); }
+  const plugX = [-0.42, -0.37, -0.32, -0.25, -0.2, -0.15, -0.12];
+  plugX.forEach((x) => B(0.022, 0.012, 0.01, "#e8e4d8", x, 1.03, 0.008)); // 插座
+  const HC = ["#c8302b", "#e3e5e6", "#1d1f22", "#2457c5", "#e0a02b", "#8a9197", "#c8302b"];
+  plugX.forEach((x, i) => wire([[x, 1.03, 0.014], [x, 1.0, 0.02], [x, 0.97, 0.03]], HC[i])); // 主控板线束下到横线槽
+  for (const y of [1.06, 1.12, 1.18]) wire([[-0.08, y, 0.012], [-0.06, y, 0.03]], "#1d1f22"); // 右侧几根进竖线槽
+  // 导轨上：左边 2P 断路器、右边 24 V 电源（A02SG 在中间）
+  B(0.036, 0.085, 0.06, "#eceef0", -0.39, 0.8, 0.0075);
+  B(0.012, 0.02, 0.012, "#2457c5", -0.39, 0.81, 0.067); // 手柄
+  B(0.054, 0.09, 0.055, "#d9dcdf", -0.15, 0.8, 0.0075);
+  B(0.03, 0.012, 0.002, "#2f7a4b", -0.15, 0.83, 0.063); // 电源指示条
+  for (const [x, c] of [[-0.398, "#c8302b"], [-0.382, "#2457c5"]]) { wire([[x, 0.845, 0.04], [x, 0.9, 0.04], [x, 0.93, 0.03]], c); wire([[x, 0.755, 0.04], [x, 0.7, 0.04], [x, 0.67, 0.03]], c, 0.0016); }
+  for (const [x, c] of [[-0.16, "#c8302b"], [-0.14, "#2457c5"]]) { wire([[x, 0.848, 0.04], [x, 0.9, 0.04], [x, 0.93, 0.03]], c); wire([[x, 0.752, 0.04], [x, 0.7, 0.04], [x, 0.67, 0.03]], c); }
+  // 接线端子排：L1 L2 L3 N PE（电源）、X Y（总线）、P Q（室内外通讯）
+  const TC = ["#8a9197", "#8a9197", "#8a9197", "#2457c5", "#3f9a3a", "#e0a02b", "#e0a02b", "#e0a02b", "#e0a02b"];
+  const PW = ["#6b4a2b", "#1d1f22", "#8a9197", "#2457c5", "#3f9a3a", "#c8302b", "#2457c5", "#c8302b", "#2457c5"];
+  B(0.36, 0.008, 0.006, "#c9ced2", -0.27, 0.53); // 端子导轨
+  TC.forEach((c, i) => {
+    const x = -0.42 + i * 0.036 + (i > 4 ? 0.012 : 0);
+    B(0.03, 0.07, 0.04, c, x, 0.53, 0.004);
+    for (const y of [0.555, 0.505]) { const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.004, 10).rotateX(Math.PI / 2), WIRE_M["#b0b4b8"] ??= mat("#b0b4b8", { rough: 0.35, metal: 0.6 })); sc.position.set(x, y, pz + 0.046); g.add(sc); }
+    wire([[x, 0.565, 0.025], [x, 0.6, 0.028], [x, 0.63, 0.03]], i < 5 ? PW[i] : PW[i], i < 5 ? 0.0022 : 0.0012); // 上出线进横线槽
+    wire([[x, 0.495, 0.025], [x, 0.44, 0.03], [x + (i < 5 ? 0 : 0.004), 0.19, 0.03]], PW[i], i < 5 ? 0.003 : 0.0013); // 下出线到仓底穿线孔
+  });
+  // 变频模块：散热器 + 驱动板 + 两只电解电容，U V W 三根线从右侧竖线槽上去
+  B(0.2, 0.12, 0.03, "#7f868c", -0.33, 0.32);
+  for (let i = 0; i < 9; i++) B(0.004, 0.11, 0.012, "#9aa1a6", -0.42 + i * 0.022, 0.32, 0.03); // 散热片
+  B(0.16, 0.1, 0.002, "#1f5c3a", -0.33, 0.32, 0.042);
+  for (const x of [-0.17, -0.11]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.07, 18).rotateX(Math.PI / 2), WIRE_M["#20365e"]); c.position.set(x, 0.3, pz + 0.035); g.add(c); B(0.03, 0.002, 0.002, "#c9ced2", x, 0.3, 0.071); }
+  ["#c8302b", "#e3e5e6", "#1d1f22"].forEach((c, i) => wire([[-0.27 + i * 0.02, 0.37, 0.045], [-0.27 + i * 0.02, 0.4, 0.05], [-0.06, 0.4 + i * 0.01, 0.04], [-0.05, 0.42 + i * 0.01, 0.03]], c, 0.0022));
+}
 function outdoorUnit(o) {
   const y0 = o.f * H, g = new THREE.Group();
   const P = oduPos(o);
@@ -860,10 +941,26 @@ function outdoorUnit(o) {
   for (const x of [-0.5, 0.5]) { const h = new THREE.Mesh(new THREE.CircleGeometry(0.03, 16), MT.slot); h.position.set(x, 0.06, fz + 0.003); g.add(h); }
   const mBody = MT.oduBody.clone(), mPanel = MT.oduPanel.clone(), mCap = MT.oduCap.clone();
   const mats = [mBody, mPanel, mCap].map((m) => [m, m.color.clone()]);
-  box(UW, 1.18, UD, mBody, [0, 0.71, 0], g); // 箱体
-  for (const x of [-0.27, 0.27]) box(0.5, 1.08, 0.012, mPanel, [x, 0.72, fz + 0.006], g); // 两块检修门板
+  const bay = o.s === BILL_S; // 计费演示那台：左门板后面做一个电控仓，装 A02SG（参考 参考/23.png）
+  const RD = 0.12; // 电控仓深度
+  if (!bay) box(UW, 1.18, UD, mBody, [0, 0.71, 0], g); // 箱体
+  else {
+    // 箱体分块：后部整块 + 前部右半 + 仓口四周的边框，左门板后面空出 0.5 × 1.08 × 0.12 的仓
+    box(UW, 1.18, UD - RD, mBody, [0, 0.71, -RD / 2], g);
+    box(0.57, 1.18, RD, mBody, [0.265, 0.71, fz - RD / 2], g);
+    box(0.03, 1.18, RD, mBody, [-0.535, 0.71, fz - RD / 2], g);
+    box(0.5, 0.04, RD, mBody, [-0.27, 1.28, fz - RD / 2], g);
+    box(0.5, 0.06, RD, mBody, [-0.27, 0.15, fz - RD / 2], g);
+    box(0.5, 1.08, 0.004, mat("#b8bec2", { rough: 0.5, metal: 0.3 }), [-0.27, 0.72, fz - RD + 0.002], g); // 安装板
+    box(0.32, 0.035, 0.0075, mat(COLORS.steel, { rough: 0.45, metal: 0.4 }), [-0.27, 0.8, fz - RD + 0.008], g); // 35 mm 导轨
+    oduBay(g, fz - RD + 0.004);
+  }
+  const doorL = new THREE.Group(); // 左门板 + 拉手：计费演示时拆下来
+  g.add(doorL);
+  box(0.5, 1.08, 0.012, mPanel, [-0.27, 0.72, fz + 0.006], doorL);
+  box(0.5, 1.08, 0.012, mPanel, [0.27, 0.72, fz + 0.006], g); // 右门板
   box(0.03, 1.12, 0.02, mBody, [0, 0.72, fz + 0.01], g); // 中间立筋
-  box(0.1, 0.035, 0.01, MT.slot, [-0.27, 0.48, fz + 0.013], g); // 拉手
+  box(0.1, 0.035, 0.01, MT.slot, [-0.27, 0.48, fz + 0.013], doorL); // 拉手
   box(0.1, 0.035, 0.01, MT.slot, [0.36, 0.56, fz + 0.013], g);
   box(0.15, 0.14, 0.006, MT.oduBody, [0.4, 0.98, fz + 0.014], g); // 检修小盖
   for (const x of [-0.42, 0.4]) box(0.13, 0.08, 0.006, MT.oduBody, [x, 0.2, fz + 0.014], g); // 配管口盖
@@ -884,7 +981,20 @@ function outdoorUnit(o) {
   g.traverse((x) => (x.userData.pick = { type: "odu", s: o.s }));
   pickables.push(g);
   const label = tag(g, `${oduName(o)} <b></b>`, [0, 1.8, 0], "tag tag-main", FAR.odu);
-  return { g, rotors, led, label, spin: 0, mats };
+  let gw = null;
+  if (bay) {
+    // A02SG 卡在仓内导轨上（导轨中心 y = 0.8，网关高 123 mm），线向上、向下收进仓口上下边框里
+    const m = gateway("A02SG", 1.0), back = fz - RD + 0.0115;
+    m.position.set(-0.27, 0.8 - 0.061, back);
+    g.add(m);
+    const t = tag(g, "A02SG 网关", [-0.27, 0.97, fz], "tag tag-dim tag-keep", 6);
+    const box3 = new THREE.Box3().setFromObject(m);
+    const ring = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.15, 0.09), new THREE.MeshBasicMaterial({ color: "#2a9bff", transparent: true, opacity: 0, depthWrite: false }));
+    ring.position.set(-0.27, 0.8, back + 0.037);
+    g.add(ring);
+    gw = { id: "A02SG", m, t, ring, parent: g, door: doorL, base: m.position.clone(), wires: a02Wires(g, m.position, { up: 0.93, down: 0.67, z: fz - RD + 0.012 }) }; // 线收进 A02 上下两道横线槽
+  }
+  return { g, rotors, led, label, spin: 0, mats, gw, doorL };
 }
 
 for (let f = 0; f < NF; f++) {
@@ -904,15 +1014,18 @@ for (let f = 0; f < NF; f++) {
     // 外机平台 + 栏杆（两台外机并排 + 配电柜）
     const PW = 2.6, PD = 4.8;
     box(PW, 0.15, PD, MT.slab, [OX, y0 - 0.075, 0]);
+    // 栏杆：镜头靠近这个平台时隐藏（11-09 用户），免得挡住外机和配电柜
+    const rail = { at: new THREE.Vector3(OX, y0 + 0.7, 0), ms: [] };
+    RAILS.push(rail);
+    const rb = (...a) => rail.ms.push(box(...a));
     for (const y of [0.5, 1.0]) {
-      box(0.04, 0.04, PD, MT.rail, [OX + PW / 2 - 0.02, y0 + y, 0]);
-      for (const z of [PD / 2 - 0.02, -PD / 2 + 0.02]) box(PW, 0.04, 0.04, MT.rail, [OX, y0 + y, z]);
+      rb(0.04, 0.04, PD, MT.rail, [OX + PW / 2 - 0.02, y0 + y, 0]);
+      for (const z of [PD / 2 - 0.02, -PD / 2 + 0.02]) rb(PW, 0.04, 0.04, MT.rail, [OX, y0 + y, z]);
     }
-    for (const z of [-PD / 2 + 0.02, -0.8, 0.8, PD / 2 - 0.02]) box(0.04, 1.0, 0.04, MT.rail, [OX + PW / 2 - 0.02, y0 + 0.5, z]);
-    for (const z of [-PD / 2 + 0.02, PD / 2 - 0.02]) box(0.04, 1.0, 0.04, MT.rail, [OX, y0 + 0.5, z]);
+    for (const z of [-PD / 2 + 0.02, -0.8, 0.8, PD / 2 - 0.02]) rb(0.04, 1.0, 0.04, MT.rail, [OX + PW / 2 - 0.02, y0 + 0.5, z]);
+    for (const z of [-PD / 2 + 0.02, PD / 2 - 0.02]) rb(0.04, 1.0, 0.04, MT.rail, [OX, y0 + 0.5, z]);
     // 平台外机门板朝 +x、背面在 x = OX - 0.375：电源线从柜背绕到外机背后再接入
     powerCab(`${f + 1}F 配电柜`, OX, y0, 1.85, [oA, oB], {
-      gws: [["S74G", "S74G 多联机控制器", 71]],
       rotY: CAB_ROT,
       route: (P, i, h, back) => [[back.x - 0.2 + i * 0.12, h, back.z], [back.x - 0.2 + i * 0.12, h, 1.5], [OX - 0.5 - i * 0.07, h, 1.5], [OX - 0.5 - i * 0.07, h, P.z], [OX - 0.375, h, P.z]],
     });
@@ -938,11 +1051,56 @@ tag(world, "屋面 · 3F / 4F 外机", [-W / 2 - 0.4, RY + 0.5, D / 2], "tag tag
   // 外机排西端，前沿与外机门板对齐；电源线从柜背出，沿外机背后走到各台
   const cx = RX - 4.5 - 1.1, cz = ROOF_UZ + 0.15;
   powerCab("屋面配电柜", cx, RY, cz, [5, 4, 7, 6].map((s) => S.odu[s]), {
-    gws: [["A02SG", "A02SG 网关", 71], ["A03FG", "A03FG 网关", 190]],
+    gws: [["A03FG", "A03FG 网关", 71]], // 11-10 用户：屋面柜去掉 A02SG，A03FG 挪到原 A02SG 的位置
+    meter: false,
     rotY: CAB_ROT,
     route: (P, i, h, back) => { const zc = cz - 0.75 - i * 0.07; return [[back.x - 0.25 + i * 0.12, h, back.z], [back.x - 0.25 + i * 0.12, h, zc], [P.x + 0.3, h, zc], [P.x + 0.3, h, P.z - 0.38]]; },
   });
 }
+
+// 屋面配电柜 A03FG 的 X3Y3 总线：从离柜子最近的屋面外机（3F-B）通讯端子引一根总线进柜（参考 参考/27.png，预警动画里重点演示）
+//   外机正面左下配管口 → 往前出 → 落到屋面 → 向西走到柜子底下 → 从柜底沿左侧上来 → 沿 A03FG 下方横线槽 → 上到 A03FG 底部 X3Y3 端子
+const ROOF_BUS = (() => {
+  const cb = CABS[CABS.length - 1], g = cb.g, a02 = cb.gwList.find((x) => x.id === "A03FG"); // 变量名沿用，现在接的是 A03FG
+  g.updateMatrixWorld(true);
+  const c = g.getWorldPosition(new THREE.Vector3()), d2 = (o) => (oduPos(o).x - c.x) ** 2 + (oduPos(o).z - c.z) ** 2;
+  const o = S.odu.filter(onRoof).reduce((a, b) => (d2(a) <= d2(b) ? a : b)), P = oduPos(o);
+  const k = CW / 600, inDuct = -CD / 2 + 52 * k, ductY = CH / 2 - 55 * k, top = CH / 2 + (-55 + 20) * k - 0.001, sx = -250 * k, xx = a02.base.x;
+  const L = (x, y, z) => g.worldToLocal(new THREE.Vector3(x, y, z)).toArray();
+  const p2 = L(P.x - 0.42, RY + 0.04, P.z + 0.55);
+  const zf = -CD / 2 + 84 * k; // 柜内这段走在线槽盖板外面，演示时看得见
+  const pts = [L(P.x - 0.42, RY + 0.2, P.z + 0.385), L(P.x - 0.42, RY + 0.2, P.z + 0.55), p2, [sx, p2[1], p2[2]], [sx, p2[1], zf], [sx, ductY, zf], [xx, ductY, zf], [xx, a02.base.y - 0.004, zf]]; // zf 正好对着 A03FG 底部第二组端子（X3Y3）
+  const curve = bend(pts, 0.04);
+  const m = new THREE.MeshStandardMaterial({ color: "#2b2f33", roughness: 0.5, emissive: "#ff9a1f", emissiveIntensity: 0 });
+  const geo = new THREE.TubeGeometry(curve, 160, 0.0042, 6);
+  const mesh = new THREE.Mesh(geo, m);
+  g.add(mesh);
+  const wire = { grp: "外机总线", m: mesh, n: geo.index.count };
+  a02.wires.push(wire); // 跟着 A03FG 一起藏 / 显示
+  const dots = flow(bend(pts.map((p) => g.localToWorld(new THREE.Vector3(...p)).toArray()), 0.04), "#ffd34d", 0.22, 0.05);
+  dots.pts.visible = false;
+  const name = oduName(o);
+  const odTag = tag(world, `${name} · 通讯端子 <b>X Y</b>`, g.localToWorld(new THREE.Vector3(...pts[0])).add(new THREE.Vector3(0, 0.22, 0.05)).toArray(), "tag tag-main tag-keep");
+  const gwTag = tag(g, `X3Y3 ← <b>${name}</b>`, [xx - 0.06, a02.base.y + 0.01, a02.base.z + 0.07], "tag tag-main tag-keep");
+  odTag.visible = gwTag.visible = false;
+  // X3Y3 端子高亮框
+  const ring = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.016, 0.03), new THREE.MeshBasicMaterial({ color: "#ff9a1f", transparent: true, opacity: 0, depthWrite: false }));
+  ring.position.set(xx, a02.base.y + 0.004, a02.base.z + 0.068);
+  ring.renderOrder = 30; // 柜内器件走透明队列（renderOrder 23），高亮框排在后面才不被盖住
+  g.add(ring);
+  let hot = false;
+  return {
+    o, name, wire, odTag, gwTag, ring, pts, g,
+    set hot(v) { hot = v; dots.pts.visible = v; m.color.set(v ? "#ff8a1f" : "#2b2f33"); if (!v) { m.emissiveIntensity = 0; ring.material.opacity = 0; odTag.visible = gwTag.visible = false; } },
+    tick(dt) {
+      if (!hot) return;
+      const b = 0.5 + 0.5 * Math.sin(performance.now() / 140);
+      m.emissiveIntensity = 0.35 + 0.65 * b;
+      ring.material.opacity = 0.25 + 0.5 * b;
+      dots.update(dt, 0.7, false);
+    },
+  };
+})();
 
 // 冷媒管：每套系统一根总管（圆角转弯）+ 三通分支到每台内机
 function sysPipes(o) {
@@ -1200,6 +1358,11 @@ function frame(dt) {
     cb.ang += ((cb.open ? 1 : 0) - cb.ang) * (1 - Math.exp(-dt / 0.25));
     cb.door.rotation.y = -cb.ang * 1.95; // 约 112°，柜门向左推开
   }
+  // 栏杆：镜头离平台中心 7 m 以内隐藏，离开后再显示
+  for (const r of RAILS) {
+    const show = camera.position.distanceTo(r.at) > 7;
+    if (r.ms[0].visible !== show) r.ms.forEach((m) => (m.visible = show));
+  }
   S.odu.forEach((o, s) => {
     const F = SYSF[s];
     if (!F) return;
@@ -1314,7 +1477,7 @@ function live() {
   for (const c of CABS) {
     const kw = c.odus.reduce((a, o) => a + o.kw, 0), bad = c.odus.some((o) => o.fault);
     c.label.element.querySelector("b").textContent = `${kw.toFixed(1)} kW`;
-    c.meterTag.element.querySelector("b").textContent = `${c.kwh.toFixed(1)} kWh · ${kw.toFixed(1)} kW`;
+    if (c.meterTag) c.meterTag.element.querySelector("b").textContent = `${c.kwh.toFixed(1)} kWh · ${kw.toFixed(1)} kW`;
     c.label.element.querySelector(".hint-open").textContent = c.open ? "点击关门" : "点击开门";
     c.label.element.classList.toggle("tag-alarm", bad);
     c.leds[2].material.emissive.set(bad ? "#e0372b" : "#000");
@@ -1572,7 +1735,7 @@ function oduFault(o, [code, info], { quiet = false } = {}) {
   pushFault(`${oduName(o)} ${info}`, code);
   if (!quiet) oduToast(o);
 }
-const oduToast = (o) => toast({ kind: "odu", s: o.s }, `${o.f + 1}F · ${onRoof(o) ? "屋面" : "外机平台"}`, `${oduName(o)}预警`, `${WARN_WHY(S.outdoorT)}，${o.finfo}，A03FG / A02SG 检测上报，系统仍在运行`);
+const oduToast = (o) => toast({ kind: "odu", s: o.s }, `${o.f + 1}F · ${onRoof(o) ? "屋面" : "外机平台"}`, `${oduName(o)}预警`, `${WARN_WHY(S.outdoorT)}，${o.finfo}，A03FG 检测上报，系统仍在运行`);
 // 故障模式：每次随机出一处故障；kind 指定外机 / 内机，不指定就随机（外机约三成）
 function nextFault(kind = rnd() < 0.3 ? "odu" : "unit") {
   const okO = S.odu.filter((o) => !o.fault);
@@ -2020,7 +2183,7 @@ applyWeather();
 log(`系统上线：A03FG 接入 8 套多联机，${S.units.length} 台内机在线`);
 render();
 renderDash();
-window.__vrf = { S, CABS, camera, controls }; // 调试用（同其他场景的 window.__scene）
+window.__vrf = { S, CABS, O3, ROOF_BUS, camera, controls }; // 调试用（同其他场景的 window.__scene）
 // 进页自动弹预警：先关掉（AUTO_WARN 改成 true 恢复）。演示动画和「模拟一条预警」按钮照常可用
 const AUTO_WARN = false;
 if (AUTO_WARN && !thumb) ["unit", "odu", "unit"].forEach((kind, k) => setTimeout(() => { if (!DEMO.on) { nextFault(kind); render(); } }, 8000 + k * 12000));
@@ -2108,6 +2271,50 @@ function gwGlow(cb, on) {
     x.t.element.classList.toggle("tag-dim", !on);
   }
 }
+// 网关装好 / 拿掉：on 为 true 时回到导轨原位、接线整根显示；false 时网关、标签、接线都藏起来（安装动画开始前）
+function gwPlace(cb, on) {
+  for (const x of cb.gwList) if (x.wires.length) gwSet(x, on); // 有接线的网关（A02SG、A03FG）才做安装动画
+}
+function gwSet(x, on) {
+  x.m.visible = x.t.visible = on;
+  x.m.position.copy(x.base);
+  x.m.rotation.set(0, 0, 0);
+  x.wires.forEach((w) => wireGrow(w, on ? 1 : 0));
+  if (x.door) { x.door.visible = true; x.door.position.set(0, 0, 0); } // 外机门板装回去
+}
+// 一台网关的安装动画：镜头贴近 → （外机先拆门板）→ 网关从外面移进来卡到导轨上 → 按 steps 一组组接线，字幕逐项打勾 → （装回门板）
+//   x：网关记录（m、base、wires、t，可选 door），parent：网关所在的组；look / cam：镜头目标、位置（相对网关，米）
+async function installGw(x, parent, steps, look, cam, id, { no = "③", where = "卡装到第二排 35 mm 导轨上" } = {}) {
+  const L = (a) => parent.localToWorld(x.base.clone().add(new THREE.Vector3(...a)));
+  const note = (n) => `<ul class="dc-steps">${steps.map(([, s], i) => `<li class="${i < n ? "done" : i === n ? "now" : ""}">${i < n ? "✓" : "○"} ${s}</li>`).join("")}</ul>`;
+  caption(`${no} 安装`, `安装 ${x.id} 网关`, `<p class="dc-note">${where}</p>`);
+  controls.minDistance = 0.05; // 平时镜头最近 3 m，特写时临时放开，演示镜头拉远 / 结束时恢复
+  document.body.classList.add("gw-closeup"); // 特写时藏掉别的楼层、房间的标签，免得叠在网关上
+  fly(L(look), L(cam));
+  await wait(700, id);
+  if (x.door) { // 拆下检修门板：往外拉出再移开
+    await tween(500, id, (k) => x.door.position.set(-0.25 * Math.max(0, k * 2 - 1), 0, 0.12 * Math.min(1, k * 2)));
+    x.door.visible = false;
+  }
+  x.m.visible = true;
+  await tween(800, id, (k) => {
+    x.m.position.copy(x.base).add(new THREE.Vector3(0.03 * (1 - k), 0.03 * (1 - k), 0.2 * (1 - k)));
+    x.m.rotation.y = 0.35 * (1 - k);
+  });
+  await tween(160, id, (k) => (x.m.position.z = x.base.z - 0.004 * Math.sin(Math.PI * k))); // 卡扣按到位
+  for (let n = 0; n < steps.length; n++) {
+    caption(`${no} 接线`, `${x.id} 接线`, note(n));
+    const ws = x.wires.filter((w) => steps[n][0].includes(w.grp));
+    if (steps[n][2]) await steps[n][2](ws, note(n)); // 这一步有专门的演示（例如外机总线接过来）
+    else await tween(520, id, (k) => ws.forEach((w) => wireGrow(w, k)));
+    await wait(100, id);
+  }
+  document.body.classList.remove("gw-closeup");
+  x.t.visible = true;
+  caption(`${no} 接线`, `${x.id} 安装接线完成`, note(steps.length));
+  await wait(700, id);
+}
+const A02_STEPS = [[["电源"], "电源 DC12~24V"], [["空调"], "空调 X Y"], [["电表"], "电表 A1 B1 / A2 B2"], [["RTU"], "RTU A B"], [["4G 天线"], "4G 天线"]];
 let demoRun = 0; // 每次播放 +1，停止 / 重播时旧的计时自动作废
 const wait = (ms, id) => new Promise((res, rej) => setTimeout(() => (id === demoRun ? res() : rej("stop")), ms));
 const tween = (ms, id, fn) => new Promise((res, rej) => {
@@ -2140,7 +2347,14 @@ function stopDemo(reset = true) {
   billBadges.splice(0).forEach((b) => b.o.removeFromParent());
   S.billDemo = null;
   uplink.set(false);
-  for (const cb of CABS) { gwGlow(cb, false); cb.lock = false; }
+  ROOF_BUS.hot = false;
+  for (const cb of CABS) { gwGlow(cb, false); cb.lock = false; gwPlace(cb, true); }
+  const bg = O3[BILL_S].gw;
+  gwSet(bg, true);
+  gwGlow({ gwList: [bg] }, false);
+  controls.minDistance = 3;
+  document.body.classList.remove("gw-closeup");
+  O3[BILL_S].label.element.classList.remove("tag-keep");
   applyWeather(); // 环境恢复成当前天气
   demoBtn.innerHTML = "▶ 播放演示";
   demoBtn.setAttribute("aria-pressed", "false");
@@ -2158,7 +2372,7 @@ async function playDemo() {
   DEMO.s = o.s;
   const roofCab = CABS[CABS.length - 1];
   let glow = false;
-  DEMO.tick = (dt) => { heatFx(dt, new THREE.Vector3(at.x, at.y, at.z), DEMO.heat); uplink.tick(dt); gwGlow(roofCab, glow); };
+  DEMO.tick = (dt) => { heatFx(dt, new THREE.Vector3(at.x, at.y, at.z), DEMO.heat); uplink.tick(dt); gwGlow(roofCab, glow); ROOF_BUS.tick(dt); };
   setSide("vp", false); setSide("dash", false); closePop();
   S.weather = "sunny"; applyWeather();
   try {
@@ -2166,7 +2380,7 @@ async function playDemo() {
     fly(HOME.target.clone(), HOME.pos.clone());
     const t0 = 30, t1 = 39;
     caption("① 天气", "室外气温持续升高", gaugeHtml(t0, 2.8));
-    await tween(2600, id, (k) => {
+    await tween(1800, id, (k) => {
       heatEnv(k);
       S.outdoorT = Math.round(t0 + (t1 - t0) * k);
       slider.value = S.outdoorT;
@@ -2176,9 +2390,9 @@ async function playDemo() {
     // ② 镜头到屋面外机：机身发热、冷凝压力上升
     const p0 = new THREE.Vector3(at.x, at.y + 0.8, at.z);
     fly(p0, p0.clone().add(new THREE.Vector3(3.2, 2.2, 5.2)));
-    await wait(900, id);
+    await wait(600, id);
     let p = 2.95, fired = false;
-    await tween(3000, id, (k) => {
+    await tween(2200, id, (k) => {
       DEMO.heat = k;
       p = 2.95 + 0.65 * k;
       caption("② 外机", `${oduName(o)} 散热变差，冷凝压力升高`, gaugeHtml(t1, p));
@@ -2189,42 +2403,78 @@ async function playDemo() {
         render();
       }
     });
-    // ③ A03FG / A02SG 检测：镜头到屋面配电柜，柜门打开，两台网关高亮
+    // ③ 安装 A03FG：镜头到屋面配电柜，柜门打开；网关从柜外移进来卡到导轨上，再一组组接线（参考 参考/22.png）
     roofCab.g.updateMatrixWorld(true);
     const ca = roofCab.g.localToWorld(new THREE.Vector3(0.05, CH / 2 + 0.25, 0));
-    fly(ca, roofCab.g.localToWorld(new THREE.Vector3(0.25, CH / 2 + 0.4, 1.9))); // 柜门正前方 1.9 m，网关看得清
+    const cabView = roofCab.g.localToWorld(new THREE.Vector3(0.25, CH / 2 + 0.4, 1.9)); // 柜门正前方 1.9 m，网关看得清
+    fly(ca, cabView);
     roofCab.open = true;
     roofCab.lock = true; // 演示中不受镜头远近自动开关门影响
+    gwPlace(roofCab, false);
+    const a03 = roofCab.gwList.find((v) => v.id === "A03FG");
+    // 11-10 用户：先从外机引线，再装 A03FG（参考 参考/27.png）
+    //   ③ 引线：镜头退到能同时看到外机和配电柜 → 总线从 3F-B 外机通讯端子沿屋面一路长进柜里，线头留在导轨下等网关
+    const B = ROOF_BUS;
+    caption("③ 引线", `从 ${B.name}引通讯总线到配电柜`, `<p class="dc-note">${B.name}通讯端子 X Y → 沿屋面 → 配电柜底部进线 → 线槽 → 留在导轨下，等装好 A03FG 接到 X3Y3</p>`);
+    {
+      const W0 = B.g.localToWorld(new THREE.Vector3(...B.pts[0])), W1 = B.g.localToWorld(new THREE.Vector3(...B.pts[4])), mid = W0.clone().lerp(W1, 0.5).add(new THREE.Vector3(0, 0.45, 0));
+      controls.minDistance = 0.05;
+      document.body.classList.add("gw-closeup"); // 只留外机通讯端子的标签
+      fly(mid, mid.clone().add(new THREE.Vector3(0.5, 1.1, 2.9)));
+      await wait(1000, id);
+      B.odTag.visible = true;
+      B.hot = true;
+      await tween(1800, id, (k) => wireGrow(B.wire, k));
+      await wait(900, id);
+      B.hot = false;
+      B.odTag.visible = false;
+    }
+    // ④ 安装 A03FG 并接线；X3Y3 · X4Y4 这一步把刚引过来的总线接上：端子高亮、标注来自哪台外机
+    const xyStep = async (ws, nt) => {
+      caption("④ 接线", `X3Y3：接上 ${B.name}引过来的总线`, nt + `<p class="dc-note">${B.name}的总线接 A03FG 底部 X3Y3 端子</p>`);
+      B.hot = true;
+      B.gwTag.visible = true;
+      await tween(700, id, (k) => ws.forEach((w) => wireGrow(w, k)));
+      await wait(1500, id);
+      B.hot = false;
+    };
+    // 从右前方稍微斜看，底部沿深度排开的总线端子看得清
+    await installGw(a03, roofCab.g, [[["电源"], "电源"], [["X1Y1", "X2Y2"], "X1Y1 · X2Y2（1F / 2F 外机）"], [["X3Y3", "X4Y4"], `X3Y3 · X4Y4（3F / 4F 外机）← ${B.name}`, xyStep]],
+      [-0.01, 0.075, 0.05], [0.11, 0.13, 0.55], id, { no: "④" });
+    // ⑤ A03FG 检测：镜头退回柜门前，网关高亮
+    fly(ca, cabView);
     glow = true;
-    caption("③ 检测", "A03FG、A02SG 检测到冷凝压力过高", gaugeHtml(t1, p) + `<p class="dc-note">两台网关实时读取多联机外机总线：冷凝压力 ${p.toFixed(2)} MPa，超过预警值 3.4 MPa</p>`);
-    await wait(3800, id);
-    // ④ 上传云端：数据光点从配电柜飞到云平台
+    caption("⑤ 检测", "A03FG 检测到冷凝压力过高", gaugeHtml(t1, p) + `<p class="dc-note">A03FG 实时读取多联机外机总线：冷凝压力 ${p.toFixed(2)} MPa，超过预警值 3.4 MPa</p>`);
+    await wait(2600, id);
+    // ⑥ 上传云端：数据光点从配电柜飞到云平台
     uplink.from(roofCab.g.localToWorld(new THREE.Vector3(0, CH + 0.1, 0)));
     const mid = roofCab.g.getWorldPosition(new THREE.Vector3()).lerp(CLOUD_AT, 0.5);
     fly(mid.clone().add(new THREE.Vector3(0, 1.5, 0)), mid.clone().add(new THREE.Vector3(6, 7, 18)));
     uplink.set(true);
-    caption("④ 上传", "A03FG、A02SG 将预警数据上传到飞奕云平台", `<div class="dc-up"><figure><img src="../../thumbs/A03FG.png" alt=""><figcaption>A03FG</figcaption></figure><figure><img src="../../thumbs/A02S_F_EG.png" alt=""><figcaption>A02SG</figcaption></figure><div class="dc-flow dc-flow-h"><i></i><i></i><i></i><i></i></div><figure class="dc-cloud"><span>☁</span><figcaption>飞奕云平台</figcaption></figure></div><p class="dc-note">4G / LAN 上行 · 冷凝压力、排气温度、室外温度一并上报</p>`);
-    await wait(4200, id);
-    // ⑤ 云端下发短信到值班手机
-    caption("⑤ 短信", "云平台下发预警短信到值班人员手机", `<p class="dc-note">飞奕云平台 → 短信网关 → ${SMS_PHONE}</p><div class="dc-flow"><i></i><i></i><i></i><i></i></div>`);
+    caption("⑥ 上传", "A03FG 将预警数据上传到飞奕云平台", `<div class="dc-up"><figure><img src="../../thumbs/A03FG.png" alt=""><figcaption>A03FG</figcaption></figure><div class="dc-flow dc-flow-h"><i></i><i></i><i></i><i></i></div><figure class="dc-cloud"><span>☁</span><figcaption>飞奕云平台</figcaption></figure></div><p class="dc-note">4G / LAN 上行 · 冷凝压力、排气温度、室外温度一并上报</p>`);
+    await wait(1000, id);
+    controls.minDistance = 3; // 镜头已拉远，恢复平时的最近 3 m
+    await wait(2000, id);
+    // ⑦ 云端下发短信到值班手机
+    caption("⑦ 短信", "云平台下发预警短信到值班人员手机", `<p class="dc-note">飞奕云平台 → 短信网关 → ${SMS_PHONE}</p><div class="dc-flow"><i></i><i></i><i></i><i></i></div>`);
     phone.querySelector(".ph-body").innerHTML = `<div class="ph-msg"><div class="ph-from">106900 · 飞奕云平台</div>
-      <p>【飞奕】预警：A03FG / A02SG 检测到多联机大厦 ${oduName(o)}冷凝压力 ${p.toFixed(1)} MPa，超过预警值 3.4 MPa（室外 ${t1} ℃）。系统仍在运行，请尽快清洗冷凝器、加强散热。</p><small>刚刚</small></div>`;
+      <p>【飞奕】预警：A03FG 检测到多联机大厦 ${oduName(o)}冷凝压力 ${p.toFixed(1)} MPa，超过预警值 3.4 MPa（室外 ${t1} ℃）。系统仍在运行，请尽快清洗冷凝器、加强散热。</p><small>刚刚</small></div>`;
     phone.classList.add("in");
     cap.classList.add("right"); // 手机在左，字幕挪到右边
-    await wait(900, id);
-    phone.classList.add("buzz", "sms");
     await wait(600, id);
+    phone.classList.add("buzz", "sms");
+    await wait(400, id);
     phone.classList.remove("buzz");
-    await wait(3500, id);
-    // ⑥ 平台弹出预警信息
+    await wait(2500, id);
+    // ⑧ 平台弹出预警信息
     uplink.set(false);
     roofCab.lock = false;
     oduToast(o);
     render();
-    caption("⑥ 预警", "平台弹出预警信息", `<p class="dc-note">系统继续运行，提前提醒处理，避免发展成高压保护停机</p>`);
-    await wait(4500, id);
+    caption("⑧ 预警", "平台弹出预警信息", `<p class="dc-note">系统继续运行，提前提醒处理，避免发展成高压保护停机</p>`);
+    await wait(3200, id);
     caption("完成", "演示结束", `<p class="dc-note">预警仍保留在场景里，可在右侧消息里选「稍后处理」或「已处理」</p>`);
-    await wait(3500, id);
+    await wait(2500, id);
     stopDemo(false);
   } catch (e) {
     if (e !== "stop") throw e;
@@ -2243,7 +2493,7 @@ demoWrap.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("clic
 document.addEventListener("pointerdown", (e) => { if (!demoWrap.contains(e.target)) demoWrap.classList.remove("open"); });
 
 // ---------- 分户计费动画 ----------
-// 305 制冷、306 关闭、307 送风、308 制冷且设定更低 → 各内机头顶显示实时用电 → S74G 分户计量（高亮）→ 云端按房间出电费
+// 计费演示放在 2F（11-09 用户）：205 制冷、206 关闭、207 送风、208 制冷且设定更低 → 各内机头顶显示实时用电 → 在同层带这 4 台内机的 2F-B 外机里装 A02SG（拆门板、卡导轨、接线，参考 参考/23.png）→ A02SG 分户计量（高亮）→ 云端按房间出电费
 const billBadges = [];
 function badge(u) {
   const el = document.createElement("div");
@@ -2259,9 +2509,10 @@ async function playBill() {
   demoBtn.innerHTML = "■ 停止演示";
   demoBtn.setAttribute("aria-pressed", "true");
   setSide("vp", false); setSide("dash", false); closePop();
-  const us = [4, 5, 6, 7].map((j) => S.units.find((u) => u.f === APT && u.j === j)); // 305～308
+  const BF = 1; // 2F 公司办公（原点设计：205、206 会议室，207、208 工作室）
+  const us = [4, 5, 6, 7].map((j) => S.units.find((u) => u.f === BF && u.j === j)); // 205～208
   const plan = [["cool", 26, "开 · 制冷 26 ℃"], [null, 0, "关闭"], ["fan", 26, "开 · 送风"], ["cool", 20, "开 · 制冷 20 ℃（更低）"]];
-  const roofCab = CABS[CABS.length - 1];
+  const odu = O3[BILL_S], bg = odu.gw;
   let glow = false;
   DEMO.tick = (dt) => {
     const tot = billBadges.reduce((a, b) => a + b.u.kw, 0) || 1, mx = Math.max(...billBadges.map((b) => b.u.kw), 0.01);
@@ -2273,14 +2524,14 @@ async function playBill() {
       b.el.innerHTML = `<div class="kb-h"><b>${b.u.no}</b><i>${word}</i></div><span>${kw.toFixed(2)}<small> kW</small></span>
         <div class="kb-bar"><s style="width:${((kw / tot) * 100).toFixed(0)}%"></s></div><em>累计 ${b.kwh.toFixed(2)} kWh · 占 ${((kw / tot) * 100).toFixed(0)}%</em>`;
     }
-    gwGlow(roofCab, glow);
+    gwGlow({ gwList: [bg] }, glow);
   };
   try {
     // ① 设置四个房间
-    S.floor = APT;
-    const c3 = new THREE.Vector3((unitX(4) + unitX(7)) / 2, ceil(APT) - 0.4, CZ);
+    S.floor = BF;
+    const c3 = new THREE.Vector3((unitX(4) + unitX(7)) / 2, ceil(BF) - 0.4, CZ);
     fly(c3, c3.clone().add(new THREE.Vector3(0.5, 6, 13.5)));
-    caption("① 设置", "3F 公寓 305～308 按不同方式使用空调", `<ul class="dc-list">${us.map((u, k) => `<li><b>${u.no}</b>${plan[k][2]}</li>`).join("")}</ul>`);
+    caption("① 设置", "2F 原点设计 205～208 按不同方式使用空调", `<ul class="dc-list">${us.map((u, k) => `<li><b>${u.no}</b>${plan[k][2]}</li>`).join("")}</ul>`);
     us.forEach((u, k) => {
       const [m, set] = plan[k];
       powerOn(u, !!m);
@@ -2291,26 +2542,37 @@ async function playBill() {
     render();
     await wait(4500, id);
     // ② 内机头顶的用电读数
-    caption("② 用电", "每台内机头顶实时显示用电量", `<p class="dc-note">制冷温度设得越低、压缩机分配给它的负荷越大，用电越多；关闭的 306 不用电</p>`);
+    caption("② 用电", "每台内机头顶实时显示用电量", `<p class="dc-note">制冷温度设得越低、压缩机分配给它的负荷越大，用电越多；关闭的 206 不用电</p>`);
     await wait(5500, id);
-    // ③ S74G 分户计量（高亮）
-    roofCab.g.updateMatrixWorld(true);
-    roofCab.open = true; roofCab.lock = true;
+    // ③ 在同层 2F-B 外机（带 205～208）里装 A02SG：拆左门板 → 卡到电控仓导轨上 → 接线（镜头靠近，平台栏杆自动隐藏）
+    odu.g.updateMatrixWorld(true);
+    gwSet(bg, false);
+    // 先飞到平台东面外侧，看到外机正面，再顺着正面往前推近；直接从内机视角斜飞过去会穿过楼体和 2F 配电柜
+    // 外机这一段藏掉别的楼层、房间的标签（1F 的 101～107、商铺标签会叠在外机上），只留 2F-B 外机和 A02SG 的
+    odu.label.element.classList.add("tag-keep");
+    document.body.classList.add("gw-closeup");
+    caption("③ 安装", `前往 ${oduName(S.odu[BILL_S])}`, `<p class="dc-note">205～208 的内机都接在这台外机上，在它的电控仓里装 A02SG</p>`);
+    fly(odu.g.localToWorld(new THREE.Vector3(-0.2, 0.8, 0)), odu.g.localToWorld(new THREE.Vector3(0.8, 2.0, 5.0)));
+    await wait(1300, id);
+    await installGw(bg, odu.g, A02_STEPS, [0, 0.03, 0.04], [0.1, 0.13, 1.25], id, { where: `拆下 ${oduName(S.odu[BILL_S])}左侧检修门板，卡装到电控仓 35 mm 导轨上` });
+    // ④ A02SG 分户计量（高亮）：镜头退到外机正前方
+    document.body.classList.add("gw-closeup");
     glow = true;
-    const ca = roofCab.g.localToWorld(new THREE.Vector3(0.05, CH / 2 + 0.25, 0));
-    fly(ca, roofCab.g.localToWorld(new THREE.Vector3(0.25, CH / 2 + 0.4, 1.9)));
-    caption("③ 计量", "A03FG、A02SG 监测每个房间内机的用电量", `<p class="dc-note">两台网关读取多联机总线上每台内机的运行和负荷，把外机总电量按实际耗电分摊到各房间</p>`);
+    fly(odu.g.localToWorld(new THREE.Vector3(-0.1, 0.75, 0.3)), odu.g.localToWorld(new THREE.Vector3(0.3, 1.3, 2.4)));
+    caption("④ 计量", "A02SG 监测每个房间内机的用电量", `<p class="dc-note">A02SG 读取 ${oduName(S.odu[BILL_S])}总线上 205～208 每台内机的运行和负荷，把外机电量按实际耗电分摊到各房间</p>`);
     await wait(5000, id);
-    // ④ 云端账单
-    uplink.from(roofCab.g.localToWorld(new THREE.Vector3(0, CH + 0.1, 0)));
+    // ⑤ 云端账单
+    uplink.from(odu.g.localToWorld(new THREE.Vector3(0, 1.5, 0)));
+    controls.minDistance = 3; // 镜头拉远回 2F，恢复平时的最近 3 m
+    document.body.classList.remove("gw-closeup");
     uplink.set(true);
     fly(c3, c3.clone().add(new THREE.Vector3(0.5, 6, 13.5)));
     const tf = tariffAt(S.clock);
-    const rows = () => billBadges.map((b) => `<tr><td><b>${b.u.no}</b> ${b.u.name.split(" · ")[0]}</td><td>${b.u.on ? (MODES[b.u.mode] + (b.u.mode !== "fan" ? ` ${b.u.set} ℃` : "")) : "关闭"}</td><td>${b.kwh.toFixed(2)} kWh</td><td><b>${(b.kwh * tf.price).toFixed(2)} 元</b></td></tr>`).join("");
-    caption("④ 云端", "飞奕云平台按房间出电费账单", `<p class="dc-note">账单显示在右侧「分户计费 · 云端账单」，每个房间按自己的用电量单独计费</p>`);
-    S.billDemo = () => `<section class="cc demo-billcard"><header class="cc-h"><h3>分户计费 · 云端账单<small>3F 公寓 305～308</small></h3></header>
+    const rows = () => billBadges.map((b) => `<tr><td><b>${b.u.no}</b> ${b.u.name}</td><td>${b.u.on ? (MODES[b.u.mode] + (b.u.mode !== "fan" ? ` ${b.u.set} ℃` : "")) : "关闭"}</td><td>${b.kwh.toFixed(2)} kWh</td><td><b>${(b.kwh * tf.price).toFixed(2)} 元</b></td></tr>`).join("");
+    caption("⑤ 云端", "飞奕云平台按房间出电费账单", `<p class="dc-note">账单显示在右侧「分户计费 · 云端账单」，每个房间按自己的用电量单独计费</p>`);
+    S.billDemo = () => `<section class="cc demo-billcard"><header class="cc-h"><h3>分户计费 · 云端账单<small>2F 原点设计 205～208</small></h3></header>
       <table class="dc-bill"><thead><tr><th>房间</th><th>状态</th><th>电量</th><th>电费</th></tr></thead><tbody>${rows()}</tbody></table>
-      <p class="note">${tf.name}时电价 ${tf.price.toFixed(2)} 元/kWh（示意）· A03FG / A02SG 采集 → 飞奕云平台按房间计费</p></section>`;
+      <p class="note">${tf.name}时电价 ${tf.price.toFixed(2)} 元/kWh（示意）· 2F-B 外机里的 A02SG 采集 → 飞奕云平台按房间计费</p></section>`;
     setSide("vp", true);
     for (let n = 0; n < 16; n++) {
       render();
