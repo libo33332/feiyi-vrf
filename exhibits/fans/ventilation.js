@@ -94,7 +94,7 @@ export function buildVentilation(exhibit) {
     return holder;
   }
   damper([-2.8,2.25,-4.25],AIR_COLORS.outdoor,"outdoor");
-  damper([5.35,2.75,-4.6],AIR_COLORS.exhaust,"exhaust");
+  damper([-6.05,2.75,-4.6],AIR_COLORS.exhaust,"exhaust");
   damper([-3.4,2.75,-3.65],AIR_COLORS.recirculated,"recirculated",Math.PI/2);
   damper(AIR_NODES.inletDamper,AIR_COLORS.mixed,"inlet",-Math.PI/2,.46,.36);
   damper(AIR_NODES.outletDamper,AIR_COLORS.supply,"outlet",-Math.PI/2,.56,.4);
@@ -114,7 +114,7 @@ export function buildVentilation(exhibit) {
   exhibit.tag(group,'MD-OUT · 出风调节阀 <b data-screen="outletDamper"></b>',[3.4,1.72,-1.85],"tag tag-near tag-node");
   for(const [kind,position]of[["inlet",AIR_NODES.inletDamper],["outlet",AIR_NODES.outletDamper]])signalCable(group,[[position[0],position[1],position[2]+.4],[position[0],2.98,position[2]+.4],[-8.1,2.98,position[2]+.4],[-8.1,2.98,2.6],[-8.1,1.7,2.6]]);
   buildAirEquipment(exhibit,group);
-  exhibit.tag(group,'MD-EA · 排风阀 <b data-screen="exhaustDamper"></b>',[5.35,3.02,-4.5],"tag tag-near tag-node");
+  exhibit.tag(group,'MD-EA · 排风阀 <b data-screen="exhaustDamper"></b>',[-6.05,3.02,-4.5],"tag tag-near tag-node");
   exhibit.tag(group,'MD-RA · 再循环阀 <b data-screen="returnDamper"></b>',[-3.4,3.02,-3.65],"tag tag-near tag-node");
   const damperMotor=[-2.5,2.25,-4.25];
   for(const [kind,position] of [["outdoor",AIR_NODES.outside],["exhaust",AIR_NODES.exhaust]]) {
@@ -126,7 +126,7 @@ export function buildVentilation(exhibit) {
     }
     box(opening,[.76,.045,.32],[0,.29,.07],white);
     box(opening,[.72,.54,.015],[0,0,-.1],mat(AIR_COLORS[kind],{transparent:true,opacity:.18,depthWrite:false}));
-    for(const side of [-1,1]) box(group,[.035,position[1]-.2,.035],[position[0]+side*.32,(position[1]-.2)/2,.3+position[2]],steel);
+    if(kind!=="exhaust")for(const side of [-1,1]) box(group,[.035,position[1]-.2,.035],[position[0]+side*.32,(position[1]-.2)/2,.3+position[2]],steel); // 排风百叶的落地支腿不要
   }
   AIR_NODES.diffusers.forEach((position,index)=>{
     const holder=new THREE.Group();
@@ -148,12 +148,12 @@ export function buildVentilation(exhibit) {
   });
   const outsideArrow=[[-2.8,2.25,-5.9],AIR_NODES.outside];
   pathGeometry({id:"outside-intake",flow:"outdoor",open:true,points:outsideArrow});
-  pathGeometry({id:"outside-exhaust",flow:"exhaust",open:true,points:[AIR_NODES.exhaust,[5.35,2.75,-5.9]]});
+  pathGeometry({id:"outside-exhaust",flow:"exhaust",open:true,points:[AIR_NODES.exhaust,[-6.05,2.75,-5.9]]});
   exhibit.tag(group,'室外新风 · 吸入 <b data-screen="air-outdoor"></b>',[-2.8,2.9,-5.0],"tag tag-air tag-air-outdoor");
   exhibit.tag(group,'2F 两房送风 · 向下送出 <b data-screen="air-supply"></b>',[1.5,6.32,2.35],"tag tag-air tag-air-supply");
   exhibit.tag(group,'2F 回风 → 1F 组空 <b data-screen="air-return"></b>',[4.6,5.9,3.1],"tag tag-air tag-air-return");
   exhibit.tag(group,'左侧管井 · 送风 ↑ / 回风 ↓',[-5.6,4.5,1.15],"tag tag-air");
-  exhibit.tag(group,'室外排风 · 排出 <b data-screen="air-exhaust"></b>',[5.35,3.02,-5.0],"tag tag-air tag-air-exhaust");
+  exhibit.tag(group,'室外排风 · 排出 <b data-screen="air-exhaust"></b>',[-6.05,3.02,-5.4],"tag tag-air tag-air-exhaust");
   exhibit.tag(group,'新风阀 <b data-screen="outdoor"></b>',[-2.55,2.65,-4.25],"tag tag-near tag-node");
   const _x=new THREE.Vector3(),_y=new THREE.Vector3();
   exhibit.onFrame((delta,result,state,transitionDelta)=>{
@@ -162,8 +162,17 @@ export function buildVentilation(exhibit) {
       damper.blades.forEach(blade=>{blade.rotation.x=damper.angle;});
     });
     for(const animation of animations) {
-      const airflow=result.airflows[animation.path.flow]*(animation.path.share??1);
-      animation.phase=(animation.phase+delta*(airflow/6000)*1.4/animation.length)%1;
+      const airflow=(exhibit.state.airOverride?.[animation.path.flow]??result.airflows[animation.path.flow])*(animation.path.share??1); // 恒压差控制时由 pressure-control.js 给风量
+      // 恒压差控制：整体流速 airSpeed 倍；正在被调节的那股风 airBoost 倍更快、粒子更大更亮，其余调淡
+      const boost=exhibit.state.airBoost?.[animation.path.flow]??(exhibit.state.airBoost?0.6:1);
+      animation.phase=(animation.phase+delta*(airflow/6000)*1.4*(exhibit.state.airSpeed??1)*boost/animation.length)%1;
+      const pm=animation.particles.material;
+      pm.userData.base??=pm.color.clone();
+      const tint=exhibit.state.airTint?.[animation.path.flow]; // 场景 03：送风越冷粒子越蓝
+      pm.color.copy(tint??pm.userData.base);
+      pm.size+=((boost>1?.17:boost<1?.07:.1)-pm.size)*Math.min(1,delta*6);
+      pm.opacity+=((boost<1?.35:.95)-pm.opacity)*Math.min(1,delta*6);
+      animation.tail.material.opacity=boost<1?.15:boost>1?.6:.4;
       animation.shellMaterial.color.set(airflow>0?AIR_COLORS[animation.path.flow]:"#a6afb2");
       animation.particles.visible=animation.tail.visible=airflow>0;
       animation.guides.forEach(g=>{g.visible=airflow>0;});
@@ -219,14 +228,15 @@ export function installAirControl(exhibit) {
     card.hidden=state.mode>3;
     demandActive=result.ahuRequest;
     const summary=JSON.stringify([result.airflows,result.ahuRequest]);
-    if(summary===previous)return;
+    if(summary===previous&&!exhibit.state.airOverride)return;
     previous=summary;
     toggle.textContent=result.ahuRequest?"撤销需求":"增加需求";
     toggle.setAttribute("aria-label",result.ahuRequest?"撤销房间通风需求":"增加房间通风需求");
     entries.forEach(([key])=>{
       const row=card.querySelector(`[data-air="${key}"]`);
-      row.dataset.active=String(result.airflows[key]>0);
-      row.querySelector("b").textContent=result.airflows[key]>0?`${Math.round(result.airflows[key])} m³/h`:"气流停止";
+      const q=exhibit.state.airOverride?.[key]??result.airflows[key];
+      row.dataset.active=String(q>0);
+      row.querySelector("b").textContent=q>0?`${Math.round(q)} m³/h`:"气流停止";
     });
   });
 }

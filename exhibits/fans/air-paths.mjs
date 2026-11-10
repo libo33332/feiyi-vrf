@@ -4,7 +4,7 @@ const supplyRiser=AIR_RISERS.supply,returnRiser=AIR_RISERS.return;
 
 export const AIR_NODES={
  outside:[-2.8,2.25,-4.91],mix:[-2.8,2.25,-2.1],inlet:[-1.45,1.1,-2.1],outlet:[2.75,1.1,-2.1],
- returnGrilles:[[-.2,5.48,1.35],[4.6,5.48,1.35]],split:[-4.0,2.75,-3.65],exhaust:[5.35,2.75,-4.91],
+ returnGrilles:[[-.2,5.48,1.35],[4.6,5.48,1.35]],split:[-4.0,2.75,-3.65],exhaust:[-6.05,2.75,-4.91],
  diffusers:[[-1.4,5.82,-.3],[3.25,5.82,-.3]],
  inletDamper:[-2.55,1.1,-2.1],outletDamper:[3.4,1.1,-2.1],
  inletPressure:[-1.85,1.34,-1.72],outletPressure:[3.06,1.34,-1.72]
@@ -19,5 +19,5 @@ export const AIR_PATHS=[
  ...AIR_NODES.returnGrilles.map((inlet,index)=>({id:`return-${index}`,flow:"return",share:.5,points:[inlet,[inlet[0],5.55,1.35],[inlet[0],5.55,3.1]],size:[.32,.26]})),
  {id:"return",flow:"return",points:[[4.6,5.55,3.1],[returnRiser.horizontal,5.55,3.1],[returnRiser.horizontal,5.55,returnRiser.depth],[returnRiser.horizontal,2.75,returnRiser.depth],[returnRiser.horizontal,2.75,-3.65],AIR_NODES.split],size:[.48,.34]},
  {id:"recirculated",flow:"recirculated",points:[AIR_NODES.split,[-2.8,2.75,-3.65],[-2.8,2.75,-2.1],AIR_NODES.mix],size:[.4,.3]},
- {id:"exhaust",flow:"exhaust",points:[AIR_NODES.split,[AIR_NODES.split[0],2.75,-4.3],[5.35,2.75,-4.3],AIR_NODES.exhaust],size:[.36,.28]}
+ {id:"exhaust",flow:"exhaust",points:[[returnRiser.horizontal,2.75,-3.65],[returnRiser.horizontal,2.75,-4.3],AIR_NODES.exhaust],size:[.36,.28]} // 参考图 24：排风从回风立管顶部直接穿后墙排出
 ];

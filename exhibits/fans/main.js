@@ -1,4 +1,4 @@
-import { makeSingleFloor, addRoofDeck, stripRoofPipes } from "./single-floor.js";
+import { makeSingleFloor, addRoofDeck, stripRoofPipes, addUpperFloor, addFloorLabels } from "./single-floor.js";
 // 顶部大标题和日期（照 12 号分体机控制的云平台标题）
 document.body.insertAdjacentHTML("beforeend", `<div class="hd"><span class="hd-num">13 · 风机控制</span><h1>风机智慧控制云平台</h1></div><div class="hd-date" data-hd-date></div>`);
 { const d = new Date(), el = document.querySelector("[data-hd-date]"); const tick = () => { const n = new Date(); el.textContent = `${n.getFullYear()}年${n.getMonth() + 1}月${n.getDate()}日 星期${"日一二三四五六"[n.getDay()]} ${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`; }; tick(); setInterval(tick, 20000); }
@@ -32,7 +32,7 @@ const MODES = [
 
 const X = createExhibit({
   modes: MODES, state: structuredClone(INITIAL),
-  view: { pos:[-23,15,29], target:[-0.6,4.6,0] },
+  view: { pos:[11,10.5,31], target:[-0.6,4.6,0.1] },
   inputs:[
     {type:"range",key:"people",label:"房间新风需求指数",min:0,max:200,step:10,unit:" / 200",only:[1,2,3]},
     {type:"range",key:"staticTarget",label:"送风静压目标",min:90,max:240,step:10,unit:" Pa",only:[3]},
@@ -172,6 +172,8 @@ installTerminalGuide(X,{architecture,ahu:A,rooms:ROOMS,zones:roomZones,ahuAccess
 X.onBeforeFrame((delta,state)=>advanceControl(state,delta));
 makeSingleFloor(X.world); // 改成一层、组空上屋面
 addRoofDeck(X.world);
+addUpperFloor(X.world); // 组空所在层改为 1F、2F 之间的夹层，上面加 2F
+addFloorLabels(X);
 stripRoofPipes(X.world); // 屋面去掉黄色回水管、白色冷凝水管
 CAB.g.removeFromParent(); // 去掉屋面上的控制柜
 X.start();
@@ -215,9 +217,9 @@ installConstruction(X,architecture,{kind:"terminal",floors:FLOORS,roof:9.9,cabin
 // ---------- 右侧面板顶部：场景切换（多场景模式，方案名读矩阵 data/scenarios.json 的「风机控制」） ----------
 import SCENARIOS from "../../data/scenarios.json";
 {
-  const list = SCENARIOS.find((s) => s.name === "风机控制")?.solutions ?? [];
+  const list = (SCENARIOS.find((s) => s.name === "风机控制")?.solutions ?? []).slice(0, 3); // 04 风量、风压不足报警已删掉（报警内容以后并进 01 / 03）
   const head = document.querySelector(".presentation-head");
-  head?.insertAdjacentHTML("afterend", `<section class="scene-switch" aria-label="场景切换"><h3>场景切换</h3><div>${list.map((s, i) => `<button type="button" data-scene="${i}" aria-pressed="${i === 0}" ${i > 1 ? "disabled" : ""}><span>0${i + 1}</span>${s.name}${i > 1 ? "<small>待做</small>" : ""}</button>`).join("")}</div></section>`);
+  head?.insertAdjacentHTML("afterend", `<section class="scene-switch" aria-label="场景切换"><h3>场景切换</h3><div>${list.map((s, i) => `<button type="button" data-scene="${i}" aria-pressed="${i === 0}" ><span>0${i + 1}</span>${s.name}</button>`).join("")}</div></section>`);
 }
 // ---------- 场景切换：01 用上面的空调系统模型；02 换成独立的工厂模型（factory-scene.js） ----------
 import { buildFactoryScene } from "./factory-scene.js";
@@ -237,9 +239,45 @@ import { buildFactoryScene } from "./factory-scene.js";
     X.world.visible = !two;
     worldLabels(!two);
     factory.show(two);
+    window.__sceneSwitchHook?.(i);
     if (!two) document.querySelector('[data-building-view="2"]')?.click();
   }
   document.querySelector(".scene-switch")?.addEventListener("click", (e) => { const b = e.target.closest("[data-scene]"); if (b && !b.disabled) switchScene(Number(b.dataset.scene)); });
   X.onFrame(() => { if (current === 1 && X.world.visible) X.world.visible = false; }); // 其他代码会把 world 重新设为可见
-  if (new URLSearchParams(location.search).get("scene") === "2") setTimeout(() => switchScene(1), 300);
+  const sq = Number(new URLSearchParams(location.search).get("scene"));
+  if (sq >= 2 && sq <= 3) setTimeout(() => switchScene(sq - 1), 300);
+}
+// 原 3F 的配对水温计（paired-water-temperature-301/302）会被产品装卸动画抬到 2F 上空，这一版用不到，直接去掉
+X.onFrame(() => { for (const n of ["paired-water-temperature-301", "paired-water-temperature-302"]) X.world.getObjectByName(n)?.removeFromParent(); });
+// ---------- 场景 01：正压 / 负压恒压差控制（两只压力传感器 + 只调一侧风机 + 播放动画） ----------
+import { installPressureControl } from "./pressure-control.js";
+const PC = installPressureControl(X, { cab: ROOM_CABINETS[0] }); // 1F 电表柜搬到夹层组空旁，柜里加 FQ22
+// ---------- 场景 03：变风量 / 定风量（FQ22 采集、FQ11 调节，目标室内温度） ----------
+import { installVavCav } from "./vav-cav.js";
+const VAV = installVavCav(X, PC, { valve: ahuValve });
+window.__sceneSwitchHook = (i) => { PC.card.hidden = i !== 0; if (i !== 0) PC.stopDemo(); VAV.show(i === 2); document.body.classList.toggle("scene-03", i === 2); };
+
+// ---------- 播放动画时只留当前动画相关的标签 ----------
+// 正负压动画：两只压差变送器、排风出口、房间、门、风机浮标、FQ31 / 变频器；变风量 / 定风量：室温、组空风机、电动阀。
+// 原来场景里的其他标签（风阀、测站、蓝牙温度等）一律藏起来；动画停了恢复原样。
+{
+  const KEEP = {
+    pc: ["pc-out", "pc-in", "pc-ex", "pc-room", "pc-door", "pc-fan", "pc-fq", "pc-vfd"],
+    vav: ["vc-room", "vc-ahu", "vc-valve", "vc-people"],
+  };
+  const OURS = /^(pc|vc)-/;
+  let last = null;
+  X.onFrame(() => {
+    const mode = PC.S.demo ? "pc" : VAV.playing() ? "vav" : null;
+    if (mode !== last) { last = mode; if (!mode) X.setLabelFilter(null); }
+    const gauge = document.querySelector(".pc-gauge");
+    if (gauge && mode === "vav") gauge.hidden = true;
+    if (!mode) return;
+    X.setLabelFilter(() => false); // 场景原有的标签全部藏起来
+    X.scene.traverse((o) => {
+      if (!o.isCSS2DObject || !o.visible) return;
+      const cls = [...o.element.classList];
+      if (cls.some((c) => OURS.test(c)) && !cls.some((c) => KEEP[mode].includes(c))) o.visible = false;
+    });
+  });
 }

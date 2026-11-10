@@ -62,3 +62,39 @@ export function stripRoofPipes(world) {
   kill.forEach((o) => o.removeFromParent());
   return kill.length;
 }
+// 柜机（组空）所在的这一层改成 1F 和 2F 之间的夹层，上面再加一层 2F：楼板 + 四周弱化外墙 + 角柱
+export const F2 = 8.2; // 2F 楼板标高（夹层 4.9～8.2 m，净高约 3.3 m，组空顶 6.7 m、回风立管顶 8.0 m 都在下面）
+export function addUpperFloor(world) {
+  const b = new THREE.Box3().setFromObject(world.getObjectByName("coordinated-building"));
+  const w = b.max.x - b.min.x, d = b.max.z - b.min.z, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
+  const g = new THREE.Group();
+  g.name = "upper-floor-2f";
+  world.add(g);
+  const fixed = (m) => { m.userData.tuned = m.userData.fixed = true; g.add(m); return m; };
+  const slab = fixed(new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), new THREE.MeshStandardMaterial({ color: "#d9dee4", roughness: 0.9, transparent: true, opacity: 0.45, depthWrite: false })));
+  slab.position.set(cx, F2 - 0.08, cz);
+  slab.add(new THREE.LineSegments(new THREE.EdgesGeometry(slab.geometry), new THREE.LineBasicMaterial({ color: "#9aa6b2", transparent: true, opacity: 0.7 })));
+  const wallM = new THREE.MeshStandardMaterial({ color: "#e9edf1", roughness: 0.95, transparent: true, opacity: 0.16, depthWrite: false });
+  const H2 = 3.0;
+  for (const [sx, sz, ww, dd] of [[cx, b.min.z, w, 0.12], [b.min.x, cz, 0.12, d], [b.max.x, cz, 0.12, d]]) {
+    const m = fixed(new THREE.Mesh(new THREE.BoxGeometry(ww, H2, dd), wallM));
+    m.position.set(sx, F2 + H2 / 2, sz);
+  }
+  const top = fixed(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, H2, d)), new THREE.LineBasicMaterial({ color: "#aab4be", transparent: true, opacity: 0.5 })));
+  top.position.set(cx, F2 + H2 / 2, cz);
+  // 夹层四角立柱，看得出组空在 1F 和 2F 之间
+  const colM = new THREE.MeshStandardMaterial({ color: "#d3d8dd", roughness: 0.9, transparent: true, opacity: 0.45, depthWrite: false });
+  for (const x of [b.min.x, b.max.x]) for (const z of [b.min.z, b.max.z]) {
+    const c = fixed(new THREE.Mesh(new THREE.BoxGeometry(0.22, F2 - SWAP - LIFT, 0.22), colM));
+    c.position.set(x, (F2 + SWAP + LIFT) / 2, z);
+  }
+  // 原 3F 留下的零散小件（水温计等）飘在 2F 上空，去掉
+  const box = new THREE.Box3();
+  [...world.children].forEach((o) => { if (o === g) return; const v = o.visible; o.visible = true; box.setFromObject(o); o.visible = v; if (!box.isEmpty() && box.min.y > F2 + 1) o.removeFromParent(); });
+  return g;
+}
+// 楼层标注
+export function addFloorLabels(exhibit) {
+  const b = new THREE.Box3().setFromObject(exhibit.world.getObjectByName("coordinated-building"));
+  for (const [y, t] of [[F2 + 0.3, "2F"], [SWAP + LIFT + 0.3, "1F / 2F 夹层 · 组空机房"], [0.3, "1F · 房间"]]) exhibit.tag(exhibit.world, t, [b.min.x - 0.4, y, b.max.z], "tag tag-floor");
+}
