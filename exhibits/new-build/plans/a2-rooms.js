@@ -1,10 +1,11 @@
 // 方案库 · 序号 2「主机 + 室内温度计」和序号 4（= 1 + 2 + 3）共用的客房件（2026-11-09 01-1 窗口做）。
-// 原文：4G温湿度「每个典型房间装一个」。A 楼的典型房间是 3F、4F 两间客房（lib-a.js 的 ROOMS：后墙 1.5 m 一台 4G 温湿度，下面插座插 24V 电源）。
-//   roomExtras(ctx, 方案号列表)：客房里原有的插座（装 24V 电源之前就在墙上）、24V 线接到温湿度出线口的那一小段、② 「已有插座」牌、③ 4G 温湿度说明牌和配套牌。
-//     lib-a.js 画的 24V 线只到离地 1.38 m，温湿度机身底边的出线口在 1.58 m，中间原来是断的（11-09 用户指出），这里补一段弯线接上，跟 r1p / r2p 一起出现。
-//     步骤键：rsock「选作典型房间 · 已有插座」牌、rrec 4G 温湿度说明牌、rrule「4G 温湿度 × 1」配套牌（两间各一块）。插座本身不用键：没插 24V 电源时一直在。
+// 原文：4G温湿度「每个典型房间装一个」。A 楼的典型房间是 3F、4F 两间客房（lib-a.js 的 ROOMS：后墙 1.5 m 一台 4G 温湿度，下面家用 220V 插座插电源适配器，适配器转 24V）。
+// 11-10 用户定的口径：插的是家用 220V 插座，插头是电源适配器（转 24V）。文字统一写「插 220V 插座（适配器转 24V）」，不再写「插 24V 电源」。
+//   roomExtras(ctx, 方案号列表)：客房里原有的 220V 插座（插适配器之前就在墙上）、适配器的线接到温湿度出线口的那一小段、② 「已有插座」牌、③ 4G 温湿度说明牌和配套牌。
+//     lib-a.js 画的适配器线只到离地 1.38 m，温湿度机身底边的出线口在 1.58 m，中间原来是断的（11-09 用户指出），这里补一段弯线接上，跟 r1p / r2p 一起出现。
+//     步骤键：rsock「选作典型房间 · 已有插座」牌、rrec 4G 温湿度说明牌、rrule「4G 温湿度 × 1」配套牌（两间各一块）。插座本身不用键：没插适配器时一直在。
 //   mountRooms(ctx, { modes, count })：⑥ 配套数量的「一排典型房间」。填几间就亮几间：第 1、2 间就是 3F、4F 原来那两间，再往西每层加一间（最多画 6 间，再多的只进清单）。
-//     每间：地面、后墙、床和床头柜、插座 + 24V 电源 + 弯线 + 4G 温湿度，头上一块「房间 n · 4G 温湿度 × 1」，蓝色飞线上云。新加的从上面落下来，减掉的升上去收起。
+//     每间：地面、后墙、床和床头柜、220V 插座 + 适配器（转 24V）+ 弯线 + 4G 温湿度，头上一块「房间 n · 4G 温湿度 × 1」，蓝色飞线上云。新加的从上面落下来，减掉的升上去收起。
 //     用法照 lib-row.js：const rooms = mountRooms(ctx, { modes: [5], count: () => LIB.qty?.rooms ?? 2 })；每帧 rooms.tick(dt, mode)；这一块写 roomRow: true；镜头框 rooms.box()。
 // 第 4 条要用：roomExtras 已经按 [5, 7] 登记；mountRooms 由第 4 条自己调（modes: [7]）。
 import { THREE } from '../kit/exhibit-kit.js';
@@ -29,14 +30,17 @@ function socket(parent, sx, y, z = -3.0) {
 export function socketFrame(parent, sx, y, z = -3.0) {
   block(parent, [sx - 0.052, y + 0.991, z], [sx + 0.052, y + 1.095, z + 0.005], FRAME);
 }
-// 24V 电源适配器插在插座上，一根线顺墙往上
+// 电源适配器（220V 转 24V）插在 220V 插座上，一根线顺墙往上：机身正面一圈浅色边 + 一颗绿色电源灯，近看认得出是个适配器（不是插座本身）
+const ADAPTER_EDGE = mat('#4a4f55', { rough: 0.45 }), ADAPTER_LED = new THREE.MeshBasicMaterial({ color: '#52f07a', toneMapped: false });
 function power(parent, sx, y, z = -3.0) {
   socketFrame(parent, sx, y, z);
   socket(parent, sx, y, z);
-  block(parent, [sx - 0.025, y + 1.01, z + 0.01], [sx + 0.025, y + 1.075, z + 0.045], ADAPTER);
-  pipe(parent, [[sx, y + 1.075, z + 0.025], [sx, y + 1.38, z + 0.025]], 0.005, '#1e2124');
+  block(parent, [sx - 0.027, y + 1.005, z + 0.01], [sx + 0.027, y + 1.08, z + 0.048], ADAPTER);
+  block(parent, [sx - 0.024, y + 1.008, z + 0.048], [sx + 0.024, y + 1.077, z + 0.05], ADAPTER_EDGE);
+  block(parent, [sx + 0.012, y + 1.06, z + 0.05], [sx + 0.018, y + 1.066, z + 0.052], ADAPTER_LED);
+  pipe(parent, [[sx, y + 1.08, z + 0.025], [sx, y + 1.38, z + 0.025]], 0.005, '#1e2124');
 }
-// 线的后半段：从上面那根线的顶端（离地 1.38 m）弯着接到温湿度机身底边正中的出线口（模型原点上方 0.0825 m、前面 0.02 m，量法照 main.js 屋面那台的 24V 线）
+// 适配器线的后半段：从上面那根线的顶端（离地 1.38 m）弯着接到温湿度机身底边正中的出线口（模型原点上方 0.0825 m、前面 0.02 m，量法照 main.js 屋面那台的 24V 线）
 // y0 这间房的地面标高；zw 线所在的 z；zs 温湿度模型原点的 z
 export function cord(parent, x, y0, zw, zs) {
   const pts = [[x, y0 + 1.375, zw], [x, y0 + 1.46, zw + 0.004], [x, y0 + 1.54, (zw + zs + 0.02) / 2], [x, y0 + 1.5825, zs + 0.0202]];
@@ -49,7 +53,7 @@ export function roomExtras(ctx, schemes = [5, 7]) {
   const { X, world, item, FLOORS, LIB } = ctx;
   return [2, 3].map((fi, j) => {
     const y = FLOORS[fi], sx = -11.2 + SENSOR_DX, n = fi + 1, key = `r${j + 1}p`;
-    // 原有插座：24V 电源（r1p / r2p，lib-a.js 自带一个插座）装上之前单独画一个，装上之后让给 lib-a 那个，免得两个叠在一起闪
+    // 原有 220V 插座：适配器（r1p / r2p，lib-a.js 自带一个插座）插上之前单独画一个，装上之后让给 lib-a 那个，免得两个叠在一起闪
     const g = new THREE.Group();
     world.add(g);
     socket(g, sx, y);
@@ -58,24 +62,25 @@ export function roomExtras(ctx, schemes = [5, 7]) {
     world.add(fg);
     socketFrame(fg, sx, y);
     item(() => true, schemes, fg);
-    // 24V 线接到温湿度出线口：跟 24V 电源一起出现；⑥ 画一排房间时原来这两间收起，线也收
+    // 适配器的线接到温湿度出线口：跟适配器一起出现；⑥ 画一排房间时原来这两间收起，线也收
     const cg = new THREE.Group();
     world.add(cg);
     cord(cg, sx, y, -2.975, -2.96);
     item(() => LIB.installed.has(key) && !ctx.roomRow(), schemes, cg);
-    const sock = item('rsock', schemes, X.tag(world, `<b>${n}F 客房 · 选作典型房间</b><br>床头已有插座，可插 24V 电源`, [sx - 0.62, y + 1.05, -2.85], 'tag tag-main tag-lib tag-note'));
+    const sock = item('rsock', schemes, X.tag(world, `<b>${n}F 客房 · 选作典型房间</b><br>床头已有 220V 插座 · 插适配器（转 24V）就能用`, [sx - 0.62, y + 1.05, -2.85], 'tag tag-main tag-lib tag-note'));
     const rule = item('rrule', schemes, X.tag(world, '<b>4G 温湿度 × 1</b> · 每个典型房间一个', [sx, y + 2.1, -2.9], 'tag tag-main tag-lib tag-rule'));
     let rec = null;
-    if (j === 0) rec = item('rrec', schemes, X.tag(world, '<b>4G 温湿度传感器</b><br>测房间实际温度、湿度<br>自带 4G 直接上云 · 插 24V 电源', [sx + 0.8, y + 1.45, -2.85], 'tag tag-main tag-lib tag-note tag-rec'));
+    if (j === 0) rec = item('rrec', schemes, X.tag(world, '<b>4G 温湿度传感器</b><br>测房间实际温度、湿度<br>自带 4G 直接上云<br>插 220V 插座（适配器转 24V）', [sx + 0.8, y + 1.45, -2.85], 'tag tag-main tag-lib tag-note tag-rec'));
     return { sock, rule, rec, at: [sx, y + 1.5, -2.96] };
   });
 }
 
-// mountRooms 每间房里装什么：默认 4G 温湿度 + 24V 电源 + 线（第 2、4 条）；别的条可以传 fit(g, sx, bx, k) 自己装（例如第 6 条装 F18G + 风盘），
+// mountRooms 每间房里装什么：默认 4G 温湿度 + 220V 插座上的适配器（转 24V）+ 线（第 2、4 条）；别的条可以传 fit(g, sx, bx, k) 自己装（例如第 6 条装 F18G + 风盘），
 //   返回 { label: 房间牌子上的字, tip: 上云飞线起点（房间局部坐标） }；more(n) 是填的数比画的多时那块牌子的字
 const fit4G = (X) => (g, sx) => {
   power(g, sx, 0, -2.98);
   cord(g, sx, 0, -2.955, -2.965);
+  X.tag(g, '220V 插座 · 适配器转 24V', [sx + 0.36, 1.04, -2.92], 'tag tag-dim'); // 次要牌：走近了才显示
   const d = X.product('4G温湿度', 2.2);
   d.position.set(sx, 1.5, -2.965);
   g.add(d);
