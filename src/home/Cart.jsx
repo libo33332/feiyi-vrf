@@ -1,12 +1,12 @@
 // 每个方案的配置计算器（像购物车），页面右栏：上面填项目规模（主机几台、水泵几台……），中间是配套清单（图、名称、配套规则、数量），下面是合计。
-// 计算（配套规则、数量、单价、合计）在 cart.js，从方案库跳进场景后场景页右边的配置清单（app/ui/PlanCart.tsx）也用它。
+// 计算（配套规则、数量、单价、合计）在 cart.js。
 import { useEffect, useMemo, useState } from "react";
 import { cartOf, rateOf, UNIT, yuan, scaleOf, autoQty, priceOf, totalOf, loadCart, saveCart } from "./cart.js";
 import { Btn, Counter, RateTag } from "./ui.jsx";
 
 export default function Cart({ l, onFold }) {
   const { scheme: s, items, bases } = useMemo(() => cartOf(l), [l]);
-  // 换方案时 App 按方案重建这个组件（key），规模和手动数量从本次浏览记下的接着用（没有就是默认值）；改了就记下，跳进场景后场景页的配置清单接着用
+  // 换方案时 App 按方案重建这个组件（key），规模和手动数量从本次浏览记下的接着用（没有就是默认值）；改了就记下，看完 3D 回来还在
   const [scale, setScale] = useState(() => loadCart(l).scale);
   const [manual, setManual] = useState(() => loadCart(l).manual);
   useEffect(() => saveCart(l, { scale, manual }), [l, scale, manual]);

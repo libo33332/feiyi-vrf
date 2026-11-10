@@ -12,18 +12,17 @@ export function neighbors(slug) {
   return { prev, next };
 }
 
-// plan：从首页方案库跳过来时那个方案的原文行号（整数）。有 plan：顶栏「方案库」是当前页，「返回」回到首页方案库里的这个方案；没有：「场景库」是当前页，「返回」回场景库
-export function sceneShell(scene, { plan } = {}) {
+// 顶栏四个 tab 和首页一样，场景页算「场景库」。「← 返回」默认回场景库；从首页（方案详情、场景库）点进来的，新框架让它直接后退回原来那一页（app/pages/ScenePage.tsx）
+export function sceneShell(scene) {
   const { prev, next } = neighbors(scene.slug);
-  const fromPlan = Number.isInteger(plan) && plan > 0;
   const tabs = [
     ["方案库", "../../index.html"],
     ["AI 找方案", "../../index.html?tab=ai"],
     ["产品库", "../../index.html?tab=products"],
     ["场景库", "../../index.html?tab=scenes"],
   ];
-  const current = fromPlan ? 0 : 3;
-  const back = fromPlan ? `<a class="fs-back" href="../../index.html?node=${plan}">← 返回方案</a>` : `<a class="fs-back" href="../../index.html?tab=scenes">← 返回</a>`;
+  const current = 3;
+  const back = `<a class="fs-back" href="../../index.html?tab=scenes">← 返回</a>`;
   return `<div class="stage"></div>
 <header class="fs-top">
   <nav class="toptabs">${tabs.map(([t, href], i) => `<a href="${href}"${i === current ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>

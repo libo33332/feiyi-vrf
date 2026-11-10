@@ -1,4 +1,5 @@
 // 「场景库」tab：全部 3D 场景（src/scenes.js，02 首页不显示，所以是 16 个），卡片照原来首页的「场景」tab：缩略图、编号、名称、方案和产品。
+// 编号用 seq：按显示顺序 01～16 连着排（scenes.js 里的 no 是分支编号，02 空着，不拿来显示）。
 // 按客户类型筛选（网址 ?tab=scenes&buyer=B，和原来的链接一样）：选了以后只留有这类客户方案的场景、方案。点缩略图 / 名称进场景，点某个方案直接开那个方案（?mode=N）。
 import { useEffect, useState } from "react";
 import { shownScenes, productById, productThumb, buyers, BUYER_SHORT } from "../../app/data/catalog.ts";
@@ -39,7 +40,7 @@ export default function SceneLibrary() {
           const href = sceneHref({ slug: scene.slug });
           return (
             <article key={scene.slug} className="flex min-w-0 flex-col gap-3 rounded-xl bg-white p-3 shadow-sm transition-shadow hover:shadow-lg dark:bg-[#232328]">
-              <ScenePic slug={scene.slug} no={scene.no} name={scene.name} href={href} note={`${scene.solutions.length} 种方案`} caption="进入场景 →" />
+              <ScenePic slug={scene.slug} no={scene.seq} name={scene.name} href={href} note={`${scene.solutions.length} 种方案`} caption="进入场景 →" />
               <a href={href} className="flex items-baseline justify-between gap-2 px-1 text-inherit no-underline">
                 <h3 className="text-lg font-semibold leading-snug text-zinc-900 hover:text-brand">{scene.name}</h3>
                 {buyer && <span className="shrink-0 text-xs text-zinc-500">{list.length} / {scene.solutions.length}</span>}

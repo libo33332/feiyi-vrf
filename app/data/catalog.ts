@@ -25,6 +25,7 @@ export interface Solution {
   products: string[];
 }
 export interface SceneEntry {
+  seq: string; // 场景库里显示的编号：首页显示的场景按顺序 01、02……连着排（2026-11-10 用户：场景库编号重新排）；首页不显示的场景是 ""
   no: string; // 两位编号，例如 "08"
   slug: string; // 文件夹名，也是网址里的名字
   name: string;
@@ -55,10 +56,13 @@ export const productLink = (id: string) => `/products/?id=${encodeURIComponent(i
 export const scenes: SceneEntry[] = (SCENES as { no: number; slug: string; name: string; hint: string; hidden?: boolean }[]).map((s) => ({
   ...s,
   no: String(s.no).padStart(2, "0"),
+  seq: "",
   solutions: scenarios.find((x) => x.name === s.name)?.solutions ?? [],
   thumb: SCENE_THUMBS[s.slug],
 }));
 export const shownScenes = scenes.filter((s) => !s.hidden);
+// 显示用的编号连着排（02 首页不显示，后面的往前补）；src/scenes.js 里的 no 不动，分支名、改动检查还按它认
+shownScenes.forEach((s, i) => (s.seq = String(i + 1).padStart(2, "0")));
 export const sceneBySlug = (slug: string) => scenes.find((s) => s.slug === slug);
 // 网址和原来一样：exhibits/<文件夹>/?mode=2
 export const sceneLink = (slug: string, mode?: number) => `/exhibits/${slug}/${mode ? `?mode=${mode}` : ""}`;

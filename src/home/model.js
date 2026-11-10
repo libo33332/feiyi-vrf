@@ -83,13 +83,14 @@ export const SCENE_OF = {};
   }
 })(TREE, []);
 
-// 场景页网址（首页在网站根目录，用相对网址，部署在子目录也对）。plan：从方案库跳过去时带上方案的原文行号，场景页右边按它显示配置清单、「返回」回到这个方案
-export function sceneHref({ slug, mode, extra } = {}, plan) {
-  const q = [mode ? `mode=${mode}` : "", extra || "", plan != null ? `plan=${plan}` : ""].filter(Boolean).join("&");
+// 场景页网址（首页在网站根目录，用相对网址，部署在子目录也对）：exhibits/<文件夹>/?mode=N（再加 extra，例如 01 的 lib=N）。场景页不认方案，不带方案号
+export function sceneHref({ slug, mode, extra } = {}) {
+  const q = [mode ? `mode=${mode}` : "", extra || ""].filter(Boolean).join("&");
   return `exhibits/${slug}/${q ? "?" + q : ""}`;
 }
 // 场景清单（src/scenes.js）里的名字、编号
-export const SCENE_INFO = Object.fromEntries(SCENES.map((s) => [s.slug, { ...s, no: String(s.no).padStart(2, "0") }]));
+// seq：场景库里显示的编号（首页显示的场景按顺序 01、02……连着排，和场景库一致）
+export const SCENE_INFO = Object.fromEntries(SCENES.map((s) => [s.slug, { ...s, seq: s.hidden ? "" : String(SCENES.filter((x) => !x.hidden).indexOf(s) + 1).padStart(2, "0") }]));
 
 // ---------- 目录显示：原文条目一个不少，做了三处简化 ----------
 // ① 「产品方案 › 系统级」每个方案都有，不占层级；② 大类（空调、供暖……）和投资档改成上方两排筛选，投资档不占一层，方案直接挂在设备下面；

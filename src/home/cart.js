@@ -1,4 +1,4 @@
-// 配置清单的计算（和界面无关）：首页方案库右栏（Cart.jsx）、从方案库跳进场景后场景页右边（app/ui/PlanCart.tsx）共用这一份。
+// 配置清单的计算（和界面无关），首页方案详情右栏的配置清单（Cart.jsx）用。
 // 数量按原文的配套规则算（「每2台水泵一个」= 水泵台数 ÷ 2 向上取整），也可以手动改；单价只读，来自 data/prices.json（现在是模拟价）。
 import { SCHEMES, rateOf } from "./model.js";
 import PRICES from "../../data/prices.json"; // 模拟单价，见文件里的说明
@@ -36,7 +36,7 @@ export const autoQty = (x, scale) => (x.base ? Math.ceil(scaleOf(scale, x.base) 
 export const priceOf = (x) => PRICES[x.key];
 export const totalOf = (items, qty) => items.reduce((a, x) => a + qty(x) * (priceOf(x) || 0), 0);
 
-// 填过的项目规模、手动改过的数量，按方案记在本次浏览里（sessionStorage）：从方案库跳进场景，场景页的配置清单接着用；关掉浏览器就清掉
+// 填过的项目规模、手动改过的数量，按方案记在本次浏览里（sessionStorage）：去看了 3D 再回来、换个方案再回来，数还在；关掉浏览器就清掉
 const KEY = (l) => `bbx-cart:${l}`;
 export function loadCart(l) {
   try {
@@ -50,6 +50,6 @@ export function saveCart(l, { scale, manual }) {
   try {
     sessionStorage.setItem(KEY(l), JSON.stringify({ scale, manual }));
   } catch {
-    /* 隐私模式等存不了：只是不能带进场景，不影响计算 */
+    /* 隐私模式等存不了：只是回来时数不在了，不影响计算 */
   }
 }

@@ -1,6 +1,7 @@
-// 「方案库」tab 没选方案时的中间区域：符合左边筛选（系统、投资档、分类）的方案卡片列表，顶上一个搜索框（按方案名、配套产品、说明搜，也搜左边还没筛到的目录层和投资档；空格分开的几个词都要对上）。点卡片打开它的 3D 场景
-import { useMemo, useState } from "react";
-import { ALL, INVESTS, TREE, NODE, PARENT, SCHEMES, schemesUnder, schemesIn, rateOf } from "./model.js";
+// 「方案库」tab 没选方案时的中间区域：符合左边筛选（系统、投资档、分类）的方案卡片列表，顶上一个搜索框（按方案名、配套产品、说明搜，也搜左边还没筛到的目录层和投资档；空格分开的几个词都要对上）。
+// 点卡片打开方案详情页；有 3D 场景的卡片右上角标「3D」。搜索词由 App 记在网址里（?kw=），从详情页、场景页回来还在
+import { useMemo } from "react";
+import { ALL, INVESTS, TREE, NODE, PARENT, SCHEMES, SCENE_OF, schemesUnder, schemesIn, rateOf } from "./model.js";
 
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
 // 所属目录（去掉「产品方案 › 系统级」两层）
@@ -21,8 +22,7 @@ const groups = (list, split) =>
     ? [...INVESTS, "其他"].map((t) => ({ title: t, list: list.filter((it) => (INVESTS.includes(it.s.invest) ? it.s.invest : "其他") === t) })).filter((g) => g.list.length)
     : [{ title: "", list }];
 
-export default function SchemeList({ filter, setFilter, cat, onCat, onSelect, onAI }) {
-  const [kw, setKw] = useState("");
+export default function SchemeList({ filter, setFilter, cat, onCat, kw, setKw, onSelect, onAI }) {
   const list = useMemo(() => {
     const base = schemesIn(filter, cat).map((n) => ITEM[n.l]);
     const words = kw.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -84,7 +84,10 @@ export default function SchemeList({ filter, setFilter, cat, onCat, onSelect, on
             // 深色下卡片用 #232328，比页面底色 #0f0f12 亮一档，免得糊在一起；标题用浅灰，不用纯白
             return (
               <button key={it.l} type="button" onClick={() => onSelect(it.l)} className="flex cursor-pointer flex-col gap-2 rounded-xl bg-white p-4 text-left dark:bg-[#232328]">
-                <span className="text-lg font-semibold leading-snug text-zinc-900 dark:text-[#e4e4e7]">{it.t}</span>
+                <span className="flex items-start justify-between gap-2">
+                  <span className="text-lg font-semibold leading-snug text-zinc-900 dark:text-[#e4e4e7]">{it.t}</span>
+                  {SCENE_OF[it.l] && <span className="mt-1 shrink-0 rounded bg-zinc-900 px-1.5 text-[11px] font-semibold leading-relaxed text-white" title="有 3D 场景">3D</span>}
+                </span>
                 <span className="flex flex-wrap items-center gap-1.5">
                   {rate && <span className="rounded bg-brand-soft px-1.5 text-xs font-semibold leading-relaxed text-brand">节能率 {rate}</span>}
                 </span>
