@@ -99,7 +99,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     let body = "";
     if (S.stage === 1) body = `<div class="lib-card">${esc(P.before)}</div><p class="lib-note">画面：A 楼 B1 改造前的样子（原来的群控柜、群控传感器、桥架都先藏起来）。</p>`;
     if (S.stage === 2) body = `<div class="lib-sec">这条方案对现场的假设</div><ul class="lib-devs">${P.preset.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="lib-note">现场和假设不一样，配套数量到 ⑥ 里改。</p>`;
-    if (S.stage === 3) body = `<div class="lib-sec">推荐产品（按 A 楼的台数）</div><ul class="lib-devs">${bomOf(p.seq).map(([n, q]) => `<li><b>${esc(n)} × ${q}</b><span>${esc(P.roles[n] ?? "")}</span></li>`).join("")}</ul>${P.gap ? `<p class="lib-note warn">${esc(P.gap)}</p>` : ""}<p class="lib-note">点底部产品卡片，镜头飞到它装的位置。绿色粗线是 485 通讯线，蓝色飞线是 4G 上云。</p>`;
+    if (S.stage === 3) body = `<div class="lib-sec">推荐产品（按 A 楼的台数）</div><ul class="lib-devs">${bomOf(p.seq).map(([n, q]) => `<li><b>${esc(n)} × ${q}</b><span>${esc(P.roles[n] ?? "")}</span></li>`).join("")}</ul>${P.gap ? `<p class="lib-note warn">${esc(P.gap)}</p>` : ""}<p class="lib-note">点底部产品卡片，镜头飞到它装的位置。绿色线是 485 通讯线，蓝色飞线是 4G 上云。</p>`;
     if (S.stage === 4) body = `<div class="lib-sec">安装步骤</div><ol class="lib-steps">${P.steps.map((s, i) => `<li class="${i < S.step ? "ok" : i === S.step ? "run" : ""}" data-lib-step="${i}">${esc(s.text)}</li>`).join("")}</ol><p class="lib-note">中上方「下一步」一步步装；点步骤也能直接跳过去。</p>`;
     if (S.stage === 5) body = `${breakdown(p, P.item)}<div class="lib-sec">怎么省下来的（示意）</div><div class="lib-card">${esc(P.fx.text)}</div>`;
     if (S.stage === 6) {

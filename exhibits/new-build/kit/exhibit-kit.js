@@ -136,7 +136,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     image.onload = () => ((logoImage = image), logoWaiting.splice(0).forEach((draw) => draw()));
     image.src = logoUrl;
   }
-  function doorDecal(plate) {
+  function doorDecal(plate, logo = true) {
     const canvas = document.createElement("canvas");
     canvas.width = 512;
     canvas.height = 860;
@@ -152,8 +152,10 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       g.fillStyle = "#1f3f93"; g.fillRect(18, 152, 300, 16);
       g.fillStyle = "#1f3f93"; g.font = 'bold 44px "PingFang SC","Microsoft YaHei",sans-serif'; g.textBaseline = "middle";
       g.fillText(plate[0], 40, 60); g.fillText(plate[1], 40, 108);
-      g.fillStyle = "#f4f6f8"; round(18, 200, 280, 170, 26); g.fill();
-      if (logoImage) g.drawImage(logoImage, 34, 225, 248, 132);
+      if (logo) { // logo: false 客户原有的柜子不贴飞奕标（11-10 用户：飞奕标只贴在我们新加的箱子上）
+        g.fillStyle = "#f4f6f8"; round(18, 200, 280, 170, 26); g.fill();
+        if (logoImage) g.drawImage(logoImage, 34, 225, 248, 132);
+      }
       const cx = 300, top = 430, side = 290, h = (side * Math.sqrt(3)) / 2;
       const tri = (inset, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(cx, top + inset * 1.6); g.lineTo(cx + side / 2 - inset * 1.4, top + h - inset * 0.8); g.lineTo(cx - side / 2 + inset * 1.4, top + h - inset * 0.8); g.closePath(); g.fill(); };
       tri(0, "#f2d21b"); tri(12, "#1c1c1c"); tri(22, "#f2d21b");
@@ -167,12 +169,12 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
       texture.needsUpdate = true;
     };
     draw();
-    if (!logoImage) logoWaiting.push(draw);
+    if (logo && !logoImage) logoWaiting.push(draw);
     return texture;
   }
   const M_STEEL = mat(COLORS.steel, { rough: 0.45, metal: 0.4 });
   // 柜子局部坐标：宽 x、高 y（底面 0）、深 z（柜门朝 +z）；inside 是安装板，器件装在它上面
-  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false, interior = null, face = true, shell: shellMat = null, doorMat = null, decorate = null, plateZ = 0.03, view = null, focusY = null }) {
+  function cabinet({ at, rotY = 0, w = 0.8, h = 1.0, d = 0.3, stand = 0, plate = ["机房群控", "系统控制柜"], rails = [], name = "控制柜", parent = world, near = false, tagY = 0, fly = false, interior = null, face = true, shell: shellMat = null, doorMat = null, decorate = null, plateZ = 0.03, view = null, focusY = null, logo = true }) {
     // face = false 或 plate = null：门上不贴标识牌、不装把手和指示灯（门面由场景自己布置，比如 D 楼电动阀柜的按钮灯，照 03）
     // 下面几项照 08 能效检测的 kit 加的（2026-11-09，A 楼主机自己的控制柜、配电柜用）：interior 可以是自己画柜内的函数 (g, { w, h, d, zp })；
     //   decorate(pivot, { w, h, ux, side }) 自己画门面；shell / doorMat 柜体、门的材质；plateZ 安装板离柜背的距离；view / focusY 开门时的镜头距离、对准高度
@@ -206,7 +208,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     if (face && plate) {
     const decalW = w * 0.62;
     const decalH = Math.min((decalW * 860) / 512, h * 0.78);
-    const decal = new THREE.Mesh(new THREE.PlaneGeometry((decalH * 512) / 860, decalH), new THREE.MeshStandardMaterial({ map: doorDecal(plate), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry((decalH * 512) / 860, decalH), new THREE.MeshStandardMaterial({ map: doorDecal(plate, logo), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     decal.position.set(w * 0.42, h - 0.04 - decalH / 2, 0.0205);
     pivot.add(decal);
     block(pivot, [w * 0.92, h * 0.45, 0.02], [w * 0.92 + 0.02, h * 0.45 + 0.07, 0.04], mat("#5a6066", { rough: 0.4 }));

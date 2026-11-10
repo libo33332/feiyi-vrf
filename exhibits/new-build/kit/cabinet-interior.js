@@ -493,6 +493,23 @@ export const CABINET_LAYOUTS = {
       { kind: 'firebag', x: 130, y: -298, w: 260, h: 70 },
     ],
   },
+  // 原有集控箱（客户原有，2026-11-10 从 04 水泵控制搬来，方案库第 4 条「原有集控柜里直接加装」用）：700 × 800，DDC 主控制器 + 两台 IO 模块 + 16 只中间继电器 + 控制变压器。
+  //   中间那根导轨（y 80）右段 x 100～275 留空（04 那里是另 8 只继电器）：第 4 条的 FQ24、切换继电器、开关电源装在这里
+  'DDC-OLD': {
+    width: 700, height: 800,
+    rails: [[300, -275, 275], [80, -275, 275], [-170, -275, 275]],
+    ducts: [205, -45, -275],
+    items: [
+      { kind: 'rcd', x: -245, y: 300, w: 50, h: 82 },
+      terminals(-160, 300, 8, 'X1'), terminals(-85, 300, 8, 'X2'),
+      { kind: 'xfmr', x: 205, y: 300, w: 110, h: 96 },
+      { kind: 'jci', x: -160, y: 80, w: 230, h: 116, text: 'FAC', pins: 16 },
+      ...Array.from({ length: 8 }, (_, index) => ({ kind: 'relay', x: -28 + index * 16, y: 80, w: 15, h: 54 })),
+      { kind: 'jci', x: -150, y: -170, w: 190, h: 110, text: 'IOM', pins: 13 },
+      { kind: 'jci', x: 60, y: -170, w: 190, h: 110, text: 'IOM', pins: 13 },
+      { kind: 'ground', x: -190, y: -340, w: 100, h: 18 },
+    ],
+  },
   'DUTY-4': {
     width: 950, height: 2200,
     rails: [[-150, -400, 400], [-420, -400, 400]],
@@ -509,7 +526,7 @@ export const CABINET_LAYOUTS = {
 };
 
 // 柜内器件的进深（图纸毫米，从安装板正面算起）
-const DEPTH = { psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, aiz: 60, fuse: 62, mcb: 70, contactor: 60, tblock: 40, nbar: 12, gbar: 10, firebag: 60, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
+const DEPTH = { xfmr: 88, wtee: 34, psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, aiz: 60, fuse: 62, mcb: 70, contactor: 60, tblock: 40, nbar: 12, gbar: 10, firebag: 60, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
 const MODELS = { module: 'FQ2301', fq11: 'FQ11', w01: 'W01p01', fq12: 'FQ12', w01p: 'W01P' };
 // 模型摆正：FQ2301 正面朝 +x，FQ11 / W01P 正面朝 -z、长边竖直；后两者在图上横放，转 90° 变成横向
 // FQ12 / W01P 钣金外壳（由 STEP 转换）本身就是横放、正面朝 -z，只需转 180° 让正面朝外
@@ -960,6 +977,29 @@ export function buildCabinetInterior(size, key, environmentMap) {
         }
         label('Johnson Controls', x - w * 0.18, y - h * 0.22, back + d + 0.2, w * 0.4, 9, '#1b4f9c');
         leads(spread(9, x - w / 2 + 18, 25), y, h / 2 - 3, back + d + 2);
+        break;
+      }
+      case 'xfmr': {
+        // 控制变压器（BK 系列）：灰白铁壳、正面蓝色铭牌、顶上一排接线螺钉（照 04）
+        box(x, y, back, w, h, d, '#e2e4e2', 'metal');
+        box(x, y - h * 0.06, back + d, w * 0.8, h * 0.46, 0.6, '#2d5fa8');
+        label('BK-100', x, y + h * 0.04, back + d + 0.8, w * 0.6, 13, '#ffffff');
+        label('控制变压器', x, y - h * 0.16, back + d + 0.8, w * 0.66, 10, '#ffffff');
+        box(x, y + h / 2 - 9, back + d - 8, w - 10, 15, 11, '#2b2f33');
+        for (let index = 0; index < 6; index++) disc(x - w * 0.36 + index * w * 0.144, y + h / 2 - 9, back + d + 3.4, 2.4, 1, '#c9a13b');
+        leads(spread(6, x - w * 0.36, w * 0.144), y, h / 2, back + d - 4, [-1]);
+        break;
+      }
+      case 'wtee': {
+        // WTEE 中央空调三通转换器（54 × 82 × 32，照 04）：黑色壳体、顶上两颗指示灯、白色编号贴纸、底部绿色 4 位插拔端子
+        box(x, y, back, w, h, d, '#1f2326');
+        box(x, y + h * 0.16, back + d, w * 0.78, h * 0.24, 0.5, '#f2f2ee');
+        label(item.text ?? '', x, y + h * 0.16, back + d + 0.7, w * 0.6, 12, '#c8302b');
+        label('WTEE', x, y - h * 0.1, back + d + 0.4, w * 0.8, 8, '#d9dde0');
+        [['#52f07a', 0], ['#52f07a', 2]].forEach(([color, mode], index) => led(x - 9 + index * 18, y + h / 2 - 9, back + d + 0.6, 2.2, color, mode));
+        box(x, y - h / 2 + 8, back + d - 4, w - 6, 14, 10, '#2f9a4a');
+        for (let index = 0; index < 4; index++) disc(x - w * 0.33 + index * w * 0.22, y - h / 2 + 8, back + d + 6.4, 2, 1, '#c9d0d4');
+        leads(spread(4, x - w * 0.33, w * 0.22), y, h / 2, back + d - 4, [-1]);
         break;
       }
       case 'power': {
