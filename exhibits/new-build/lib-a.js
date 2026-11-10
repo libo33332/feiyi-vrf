@@ -185,11 +185,13 @@ export function buildLibA(X, ctx0) {
     return { g, at: [x, y + 1.62, -2.9] };
   });
 
-  // ---------- 配电室 6# 柜上方的水泵控制箱（FQ24 × 1 + FQ31 + 开关电源），线接 4# 柜变频器；冷冻水供 / 回水总管各一支温度传感器 ----------
+  // ---------- 配电室西墙、4# 柜南边的水泵控制箱（FQ24 × 1 + FQ31 + 开关电源），线接 4# 柜变频器；冷冻水供 / 回水总管各一支温度传感器 ----------
+  //   11-10 用户删了 1#～3# 落地柜和 6# 半高柜、7# 箱：控制箱从原来 6# 柜上方（z -0.85）挪到 4# 柜南边那段西墙上（4# 柜南沿 z 1.565，箱子 z 1.74～2.26）；x、高度不变（a5.js 按它算网线）
   // 步骤键：pb 控制箱、pbw 控制箱 → 4# 柜的线、tCS / tEV 两支温度传感器、tCSw / tEVw 它们的线、pant 控制箱天线（只有第 3 条有 FQ31，所以只有第 3 条有）
-  const PB = { z: -0.85, x: AX0 + 0.11 };
+  const PB = { z: 2.0, x: AX0 + 0.11 };
   const pbox = X.cabinet({ at: [PB.x, 1.45, PB.z], rotY: Math.PI / 2, w: 0.52, h: 0.46, d: 0.2, plate: ["水泵", "控制箱"], name: "水泵控制箱", near: true, fly: true, rails: [0.1, 0.29] });
-  item("pb", PUMP_S, pbox.g);
+  // 箱壳：装了 pb（箱子 + 箱里产品）或 pbBox（只挂空箱子）都显示（11-10 01-2：第 3 条方式二「新加飞奕箱」先挂空箱、下一步再往里卡产品）；箱里产品、开关电源、线仍只跟 pb
+  item(() => LIB.installed.has("pb") || LIB.installed.has("pbBox"), PUMP_S, pbox.g);
   door("pbox", pbox);
   CABS.push([pbox, "pb"]);
   { // 11-10 用户：两台泵一个 FQ24。已有变频器是 4# 柜里冷冻泵 1#、2# 的两台（3# 备用），所以箱里只有 1 个 FQ24
@@ -233,17 +235,18 @@ export function buildLibA(X, ctx0) {
     const wv = waves(w.cc.g, w.ctl.antennaTip.position.toArray(), { size: 0.3 });
     const l = link(SIG, w.ctl.antennaTip, CLOUDV, { color: BLUE, lift: 0.8, dots: 4, speed: 0.45, opacity: 0.85, near: 0.03, far: 0.12 });
     updates.push((dt, camera, mode) => {
-      const on = LIB.open && W_S.includes(mode) && LIB.installed.has("cloud") && !LIB.plan?.stages?.[LIB.stage]?.hideUplink ? 1 : 0;
+      const on = LIB.open && W_S.includes(mode) && LIB.installed.has("cloud") && LIB.installed.has(`ant${w.n}`) && !LIB.plan?.stages?.[LIB.stage]?.hideUplink ? 1 : 0; // 柜顶装了天线才上云（第 4 条方式二 W01L 装在新加的飞奕集控箱里，主机柜顶没有天线）
       wv(dt, on, camera);
       l(dt, on, camera);
     });
   }
-  const sources = [...ROOMS.map((r) => [ROOM_S, r.at, true]), [FQ31_S, [pAnt[0], pAnt[1] + 0.2, pAnt[2]], false]]; // 第 4 条没有 FQ31，水泵控制箱不画 4G 上云
-  for (const [schemes, at, isRoom] of sources) {
+  // 第 4 条没有 FQ31，水泵控制箱不画 4G 上云；水泵控制箱这一根要箱顶装了天线（pant）才画（11-10 01-2：第 3 条方式一「原有柜子里加装」没有这个箱子，天线在 4# 柜顶，由 a3.js 自己画）
+  const sources = [...ROOMS.map((r) => [ROOM_S, r.at, true]), [FQ31_S, [pAnt[0], pAnt[1] + 0.2, pAnt[2]], false, "pant"]];
+  for (const [schemes, at, isRoom, need] of sources) {
     const w = waves(SIG, at, { size: 0.35 });
     const l = link(SIG, new THREE.Vector3(...at), CLOUDV, { color: BLUE, lift: 1.0, dots: 4, speed: 0.45, opacity: 0.85, near: 0.04, far: 0.14 }); // link 要的是 Vector3（给数组算不出弧线）
     updates.push((dt, camera, mode) => {
-      const on = LIB.open && schemes.includes(mode) && LIB.installed.has("cloud") && !(isRoom && (roomRow() || LIB.plan?.stages?.[LIB.stage]?.hideUplink)) ? 1 : 0;
+      const on = LIB.open && schemes.includes(mode) && LIB.installed.has("cloud") && (!need || LIB.installed.has(need)) && !(isRoom && (roomRow() || LIB.plan?.stages?.[LIB.stage]?.hideUplink)) ? 1 : 0;
       w(dt, on, camera);
       l(dt, on, camera);
     });
@@ -265,7 +268,7 @@ export function buildLibA(X, ctx0) {
     rooms: [[0.5, FLOORS[3] + 3.4, 21.0], [-8.6, FLOORS[2] + 2.6, -2.0]], // 3F、4F 两间客房一起
     upAll: [[12.5, 16.5, 25.0], [-7.5, 8.5, -0.8]], // 整栋楼：B1 主机、客房、云平台都在画面里
     duty: [[-16.2, 2.6, -2.6], [-19.6, 1.4, 0.3]], // 从机房这边（北侧）隔着落下的隔墙看配电室 4# 柜和水泵控制箱
-    pbox: [[-18.2, 1.75, -0.85], [-19.85, 1.65, -0.85]],
+    pbox: [[-18.2, 1.75, 2.0], [-19.85, 1.65, 2.0]], // 11-10：水泵控制箱挪到 4# 柜南边（z 2.0）
     hdr: [[-1.6, 4.8, 6.6], [-5.1, 2.9, 1.3]],
     pumps: [[-3.6, 3.4, 7.6], [-6.4, 0.9, 2.6]],
     up: [[9.0, 11.5, 19.0], [-7.5, 6.0, -0.8]],
@@ -294,7 +297,7 @@ export function buildLibA(X, ctx0) {
     chillers: [box(-16.2, 0, -3.0, -7.0, 3.4, 0.4)], // 两台主机（含机座、控制柜、配电柜）
     rooms: [2, 3].map((fi) => box(-12.6, FLOORS[fi], -3.0, -4.6, FLOORS[fi] + 3.0, 0.8)), // 3F、4F 客房
     pumps: [box(-8.5, 0, 2.1, -3.9, 1.9, 4.1)], // 3 台冷冻泵
-    duty: [box(-20.1, 0, -1.5, -17.7, 2.7, 1.7)], // 配电室 4#、5#、6# 柜
+    duty: [box(-20.1, 0, -1.5, -17.7, 2.7, 3.5)], // 配电室 4#、5# 柜，和 4# 柜南边那段西墙（11-10 起第 3、4 条的箱子挂这里）
     headers: [box(-16, 2.7, Z.CS - 0.15, -2, 3.2, Z.CS + 0.15), box(-16, 2.7, Z.EV - 0.15, -2, 3.2, Z.EV + 0.15)].map((b) => [...b, [SUP, RET]]), // 冷冻水供水、回水总管（只留冷冻水管）
   };
   if (DUTY4) door("duty4", DUTY4);

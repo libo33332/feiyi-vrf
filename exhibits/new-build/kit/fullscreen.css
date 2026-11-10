@@ -361,6 +361,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .lib-tour button i { width: 7px; height: 7px; border-radius: 50%; background: #c4ceda; }
 .lib-tour button.on { border-color: #0151A4; background: #E7EFF9; color: #0151A4; }
 .lib-tour button.on i { background: #0151A4; }
+/* 装法切换（11-10）：方式一 原有柜子里加装 / 方式二 新加飞奕箱。右侧面板一行两格，④ 引导框里一排小按钮 */
+.lib-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 10px; }
+.lib-ways button { display: grid; gap: 1px; padding: 6px 9px; border-radius: 6px; border: 1px solid #d8e0ea; background: #fff; color: #3b4656; font: inherit; font-size: 12.5px; line-height: 1.35; text-align: left; cursor: pointer; }
+.lib-ways button b { font-size: 11px; font-weight: 600; color: #6b7686; }
+.lib-ways button:hover { border-color: #0151A4; }
+.lib-ways button.on { border-color: #0151A4; background: #E7EFF9; color: #0151A4; font-weight: 600; }
+.lib-ways button.on b { color: #0151A4; }
+.lib-guide .g-ways { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.lib-guide .g-ways button { height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; color: #3b4656; }
+.lib-guide .g-ways button b { margin-right: 4px; font-weight: 600; }
+.lib-guide .g-ways button.on { border-color: #0151A4; background: #E7EFF9; color: #0151A4; }
 /* 方案库在三维里的牌子 */
 .tag.tag-rule { background: #0151A4; color: #fff; border-color: #0151A4 !important; }
 .tag.tag-rule b { color: #fff; }

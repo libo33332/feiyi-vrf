@@ -17,8 +17,30 @@ const INVESTS = ["小投资", "中投资", "大投资", "非节能需求", "未�
 export function mountLibrary(X, { A, retro, campus }) {
   const { PLANS, CAM } = A;
   const full = (seq) => !!PLANS[seq];
-  const S = { seq: null, stage: 1, step: 0, qty: {}, tour: { i: 0, t: 0, auto: false } };
+  const S = { seq: null, stage: 1, step: 0, qty: {}, way: {}, tour: { i: 0, t: 0, auto: false } };
   for (const [seq, p] of Object.entries(PLANS)) S.qty[seq] = Object.fromEntries(p.calc.map((c) => [c.key, c.def]));
+
+  // 装法（11-10 用户：小投资第 3、4 条各演示两种装法——方式一「原有柜子里加装」、方式二「新加飞奕箱」，过程都要演示出来）：
+  //   方案写 ways: [{ key, name, steps, stages: { 2: {...}, ... }, fx }]，不写顶层 steps。选中的装法把 steps、fx 换上，
+  //   stages[n] 在原来的基础上浅合并（原地改同一个对象：lib-a / lib-row 读 LIB.plan.stages、方案 tick 里改 plan.stages[6].cloudAt 都照旧有效）。
+  //   当前装法的 key 放在 LIB.way，bom(v, way) 第二个参数也是它。②～⑥ 右侧面板、④ 中上方引导框里能切换，④ 切换后从第 1 步重新装。
+  const WAY_NO = ["方式一", "方式二", "方式三"];
+  const wayI = (seq) => Math.min(S.way[seq] ?? 0, (PLANS[seq]?.ways?.length ?? 1) - 1);
+  const wayKey = (seq) => PLANS[seq]?.ways?.[wayI(seq)]?.key ?? null;
+  function useWay(P) {
+    if (!P?.ways) return (LIB.way = null);
+    const w = P.ways[wayI(S.seq)];
+    if (!P._base) P._base = { stages: Object.fromEntries(Object.entries(P.stages).map(([n, st]) => [n, { ...st }])), fx: P.fx };
+    for (const [n, st] of Object.entries(P.stages)) {
+      const base = P._base.stages[n] ?? {};
+      for (const k of Object.keys(st)) if (!(k in base)) delete st[k];
+      Object.assign(st, base, w.stages?.[n]);
+    }
+    P.steps = w.steps;
+    P.fx = w.fx ? { ...P._base.fx, ...w.fx } : P._base.fx;
+    return (LIB.way = w.key);
+  }
+  const wayHtml = (P, cls) => (P?.ways ? `<div class="${cls}">${P.ways.map((w, i) => `<button type="button" class="${i === wayI(S.seq) ? "on" : ""}" data-lib-way="${i}"><b>${WAY_NO[i]}</b>${esc(w.name)}</button>`).join("")}</div>` : "");
 
   // ---------- 界面 ----------
   const tree = document.createElement("div");
@@ -80,7 +102,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     <div class="lib-crumbs">${esc(p.path.join(" › "))} · ${esc(p.invest)} · 原文第 ${esc(p.lines)} 行</div>`;
 
   function bomOf(seq) {
-    return PLANS[seq].bom(S.qty[seq]);
+    return PLANS[seq].bom(S.qty[seq], wayKey(seq));
   }
   function renderDetail() {
     const p = INDEX.find((x) => x.seq === S.seq);
@@ -125,7 +147,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     detail.innerHTML = `<div class="lib-head"><span>${p.seq}　${esc(p.name)}</span></div>
       <div class="lib-crumbs">${esc(p.path.join(" › "))} · ${esc(p.invest)}</div>
       <div class="lib-metric">${p.c != null ? `系统约省 <b>${pct(p.c)}</b>` : `<b>${esc(p.invest)}</b> · 不算节能`}</div>
-      <div class="lib-stagehead">${NUM[S.stage - 1]} ${STAGES[S.stage - 1]}</div><div class="lib-say">${esc(st.say)}</div>${tourHtml(st)}${more}${nav}`;
+      <div class="lib-stagehead">${NUM[S.stage - 1]} ${STAGES[S.stage - 1]}</div>${S.stage >= 2 ? wayHtml(P, "lib-ways") : ""}<div class="lib-say">${esc(st.say)}</div>${tourHtml(st)}${more}${nav}`;
   }
   // 巡看：一块里要看好几处（例如 ③ 产品装在三个地方），镜头每隔 hold 秒自己走到下一处；点圆点直接去那一处
   const tourHtml = (st) => (st.tour ? `<div class="lib-tour">${st.tour.map((t, i) => `<button type="button" class="${i === S.tour.i ? "on" : ""}" data-lib-tour="${i}"><i></i>${esc(t.label)}</button>`).join("")}</div>` : "");
@@ -155,7 +177,7 @@ export function mountLibrary(X, { A, retro, campus }) {
       return;
     }
     const s = P.steps[S.step];
-    guide.innerHTML = `<span class="g-n">${S.step + 1}</span><div class="g-txt"><small>④ 安装过程 · 第 ${S.step + 1} / ${P.steps.length} 步</small>${esc(s.text)}</div>
+    guide.innerHTML = `<span class="g-n">${S.step + 1}</span><div class="g-txt">${wayHtml(P, "g-ways")}<small>④ 安装过程${P.ways ? ` · ${WAY_NO[wayI(S.seq)]}「${esc(P.ways[wayI(S.seq)].name)}」` : ""} · 第 ${S.step + 1} / ${P.steps.length} 步</small>${esc(s.text)}</div>
       <div class="g-btns"><button type="button" data-lib-prev>上一步</button><button type="button" data-lib-next class="main">${S.step + 1 < P.steps.length ? "下一步" : "看节能效益 ›"}</button></div>`;
   }
   // 产品卡片角上标数量（⑥ 改了台数跟着变）
@@ -285,6 +307,7 @@ export function mountLibrary(X, { A, retro, campus }) {
   };
   function apply({ move = true } = {}) {
     const P = S.seq && PLANS[S.seq];
+    useWay(P);
     LIB.plan = P || null;
     LIB.installed = new Set();
     LIB.anim = new Set();
@@ -374,6 +397,13 @@ export function mountLibrary(X, { A, retro, campus }) {
     S.step = 0;
     apply();
   }
+  function setWay(i) {
+    const P = S.seq && PLANS[S.seq];
+    if (!P?.ways?.[i]) return;
+    S.way[S.seq] = i;
+    if (S.stage === 4) S.step = 0;
+    apply();
+  }
   function setStep(k) {
     const P = PLANS[S.seq];
     if (k < 0) return setStage(3);
@@ -452,6 +482,8 @@ export function mountLibrary(X, { A, retro, campus }) {
     if (it && tree.contains(it)) return select(Number(it.dataset.seq));
     const st = t.closest("[data-lib-stage]");
     if (st && !st.disabled) return setStage(Number(st.dataset.libStage));
+    const wy = t.closest("[data-lib-way]");
+    if (wy) return setWay(Number(wy.dataset.libWay));
     const sp = t.closest("[data-lib-step]");
     if (sp) return setStep(Number(sp.dataset.libStep));
     if (t.closest("[data-lib-replay]")) return void (LIB.fxT = 0);
@@ -531,6 +563,6 @@ export function mountLibrary(X, { A, retro, campus }) {
     }
   });
   X.controls.addEventListener?.("start", () => { if (S.tour) S.tour.auto = false; }); // 自己拖动镜头了，巡看停下
-  window.__lib = { open, close, select, setStage, setStep, tourGo, S, LIB };
+  window.__lib = { open, close, select, setStage, setStep, setWay, tourGo, S, LIB };
   return { open, close };
 }
