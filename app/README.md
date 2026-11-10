@@ -1,6 +1,6 @@
 # 新框架（app/）说明
 
-飞奕百宝箱整个网站是一个 React 程序：首页、产品页、17 个场景页都由它打开，场景不再套 iframe。分支 `common/react-framework`。
+新框架打开产品页、17 个场景页，场景不套 iframe。首页（飞奕方案库：方案库 / AI 找方案 / 产品库 / 场景库）是另一个 React 程序，在 `src/home/`（React + Tailwind，2026-11-10 从 suoyin 分支合进来）；首页和这里之间都是整页跳转，Tailwind 的样式不会带进场景页。
 
 ## 技术选型
 
@@ -19,10 +19,10 @@
 
 | 网址 | 页面 |
 | --- | --- |
-| `index.html`、`index.html?tab=products` | 首页 · 产品 |
-| `index.html?tab=scenes`（`&buyer=B` 按客户类型筛选） | 首页 · 场景 |
+| `index.html`（列表筛选 `?sys=&invest=&cat=&kw=`；`?node=<原文行号>` 方案详情页） | 首页 · 方案库（`src/home/`） |
+| `index.html?tab=ai` / `?tab=products` / `?tab=scenes`（`&buyer=B` 按客户类型筛选） | 首页 · AI 找方案 / 产品库 / 场景库（`src/home/`） |
 | `products/?id=W01G` | 产品页 |
-| `exhibits/<文件夹>/`（`?mode=2` 开第 2 个方案，`?thumb` 截缩略图） | 场景页 |
+| `exhibits/<文件夹>/`（`?mode=2` 开第 2 个方案，`?thumb` 截缩略图） | 场景页（从首页点进来的，「← 返回」直接后退回原来那一页） |
 
 每个网址都有对应的入口 html（`build-scenes.mjs` 生成，内容一样，只是标题不同），直接打开、刷新、放在子目录里静态托管都行。网站根目录按网址推算（`base.ts`）。
 
@@ -34,7 +34,7 @@
 
 一张页面最多运行一个场景：场景会往 body 上加元素、改 body 类名、开自己的每帧循环和键盘监听，原来离开页面时浏览器会全部清掉。所以：
 
-- 从首页、产品页点进场景：不重新载入，直接画。
+- 从产品页点进场景：不重新载入，直接画；从首页进来本来就是整页打开。
 - 离开场景（点链接、浏览器后退）、换场景：重新载入页面，每个场景都在干净的页面里跑，不会互相影响。
 
 ## 目录
@@ -47,10 +47,10 @@ app/
   styles/tokens.css     设计变量（改整站风格只改这里）
   styles/base.css       基础样式（只作用在新框架页面的根 .app 里，不改场景外观）
   data/catalog.ts       产品、场景、方案矩阵（数据源仍是 data/*.json、src/scenes.js）
-  ui/                   公共组件：AppShell 顶栏、Card、PageTitle、Reveal、Stat、Slider、ModeBar、ProductStrip、Legend、BuyerFilter、ProductCard、SceneCard
+  ui/                   公共组件：AppShell 顶栏（产品页）、Card、PageTitle、Reveal、Stat、Slider、ModeBar、ProductStrip、Legend、BuyerFilter、ProductCard、SceneCard（后几个是原来首页用的，首页换成 src/home/ 以后暂时没用到）
   ui/reactbits/         React Bits 原样拷入的组件（不改，要改就在 ui/ 外面包一层）
   three/                产品页的三维查看（stage.ts 舞台、useStage.ts、ProductViewer）
-  pages/                首页两个 tab、产品页、场景页、找不到页面
+  pages/                产品页、场景页、找不到页面
 ```
 
 ## 运行和检查

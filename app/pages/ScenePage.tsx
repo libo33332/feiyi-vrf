@@ -4,13 +4,25 @@
 // 每个场景都在一个干净的页面里运行：
 //   - 场景会往 body 上加元素、加类名，还有自己的每帧循环、键盘监听，原来是一个场景一张页面，离开页面浏览器全部清掉；
 //   - 所以这里一张页面最多运行一个场景：离开场景（点链接、浏览器后退）、或者在已经运行过场景的页面里再进场景，都重新载入页面。
-//   - 从首页、产品页点进场景不重新载入（页面里还没运行过场景）。
+//   - 从产品页点进场景不重新载入（页面里还没运行过场景）；首页是另一个程序，从首页进来本来就是整页打开。
+// 场景页不认方案：从首页方案详情点「看 3D 演示」进来和从场景库进来一样。只有「← 返回」：从首页点进来的，直接后退回原来那一页（方案详情、场景库），不另开一页。
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { sceneShell } from "../../src/scene-shell.js";
 import SHELL_CSS from "../styles/scene-shell.css?inline";
 import { sceneBySlug } from "../data/catalog";
+import { ROOT } from "../base";
 import NotFound from "./NotFound";
+
+// 上一页是不是首页（同一个网站根目录下的 index.html），是就让「← 返回」直接后退
+function cameFromHome() {
+  try {
+    const r = new URL(document.referrer);
+    return r.origin === location.origin && (r.pathname === ROOT.pathname || r.pathname === ROOT.pathname + "index.html") && history.length > 1;
+  } catch {
+    return false;
+  }
+}
 
 const CSS = import.meta.glob<string>("../../exhibits/*/kit/fullscreen.css", { query: "?inline", import: "default" });
 const MAIN = import.meta.glob("../../exhibits/*/main.js");
@@ -60,8 +72,16 @@ export default function ScenePage() {
       location.reload();
     };
     window.addEventListener("popstate", leave);
+    // 「← 返回」：从首页点进来的就后退（回到方案详情 / 场景库原来的位置和筛选），否则照链接回场景库
+    const back = (e: MouseEvent) => {
+      if (!(e.target as Element).closest?.(".fs-back") || !cameFromHome()) return;
+      e.preventDefault();
+      history.back();
+    };
+    document.addEventListener("click", back);
     return () => {
       window.removeEventListener("popstate", leave);
+      document.removeEventListener("click", back);
       // 开发时 React 会故意卸载再挂一次（网址没变）：只撤掉样式，马上会重新挂上；网址变了就是真离开
       if (location.pathname === path) style.remove();
       else leave();

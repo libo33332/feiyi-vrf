@@ -139,7 +139,7 @@ export default function ProductPage() {
                 <li key={`${u.scene.slug}-${u.mode}`}>
                   <Link to={sceneLink(u.scene.slug, u.mode)}>
                     <b>
-                      {u.scene.no} {u.scene.name}
+                      {u.scene.seq} {u.scene.name}
                     </b>
                     <span>{u.solution.name}</span>
                     <small>{u.solution.targets.map((t) => BUYER_SHORT[t]).join(" · ")}</small>

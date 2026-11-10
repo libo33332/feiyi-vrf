@@ -1,0 +1,52 @@
+/* 首页样式：Tailwind CSS v4（@tailwindcss/vite），组件里直接写工具类，这里只放主题色和 Tailwind 写不了的几条。
+   只有首页引这份 css，场景页、产品页不受 Tailwind 的基础样式影响（首页和它们之间是整页跳转）。页面底色和 3D 场景背景同色（#f4f4f5） */
+@import "tailwindcss";
+
+/* 深色模式：<html class="dark">（右上角按钮切换，记在本机）。组件用的白、zinc、slate 色阶在深色下整体反过来，
+   不用给每个组件单独写 dark: 类；品牌蓝不变。3D 场景是单独的页面，不跟着变 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-brand: #1f65ff;
+  --color-brand-soft: #e8efff;
+  --color-page: #f4f4f5;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-sm text-zinc-600 antialiased;
+  }
+  /* 数字输入框去掉浏览器自带的上下箭头（计数器自带 − +） */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+}
+
+/* 收起后贴在网页左 / 右边缘的小梯形把手 */
+.edge-l {
+  clip-path: polygon(0 0, 100% 10px, 100% calc(100% - 10px), 0 100%);
+}
+.edge-r {
+  clip-path: polygon(0 10px, 100% 0, 100% 100%, 0 calc(100% - 10px));
+}
+
+.dark {
+  color-scheme: dark;
+  --color-white: #18181b;
+  --color-black: #ffffff;
+  --color-page: #0f0f12;
+  --color-brand-soft: #1e2a4a;
+  --color-zinc-50: #1c1c20; --color-zinc-100: #232328; --color-zinc-200: #303036; --color-zinc-300: #46464d;
+  --color-zinc-400: #71717a; --color-zinc-500: #a1a1aa; --color-zinc-600: #c4c4cb; --color-zinc-700: #d4d4d8;
+  --color-zinc-800: #e4e4e7; --color-zinc-900: #f4f4f5;
+  --color-slate-100: #232328; --color-slate-200: #303036; --color-slate-500: #a1a1aa; --color-slate-700: #d4d4d8;
+  --color-blue-50: #1a2440; --color-blue-200: #2e4a8a;
+  --color-amber-50: #3a2e12; --color-amber-800: #f5d48a;
+}
