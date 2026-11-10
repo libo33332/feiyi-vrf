@@ -390,7 +390,7 @@ export default function planA3(ctx) {
         steps: [
           { text: '配电室 6# 柜上方的预留位挂一台新的水泵控制箱（飞奕箱，门上贴飞奕标），先挂空箱子', show: ['pbBox'], cam: 'p3box', doors: ['pbox'] },
           { text: '往箱里卡 FQ24 × 1（每 2 台泵一个，管冷冻泵 1#、2#）、FQ31，再装开关电源', show: ['pb'], cam: 'p3box', doors: ['pbox'] },
-          { text: 'FQ24 的 485 线（绿）从控制箱拉到 4# 柜，进柜手拉手接冷冻泵 1#、2# 两台变频器的 485 口；柜门上两个转换开关的切换线接回 FQ24（待核）', show: ['pbw'], cam: 'p3link', doors: ['pbox', 'duty4'], hand: true },
+          { text: 'FQ24 的 485 线（绿）从控制箱拉到 4# 柜，进柜手拉手接冷冻泵 1#、2# 两台变频器的 485 口', show: ['pbw'], cam: 'p3link', doors: ['pbox', 'duty4'], hand: true },
           ...sensorSteps,
           { text: '两支温度传感器的 485 线沿顶板拉回控制箱，接 FQ31', show: ['tCSw', 'tEVw'], cam: 'p3wires', doors: ['pbox'] },
           { text: '接电：220V 电源线从 6# 柜引上来，接箱里的开关电源（50W，转 24V，红、黑两根线接 FQ24、FQ31）；装 4G 天线，通电上云：FQ31 经 4G 连到飞奕云平台', show: ['ppw', 'pant', 'cloud'], cam: 'p3fx', doors: ['pbox'] },
