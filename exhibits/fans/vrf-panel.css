@@ -132,3 +132,101 @@
 @keyframes demoPop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
 /* 首页缩略图（?thumb）：藏掉右侧面板、视角按钮、顶部标题和日期 */
 .is-thumb .fs-panel,.is-thumb .building-navigation,.is-thumb .hd,.is-thumb .hd-date,.is-thumb .demo-banner{display:none!important}
+/* 场景 01 恒压差控制卡片 */
+.pc-card{display:grid;gap:10px}
+.pc-card header{display:flex;align-items:center;gap:8px}
+.pc-card h3{margin:0;font-size:16px;font-weight:700;color:#1b2a41;flex:1}
+.pc-card .fq{font-size:11px;color:#0151A4;background:#E7EFF9;border-radius:999px;padding:2px 8px}
+.pc-row{display:flex;align-items:center;gap:8px}
+.pc-l{font-size:12px;color:#8a94a6}
+.pc-seg{display:inline-flex;background:#f3f6fa;border-radius:10px;padding:3px;gap:2px;flex:1}
+.pc-seg button{flex:1;font:inherit;font-size:12px;border:0;background:transparent;color:#3d4757;border-radius:8px;padding:6px 8px;cursor:pointer}
+.pc-seg button[aria-pressed=true]{background:#fff;color:#0151A4;font-weight:700;box-shadow:0 1px 3px rgba(27,42,65,.12)}
+.pc-dp{display:grid;gap:2px;background:#E7EFF9;border-radius:12px;padding:10px 12px}
+.pc-dp small{font-size:11px;color:#5b6b80}
+.pc-dp b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:26px;color:#0151A4}
+.pc-dp span{font-size:12px;color:#3d4757}
+.pc-dp[data-s=hi]{background:#fff3dc}.pc-dp[data-s=hi] b{color:#9a5b00}
+.pc-dp[data-s=lo]{background:#fdecea}.pc-dp[data-s=lo] b{color:#b3261e}
+.fr em[data-adj=true]{color:#0151A4;font-weight:700}
+.fr em[data-adj=false]{color:#8a94a6}
+.pc-tag{font-size:12px!important;font-weight:600;background:#fff!important;border-radius:8px!important;padding:4px 8px!important;box-shadow:0 2px 8px rgba(27,42,65,.15)!important}
+.pc-tag b{font-family:ui-monospace,"SF Mono",Menlo,monospace;margin-left:4px}
+.pc-out{border-left:4px solid #16a885}.pc-in{border-left:4px solid #2a78d6}.pc-ex{border-left:4px solid #e0372b}
+.pc-in[data-s=hi] b{color:#9a5b00}.pc-in[data-s=lo] b{color:#b3261e}
+.is-thumb .pc-tag{display:none!important}
+/* 恒压差动画的视觉表现 */
+.pc-room{font-size:13px!important;font-weight:700;background:#fff!important;border-left:4px solid #2a78d6;border-radius:8px!important;padding:5px 10px!important}
+.pc-room[data-s=hi]{border-left-color:#d98a00}.pc-room[data-s=lo]{border-left-color:#d03b3b}
+.pc-room[data-s=hi] b{color:#9a5b00}.pc-room[data-s=lo] b{color:#b3261e}
+.pc-door{font-size:12px!important;background:#fff!important;border-radius:8px!important;padding:4px 8px!important;color:#3d4757}
+.pc-door[data-s=door]{background:#e0372b!important;color:#fff!important;font-weight:700}
+.pc-door[data-s=tight]{background:#1baf7a!important;color:#fff!important;font-weight:700}
+.pc-fan{font-size:12px!important;background:#fff!important;border-radius:8px!important;padding:5px 9px!important;box-shadow:0 2px 8px rgba(27,42,65,.18)!important}
+.pc-fan b{margin:0 4px;font-size:14px}
+.pc-fan[data-s=up]{background:#1baf7a!important;color:#fff!important}.pc-fan[data-s=up] b{color:#fff}
+.pc-fan[data-s=down]{background:#e0372b!important;color:#fff!important}.pc-fan[data-s=down] b{color:#fff}
+.pc-fan[data-s=fix]{opacity:.6}
+.pc-gauge{position:fixed;left:24px;top:118px;z-index:30;width:200px;background:#fff;border-radius:14px;box-shadow:0 0 0 1px #e3e8ef,0 8px 24px rgba(27,42,65,.12);padding:10px 12px;display:grid;justify-items:center;gap:2px;pointer-events:none}
+.pc-gauge svg{width:170px}
+.pc-gauge b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:24px}
+.pc-gauge small{font-size:11px;color:#8a94a6}
+.pc-gauge span{font-size:12px;font-weight:700}
+.pc-gauge[data-s=lo],.pc-gauge[data-s=hi]{box-shadow:0 0 0 2px currentColor,0 8px 24px rgba(27,42,65,.12)}
+.pc-gauge[hidden],.is-thumb .pc-gauge{display:none!important}
+/* FQ22 柜顶浮标 */
+.pc-fq{font-size:12px!important;background:#0151A4!important;color:#fff!important;border-radius:8px!important;padding:6px 10px!important;box-shadow:0 4px 14px rgba(1,81,164,.35)!important}
+.pc-fq b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px;margin-right:6px;color:#fff}
+.pc-fq em{font-style:normal;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:700;color:#bfe0ff}
+.pc-fq[data-s=act]{background:#e8730c!important;box-shadow:0 4px 14px rgba(232,115,12,.4)!important}
+.pc-fq[data-s=act] em{color:#fff}
+/* 场景 04 报警检测 */
+.pc-card[hidden]{display:none!important}
+@keyframes alIn{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes alBuzz{20%,60%{transform:translateX(-4px) rotate(-1deg)}40%,80%{transform:translateX(4px) rotate(1deg)}}
+/* 手机改成推送弹窗：平时藏在左下角屏幕外，来消息时弹出，6 秒后收回 */
+/* 动画步骤字幕加大：放到画面下方居中，字号 22px */
+.demo-banner{top:auto!important;bottom:110px;left:calc(50% - 190px)!important;max-width:min(980px,calc(100vw - 520px))!important;padding:16px 26px!important;font-size:22px!important;line-height:1.45;border-radius:16px!important;gap:16px!important;background:rgba(27,42,65,.92)!important;box-shadow:0 12px 32px rgba(27,42,65,.35)!important}
+.demo-banner span{font-size:16px!important;background:#0151A4;color:#fff!important;border-radius:999px;padding:4px 12px;flex:none;font-weight:700}
+/* 场景 03 变风量 / 定风量 */
+.scene-03 .fs-panel>:not(.presentation-head):not(.scene-switch):not(.vc-card){display:none!important}
+.vc-temp{position:fixed;left:24px;top:340px;z-index:30;width:200px;background:#fff;border-radius:14px;box-shadow:0 0 0 1px #e3e8ef,0 8px 24px rgba(27,42,65,.12);padding:12px 14px;display:grid;gap:3px;pointer-events:none}
+.vc-temp[hidden],.is-thumb .vc-temp{display:none!important}
+.vc-temp small{font-size:11px;color:#8a94a6}
+.vc-temp b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:30px}
+.vc-temp span{font-size:12px;color:#3d4757}
+.vc-temp i{display:block;height:6px;border-radius:3px;margin-top:4px;background:linear-gradient(90deg,#2a78d6,#1baf7a 45%,#d98a00);position:relative}
+.vc-temp i::after{content:"";position:absolute;left:var(--p);top:-4px;width:4px;height:14px;border-radius:2px;background:#1b2a41;transform:translateX(-50%)}
+.vc-room,.vc-ahu,.vc-valve{font-size:12px!important;background:#fff!important;border-radius:8px!important;padding:5px 9px!important;box-shadow:0 2px 8px rgba(27,42,65,.18)!important}
+.vc-room b,.vc-ahu b,.vc-valve b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;margin:0 4px}
+.vc-room[data-s=hi]{background:#d98a00!important;color:#fff!important}.vc-room[data-s=hi] b{color:#fff}
+.vc-room[data-s=lo]{background:#2a78d6!important;color:#fff!important}.vc-room[data-s=lo] b{color:#fff}
+.vc-ahu[data-s=adj],.vc-valve[data-s=adj]{background:#0151A4!important;color:#fff!important}
+.vc-ahu[data-s=adj] b,.vc-valve[data-s=adj] b{color:#fff}
+.vc-ahu[data-s=fix],.vc-valve[data-s=fix]{opacity:.7}
+.vc-plays{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vc-plays .fplay{font-size:13px;padding:10px 6px}
+.vc-people{font-size:14px!important;font-weight:700;background:#fff!important;border-radius:10px!important;padding:6px 12px!important;box-shadow:0 3px 12px rgba(27,42,65,.2)!important;border-left:5px solid #1baf7a}
+.vc-people b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:18px;margin:0 4px;color:#0151A4}
+.vc-people[data-s=high]{border-left-color:#d98a00}.vc-people[data-s=low]{border-left-color:#2a78d6}
+
+.vc-people { white-space: nowrap; }
+/* 风机控制柜里两台变频器的频率浮标 */
+.pc-vfd{font-size:12px!important;font-weight:600;background:#fff!important;border-radius:8px!important;padding:4px 9px!important;border-left:4px solid #8fa6bd;box-shadow:0 3px 10px rgba(27,42,65,.18)!important;white-space:nowrap}
+.pc-vfd b{font-family:ui-monospace,"SF Mono",Menlo,monospace;color:#0151A4;margin:0 3px}
+.pc-vfd[data-s=adj]{border-left-color:#0151A4}.pc-vfd[data-s=act]{border-left-color:#ff8a1f;color:#b85a00}
+/* 正负压动画的大字提示牌：目标压差、FQ31 检测、下发指令、风机频率 */
+.pc-big{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:30;min-width:340px;text-align:center;background:#fff;border:2px solid #0151A4;border-radius:18px;padding:12px 30px 14px;box-shadow:0 10px 32px rgba(1,81,164,.28);pointer-events:none;animation:pcBigIn .35s ease-out}
+.pc-big small{display:block;font-size:14px;font-weight:700;color:#0151A4;letter-spacing:.08em}
+.pc-big b{display:block;font-size:44px;line-height:1.15;margin:4px 0;color:#1b2a41;font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.pc-big b.pc-big-n{color:#0151A4;animation:pcBigPulse 1s ease-in-out infinite}
+.pc-big b.pc-big-n.done{color:#1baf7a;animation:none}
+.pc-big b.pc-big-hz{color:#d96b00}.pc-big b.pc-big-hz em{font-style:normal;color:#8fa6bd;font-size:30px}
+.pc-big b.pc-big-flow{font-size:26px;font-family:inherit;color:#8fa6bd}
+.pc-big b.pc-big-flow span{display:inline-block;padding:4px 12px;border-radius:10px;background:#eef3f9;color:#5a6b80;transition:all .3s}
+.pc-big b.pc-big-flow span.on{background:#ff8a1f;color:#fff;transform:scale(1.12);box-shadow:0 0 0 6px rgba(255,138,31,.22)}
+.pc-big>span{display:block;font-size:15px;color:#4a5a6e}.pc-big>span em{font-style:normal;font-weight:700;color:#d96b00}
+.pc-big i{display:block;height:8px;margin-top:10px;border-radius:4px;background:linear-gradient(90deg,#0151A4 var(--p),#e3eaf3 var(--p))}
+@keyframes pcBigPulse{50%{transform:scale(1.08);text-shadow:0 0 18px rgba(1,81,164,.35)}}
+@keyframes pcBigIn{from{opacity:0;transform:translate(-50%,-10px)}}
+.is-thumb .pc-big{display:none!important}

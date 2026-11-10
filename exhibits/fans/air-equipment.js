@@ -6,8 +6,8 @@ export function buildAirEquipment(exhibit,parent) {
   const dark=mat("#354b53",{metal:.45,rough:.4});
   const fan=new THREE.Group();
   fan.name="EF-101-inline-exhaust-fan";
-  fan.position.set(.75,2.75,-4.3);
-  fan.rotation.y=Math.PI/2;
+  fan.position.set(-6.05,2.75,-4.22); // 跟着排风管挪到左侧立管顶部
+  fan.rotation.y=0;
   parent.add(fan);
   box(fan,[.49,.43,.46],[0,0,0],mat("#8babae",{metal:.6,transparent:true,opacity:.32,depthWrite:false}));
   for(const depth of [-.25,.25]) {
@@ -66,10 +66,8 @@ export function buildAirEquipment(exhibit,parent) {
     return holder;
   }
   station("outdoor",[-2.8,2.25,-3.25]);
-  station("exhaust",[1.65,2.75,-4.3],Math.PI/2);
   signalCable(parent,[[-2.46,2.35,-3.21],[-2.46,2.98,-3.21],[-2.46,2.98,-3.65],[-8.1,2.98,-3.65],[-8.1,2.98,2.6],[-8.1,1.7,2.6]],"#53676d");
-  signalCable(parent,[[1.69,2.85,-4.64],[1.69,2.98,-4.64],[-8.1,2.98,-4.64],[-8.1,2.98,2.6],[-8.1,1.7,2.6]],"#53676d");
-  signalCable(parent,[[5.65,2.75,-4.6],[5.65,2.98,-4.6],[-8.1,2.98,-4.6],[-8.1,2.98,2.6],[-8.1,1.7,2.6]],"#53676d");
+  signalCable(parent,[[-5.75,2.75,-4.6],[-5.75,2.98,-4.6],[-8.1,2.98,-4.6],[-8.1,2.98,2.6],[-8.1,1.7,2.6]],"#53676d");
   signalCable(parent,[[-3.4,2.75,-3.95],[-3.4,2.98,-3.95],[-3.4,2.98,-3.65],[-8.1,2.98,-3.65],[-8.1,2.98,2.6],[-8.1,1.7,2.6]],"#53676d");
   exhibit.onFrame((delta,result)=>{rotor.rotation.z-=delta*result.exhaustSpeed*18;});
   return {fan};

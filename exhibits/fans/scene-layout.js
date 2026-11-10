@@ -27,16 +27,17 @@ export function buildTerminalScene(exhibit) {
   label(world,"左侧设备间 · 供回水 / 排水",[-7.2,1.6,-2.4],"tag tag-dim");
   const waterPaths=ahuWaterPaths(unit.coil);
   // 一层方案要去掉的：黄色回水管、白色冷凝水管（建好后由 single-floor.js 的 stripRoofPipes 移除）
+  const keep=fn=>fn(); // 冷热水管 2026-11-09 按用户要求加回来（冷凝水管仍去掉）
   const strip=fn=>{const n=world.children.length;fn();world.children.slice(n).forEach(c=>{c.userData.strip=true;});};
-  strip(()=>pipe(world,waterPaths.supply,.036,SUP,{circuit:"ahu",gaps:[{at:[-.6,.6,-.75],length:.25}]})); // 蓝色供水管也去掉
-  strip(()=>pipe(world,waterPaths.return,.036,RET,{circuit:"ahu",gaps:[{at:[-.55,1.2,-1.0],length:.27}]}));
-  strip(()=>tee(world,[-7.05,.6,-2.8],SUP,.07));strip(()=>tee(world,[-7.25,.85,-1.9],RET,.07));
+  keep(()=>pipe(world,waterPaths.supply,.036,SUP,{circuit:"ahu",gaps:[{at:[-.6,.6,-.75],length:.25}]})); // 蓝色供水管也去掉
+  keep(()=>pipe(world,waterPaths.return,.036,RET,{circuit:"ahu",gaps:[{at:[-.55,1.2,-1.0],length:.27}]}));
+  keep(()=>tee(world,[-7.05,.6,-2.8],SUP,.07));keep(()=>tee(world,[-7.25,.85,-1.9],RET,.07));
   let ahuValveTop,ahuValve;
-  strip(()=>{ahuValveTop=valveBody(world,[-.55,1.2,-1.0],{along:"x",r:.036,length:.27});ahuValve=actuator(world,ahuValveTop);}); // 电动水阀去掉
+  keep(()=>{ahuValveTop=valveBody(world,[-.55,1.2,-1.0],{along:"x",r:.036,length:.27});ahuValve=actuator(world,ahuValveTop);}); // 电动水阀去掉
   exhibit.tag(ahuValve.g,'AHU 水阀 <b data-screen="ahuValve"></b>',[0,.25,0],"tag tag-near tag-node");
-  strip(()=>strainer(world,[-.6,.6,-.75]));
+  keep(()=>strainer(world,[-.6,.6,-.75]));
   for(const [index,point] of [unit.coil.sup,unit.coil.ret].entries()){
-    let sensor;strip(()=>{sensor=sensorAsset(world,"immersion",[point[0],point[1]+.03,point[2]]);}); // 水管上的温度计随水管一起去掉
+    let sensor;keep(()=>{sensor=sensorAsset(world,"immersion",[point[0],point[1]+.03,point[2]]);}); // 水管上的温度计随水管一起去掉
     exhibit.tag(sensor.group,'TT-AHU-'+(index===0?'S':'R')+' · 盘管水温 <b data-screen="'+(index===0?'ahuSupplyWater':'ahuReturnWater')+'"></b>',[0,.2,0],"tag tag-near tag-node");
   }
   for(const [kind,points] of [["SA",AIR_NODES.diffusers],["RA",AIR_NODES.returnGrilles]]){

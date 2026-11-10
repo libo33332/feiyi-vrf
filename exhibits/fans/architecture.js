@@ -173,9 +173,9 @@ export function installBuildingViews(exhibit,architecture,{floors,roof,kind="val
   const nav=document.createElement("nav");nav.className="building-navigation";nav.setAttribute("aria-label","建筑分区");
   const firstRoom=kind==="terminal"?floors[2]:floors[0];
   const views=[
-    {name:"整栋建筑",section:Infinity,position:[-23,roof+15,37],target:[-1.5,roof*.47,.1]},
+    {name:"整栋建筑",section:Infinity,position:[-20,roof+14,44],target:[-1.5,5.2,.1]},
     {name:"房间与左侧设备间",section:firstRoom+3.08,position:[-15,firstRoom+16,21],target:[-1.8,firstRoom+1.45,-.1]},
-    ...(kind==="terminal"?[{name:"屋面组空 → 室内新风",section:6.38,position:[10,8.5,24],target:[-.6,3.1,.1]}]:[{name:"B1 水机房",section:3.8,position:[13,10,20],target:[-1,1.3,-.1]}]),
+    ...(kind==="terminal"?[{name:"夹层组空 → 1F 新风",section:Infinity,position:[11,10.5,31],target:[-.6,4.6,.1]}]:[{name:"B1 水机房",section:3.8,position:[13,10,20],target:[-1,1.3,-.1]}]),
     ...(kind==="tower"?[{name:"屋面三塔",section:Infinity,position:[16,roof+12,22],target:[-.4,roof+1,.3]}]:[])
   ];
   nav.innerHTML=views.map((view,index)=>'<button type="button" data-building-view="'+index+'">'+view.name+'</button>').join("");

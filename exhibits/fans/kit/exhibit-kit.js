@@ -352,7 +352,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     const narrow = w < 700;
     camera.fov = narrow ? 52 : normalFieldOfView;
     const panelSize = panel?.getBoundingClientRect();
-    const shiftX = panelSize && !narrow ? (panelSize.width + 36) / 2 : 0;
+    const left = document.querySelector(".pc-gauge:not([hidden])")?.getBoundingClientRect(); // 左侧仪表也占位，一起扣掉
+    const shiftX = panelSize && !narrow ? (panelSize.width + 36 - (left?.width ? left.right + 16 : 0)) / 2 : 0;
     const shiftY = panelSize && narrow ? (panelSize.height - 80) / 2 : -28;
     camera.setViewOffset(w, h, shiftX, shiftY, w, h);
     camera.updateProjectionMatrix();
