@@ -8,7 +8,8 @@
 //   线的粗细（11-10 用户：太粗像水管）：箱外 485 线半径 0.007。
 // 用法：const row = mountPumpRow(ctx, { modes: [6] })；每帧 row.tick(dt, mode)；镜头 VIEW.xx = row.view；⑥ 那一块写 row: true、cloudAt: row.cloud。
 // 第 4 条（方案号 7，原文没有 FQ31）：mountPumpRow(ctx, { modes: [6, 7], fq31: (mode) => mode === 6 })。fq31 返回 false 时水系统那组不画 FQ31 箱和天线、不画蓝色上云线、不画云朵，
-// 第 7 条（方案号 11，定频增加变频器）：mountPumpRow(ctx, { modes: [11], fq31: () => false, vfd: () => true })。vfd 返回 true 时每台常用泵后面一个落地小箱装变频器
+// 第 7 条（方案号 11，定频增加变频器）：mountPumpRow(ctx, { modes: [11], fq31: () => false, vfd: () => true })。vfd 返回 true 时每台常用泵后面一个落地小箱装变频器；
+//   FQ24 箱只配给带变频器的常用泵（⌈常用 ÷ 2⌉ 个，11-10 口径），备用泵那头不立 FQ24 箱
 //   （常用台数 = LIB.qty.duty，排在前面，后面的是备用泵、灰色、标「定频」）。变频器小箱放在泵的南头（电机那头、镜头这边），FQ24 的 485 线接过去，电机线（深色）接到泵电机。
 //   泵超过 4 台时第 3、7 条也自动用短牌（不然牌子挤成一团）。
 //   compact: true（第 4、5 条 ⑥，水泵和主机、房间一起出，牌子多）：泵名缩成「1#」，FQ24 牌缩成「FQ24 × 1」、水系统牌只写「水系统 n」，供 / 回水小牌收起，相邻的牌高低错开。默认关，第 3、7 条不变。
@@ -175,8 +176,8 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
 
   // 没有 FQ31 时（第 4 条）：水系统 s 的两支温度传感器 → 泵一排里第 min(s, FQ24 个数 − 1) 个 FQ24 箱（待核）。台数、系统数变了重画
   const SX = 0.15; // 传感器在水系统组里的 x
-  function wireToFq24(sl, n) {
-    const nFq = Math.ceil(n / 2), k = Math.min(sl.s, nFq - 1) * 2; // 第 k 台泵头上那个箱子
+  function wireToFq24(sl, n, nFq = Math.ceil(n / 2)) {
+    const k = Math.min(sl.s, nFq - 1) * 2; // 第 k 台泵头上那个箱子
     const want = `${n}|${k}`;
     if (sl.toFq24?.key === want) return sl.toFq24;
     if (sl.toFq24) for (const m of sl.toFq24.objs) G.remove(m), m.geometry.dispose();
@@ -207,7 +208,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
     const cmp = compact || n > 4; // 短牌：传了 compact，或者泵多了
     cloud[0] = (Math.min(xs[n - 1], sx(ns - 1) - 1.4) + xs[0]) / 2;
     icon.position.set(...cloud);
-    const nFq = Math.ceil(n / 2);
+    const nFq = withVfd ? Math.max(1, Math.ceil(duty / 2)) : Math.ceil(n / 2); // FQ24 箱个数：第 7 条只按常用（带变频器）泵算
     const in24 = (s) => withFq && s < nFq; // 水系统 s 的 FQ31 装在第 s 个 FQ24 箱里
     S.pumps?.forEach((sl, k) => {
       const on = live && k < n;
@@ -225,12 +226,13 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
       sl.vfdG.visible = on && withVfd && !sb;
       sl.wire.visible = on && !withVfd; // 第 7 条：485 线从 FQ24 接到变频器（在 vfdG 里），不直接画到泵上
       if (sl.fq) {
-        const single = k + 1 >= n; // 单数台的最后一台：一个 FQ24 只管它一台
+        const last = withVfd ? duty : n, single = k + 1 >= last; // 单数台的最后一台：一个 FQ24 只管它一台
+        sl.fq.visible = k / 2 < nFq; // 第 7 条：备用泵那头不立 FQ24 箱
         const j = k / 2, m31 = on && in24(j) && j < ns; // 这个箱子里也装了水系统 j 的 FQ31
         for (const o of sl.f31.objs) o.visible = m31;
         sl.f31.wv(dt, m31 ? 1 : 0, X.camera);
         sl.f31.ln(dt, m31 ? 1 : 0, X.camera);
-        sl.fqTag.userData.hidden = !(on && sl.s > 0.9);
+        sl.fqTag.userData.hidden = !(on && sl.s > 0.9 && sl.fq.visible);
         html(sl.fqTag, cmp ? (m31 ? '<b>FQ24 + FQ31</b>' : '<b>FQ24 × 1</b>') : `<b>FQ24 × 1</b> · ${single ? `泵 ${k + 1}#` : `泵 ${k + 1}#、${k + 2}#`}${m31 ? `<br><b>FQ31 × 1</b> · 水系统 ${j + 1}（4G 上云）` : `<br>485 接${withVfd ? '变频器' : '各自变频器'}`}`);
         sl.fqTag.position.y = cmp ? BH + 0.35 + ((k / 2) % 2) * 0.25 : BH + 0.5; // 短牌时相邻的 FQ24 牌高低错开
       }
@@ -245,7 +247,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
       for (const o of sl.fqBox) o.visible = own;
       for (const o of sl.toFq31) o.visible = own;
       html(sl.tag, cmp ? `<b>水系统 ${s + 1}</b>` : withFq ? `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · FQ31 × 1` : `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · 接 FQ24（待核）`);
-      if (on && !own && sl.sens) wireToFq24(sl, n);
+      if (on && !own && sl.sens) wireToFq24(sl, n, nFq);
       if (sl.toFq24) for (const o of sl.toFq24.objs) o.visible = on && !own;
       sl.wv(dt, on && own ? 1 : 0, X.camera);
       sl.ln(dt, on && own ? 1 : 0, X.camera);
