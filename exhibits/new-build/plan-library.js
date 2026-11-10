@@ -3,7 +3,9 @@
 //   做全的 4 条（序号 1～4）：底部换成 6 块 ① 原本状态 ② 预设场景 ③ 推荐产品 ④ 安装过程 ⑤ 节能效益 ⑥ 配套数量，右侧写这一块的内容，三维跟着变；
 //   其余 33 条：右侧文字卡（指标拆解、用什么 + 配套原则、对应园区哪里），三维标「待做」。
 // A 楼进方案库时变回改造前（RETRO 里的群控加装件藏掉），退出时恢复；园区原来的 3 个方案不受影响。
-// 安装过程照 09 / 10 的做法：中上方引导框「上一步 / 下一步」，每一步把这一步要装的东西摆出来（一路点下一步进来也一样，不靠跳步时的准备）。
+// 安装过程照 09 / 10 的做法：一步一步翻，每一步把这一步要装的东西摆出来（一路点下一步进来也一样，不靠跳步时的准备）。
+// 11-10 用户从三种样稿里选了「播放条」：顶部一行路径、左上角一张小卡（点名字展开目录换方案）、底部一条讲解条（左右翻块、这一块讲什么、产品、①～⑥ 进度）；
+//   原来的左边大目录、右边讲解卡、中上方引导框都并进这两块。样式在 kit/fullscreen.css「播放条」一节。
 import { PLANS as INDEX, PLAN_PATH } from "./plan-index.js";
 import { LIB, LIB_MODE } from "./lib-a.js";
 import { THREE } from "./kit/exhibit-kit.js";
@@ -43,20 +45,48 @@ export function mountLibrary(X, { A, retro, campus }) {
   const wayHtml = (P, cls) => (P?.ways ? `<div class="${cls}">${P.ways.map((w, i) => `<button type="button" class="${i === wayI(S.seq) ? "on" : ""}" data-lib-way="${i}"><b>${WAY_NO[i]}</b>${esc(w.name)}</button>`).join("")}</div>` : "");
 
   // ---------- 界面 ----------
+  // 顶部一行：‹ 全品类空调群控 / A 楼 · 水机系统 / 方案库（方案库里藏掉场景标题、楼栋按钮，tab 挪到正中）
+  const crumb = document.createElement("nav");
+  crumb.className = "lib-crumbbar";
+  crumb.setAttribute("aria-label", "方案库位置");
+  // 从首页方案详情点「看 3D 演示」进来的（网址带 lib=N，上一页是本站别的页面）：「‹」直接回上一页；否则退出方案库回 A 楼
+  const fromHome = (() => {
+    try {
+      const r = new URL(document.referrer);
+      return new URLSearchParams(location.search).has("lib") && r.origin === location.origin && r.pathname !== location.pathname && history.length > 1;
+    } catch {
+      return false;
+    }
+  })();
+  crumb.innerHTML = `<button type="button" class="lib-back" ${fromHome ? 'data-lib-home title="回到上一页（方案详情）" aria-label="回到上一页"' : 'data-lib-close title="退出方案库，回到 A 楼" aria-label="退出方案库"'}>‹</button><button type="button" data-lib-campus title="回园区全景">${esc(X.$(".fs-title h1")?.textContent || "全品类空调群控")}</button><i>/</i><button type="button" data-lib-close title="退出方案库，回到 A 楼">A 楼 · 水机系统</button><i>/</i><b>方案库</b>`;
+  // 左上角：当前这条方案（点名字展开目录换方案，S.menu）
   const tree = document.createElement("div");
-  tree.className = "lib-panel lib-tree";
-  const detail = document.createElement("div");
-  detail.className = "lib-panel lib-detail";
-  const guide = document.createElement("div");
-  guide.className = "lib-guide";
-  // ⑤ 节能效益：画面下方一条横条「单项省 a% × 占空调用电 b% ≈ 系统省 c%」
+  tree.className = "lib-tree";
+  // ⑤ 节能效益：讲解条上面一条横条「单项省 a% × 占空调用电 b% ≈ 系统省 c%」
   const banner = document.createElement("div");
   banner.className = "lib-banner";
-  document.body.append(tree, detail, guide, banner);
+  document.body.append(crumb, tree, banner);
+  // 底部讲解条：就是场景原来的底部面板（产品卡片照旧由场景画，点了飞到产品），方案库里换个排法：
+  //   左右两个圆按钮翻块（④ 里一步一步翻）、中间这一块的讲解（detail）、右边产品卡片、下面 ①～⑥ 进度（stages）
   const panel = X.$("[data-panel]");
   const stages = document.createElement("div");
   stages.className = "lib-stages";
+  stages.hidden = true;
+  const detail = document.createElement("div");
+  detail.className = "lib-pbody";
+  const roundBtn = (cls, data, text, label) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `lib-round ${cls}`;
+    b.dataset[data] = "";
+    b.textContent = text;
+    b.setAttribute("aria-label", label);
+    return b;
+  };
+  const prevBtn = roundBtn("lib-prev", "libBack", "‹", "上一块");
+  const nextBtn = roundBtn("lib-next", "libFwd", "›", "下一块");
   panel.insertBefore(stages, X.$("[data-kit]"));
+  panel.append(prevBtn, detail, nextBtn);
 
   // 目录：按索引的位置分组（在机房 › 水冷机组 ……），组里按投资档
   const groups = [];
@@ -68,87 +98,31 @@ export function mountLibrary(X, { A, retro, campus }) {
   }
   const OPEN = new Set([groups[0].key]);
   function renderTree() {
-    tree.classList.toggle("folded", !!S.treeFolded);
-    if (S.treeFolded) {
-      // 收起：只留一行「方案库 · 当前这条」，点一下展开（11-09 用户：方案库这块也做一下折叠收纳）
-      const cur = INDEX.find((x) => x.seq === S.seq);
-      tree.innerHTML = `<button type="button" class="lib-unfold" data-lib-fold title="展开方案库目录"><b>方案库</b>${cur ? `<span>${cur.seq}　${esc(cur.name)}</span>` : ""}<i>展开</i></button>`;
-      return;
-    }
-    tree.innerHTML = `<div class="lib-head"><span>方案库</span><span class="lib-head-btns"><button type="button" data-lib-fold title="收起目录，画面空出来">收起</button><button type="button" data-lib-close title="退出方案库，回到 A 楼">退出 ×</button></span></div>
-      <div class="lib-crumbs">产品方案 › ${PLAN_PATH.join(" › ")}</div>
-      ${groups.map((g) => `<div class="lib-group${OPEN.has(g.key) ? " open" : ""}">
-        <button type="button" class="lib-gname" data-group="${esc(g.key)}"><i>${OPEN.has(g.key) ? "▾" : "▸"}</i>${esc(g.key)}<em>${g.list.length}</em></button>
-        <div class="lib-gwhere">${esc(g.where)}</div>
-        ${OPEN.has(g.key) ? INVESTS.filter((iv) => g.list.some((p) => p.invest === iv)).map((iv) => `<div class="lib-invest">${iv}</div>
-          ${g.list.filter((p) => p.invest === iv).map((p) => `<button type="button" class="lib-item${S.seq === p.seq ? " on" : ""}${p.empty ? " empty" : ""}" data-seq="${p.seq}">
-            <span class="lib-no">${p.seq}</span><span class="lib-name">${esc(p.name)}</span>
-            <span class="lib-rate">${p.c != null ? `≈${pct(p.c)}` : "—"}</span><span class="lib-badge${full(p.seq) ? " full" : ""}">${full(p.seq) ? "3D" : p.empty ? "待补" : "文字"}</span></button>`).join("")}`).join("") : ""}
+    const p = INDEX.find((x) => x.seq === S.seq);
+    const g = p && groups.find((x) => x.list.includes(p));
+    tree.classList.toggle("open", !!S.menu);
+    const chips = p
+      ? `<div class="lib-pick-chips"><span>${esc(p.invest)}</span>${p.c != null ? `<span class="sv">系统约省 ${pct(p.c)}</span>` : `<span>不算节能</span>`}${full(p.seq) ? "" : `<span>${p.empty ? "原文待补" : "3D 待做"}</span>`}</div>`
+      : "";
+    const menu = !S.menu ? "" : `<div class="lib-menu">
+      ${groups.map((gr) => `<div class="lib-group${OPEN.has(gr.key) ? " open" : ""}">
+        <button type="button" class="lib-gname" data-group="${esc(gr.key)}"><i>${OPEN.has(gr.key) ? "▾" : "▸"}</i>${esc(gr.key)}<em>${gr.list.length}</em></button>
+        ${OPEN.has(gr.key) ? INVESTS.filter((iv) => gr.list.some((x) => x.invest === iv)).map((iv) => `<div class="lib-invest">${iv}</div>
+          ${gr.list.filter((x) => x.invest === iv).map((x) => `<button type="button" class="lib-item${S.seq === x.seq ? " on" : ""}${full(x.seq) ? "" : " text"}" data-seq="${x.seq}">
+            <span class="lib-no">${x.seq}</span><span class="lib-name">${esc(x.name)}</span>
+            <span class="lib-rate">${full(x.seq) ? (x.c != null ? pct(x.c) : "—") : x.empty ? "待补" : "文字"}</span></button>`).join("")}`).join("") : ""}
       </div>`).join("")}
-      <p class="lib-foot">「≈x%」是系统整体节能率（单项节能 × 占空调用电，推算值）。带「3D」的 4 条做全了；「文字」只有说明，3D 待做。</p>`;
+      <p class="lib-foot">百分比是系统整体节能率（单项节能 × 占空调用电，推算值）；标「文字」的只有说明，3D 待做。</p></div>`;
+    tree.innerHTML = `<div class="lib-pick"><button type="button" class="lib-pick-btn" data-lib-menu aria-expanded="${!!S.menu}" title="${S.menu ? "收起目录" : "换一条方案"}">
+        <small>${g ? `${esc(g.key.replace(/ › /g, " · "))} · ${g.list.indexOf(p) + 1} / ${g.list.length} · 点名字换方案` : "方案库"}</small>
+        <b><span>${p ? esc(p.name) : "选一条方案"}</span><i>${S.menu ? "▴" : "▾"}</i></b></button>${chips}</div>${menu}`;
+    if (S.menu) fit();
   }
-
-  // 节能拆解条：空调用电 100% → 这一项占 b% → 这一项自己省 a% → 系统约省 c%
-  const breakdown = (p, item = "这一项") =>
-    p.c == null
-      ? `<div class="lib-card muted">原文没给节能指标${p.invest === "非节能需求" ? "（非节能需求：客户就要这个功能，不算回收期）" : ""}。</div>`
-      : `<div class="lib-eq">
-        <div class="lib-bar"><i style="width:100%"></i><span>空调用电 100%</span></div>
-        <div class="lib-bar part"><i style="width:${p.b}%"><s style="width:${p.a}%"></s></i><span>${esc(item)}占 ${pct(p.b)}，自己省 ${pct(p.a)}</span></div>
-        <div class="lib-formula"><b>${pct(p.a)}</b> × <b>${pct(p.b)}</b> ≈ 系统省 <b class="hl">${pct(p.c)}</b></div>
-        <p class="lib-note">占的是空调用电，不是客户总用电；系统那个数是推算值，不是实测；几条不能直接相加（原文「${esc(p.raw)}」）。</p></div>`;
-  const devList = (p) => (p.devices.length ? `<ul class="lib-devs">${p.devices.map((d) => `<li><b>${esc(d.name)}</b>${d.rule ? `<span>${esc(d.rule)}</span>` : `<span class="muted">原文没写配套原则</span>`}</li>`).join("")}</ul>` : `<div class="lib-card muted">原文没列设备。</div>`);
-  const head = (p) => `<div class="lib-head"><span>${p.seq}　${esc(p.name)}</span></div>
-    <div class="lib-crumbs">${esc(p.path.join(" › "))} · ${esc(p.invest)} · 原文第 ${esc(p.lines)} 行</div>`;
 
   function bomOf(seq) {
     return PLANS[seq].bom(S.qty[seq], wayKey(seq));
   }
-  function renderDetail() {
-    const p = INDEX.find((x) => x.seq === S.seq);
-    if (!p) return (detail.innerHTML = "");
-    if (!full(p.seq)) {
-      const go = p.go === "D" ? `<button type="button" class="lib-btn" data-lib-go="D">去 D 楼看现有 3D 场景</button>` : "";
-      detail.innerHTML = `${head(p)}${breakdown(p)}
-        <div class="lib-sec">用什么 · 配套原则</div>${devList(p)}
-        ${p.notes.length ? `<div class="lib-sec">原文备注</div><ul class="lib-devs">${p.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-        <div class="lib-sec">在园区哪里</div><div class="lib-card">${esc(p.where)}<br><span class="muted">${p.empty ? "原文只有标题，内容待补充。" : "这一条只有文字说明，3D 演示待做。"}</span></div>${go}`;
-      return;
-    }
-    const P = PLANS[p.seq];
-    if (P.v2) return renderDetailV2(p, P);
-    const nav = `<div class="lib-nav"><button type="button" class="lib-btn" data-lib-stage="${S.stage - 1}" ${S.stage <= 1 ? "disabled" : ""}>‹ 上一块</button><button type="button" class="lib-btn main" data-lib-stage="${S.stage + 1}" ${S.stage >= 6 ? "disabled" : ""}>下一块 ›</button></div>`;
-    let body = "";
-    if (S.stage === 1) body = `<div class="lib-card">${esc(P.before)}</div><p class="lib-note">画面：A 楼 B1 改造前的样子（原来的群控柜、群控传感器、桥架都先藏起来）。</p>`;
-    if (S.stage === 2) body = `<div class="lib-sec">这条方案对现场的假设</div><ul class="lib-devs">${P.preset.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="lib-note">现场和假设不一样，配套数量到 ⑥ 里改。</p>`;
-    if (S.stage === 3) body = `<div class="lib-sec">推荐产品（按 A 楼的台数）</div><ul class="lib-devs">${bomOf(p.seq).map(([n, q]) => `<li><b>${esc(n)} × ${q}</b><span>${esc(P.roles[n] ?? "")}</span></li>`).join("")}</ul>${P.gap ? `<p class="lib-note warn">${esc(P.gap)}</p>` : ""}<p class="lib-note">点底部产品卡片，镜头飞到它装的位置。绿色线是 485 通讯线，蓝色飞线是 4G 上云。</p>`;
-    if (S.stage === 4) body = `<div class="lib-sec">安装步骤</div><ol class="lib-steps">${P.steps.map((s, i) => `<li class="${i < S.step ? "ok" : i === S.step ? "run" : ""}" data-lib-step="${i}">${esc(s.text)}</li>`).join("")}</ol><p class="lib-note">中上方「下一步」一步步装；点步骤也能直接跳过去。</p>`;
-    if (S.stage === 5) body = `${breakdown(p, P.item)}<div class="lib-sec">怎么省下来的（示意）</div><div class="lib-card">${esc(P.fx.text)}</div>`;
-    if (S.stage === 6) {
-      const bom = bomOf(p.seq);
-      body = `<div class="lib-sec">填你的项目</div><div class="lib-calc">${P.calc.map((c) => `<div class="lib-qrow"><span>${esc(c.label)}</span><span class="lib-stepper"><button type="button" data-lib-dec="${c.key}" aria-label="减一">−</button><input type="text" inputmode="numeric" value="${S.qty[p.seq][c.key]}" data-lib-qty="${c.key}" aria-label="${esc(c.label)}"><button type="button" data-lib-inc="${c.key}" aria-label="加一">+</button></span></div>`).join("")}</div>
-        <div class="lib-sec">要买的</div><table class="lib-bom">${bom.map(([n, q, rule]) => `<tr><td><b>${esc(n)}</b></td><td class="q">× ${q}</td><td>${esc(rule)}</td></tr>`).join("")}</table>
-        <p class="lib-note">默认数字是 A 楼的实际台数；配套原则照抄原文（W01L 手册写 1 台最多接 10 台同型号主机，按索引仍是每台主机一个）。</p>`;
-    }
-    detail.innerHTML = `${head(p)}<div class="lib-metric">${p.c != null ? `系统约省 <b>${pct(p.c)}</b>（${pct(p.a)} × ${pct(p.b)}，推算）` : ""}</div>
-      <div class="lib-stagehead">${NUM[S.stage - 1]} ${STAGES[S.stage - 1]}</div>${body}${nav}`;
-  }
-  // 画面为主的方案（v2）：右侧只留方案名、系统约省、这一块一句话、上一块 / 下一块；⑥ 多一个填台数出清单
-  function renderDetailV2(p, P) {
-    const st = P.stages[S.stage];
-    const nav = `<div class="lib-nav"><button type="button" class="lib-btn" data-lib-stage="${S.stage - 1}" ${S.stage <= 1 ? "disabled" : ""}>‹ 上一块</button><button type="button" class="lib-btn main" data-lib-stage="${S.stage + 1}" ${S.stage >= 6 ? "disabled" : ""}>下一块 ›</button></div>`;
-    let more = "";
-    if (S.stage === 4) more = `<div class="lib-progress"><i style="width:${((S.step + 1) / P.steps.length) * 100}%"></i></div><p class="lib-note">第 ${S.step + 1} / ${P.steps.length} 步</p>`;
-    if (S.stage === 6) {
-      const bom = bomOf(p.seq);
-      more = `<div class="lib-calc">${P.calc.map((c) => `<div class="lib-qrow"><span>${esc(c.label)}</span><span class="lib-stepper"><button type="button" data-lib-dec="${c.key}" aria-label="减一">−</button><input type="text" inputmode="numeric" value="${S.qty[p.seq][c.key]}" data-lib-qty="${c.key}" aria-label="${esc(c.label)}"><button type="button" data-lib-inc="${c.key}" aria-label="加一">+</button></span></div>`).join("")}</div>
-        <table class="lib-bom">${bom.map(([n, q, rule]) => `<tr><td><b>${esc(n)}</b></td><td class="q">× ${q}</td><td>${esc(rule)}</td></tr>`).join("")}</table>`;
-    }
-    detail.innerHTML = `<div class="lib-head"><span>${p.seq}　${esc(p.name)}</span></div>
-      <div class="lib-crumbs">${esc(p.path.join(" › "))} · ${esc(p.invest)}</div>
-      <div class="lib-metric">${p.c != null ? `系统约省 <b>${pct(p.c)}</b>` : `<b>${esc(p.invest)}</b> · 不算节能`}</div>
-      <div class="lib-stagehead">${NUM[S.stage - 1]} ${STAGES[S.stage - 1]}</div>${S.stage >= 2 ? wayHtml(P, "lib-ways") : ""}<div class="lib-say">${esc(st.say)}</div>${tourHtml(st)}${more}${nav}`;
-  }
+  const bomRows = (seq) => bomOf(seq).map(([n, q, rule]) => `<b>${esc(n)}</b><span class="q">× ${q}</span><span>${esc(rule)}</span>`).join("");
   // 巡看：一块里要看好几处（例如 ③ 产品装在三个地方），镜头每隔 hold 秒自己走到下一处；点圆点直接去那一处
   const tourHtml = (st) => (st.tour ? `<div class="lib-tour">${st.tour.map((t, i) => `<button type="button" class="${i === S.tour.i ? "on" : ""}" data-lib-tour="${i}"><i></i>${esc(t.label)}</button>`).join("")}</div>` : "");
   function tourGo(i) {
@@ -159,26 +133,60 @@ export function mountLibrary(X, { A, retro, campus }) {
     detail.querySelectorAll("[data-lib-tour]").forEach((b, k) => b.classList.toggle("on", k === i));
     fly(st.tour[i].cam);
   }
-  function renderStages() {
-    const on = S.seq && full(S.seq);
-    stages.hidden = !on;
-    if (!on) return;
-    stages.innerHTML = STAGES.map((t, i) => `<button type="button" class="lib-chip${S.stage === i + 1 ? " on" : i + 1 < S.stage ? " done" : ""}" data-lib-stage="${i + 1}"><span>${NUM[i]}</span>${t}</button>`).join("");
-  }
-  function renderGuide() {
-    const P = S.seq && PLANS[S.seq];
-    const fxGuide = LIB.open && P?.v2 && S.stage === 5;
-    const on = LIB.open && P && (S.stage === 4 || fxGuide);
-    guide.classList.toggle("on", !!on);
-    if (!on) return;
-    if (fxGuide) {
-      guide.innerHTML = `<span class="g-n">⑤</span><div class="g-txt"><small>⑤ 节能效益 · 演示（数字是示意）</small>${esc(P.fx.text)}</div>
-        <div class="g-btns"><button type="button" data-lib-replay>再放一遍</button><button type="button" data-lib-stage="6" class="main">配套数量 ›</button></div>`;
+  // 底部讲解条：第几块、这一块讲什么（④ 是这一步装什么）、装法切换、巡看、⑤ 演示说明、⑥ 填台数出清单；左右按钮、①～⑥ 进度
+  function renderPlayer() {
+    const p = INDEX.find((x) => x.seq === S.seq);
+    const P = p && PLANS[p.seq];
+    panel.classList.toggle("lib-textonly", !!p && !P);
+    stages.hidden = !P;
+    prevBtn.hidden = nextBtn.hidden = !P;
+    if (!p) return void (detail.innerHTML = "");
+    if (!P) {
+      // 只有文字说明的条目：用什么、在园区哪里、节能怎么算
+      const devs = p.devices.length ? p.devices.map((d) => `<b>${esc(d.name)}</b>${d.rule ? `（${esc(d.rule)}）` : ""}`).join("、") : "原文没列设备";
+      const go = p.go === "D" ? `<button type="button" class="lib-link" data-lib-go="D">去 D 楼看现有 3D 场景 ›</button>` : "";
+      detail.innerHTML = `<div class="lib-eye"><span>${p.empty ? "原文只有标题，内容待补充" : "这一条只有文字说明，3D 演示待做"}</span></div>
+        <p class="lib-say">用什么：${devs}</p>
+        <p class="lib-sub">在园区哪里：${esc(p.where)}${p.c != null ? ` · 单项省 ${pct(p.a)} × 占空调用电 ${pct(p.b)} ≈ 系统省 ${pct(p.c)}（推算）` : ""}${go}</p>
+        ${p.notes.length ? `<p class="lib-sub">原文备注：${p.notes.map(esc).join("；")}</p>` : ""}`;
       return;
     }
-    const s = P.steps[S.step];
-    guide.innerHTML = `<span class="g-n">${S.step + 1}</span><div class="g-txt">${wayHtml(P, "g-ways")}<small>④ 安装过程${P.ways ? ` · ${WAY_NO[wayI(S.seq)]}「${esc(P.ways[wayI(S.seq)].name)}」` : ""} · 第 ${S.step + 1} / ${P.steps.length} 步</small>${esc(s.text)}</div>
-      <div class="g-btns"><button type="button" data-lib-prev>上一步</button><button type="button" data-lib-next class="main">${S.step + 1 < P.steps.length ? "下一步" : "看节能效益 ›"}</button></div>`;
+    const st = P.stages?.[S.stage] ?? {};
+    const n = P.steps.length;
+    let eye = `${NUM[S.stage - 1]} ${STAGES[S.stage - 1]} · ${S.stage} / 6`;
+    let say = st.say ?? "";
+    let more = "";
+    if (S.stage === 4) (eye += ` · 第 ${S.step + 1} / ${n} 步`), (say = P.steps[S.step].text);
+    else more += tourHtml(st);
+    const replay = S.stage === 5 && P.fx ? `<button type="button" class="lib-link" data-lib-replay>再放一遍</button>` : ""; // ⑤ 的演示说明和讲解文字基本是同一句，不再单列
+    if (S.stage === 6)
+      more += `<div class="lib-calc">${P.calc.map((c) => `<div class="lib-qrow"><span>${esc(c.label)}</span><span class="lib-stepper"><button type="button" data-lib-dec="${c.key}" aria-label="减一">−</button><input type="text" inputmode="numeric" value="${S.qty[p.seq][c.key]}" data-lib-qty="${c.key}" aria-label="${esc(c.label)}"><button type="button" data-lib-inc="${c.key}" aria-label="加一">+</button></span></div>`).join("")}</div>
+        <div class="lib-bom">${bomRows(p.seq)}</div>`;
+    detail.innerHTML = `<div class="lib-eye"><span>${eye}${replay}</span>${S.stage >= 2 ? wayHtml(P, "lib-ways") : ""}</div><p class="lib-say">${esc(say)}</p>${more}`;
+    prevBtn.disabled = S.stage <= 1;
+    nextBtn.disabled = S.stage >= 6;
+    prevBtn.title = S.stage === 4 && S.step > 0 ? "上一步（←）" : "上一块（←）";
+    nextBtn.title = S.stage === 4 && S.step + 1 < n ? "下一步（→）" : S.stage < 6 ? `下一块：${STAGES[S.stage]}（→）` : "";
+    stages.innerHTML = STAGES.map((t, i) => {
+      const k = i + 1;
+      const fill = k < S.stage ? 100 : k > S.stage ? 0 : k === 4 ? Math.round(((S.step + 1) / n) * 100) : 100;
+      return `<button type="button" class="lib-chip${S.stage === k ? " on" : k < S.stage ? " done" : ""}" data-lib-stage="${k}" style="--p:${fill}%"><span>${NUM[i]}</span>${t}</button>`;
+    }).join("");
+  }
+  // 讲解条左右按钮（键盘 ← →）：平常一块一块翻；④ 里一步一步翻
+  function back() {
+    const P = S.seq && PLANS[S.seq];
+    if (!P) return;
+    if (S.stage === 4) return setStep(S.step - 1);
+    if (S.stage === 5) return setStep(P.steps.length - 1);
+    setStage(S.stage - 1);
+  }
+  function fwd() {
+    const P = S.seq && PLANS[S.seq];
+    if (!P) return;
+    if (S.stage === 4) return setStep(S.step + 1);
+    if (S.stage === 3) return setStep(0);
+    setStage(S.stage + 1);
   }
   // 产品卡片角上标数量（⑥ 改了台数跟着变）
   X.onPanel((mode) => {
@@ -260,14 +268,13 @@ export function mountLibrary(X, { A, retro, campus }) {
       <small>省的是空调用电的 ${pct(p.c)}，不是客户总用电的；推算值，不是实测；几条不能直接相加</small></div>`;
 
   // ---------- 状态 ----------
-  // 两块面板中间空出来的那块屏幕（左目录右边、右详情左边、中上方引导框下面、底部面板上面；⑤ 再让开节能横条）
+  // 空出来的那块屏幕：左上角方案小卡下面、底部讲解条上面（⑤ 再让开节能横条），左右到屏幕边
   function freeRect() {
-    const W = innerWidth, H = innerHeight, m = 22;
-    const on = (el) => el.classList.contains("on") && el.getBoundingClientRect();
-    const tr = on(tree), dr = on(detail), gr = on(guide);
+    const W = innerWidth, m = 22;
+    const pick = tree.querySelector(".lib-pick")?.getBoundingClientRect();
     let y1 = panel.getBoundingClientRect().top;
-    if (S.stage === 5) y1 = Math.min(y1, H - 196 - 118);
-    return { x0: (tr ? tr.right : 0) + m, x1: (dr ? dr.left : W) - m, y0: Math.max(gr ? gr.bottom : 0, 150) + m, y1: y1 - m };
+    if (S.stage === 5 && banner.innerHTML) y1 -= 12 + (banner.offsetHeight || 118);
+    return { x0: m, x1: W - m, y0: Math.max(pick?.bottom ?? 0, 64) + m, y1: y1 - m };
   }
   // 镜头：从 dir 方向看，把 box 里的东西正好放进空出来的那块屏幕（照 campus.js 的 viewFor 迭代）
   function fitView({ box, dir, pad = 1.06 }) {
@@ -351,9 +358,7 @@ export function mountLibrary(X, { A, retro, campus }) {
       if (ghostKey !== gk) ghost(gk === "row" ? [] : A.REGIONS[S.seq]), (ghostKey = gk);
       banner.innerHTML = bannerHtml(INDEX.find((x) => x.seq === S.seq), P);
       renderTree();
-      renderDetail();
-      renderStages();
-      renderGuide();
+      renderPlayer();
       X.refreshPanel();
       if (move) fly(cam);
       return;
@@ -370,13 +375,12 @@ export function mountLibrary(X, { A, retro, campus }) {
       if (move) fly(S.stage === 1 ? P.beforeCam : S.stage === 2 ? P.presetCam : S.stage === 4 ? P.steps[S.step].cam : S.stage === 5 ? P.fx.cam : "b1");
     } else LIB.fx = false;
     renderTree();
-    renderDetail();
-    renderStages();
-    renderGuide();
+    renderPlayer();
     X.refreshPanel();
   }
   function select(seq) {
     S.seq = seq;
+    S.menu = false;
     S.stage = 1;
     S.step = 0;
     const p = INDEX.find((x) => x.seq === seq);
@@ -425,11 +429,10 @@ export function mountLibrary(X, { A, retro, campus }) {
   function open(seq) {
     if (LIB.open) return;
     LIB.open = true;
+    S.menu = false;
     document.body.classList.add("lib-open");
-    tree.classList.add("on");
-    detail.classList.add("on");
+    if (panel.hasAttribute("data-folded")) X.$("[data-fold]")?.click(); // 底部面板收着：先展开（讲解条就在里面）
     setRetro(true);
-    fit();
     select(INDEX.some((x) => x.seq === seq) ? seq : S.seq ?? 1);
   }
   function close({ toA = true } = {}) {
@@ -438,11 +441,11 @@ export function mountLibrary(X, { A, retro, campus }) {
     LIB.installed = new Set();
     LIB.fx = false;
     LIB.plan = null;
+    S.menu = false;
     document.body.classList.remove("lib-open", "lib-near");
-    tree.classList.remove("on");
-    detail.classList.remove("on");
-    guide.classList.remove("on");
     stages.hidden = true;
+    detail.innerHTML = "";
+    panel.classList.remove("lib-textonly");
     if (A.DUTY4) X.toggle(A.DUTY4, false);
     for (const [cab] of A.CABS) X.toggle(cab, false);
     unghost();
@@ -451,11 +454,10 @@ export function mountLibrary(X, { A, retro, campus }) {
     X.setMode(1);
     if (toA) campus.setFocus("A");
   }
-  // 左右两块面板高度：底部面板上沿以上
+  // 展开的目录：高度到底部讲解条上沿为止
   function fit() {
-    const top = panel.getBoundingClientRect().top;
-    tree.style.maxHeight = `${Math.max(200, top - tree.getBoundingClientRect().top - 14)}px`;
-    detail.style.maxHeight = `${Math.max(200, top - 76 - 14)}px`;
+    const menu = tree.querySelector(".lib-menu");
+    if (menu) menu.style.maxHeight = `${Math.max(200, panel.getBoundingClientRect().top - menu.getBoundingClientRect().top - 14)}px`;
   }
   // 底部面板上沿：右侧园区面板（A 楼 · 水机系统）按它限高，不压住底部面板的「收起」（产品多时底部面板会变成两行）
   const panelTop = () => document.documentElement.style.setProperty("--fs-panel-top", `${Math.round(panel.getBoundingClientRect().top)}px`);
@@ -470,13 +472,11 @@ export function mountLibrary(X, { A, retro, campus }) {
   }, true);
   document.addEventListener("click", (e) => {
     const t = e.target;
+    if (S.menu && !tree.contains(t)) (S.menu = false), renderTree(); // 点目录外面：收起目录
+    if (t.closest("[data-lib-home]")) return history.back();
     if (t.closest("[data-lib-close]")) return close();
-    if (t.closest("[data-lib-fold]")) {
-      S.treeFolded = !S.treeFolded;
-      renderTree();
-      if (S.cam) fly(S.cam); // 空出来的地方变了，镜头重新取景
-      return;
-    }
+    if (t.closest("[data-lib-campus]")) return close({ toA: false }), campus.setFocus(null);
+    if (t.closest("[data-lib-menu]")) return (S.menu = !S.menu), renderTree();
     const g = t.closest("[data-group]");
     if (g) return OPEN.has(g.dataset.group) ? OPEN.delete(g.dataset.group) : OPEN.add(g.dataset.group), renderTree();
     const it = t.closest("[data-seq]");
@@ -485,15 +485,21 @@ export function mountLibrary(X, { A, retro, campus }) {
     if (st && !st.disabled) return setStage(Number(st.dataset.libStage));
     const wy = t.closest("[data-lib-way]");
     if (wy) return setWay(Number(wy.dataset.libWay));
-    const sp = t.closest("[data-lib-step]");
-    if (sp) return setStep(Number(sp.dataset.libStep));
     if (t.closest("[data-lib-replay]")) return void (LIB.fxT = 0);
     const td = t.closest("[data-lib-tour]");
     if (td) return (S.tour.auto = false), tourGo(Number(td.dataset.libTour));
-    if (t.closest("[data-lib-next]")) return setStep(S.step + 1);
-    if (t.closest("[data-lib-prev]")) return setStep(S.step - 1);
+    if (t.closest("[data-lib-back]")) return back();
+    if (t.closest("[data-lib-fwd]")) return fwd();
     const go = t.closest("[data-lib-go]");
     if (go) return close({ toA: false }), campus.setFocus(go.dataset.libGo);
+  });
+  addEventListener("keydown", (e) => {
+    if (!LIB.open || e.altKey || e.metaKey || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "")) return;
+    if (e.key === "ArrowLeft") back();
+    else if (e.key === "ArrowRight") fwd();
+    else if (e.key === "Escape" && S.menu) (S.menu = false), renderTree();
+    else return;
+    e.preventDefault();
   });
   // 配套数量：改台数只刷清单和卡片角标，不重画输入框（免得打字时丢焦点）
   function setQty(key, v, inp) {
@@ -509,8 +515,8 @@ export function mountLibrary(X, { A, retro, campus }) {
       if (want) fly(want);
     }
     if (inp && inp.value !== String(S.qty[S.seq][key])) inp.value = S.qty[S.seq][key];
-    const bom = bomOf(S.seq);
-    detail.querySelector(".lib-bom").innerHTML = bom.map(([n, q, rule]) => `<tr><td><b>${esc(n)}</b></td><td class="q">× ${q}</td><td>${esc(rule)}</td></tr>`).join("");
+    const list = detail.querySelector(".lib-bom");
+    if (list) list.innerHTML = bomRows(S.seq);
     X.refreshPanel();
   }
   detail.addEventListener("input", (e) => {
@@ -544,14 +550,14 @@ export function mountLibrary(X, { A, retro, campus }) {
     if ((floorT += dt) > 0.25) { // 近景也查（次要牌 tag-dim 近景里也会被面板切）
       floorT = 0;
       const W = innerWidth, H = innerHeight;
-      const boxes = [tree, detail, guide, banner, panel, ...document.querySelectorAll(".demo-hud.on")].filter((el) => el === panel || el.classList.contains("on")).map((el) => el.getBoundingClientRect());
+      const boxes = [...(LIB.open ? [crumb, tree] : []), banner, panel, ...document.querySelectorAll(".demo-hud.on")].filter((el) => el !== banner || el.classList.contains("on")).map((el) => el.getBoundingClientRect());
       const hit = (r, b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
       for (const el of document.querySelectorAll(".tag-floor, .tag-dim")) {
         el.classList.remove("lib-cut");
         if (el.style.display === "none") continue;
         const r = el.getBoundingClientRect();
         if (!r.width) continue;
-        const topBar = (document.querySelector(".campus-bar")?.getBoundingClientRect().bottom ?? 240) + 6; // 场景按钮那一排以上是标题区
+        const topBar = LIB.open ? 64 : (document.querySelector(".campus-bar")?.getBoundingClientRect().bottom ?? 240) + 6; // 场景按钮那一排以上是标题区（方案库里是顶部一行路径）
         if (r.left < 4 || r.right > W - 4 || r.top < topBar || r.bottom > H - 4 || boxes.some((b) => hit(r, b))) el.classList.add("lib-cut");
       }
     }
@@ -564,6 +570,6 @@ export function mountLibrary(X, { A, retro, campus }) {
     }
   });
   X.controls.addEventListener?.("start", () => { if (S.tour) S.tour.auto = false; }); // 自己拖动镜头了，巡看停下
-  window.__lib = { open, close, select, setStage, setStep, setWay, tourGo, S, LIB };
+  window.__lib = { open, close, select, setStage, setStep, setWay, tourGo, back, fwd, S, LIB };
   return { open, close };
 }

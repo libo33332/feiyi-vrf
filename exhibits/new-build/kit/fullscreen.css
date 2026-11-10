@@ -420,3 +420,125 @@ body.lib-near .tag-floor { display: none !important; }
 .tag-floor.lib-cut, .tag-dim.lib-cut { visibility: hidden !important; }
 /* 园区面板放不下时可以滚动：底边淡出，不是硬切半行 */
 .campus-hud { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); padding-bottom: 18px; }
+
+/* ---------- 方案库「播放条」（2026-11-10 用户从三种样稿里选的 B）：顶部一行路径、左上角一张小卡换方案、底部一条讲解条 ----------
+   颜色：当前这块、主按钮用黑；节能数字用飞奕蓝 #0151A4；面板一律白色半透明、圆角 16、同一套阴影。只在方案库里（body.lib-open）生效 */
+.lib-crumbbar, .lib-tree, .lib-pbody, .lib-round { display: none; }
+body.lib-open .fs-title, body.lib-open .campus-bar, body.lib-open .fs-tools > span { display: none !important; }
+body.lib-open .toptabs { left: 50% !important; transform: translateX(-50%); }
+body.lib-open .lib-crumbbar { position: fixed; top: 14px; left: 16px; z-index: 50; display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 12px 0 6px; border-radius: 14px; font-size: 14px; color: #71717a;
+  background: rgba(255, 255, 255, 0.86); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 8px 24px -10px rgba(24, 24, 27, 0.25); }
+body.lib-open .fs-tools button { height: 34px; padding: 0 12px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.86); color: #3f3f46; font-size: 13px;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 8px 24px -10px rgba(24, 24, 27, 0.25); }
+body.lib-open .fs-tools button:hover { color: #18181b; }
+body.lib-open .fs-top { background: none; }
+.lib-crumbbar button { padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: #52525b; font: inherit; cursor: pointer; }
+.lib-crumbbar button:hover { background: rgba(24, 24, 27, 0.06); color: #18181b; }
+.lib-crumbbar .lib-back { display: grid; place-items: center; width: 34px; height: 34px; margin-right: 2px; padding: 0 0 2px; color: #18181b; font-size: 20px; }
+.lib-crumbbar i { font-style: normal; color: #a1a1aa; }
+.lib-crumbbar b { color: #18181b; font-weight: 600; }
+
+.lib-pick, .lib-menu, body.lib-open .fs-panel, body.lib-open .lib-banner { background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 16px; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 12px 32px -8px rgba(24, 24, 27, 0.2); }
+
+/* 左上角：当前方案 */
+body.lib-open .lib-tree { position: fixed; left: 16px; top: 72px; z-index: 31; display: block; width: 340px; }
+.lib-pick { padding: 12px 14px; }
+.lib-pick-btn { display: block; width: calc(100% + 8px); margin: -2px -4px; padding: 2px 4px; border: 0; border-radius: 8px; background: none; font: inherit; text-align: left; cursor: pointer; }
+.lib-pick-btn:hover { background: rgba(24, 24, 27, 0.04); }
+.lib-pick-btn small { display: block; font-size: 12px; color: #71717a; }
+.lib-pick-btn b { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 18px; line-height: 1.35; color: #18181b; }
+.lib-pick-btn b span { min-width: 0; }
+.lib-pick-btn b i { flex: none; font-style: normal; font-size: 12px; color: #71717a; }
+.lib-pick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.lib-pick-chips span { padding: 3px 10px; border-radius: 999px; background: rgba(24, 24, 27, 0.06); color: #3f3f46; font-size: 12px; }
+.lib-pick-chips .sv { background: #e7eff9; color: #0151a4; font-weight: 600; }
+/* 展开的目录 */
+.lib-menu { margin-top: 8px; padding: 6px 8px 10px; overflow: auto; }
+.lib-menu::-webkit-scrollbar { width: 6px; }
+.lib-menu::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 3px; }
+.lib-menu .lib-group { margin: 0; }
+.lib-menu .lib-gname { display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; color: #18181b; font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.lib-menu .lib-gname:hover { background: rgba(24, 24, 27, 0.05); }
+.lib-menu .lib-gname i { width: 12px; font-style: normal; color: #71717a; }
+.lib-menu .lib-gname em { margin-left: auto; font-style: normal; font-weight: 400; color: #a1a1aa; font-size: 12px; }
+.lib-menu .lib-invest { margin: 8px 10px 4px; color: #a1a1aa; font-size: 11.5px; letter-spacing: 0.04em; }
+.lib-menu .lib-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; margin: 0; padding: 0 10px; border: 0; border-radius: 10px; background: none;
+  color: #3f3f46; font: inherit; font-size: 13.5px; font-weight: 400; text-align: left; cursor: pointer; }
+.lib-menu .lib-item:hover { background: rgba(24, 24, 27, 0.05); border-color: transparent; }
+.lib-menu .lib-item.on { background: #18181b; color: #fff; font-weight: 400; }
+.lib-menu .lib-no { width: 20px; text-align: right; color: #a1a1aa; font-size: 12px; }
+.lib-menu .lib-item.on .lib-no { color: rgba(255, 255, 255, 0.55); }
+.lib-menu .lib-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lib-menu .lib-rate { font-size: 12px; color: #0151a4; font-variant-numeric: tabular-nums; }
+.lib-menu .lib-item.on .lib-rate { color: #9cc3ff; }
+.lib-menu .lib-item.text, .lib-menu .lib-item.text .lib-rate { color: #a1a1aa; }
+.lib-menu .lib-item.text.on { color: #fff; }
+.lib-menu .lib-foot { margin: 10px 10px 0; font-size: 11.5px; line-height: 1.6; color: #a1a1aa; }
+
+/* 底部讲解条：场景原来的底部面板换个排法 */
+body.lib-open .fs-panel { bottom: 20px; width: min(980px, calc(100% - 48px)); max-height: 48vh; padding: 16px 20px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-areas: "prev body next" "prev kit next" "prev stages next"; column-gap: 18px; row-gap: 12px; align-items: center; }
+body.lib-open .fs-panel.lib-textonly { grid-template-columns: minmax(0, 1fr); grid-template-areas: "body" "kit"; }
+body.lib-open .fs-panel > .fs-fold, body.lib-open .fs-panel > .legend { display: none !important; }
+body.lib-open .fs-panel > .lib-pbody { display: block; grid-area: body; min-width: 0; }
+body.lib-open .fs-panel > .kit { grid-area: kit; justify-content: flex-start; gap: 6px; }
+body.lib-open .fs-panel > .kit:empty { display: none; }
+body.lib-open .fs-panel > .lib-stages { grid-area: stages; }
+body.lib-open .fs-panel > .lib-round { display: grid; }
+body.lib-open .fs-panel > .lib-round[hidden] { display: none; }
+.lib-prev { grid-area: prev; }
+.lib-next { grid-area: next; }
+.lib-round { place-items: center; width: 44px; height: 44px; padding: 0 0 2px; border: 0; border-radius: 50%; font: inherit; font-size: 24px; line-height: 1; cursor: pointer; transition: background 0.15s, opacity 0.15s; }
+.lib-prev { background: rgba(24, 24, 27, 0.06); color: #3f3f46; }
+.lib-prev:hover:not(:disabled) { background: rgba(24, 24, 27, 0.12); }
+.lib-next { background: #18181b; color: #fff; }
+.lib-next:hover:not(:disabled) { background: #000; }
+.lib-round:disabled { opacity: 0.28; cursor: default; }
+.lib-eye { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; font-size: 12.5px; color: #71717a; }
+.lib-pbody .lib-say { margin: 4px 0 0; font-size: 17px; line-height: 1.6; color: #18181b; }
+.lib-pbody .lib-say b { font-weight: 600; }
+.lib-pbody .lib-sub { margin: 6px 0 0; font-size: 12.5px; line-height: 1.6; color: #71717a; }
+.lib-link { margin-left: 8px; padding: 0; border: 0; background: none; color: #0151a4; font: inherit; cursor: pointer; }
+.lib-link:hover { text-decoration: underline; }
+.lib-pbody .lib-ways { display: inline-flex; gap: 2px; margin: 0; padding: 3px; border-radius: 10px; background: rgba(24, 24, 27, 0.06); }
+.lib-pbody .lib-ways button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: #52525b; font-size: 12.5px; font-weight: 400; }
+.lib-pbody .lib-ways button b { color: inherit; font-size: 12px; font-weight: 600; }
+.lib-pbody .lib-ways button:hover { color: #18181b; }
+.lib-pbody .lib-ways button.on { background: #fff; color: #18181b; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.14); }
+.lib-pbody .lib-tour { margin: 10px 0 0; }
+.lib-pbody .lib-tour button { border-color: rgba(24, 24, 27, 0.1); color: #3f3f46; }
+.lib-pbody .lib-tour button.on { border-color: #18181b; background: #18181b; color: #fff; }
+.lib-pbody .lib-tour button.on i { background: #fff; }
+.lib-pbody .lib-calc { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; }
+.lib-pbody .lib-qrow { gap: 8px; font-size: 13px; color: #3f3f46; }
+.lib-pbody .lib-stepper { border-color: rgba(24, 24, 27, 0.12); border-radius: 8px; }
+.lib-pbody .lib-stepper button { color: #18181b; }
+.lib-pbody .lib-stepper button:hover { background: rgba(24, 24, 27, 0.06); color: #18181b; }
+.lib-pbody .lib-stepper:focus-within { border-color: #18181b; }
+.lib-pbody .lib-bom { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 12px; width: auto; margin-top: 10px; font-size: 12.5px; color: #71717a; }
+.lib-pbody .lib-bom b { color: #18181b; white-space: nowrap; }
+.lib-pbody .lib-bom .q { color: #0151a4; font-weight: 600; white-space: nowrap; }
+/* ①～⑥ 进度：六段，当前这段黑、看过的灰；④ 按装到第几步填一截 */
+body.lib-open .lib-stages { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 0; }
+body.lib-open .lib-stages[hidden] { display: none; }
+body.lib-open .lib-chip { display: block; padding: 0; border: 0; border-radius: 0; background: none; color: #a1a1aa; font: inherit; font-size: 12.5px; text-align: left; white-space: nowrap; cursor: pointer; }
+body.lib-open .lib-chip::before { content: ""; display: block; height: 4px; margin-bottom: 6px; border-radius: 4px; background: linear-gradient(to right, var(--fill, #18181b) var(--p, 0%), #e4e4e7 var(--p, 0%)); }
+body.lib-open .lib-chip span { margin-right: 4px; color: inherit; }
+body.lib-open .lib-chip:hover { color: #18181b; }
+body.lib-open .lib-chip.done { color: #52525b; --fill: #a1a1aa; }
+body.lib-open .lib-chip.on { background: none; color: #18181b; font-weight: 600; }
+body.lib-open .lib-chip.on span { color: inherit; }
+/* 产品卡片：横着的小卡（图 + 型号 + 数量） */
+body.lib-open .fs-panel .pcard { flex-direction: row; width: auto; max-width: 190px; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.08); }
+body.lib-open .fs-panel .pcard:hover { background: #fafafa; box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.2); }
+body.lib-open .fs-panel .pcard img { width: 36px; height: 36px; border-radius: 8px; }
+body.lib-open .fs-panel .pcard span { max-width: 104px; font-size: 12.5px; font-weight: 600; color: #18181b; }
+body.lib-open .fs-panel .pcard .lib-qty { position: static; order: 3; padding: 0; background: none; color: #0151a4; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+body.lib-open .fs-panel .pcard a { top: -2px; right: 0; }
+/* ⑤ 节能横条：在讲解条上面 */
+body.lib-open .lib-banner { bottom: calc(100vh - var(--fs-panel-top, 700px) + 12px); width: min(820px, calc(100vw - 120px)); padding: 12px 18px; }
+/* 节能数字统一用飞奕蓝（横条里原来是绿色） */
+body.lib-open .lib-banner .hl b, body.lib-open .lib-nest .sv span { color: #0151a4; }
+body.lib-open .lib-nest .sv i { background: #0151a4; }
+body.lib-open .lib-nest .it i { background: #7ea6d6; }
