@@ -50,22 +50,22 @@ export default function planA1(ctx) {
     stages: {
       1: { say: "今天 26 ℃ 不热，出水温度还是常年 7 ℃，冷量供多了。", keys: ["wxToday", "out7", "kw"], doors: [], cam: "chl1", quiet: true },
       2: { say: "主机控制板自带 485 通讯口，W01L 直接接它，不用改主机。", keys: ["has485"], doors: ["c1"], cam: "in1" },
-      3: { say: "每台主机一个 W01L，装在主机自己的控制柜里。", keys: ["rail1", "w1", "w1w", "ant1", "rail2", "w2", "w2w", "ant2", "rule", "rec"], doors: ["c1", "c2"], cam: "rec1", quiet: true }, // quiet：收起主机名、柜子「点击开门」牌（11-09 走查 p01-3）
+      3: { say: "每台主机一个 W01L，配一个开关电源，装在主机自己的控制柜里。", keys: ["rail1", "w1", "w1w", "ant1", "rail2", "w2", "w2w", "ant2", "rule", "rec"], doors: ["c1", "c2"], cam: "rec1", quiet: true }, // quiet：收起主机名、柜子「点击开门」牌（11-09 走查 p01-3）
       4: { say: "跟着中上方「下一步」一步步装。" },
       5: { say: "天气预报 → 云平台 → W01L 改出水温度 → 主机少出力。", keys: ["kw", "cloud"], doors: [], cam: "fx1", fx: true, quiet: true },
       6: { say: "点 − / + 改主机台数，机房里的主机跟着加减，清单跟着变。", keys: ["cloud"], doors: ["c1", "c2"], cam: "row", row: true, quiet: true, hideUplink: true, cloudAt: row.cloud, cloudScale: 1.6 },
     },
     steps: [
       { text: "打开 1# 主机控制柜，在主控板右边装一段导轨", show: ["rail1"], cam: "in1", doors: ["c1"] },
-      { text: "W01L 卡上导轨（每台主机一个）", show: ["w1"], cam: "in1", doors: ["c1"] },
+      { text: "W01L 和一个开关电源（220V 转 24V，50W）卡上导轨（每台主机一个）", show: ["w1"], cam: "in1", doors: ["c1"] },
       { text: "接 485 通讯线：W01L 的 RTU 口 → 主控板 485 口", show: ["w1w"], cam: "in1", doors: ["c1"], hand: true },
-      { text: "柜顶装 4G 吸盘天线，天线线接到 W01L；接上 12～24V 电源，指示灯亮", show: ["ant1"], cam: "top1", doors: ["c1"] },
-      { text: "2# 主机同样装一套：导轨、W01L、485 线、4G 天线", show: ["rail2", "w2", "w2w", "ant2"], cam: "in2", doors: ["c1", "c2"] },
+      { text: "柜顶装 4G 吸盘天线，天线线接到 W01L；开关电源给 W01L 接上 24V，指示灯亮", show: ["ant1"], cam: "top1", doors: ["c1"] },
+      { text: "2# 主机同样装一套：导轨、W01L、开关电源、485 线、4G 天线", show: ["rail2", "w2", "w2w", "ant2"], cam: "in2", doors: ["c1", "c2"] },
       { text: "通电上云：两台 W01L 经 4G 把主机运行数据送到飞奕云平台", show: ["cloud"], cam: "up1", doors: ["c1", "c2"] },
     ],
     fx: { text: "云平台拿到天气预报（明天 26 ℃ 多云）→ 下发给 W01L → W01L 经 485 把 1# 主机出水温度从 7 ℃ 调到 8 ℃", wx: "", kw: ["168 kW", "160 kW ↓ 约 5%"], dur: 3.4, screen: { out: "8.0 ℃", load: "57 %", hi: true } },
     calc: [{ key: "chillers", label: "主机台数", def: 2, min: 1, max: 8 }],
-    bom: (v) => [["W01L", v.chillers, "每台主机一个"]],
+    bom: (v) => [["W01L", v.chillers, "每台主机一个"], ["开关电源 50W", v.chillers, "每个装飞奕产品的柜子 1 个：柜里 1～2 件用 50W，3 件以上或有 FQ11 用 120W（按柜内实际供电核定）（主机控制柜里只有 W01L 一件）"]],
   };
 
   // ---------- 每帧（每帧都会调，不管现在是不是本条；不是本条时把自己的动画收掉） ----------

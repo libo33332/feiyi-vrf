@@ -32,11 +32,13 @@ export default function planA5(ctx) {
     const g = X.din(gcab, 'FQ11', [0, 0.55], { scale: 1.0, text: 'FQ11 · 群控主控器', labelAt: [0, 0.16, 0.12] });
     Object.assign(g.userData, { lib: [M], libOnly: true, when: () => LIB.installed.has('g5cab') });
   }
+  // 开关电源 120W（柜里有 FQ11，11-10 用户：连接产品的柜子都要加）：主控器右下方，24V 接 FQ11 底部
+  ctx.psu(gcab.inside, [0.27, 0.3, 0], { watt: 120, key: 'g5cab', schemes: [M], to: [[0.03, 0.5, 0.03]] });
   const CAB_TOP = [CAB_AT[0] + 0.25, CAB_AT[1] + 1.0, CAB_AT[2] + 0.05];
   // FQ24（水泵控制箱，配电室西墙）→ 群控柜的网线：沿顶板下走（和桥架同高），到柜顶往下接进去
   const PBX = AX0 + 0.3, PBZ = -0.85;
   const NET = [[PBX, 1.91, PBZ + 0.15], [PBX, 3.5, PBZ + 0.15], [PBX, 3.5, -2.75], [CAB_TOP[0], 3.5, -2.75], [CAB_TOP[0], CAB_TOP[1], -2.75]];
-  item('g5net', [M], pipe(world, NET, 0.03, '#33507a')); // 网线画粗一点（深蓝灰），远景也看得出来
+  item('g5net', [M], pipe(world, NET, 0.009, '#33507a')); // 网线（深蓝灰）：11-10 统一粗细，网线 0.009
   item('g5net', [M], X.tag(world, '网线 · FQ24 → FQ11（组网方式待核）', [-12.5, 3.62, -2.75], 'tag tag-dim tag-lib'));
   item('g5rule', [M], X.tag(gcab.g, '<b>FQ11 × <span data-g5n>1</span></b> · 每个项目每 800 个点一个', [0, 1.0 + 0.32, 0], `${TG} tag-rule`));
   item(() => LIB.installed.has('g5rec') && ((LIB.stage === 3 && LIB.tourI === 0) || (LIB.stage === 4 && LIB.anim.has('g5rec'))), [M], X.tag(gcab.g, '<b>FQ11 群控主控器</b><br>汇总主机、水泵、房间的数据<br>统一调度出水温度、水泵频率', [0.85, 0.7, 0.2], `${TG} tag-note tag-rec`));
@@ -58,7 +60,7 @@ export default function planA5(ctx) {
     item(() => LIB.installed.has('g5spot') && !LIB.installed.has('g5cab'), [M], g, X.tag(world, '<b>预留</b> · 机房群控柜挂这里（墙上有位置、附近有电源）', [cx, cy + 1.2, -2.9], `${TG} tag-note`));
   }
   // ③ 水泵控制箱那一段的配套牌、说明牌（和群控柜那段一样）
-  item(() => LIB.installed.has('a5pbrule') && LIB.stage === 3 && LIB.tourI === 3, [M], X.tag(pbox.g, '<b>FQ24 × 2</b> · 每 2 台水泵一个', [0, 0.46 + 0.3, 0], `${TG} tag-rule`));
+  item(() => LIB.installed.has('a5pbrule') && LIB.stage === 3 && LIB.tourI === 3, [M], X.tag(pbox.g, '<b>FQ24 × 1</b> · 每 2 台水泵一个', [0, 0.46 + 0.3, 0], `${TG} tag-rule`));
   item(() => LIB.installed.has('a5pbrec') && LIB.stage === 3 && LIB.tourI === 3, [M], X.tag(pbox.g, '<b>FQ24 电机控制器</b><br>485 接变频器 · 调水泵频率<br>网线接 FQ11（组网待核）', [-0.55, 0.3, 0.2], `${TG} tag-note tag-rec`));
 
   // ---------- 本条自己的读数牌（前后两个值按时间换） ----------
@@ -133,7 +135,7 @@ export default function planA5(ctx) {
     mode: M,
     item: '整个机房',
     fxFlow: 0.8,
-    roles: { FQ11: '群控主控器：汇总主机、水泵、房间的数据，统一算出水温度和水泵频率（组网方式待核）', W01L: '接主机控制板 485 口，读运行数据、改出水温度；自带 4G 上云', '4G温湿度': '装在典型房间，测实际温湿度，4G 直接上云（24V 供电）', FQ24: '装在水泵控制箱里，接变频器调水泵频率；网线接到 FQ11', '温度传感器': '冷冻水供水、回水总管各一支，测温差（进回水温度 + 变送器）' },
+    roles: { FQ11: '群控主控器：汇总主机、水泵、房间的数据，统一算出水温度和水泵频率（组网方式待核）', W01L: '接主机控制板 485 口，读运行数据、改出水温度；自带 4G 上云', '4G温湿度': '装在典型房间，测实际温湿度，4G 直接上云（插 220V 插座，适配器转 24V）', FQ24: '装在水泵控制箱里，接冷冻泵 1#、2# 的变频器调水泵频率；网线接到 FQ11', '温度传感器': '冷冻水供水、回水总管各一支，测温差（进回水温度 + 变送器）' },
     gap: '原文这一条没有 FQ31。FQ11 和 W01L、FQ24 怎么组网，手册没写，待核；画面里 FQ24 经网线接 FQ11，W01L、4G 温湿度照旧 4G 上云。',
     stages: {
       1: { say: '主机出水常年 7 ℃、水泵一直 50 Hz 满转，客房够凉也没人知道：主机、水泵各管各的，整个机房没有统一调度。', keys: ['out7', 'a5rooms', 'a5alone'], doors: [], cam: 'a5all', quiet: true, tour: [{ label: '机房', cam: 'a5all', hold: 3.4 }, { label: '客房', cam: 'rooms', hold: 3.2 }, { label: '水泵', cam: 'a5pumps', hold: 3.2 }] },
@@ -145,14 +147,14 @@ export default function planA5(ctx) {
       6: { say: '点 − / + 改台数，机房里的主机、水泵、客房里的典型房间跟着加减；FQ11 按项目点位数配，每 800 个点一个。', keys: ['cloud', 'g5cab', 'g5rule'], hide: [...PUMP_KEYS, 'g5rec', 'g5net', 'a5pbrule', 'a5pbrec'], roomRow: true, doors: ['c1', 'c2'], cam: 'a5row6', row: true, quiet: true, hideUplink: true, cloudScale: 1.6 },
     },
     steps: [
-      { text: '两台主机的控制柜里各装一套：导轨、W01L、485 线接主控板（每台主机一个）', show: ['rail1', 'w1', 'w1w', 'rail2', 'w2', 'w2w'], cam: 'a5in1', doors: ['c1', 'c2'], hand: true },
+      { text: '两台主机的控制柜里各装一套：导轨、W01L、开关电源（50W）、485 线接主控板（每台主机一个）', show: ['rail1', 'w1', 'w1w', 'rail2', 'w2', 'w2w'], cam: 'a5in1', doors: ['c1', 'c2'], hand: true },
       { text: '两台主机柜顶各装 4G 吸盘天线，接上电源，W01L 指示灯亮', show: ['ant1', 'ant2'], cam: 'top1', doors: ['c1'] },
-      { text: '3F 客房后墙 1.5 m 装一台 4G 温湿度；下面插座插上 24V 电源，线顺墙接到温湿度出线口', show: ['r1', 'r1p'], cam: 'b2rm3', doors: [] },
+      { text: '3F 客房后墙 1.5 m 装一台 4G 温湿度；下面 220V 插座插上电源适配器（转 24V），线顺墙接到温湿度出线口', show: ['r1', 'r1p'], cam: 'b2rm3', doors: [] },
       { text: '4F 客房同样装一台（每个典型房间一个）', show: ['r2', 'r2p'], cam: 'b2rm4', doors: [] },
-      { text: '配电室 6# 柜上方挂水泵控制箱：里面 FQ24 × 2（每 2 台泵一个）', show: ['pb'], cam: 'a5pbox', doors: ['pbox'] },
+      { text: '配电室 6# 柜上方挂水泵控制箱：里面 FQ24 × 1（冷冻泵 1#、2# 两台泵一个）和开关电源（50W）', show: ['pb'], cam: 'a5pbox', doors: ['pbox'] },
       { text: 'FQ24 的 485 线接到 4# 柜里冷冻泵的变频器', show: ['pbw'], cam: 'a5wire', doors: ['pbox', 'duty4'] },
       { text: '冷冻水供水、回水总管各装一支温度传感器（一套），线拉回水泵控制箱', show: ['tCS', 'tCSw', 'tEV', 'tEVw'], cam: 'a5hdr', doors: [] },
-      { text: 'B1 后墙挂机房群控柜，FQ11 群控主控器卡上导轨', show: ['g5cab', 'g5rec'], cam: 'g5', doors: ['g5'] },
+      { text: 'B1 后墙挂机房群控柜，FQ11 群控主控器和开关电源（120W）卡上导轨', show: ['g5cab', 'g5rec'], cam: 'g5', doors: ['g5'] },
       { text: '水泵控制箱拉网线到群控柜，FQ24 接 FQ11（组网方式待核）', show: ['g5net'], cam: 'a5net', doors: ['g5', 'pbox'] },
       { text: '通电上云：FQ11 经网络、W01L 和 4G 温湿度经 4G 连到飞奕云平台', show: ['cloud', 'g5up', 'g5rule'], cam: 'upAll', doors: [] },
     ],
@@ -161,10 +163,10 @@ export default function planA5(ctx) {
       { key: 'points', label: '项目点位数（估）', def: 300, min: 100, max: 9900, step: 100, cam: 'g5' },
       { key: 'chillers', label: '主机台数', def: 2, min: 1, max: 8, cam: 'a5row6' },
       { key: 'rooms', label: '典型房间数', def: 2, min: 1, max: 8, cam: 'a5rooms6' },
-      { key: 'pumps', label: '带变频器的水泵台数', def: 3, min: 1, max: 8, cam: 'a5pump6' },
+      { key: 'pumps', label: '带变频器的水泵台数', def: 2, min: 1, max: 8, cam: 'a5pump6' },
       { key: 'systems', label: '水系统个数', def: 1, min: 1, max: 4, cam: 'a5pump6' },
     ],
-    bom: (v) => [['FQ11', Math.ceil(v.points / 800), '每个项目每 800 个点一个'], ['W01L', v.chillers, '每台主机一个'], ['4G温湿度', v.rooms, '每个典型房间装一个'], ['FQ24', Math.ceil(v.pumps / 2), '每 2 台水泵一个'], ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）']],
+    bom: (v) => [['FQ11', Math.ceil(v.points / 800), '每个项目每 800 个点一个'], ['W01L', v.chillers, '每台主机一个'], ['4G温湿度', v.rooms, '每个典型房间装一个'], ['FQ24', Math.ceil(v.pumps / 2), '每 2 台水泵一个'], ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）'], ['开关电源 50W', v.chillers + 1, '每个装飞奕产品的柜子 1 个：柜里 1～2 件用 50W，3 件以上或有 FQ11 用 120W（按柜内实际供电核定）（每台主机控制柜 1 个，水泵控制箱 1 个）'], ['开关电源 120W', 1, '每个装飞奕产品的柜子 1 个：柜里 1～2 件用 50W，3 件以上或有 FQ11 用 120W（按柜内实际供电核定）（机房群控柜里有 FQ11）']],
   };
 
   // 镜头看群控柜时，挡在镜头和柜子之间的管子先收起（总管、主机接管都从柜子前面经过），离开这几个镜头就放回来

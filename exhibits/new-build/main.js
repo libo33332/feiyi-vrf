@@ -23,6 +23,7 @@ import { buildLibA, LIB_MODES } from "./lib-a.js";
 import { mountLibrary } from "./plan-library.js";
 import { hotelRoom } from "./plans/room-kit.js"; // 酒店客房（11-09 01-1：原来的 guestRoom 只有一张床和一个床头柜，太简陋）
 import { buildChillerCabs } from "./chiller-cabs.js";
+import { pumpStation } from "./ctrl-parts.js"; // 4# 柜门每台变频器一个转换开关（11-10，照 04）
 import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, outdoorUnit, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, ahu, duct, cassette, fanStack, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "./kit/equipment.js";
 
 const ALL = ["W01G", "FQ11", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "FQ71A", "S75G", "A02S/F/EG", "A03FG", "B25LG", "W03G", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器", "FD01G", "FD02G"];
@@ -374,7 +375,8 @@ const Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y,
 // 局部 y、z 两根轴指到给定方向（贴装件：y 顺着设备长边、z 朝外）
 const basis = (y, z) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...y).cross(new THREE.Vector3(...z)), new THREE.Vector3(...y), new THREE.Vector3(...z)));
 const HDR = {}; // 冷冻水供水 / 回水总管温度（方案库第 3、4 条借用：位置一样，线另拉到水泵控制箱）
-for (const [k, x, kind, name] of [["CS", -5.0, "temperature", "冷冻供水 温度"], ["CS", -5.4, "pressure", "冷冻供水 压力"], ["EV", -5.1, "temperature", "冷冻回水 温度"], ["EV", -5.6, "pressure", "冷冻回水 压力"], ["TW", -3.2, "temperature", "冷却供水 温度"], ["TW", -3.9, "pressure", "冷却供水 压力"], ["CW", -3.32, "temperature", "冷却回水 温度"], ["CW", -4.02, "pressure", "冷却回水 压力"]]) {
+// 冷冻回水温度（黄色总管）：11-10 用户「往前移到总管位置」，从泵 1#、2# 两根支管中间挪到 3 台泵都汇进来以后（3# 泵支管和冷机旁通之间）
+for (const [k, x, kind, name] of [["CS", -5.0, "temperature", "冷冻供水 温度"], ["CS", -5.4, "pressure", "冷冻供水 压力"], ["EV", -8.02, "temperature", "冷冻回水 温度"], ["EV", -5.6, "pressure", "冷冻回水 压力"], ["TW", -3.2, "temperature", "冷却供水 温度"], ["TW", -3.9, "pressure", "冷却供水 压力"], ["CW", -3.32, "temperature", "冷却回水 温度"], ["CW", -4.02, "pressure", "冷却回水 压力"]]) {
   const sn = sensor(kind, {}, [x, HY + R, Z[k]], null, name, kind === "pressure" ? "压力传感器" : "温度传感器");
   if (kind === "temperature" && (k === "CS" || k === "EV")) HDR[k] = sn;
   toTray(sn.exit[0], Z[k], sn.exit, TZ_MID); // 从出线口正上方上桥架
@@ -457,13 +459,20 @@ dropWall([[[XP - 0.1, 0, -3], [XP + 0.1, 4.0, -2.65]], [[XP - 0.1, 0, -1.75], [X
 dropWall([[[XP - 0.1 - 0.86, 0.01, -2.65], [XP - 0.1, 2.08, -2.6]]], (cam) => cam.x > XP, mat("#9aa3a8", { rough: 0.45, metal: 0.3 })); // 门扇（开着，贴在配电室一侧，随隔墙一起落下）
 label(world, "配电室", [-18.8, 2.9, 3.6], "tag tag-dim");
 const DUTY_Z = [4.0, 3.03, 2.06, 1.09, 0.12];
+const DUTY4_SW = []; // 4# 柜门上两套转换开关（方案库 ctx.duty4Sw）
 let DUTY4 = null; // 配电室 4# 柜（里面是客户原有的冷冻泵 / 冷却泵变频器；方案库第 3、4 条 FQ24 接它）
 DUTY_Z.forEach((z, i) => {
   const n = i + 1;
   if (n === 4) {
-    const cab = cabinet({ fly: true, at: [AX0 + 0.325, 0, z], rotY: Math.PI / 2, w: 0.95, h: 2.2, d: 0.65, plate: ["一期配电室", "4# 柜"], name: "配电室 4# 柜", near: true, interior: "DUTY-4" });
+    const cab = cabinet({ fly: true, at: [AX0 + 0.325, 0, z], rotY: Math.PI / 2, w: 0.95, h: 2.2, d: 0.65, plate: ["一期配电室", "4# 柜"], logo: false, name: "配电室 4# 柜", near: true, interior: "DUTY-4" }); // 客户原有的柜子：不贴飞奕标
     markProducts(X, cab, "DUTY-4", { 变频器: "变频器 × 2 · 冷冻泵 / 冷却泵" });
     DUTY4 = cab;
+    // 柜门外每台变频器一个转换开关（11-10 用户：「一个变频器对应箱子外部一个切换按钮」，照 04 的柜门操作单元）：门上电表下面左右各一套
+    for (const [u, n] of [[0.3, 1], [0.7, 2]]) {
+      const S = pumpStation(cab.pivot, [0.95 * u, 0.58, 0.02], `${n}# 变频器`);
+      S.update(0, { running: true });
+      DUTY4_SW.push(S);
+    }
     const g = piece("电表", cab.pivot); // 柜门外 3 块电表（随门开合）
     g.position.set(0.95 / 2, 2.2 * 0.42, 0.02);
     g.userData.lift = 0;
@@ -1181,7 +1190,7 @@ FCUS.forEach((F, k) => X.running(F.g, () => FCU_ON(k + 2)));
 ODUS.forEach((o) => X.running(o.g, (r, st) => !(st.mode === 2 && st.fault && o === FAULTY)));
 SPLIT_ODUS.forEach((o) => X.running(o.g, () => true));
 EASTR = mountEast(X, { FLOORS, GRADE, dropWall });
-A_LIB = buildLibA(X, { world, CHLS, CHL_CABS, HDR, DUTY4, FLOORS, ROOF, AX0, Z, PUMPS, CHWP, CWP, PUMP_ON, FCUS, FCU_ON, CARD }); // 方案文件从 ctx 里拿：水泵（CHWP 冷冻泵 3 台）、客房风盘（FCUS：3F、4F，F18G 在上面）
+A_LIB = buildLibA(X, { world, CHLS, CHL_CABS, HDR, DUTY4, duty4Sw: DUTY4_SW, FLOORS, ROOF, AX0, Z, PUMPS, CHWP, CWP, PUMP_ON, FCUS, FCU_ON, CARD }); // 方案文件从 ctx 里拿：水泵（CHWP 冷冻泵 3 台）、客房风盘（FCUS：3F、4F，F18G 在上面）
 DEVICES.push(...EASTR.devices);
 mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3 });
 
