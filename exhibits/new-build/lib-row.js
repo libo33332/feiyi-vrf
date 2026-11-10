@@ -3,6 +3,7 @@
 // 按 LIB.rowN 台排开：1 台在 1# 的位置，2 台正好在原来两台的位置，3 台以上在机房里均匀排开（x -5.2～-16.4），最多 8 台；新加的从上面落下来，减掉的缩回去。
 // 每台头上一块「n# 主机 · W01L × 1」，天线连到云平台。
 // 用法：const row = mountRow(ctx, { modes: [4] })；每帧 row.tick(dt, mode)；镜头 VIEW.row = row.view；方案这一块写 row: true、cloudAt: row.cloud。
+// inCab：W01L 在不在主机控制柜里（默认在）。第 4 条方式二「新加飞奕箱」W01L 装在飞奕集控箱里，传 () => false：复制的柜子里不放 W01L、导轨、天线，牌子只写「n# 主机」，不连云。
 import { THREE } from "./kit/exhibit-kit.js";
 import { block, M as MAT } from "./kit/equipment.js";
 import { waves, link, BLUE } from "./signals.js";
@@ -10,14 +11,14 @@ import { cloneVisual } from "./lib-icons.js";
 
 export const ROW_MAX = 8;
 
-export function mountRow(ctx, { modes }) {
+export function mountRow(ctx, { modes, inCab = () => true }) {
   const { X, world, LIB, CHLS, CHL_CABS, CHL_Z, SIG, CLOUDV, ptBox, union } = ctx;
   const V3 = THREE.Vector3;
   const CHL_X = CHLS.map((c) => c.gx);
   const cloud = [-10.8, 3.6, CHL_Z + 1.0];
   const rowX = (n) => (n === 1 ? [CHL_X[0]] : n === 2 ? [...CHL_X] : Array.from({ length: n }, (_, k) => -5.2 - (k * 11.2) / (n - 1)));
   const count = () => Math.max(1, Math.min(ROW_MAX, LIB.rowN ?? 2));
-  const ROW = { slots: null, frames: 0, sig: 0 };
+  const ROW = { slots: null, frames: 0, sig: 0, cab: true };
   const ROWG = new THREE.Group();
   ROWG.userData.campusSkip = true; // 不归到哪栋楼里（园区按坐标归楼，空组会被归到 B 楼）
   ROWG.visible = false;
@@ -30,7 +31,7 @@ export function mountRow(ctx, { modes }) {
   function build() {
     const C = CHL_CABS[0], ch = CHLS[0];
     const parts = [ch.g, C.cc.g, C.pc.g];
-    const sig = parts.reduce((n, o) => n + meshCount(o), 0);
+    const sig = `${parts.reduce((n, o) => n + meshCount(o), 0)}${ROW.cab ? "" : "-noW01L"}`;
     if (ROW.slots && ROW.sig === sig) return; // 模型都加载完了、复制过了
     if (ROW.slots) for (const sl of ROW.slots) ROWG.remove(sl.g);
     ROW.sig = sig;
@@ -53,18 +54,18 @@ export function mountRow(ctx, { modes }) {
         if (pv) pv.rotation.y = -1.95;
         for (const pg of X.pieces["W01L"] ?? []) {
           const m = map.get(pg);
-          if (m) (m.visible = true), m.scale.setScalar(1), (m.position.y = pg.userData.home ?? pg.position.y);
+          if (m) (m.visible = ROW.cab), m.scale.setScalar(1), (m.position.y = pg.userData.home ?? pg.position.y);
         }
         for (const it of C.ctl.kit.items) {
           const m = map.get(it.kind === "part" ? it.g : it.mesh);
-          if (m) (m.visible = true), it.kind === "part" && m.position.set(0, 0, 0);
+          if (m) (m.visible = ROW.cab), it.kind === "part" && m.position.set(0, 0, 0);
         }
       }
       block(g, [-0.75, 0, -1.7], [0.75, 0.15, 1.45], MAT.conc); // 机座（比原来窄一点，8 台挨着排也不打架）
       const t = new THREE.Object3D();
       t.position.copy(tip);
       g.add(t);
-      X.tag(g, `<b>${k + 1}# 主机</b> · W01L × 1`, [top.x, top.y + C.cc.h + 0.55 + (k % 2) * 1.1, top.z], // 相邻两台一高一低，台数多时牌子不叠
+      X.tag(g, `<b>${k + 1}# 主机</b>${ROW.cab ? " · W01L × 1" : ""}`, [top.x, top.y + C.cc.h + 0.55 + (k % 2) * 1.1, top.z], // 相邻两台一高一低，台数多时牌子不叠
         "tag tag-main tag-lib tag-rule");
       const x0 = rowX(2)[k] ?? CHL_X[1];
       return { g, x: x0, s: k < 2 ? 1 : 0, wv: waves(g, tip.toArray(), { size: 0.3 }), ln: link(SIG, t, CLOUDV, { color: BLUE, lift: 0.7, dots: 3, speed: 0.45, opacity: 0.8, near: 0.03, far: 0.12 }) };
@@ -72,6 +73,8 @@ export function mountRow(ctx, { modes }) {
   }
   function tick(dt, mode) {
     const want = LIB.open && modes.includes(mode) && !!LIB.plan?.stages?.[LIB.stage]?.row;
+    const cab = !!inCab();
+    if (want && cab !== ROW.cab) (ROW.cab = cab), (ROW.frames = Math.min(ROW.frames, 1)); // 换了装法：等柜里的件摆好再重新复制
     ROW.frames = want ? ROW.frames + 1 : 0;
     if (want && ROW.frames === 4) build(); // 等几帧：柜门、W01L 先摆到位再复制
     const live = !!(want && ROW.slots && ROW.frames >= 4);
@@ -90,8 +93,8 @@ export function mountRow(ctx, { modes }) {
       sl.s += ((on ? 1 : 0) - sl.s) * (1 - Math.exp(-dt / 0.18));
       sl.g.visible = sl.s > 0.02;
       sl.g.position.set(sl.x, (1 - sl.s) * 1.4, CHL_Z);
-      sl.wv(dt, on ? 1 : 0, X.camera);
-      sl.ln(dt, on && sl.s > 0.9 ? 1 : 0, X.camera);
+      sl.wv(dt, on && ROW.cab ? 1 : 0, X.camera);
+      sl.ln(dt, on && ROW.cab && sl.s > 0.9 ? 1 : 0, X.camera);
     });
   }
   // 镜头：按现在的台数取景（台数一变，plan-library.js 重新取景）

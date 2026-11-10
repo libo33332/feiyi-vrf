@@ -19,7 +19,8 @@ import { sensorModel, meterRow } from "./waitanyuan-parts.js";
 import { eValve } from "./valve-glb.js";
 import { mountEast, EAST_X1, DEF_Z0 } from "./campus-east.js";
 import { mountCampus } from "./campus.js";
-import { buildLibA, LIB_MODES } from "./lib-a.js";
+import { buildLibA, LIB_MODES, LIB } from "./lib-a.js";
+import { buildCabinetInterior } from "./kit/cabinet-interior.js";
 import { mountLibrary } from "./plan-library.js";
 import { hotelRoom } from "./plans/room-kit.js"; // 酒店客房（11-09 01-1：原来的 guestRoom 只有一张床和一个床头柜，太简陋）
 import { buildChillerCabs } from "./chiller-cabs.js";
@@ -467,6 +468,16 @@ DUTY_Z.forEach((z, i) => {
     const cab = cabinet({ fly: true, at: [AX0 + 0.325, 0, z], rotY: Math.PI / 2, w: 0.95, h: 2.2, d: 0.65, plate: ["一期配电室", "4# 柜"], logo: false, name: "配电室 4# 柜", near: true, interior: "DUTY-4" }); // 客户原有的柜子：不贴飞奕标
     markProducts(X, cab, "DUTY-4", { 变频器: "变频器 × 2 · 冷冻泵 / 冷却泵" });
     DUTY4 = cab;
+    // 方案库里 4# 柜是客户原有的柜子：换一套不带飞奕模块（FQ31 / FQ22 那一排）的柜内布置，园区里照旧（11-10 01-2 查到：柜里本来就印着 FQ31，看的人会以为原来就装了我们的产品）
+    const innerNow = cab.g.children.find((o) => o.name === "cabinet-interior-DUTY-4");
+    if (innerNow) {
+      const innerOld = buildCabinetInterior([0.95, 2.2, 0.65], "DUTY-4-OLD");
+      innerOld.position.copy(innerNow.position);
+      innerOld.visible = false;
+      cab.g.add(innerOld);
+      RETRO.push(innerNow);
+      X.onFrame(() => innerOld.visible !== LIB.open && (innerOld.visible = LIB.open));
+    } else console.warn("4# 柜：找不到柜内布置，方案库里照旧显示园区那套");
     // 柜门外每台变频器一个转换开关（11-10 用户：「一个变频器对应箱子外部一个切换按钮」，照 04 的柜门操作单元）：门上电表下面左右各一套
     for (const [u, n] of [[0.3, 1], [0.7, 2]]) {
       const S = pumpStation(cab.pivot, [0.95 * u, 0.58, 0.02], `${n}# 变频器`);

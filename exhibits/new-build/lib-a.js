@@ -233,7 +233,7 @@ export function buildLibA(X, ctx0) {
     const wv = waves(w.cc.g, w.ctl.antennaTip.position.toArray(), { size: 0.3 });
     const l = link(SIG, w.ctl.antennaTip, CLOUDV, { color: BLUE, lift: 0.8, dots: 4, speed: 0.45, opacity: 0.85, near: 0.03, far: 0.12 });
     updates.push((dt, camera, mode) => {
-      const on = LIB.open && W_S.includes(mode) && LIB.installed.has("cloud") && !LIB.plan?.stages?.[LIB.stage]?.hideUplink ? 1 : 0;
+      const on = LIB.open && W_S.includes(mode) && LIB.installed.has("cloud") && LIB.installed.has(`ant${w.n}`) && !LIB.plan?.stages?.[LIB.stage]?.hideUplink ? 1 : 0; // 柜顶装了天线才上云（第 4 条方式二 W01L 装在新加的飞奕集控箱里，主机柜顶没有天线）
       wv(dt, on, camera);
       l(dt, on, camera);
     });
