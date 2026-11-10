@@ -309,7 +309,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     if (A.VIEW?.[k]) CAM[k] = fitView(A.VIEW[k]()); // 每次现算：模型是陆续加载的，面板高度也会变
     if (!CAM[k]) return;
     S.cam = k;
-    if (window.__libSnap) X.camera.position.set(...CAM[k][0]), X.controls.target.set(...CAM[k][1]), X.controls.update(); // 自测用：镜头直接到位
+    if (window.__libSnap || S.snap) X.camera.position.set(...CAM[k][0]), X.controls.target.set(...CAM[k][1]), X.controls.update(); // 镜头直接到位（自测用 / 遮罩下打开）
     X.flyTo(...CAM[k]);
   };
   function apply({ move = true } = {}) {
@@ -425,15 +425,17 @@ export function mountLibrary(X, { A, retro, campus }) {
       }
     }
   };
-  // seq：直接打开第几条（首页方案库跳过来时网址带 lib=N，见 main.js）；不给就是上次看的那条
-  function open(seq) {
+  // seq：直接打开第几条（首页方案库跳过来时网址带 lib=N，见 main.js）；不给就是上次看的那条。instant：镜头直接到位，不飞（遮罩下打开时用）
+  function open(seq, { instant = false } = {}) {
     if (LIB.open) return;
+    S.snap = instant;
     LIB.open = true;
     S.menu = false;
     document.body.classList.add("lib-open");
     if (panel.hasAttribute("data-folded")) X.$("[data-fold]")?.click(); // 底部面板收着：先展开（讲解条就在里面）
     setRetro(true);
     select(INDEX.some((x) => x.seq === seq) ? seq : S.seq ?? 1);
+    S.snap = false;
   }
   function close({ toA = true } = {}) {
     if (!LIB.open) return;
