@@ -43,7 +43,7 @@ export function mountD(X, { FLOORS, GRADE, dropWall, gx, gz }) {
   // 风盘靠后墙，接管朝 +x；供水从楼前的出水立管沿 z = -3.6 走过来，回水沿 x = -0.3（低一层）回到楼前的回水立管
   const FCUS = [], VALVES = [], VALVE_LAMPS = [];
   FL.forEach((y, i) => {
-    hotelRoom(DG, -4.8, y, Z0, { floor: [-1.3, 4.6, 3.8], desk: { dx: 2.8 }, wardrobe: false }); // 留空：F18G x -2.3、1F 后墙 4G 温湿度 x -5.2 离地 1.45 m（床头柜台灯只到 1.0 m）、回水管和 FQ71A 在 x -0.3 一带
+    hotelRoom(DG, -4.8, y, Z0, { floor: [X0 + 4.8, X1 + 4.8, Z1 - Z0 - 0.2], partition: null, desk: { dx: 2.8 }, lounge: { dx: 6.0, dz: 2.8 }, wardrobe: false }); // 11-10 用户：木地板、墙裙、墙布铺满整层（照 C 楼），前沿留 0.2 m 楼板边，不要隔墙；沙发摆到东边那半层。留空：F18G x -2.3、1F 后墙 4G 温湿度 x -5.2 离地 1.45 m（床头柜台灯只到 1.0 m）、回水管和 FQ71A 在 x -0.3 一带；冷凝水立管在 z -4.7，不碰墙布
     const fcu = ceilingFcu(DG, [-1.5, y, -4.65]);
     fcu.air = air(fcu.outlet);
     FCUS.push(fcu);
