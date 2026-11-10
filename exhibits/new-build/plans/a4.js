@@ -151,78 +151,84 @@ export default function planA4(ctx) {
 
   // ---------- 方式二「新加飞奕箱」：配电室西墙、原有集控箱南边新挂飞奕集控箱（门朝东，门上贴飞奕标），产品全装在里面；客户原有的柜子只改线 ----------
   // 箱子坐标：局部 x → 往北（朝原有集控箱、4# 柜那边），z → 往东
-  const FB = X.cabinet({ at: [AX0 + 0.12, 1.1, 2.85], rotY: Math.PI / 2, w: 0.7, h: 0.9, d: 0.24, plate: ['飞奕', '集控箱'], name: '飞奕集控箱（新加）', near: true, fly: true, rails: [0.2, 0.45, 0.7] });
+  // 11-10 15:29 用户截图：「紧凑一些放置」——箱子从 0.7 × 0.9 缩到 0.5 × 0.64，产品挨着排：
+  //   上排导轨南头（画面左边）开关电源 + W01L（每台主机一个，1# 在左）；中排 WTEE 正对着各自的 W01L；下排 FQ24（每 2 台泵一个）在开关电源正下方，24V 线短；⑥ 多出来的往北（右）排。
+  //   箱子局部 x → 往北（+x 是挨着原有集控箱、4# 柜那一头，门铰链在南头）；产品（din）底边在导轨上、往上长：W01L 高约 0.15、宽 0.03，FQ24 高约 0.09、宽 0.064（11-10 量过）。
+  //   箱顶出线口（南 → 北）：FQ24 去 4# 柜的 485、去原有集控箱的 485、220V、两支温度传感器、两根天线、两台主机来的 485。牌子都放在右边（北头）空着的地方。
+  const FB_W = 0.5, FB_H = 0.64, R1 = 0.42, R2 = 0.245, R3 = 0.08;
+  const FB = X.cabinet({ at: [AX0 + 0.11, 2.0 - FB_H, 2.75], rotY: Math.PI / 2, w: FB_W, h: FB_H, d: 0.22, plate: ['飞奕', '集控箱'], name: '飞奕集控箱（新加）', near: true, fly: true, rails: [R1, R2 - 0.015, R3] }); // 箱顶和原有集控箱齐平（2.0 m）
   FB.g.userData.lib = [M];
   door('fbox', FB);
   item('fbox', [M], FB.g);
-  const FI = FB.inside; // 安装板坐标：x -0.35～0.35、y 离箱底、z 离安装板
+  const FI = FB.inside; // 安装板坐标：x -0.25～0.25（+x 往北）、y 离箱底、z 离安装板
   const ftop = (lx) => new V3(...V(FB, [lx, FB.h + 0.02, -0.04])); // 箱顶出线口（世界坐标）
-  // 三根导轨：上 0.7 W01L（每台主机一个，⑥ 最多 8 个）+ 开关电源；中 0.45 WTEE（每台主机一个，待核）；下 0.2 FQ24（每 2 台泵一个，最多 4 个）
-  // 箱顶出线口（从左到右）：两台主机来的 485、两根天线、去原有集控箱的 485、温度传感器、FQ24 去 4# 柜的 485
-  const FW_X = (k) => -0.27 + k * 0.062, FT_X = (k) => -0.27 + k * 0.046, FQ_X = (j) => -0.06 + j * 0.07, PS_X = 0.22;
+  const FW_X = (k) => -0.1 + k * 0.04, FT_X = FW_X, FQ_X = (j) => -0.17 + j * 0.072, PS_X = -0.19, PS_Y = R1 + 0.07;
+  const WT_Y = R2 + 0.015, WT_S = 0.7, WT_H = 0.082 * WT_S; // WTEE 中心高、高度
   const fwPiece = (k) => {
-    const g = k === 0 ? X.din(FB, 'W01L', [FW_X(0), 0.7], { scale: 1.1, text: 'W01L × 2 · 1#、2# 主机', labelAt: [0.03, 0.1, 0.1] }) : X.piece('W01L', FI);
-    if (k > 0) g.position.set(FW_X(k), 0.7, 0.012), g.add(X.product('W01L', 1.1));
+    const g = k === 0 ? X.din(FB, 'W01L', [FW_X(0), R1], { scale: 1.1, text: 'W01L × 2 · 1#、2# 主机', labelAt: [0.18, 0.09, 0.1] }) : X.piece('W01L', FI);
+    if (k > 0) g.position.set(FW_X(k), R1, 0.012), g.add(X.product('W01L', 1.1));
     tagLib(g, 'fw', [M]);
     Object.assign(g.userData, { libOnly: true, lift: 0.12 });
     return g;
   };
   [0, 1].forEach(fwPiece);
-  const fT = [0, 1].map((k) => wtee(FI, [FT_X(k), 0.45, 0.012], 0.7, `${k + 1}#`));
-  const fwTag = X.tag(FI, 'WTEE × 2（待核）', [FT_X(0) + 0.02, 0.37, 0.09], 'tag tag-dim tag-lib');
+  const fT = [0, 1].map((k) => wtee(FI, [FT_X(k), WT_Y, 0.012], WT_S, `${k + 1}#`));
+  const fwTag = X.tag(FI, 'WTEE 三通转换器 × 2（待核）', [FT_X(1) + 0.15, WT_Y, 0.09], 'tag tag-dim tag-lib');
   item('fw', [M], ...fT.map((t) => t.g), fwTag);
-  const ffq = X.din(FB, 'FQ24', [FQ_X(0), 0.2], { scale: 0.9, text: 'FQ24 · 冷冻泵 1#、2#', labelAt: [-0.1, 0.02, 0.1] });
+  const ffq = X.din(FB, 'FQ24', [FQ_X(0), R3], { scale: 0.9, text: 'FQ24 · 冷冻泵 1#、2#', labelAt: [0.16, 0.045, 0.1] });
   tagLib(ffq, 'ff', [M]);
   Object.assign(ffq.userData, { libOnly: true, lift: 0.12 });
-  const FPS_TO = [[FW_X(0), 0.652, 0.03], [FW_X(1), 0.652, 0.03], [FQ_X(0), 0.268, 0.03]]; // 24V 接两台 W01L、FQ24
-  const f50 = psu(FI, [PS_X, 0.7, 0], { watt: 50, key: 'ff', schemes: [M], to: FPS_TO });
-  const f120 = psu(FI, [PS_X, 0.7, 0], { watt: 120, key: 'ff', schemes: [M], to: FPS_TO });
-  for (const p of [f50, f120]) if (p.tag) p.tag.position.set(0.02, 0.17, 0.12); // 牌子放到箱顶下沿，不压 W01L
-  // ⑥ 多出来的：W01L、WTEE 按主机台数（第 3～8 个），FQ24 按水泵台数（第 2～4 个）
+  const FPS_TO = [[FW_X(0), R1 - 0.004, 0.03], [FW_X(1), R1 - 0.004, 0.03], [FQ_X(0), R3 + 0.088, 0.03]]; // 24V 接两台 W01L（底下端子）、FQ24（顶上端子）
+  const f50 = psu(FI, [PS_X, PS_Y, 0], { watt: 50, key: 'ff', schemes: [M], to: FPS_TO });
+  const f120 = psu(FI, [PS_X, PS_Y, 0], { watt: 120, key: 'ff', schemes: [M], to: FPS_TO });
+  for (const p of [f50, f120]) if (p.tag) p.tag.position.set(0.04, 0.12, 0.12); // 牌子放在电源头顶、箱顶下沿
+  // ⑥ 多出来的：W01L、WTEE 按主机台数（第 3～8 个，往北排），FQ24 按水泵台数（第 2～4 个）
   const extra = (model, x, y, sc) => { const g = new THREE.Group(); g.position.set(x, y, 0.012); g.add(X.product(model, sc)); g.visible = false; FI.add(g); return g; };
-  const fWMore = Array.from({ length: 6 }, (_, j) => extra('W01L', FW_X(j + 2), 0.7, 1.1));
-  const fTMore = Array.from({ length: 6 }, (_, j) => { const t = wtee(FI, [FT_X(j + 2), 0.45, 0.012], 0.7, `${j + 3}#`); t.g.visible = false; return t.g; });
-  const fFqMore = Array.from({ length: 3 }, (_, j) => extra('FQ24', FQ_X(j + 1), 0.2, 0.9));
-  // 220V：从旁边 4# 柜（配电柜）柜顶引出，沿墙上方走到飞奕集控箱顶右边进箱，接开关电源上排
-  const p4 = new V3(...V(DUTY4, [-0.4, DUTY4.h + 0.02, -0.2])), fp = ftop(0.33);
+  const fWMore = Array.from({ length: 6 }, (_, j) => extra('W01L', FW_X(j + 2), R1, 1.1));
+  const fTMore = Array.from({ length: 6 }, (_, j) => { const t = wtee(FI, [FT_X(j + 2), WT_Y, 0.012], WT_S, `${j + 3}#`); t.g.visible = false; return t.g; });
+  const fFqMore = Array.from({ length: 3 }, (_, j) => extra('FQ24', FQ_X(j + 1), R3, 0.9));
+  // 220V：从旁边 4# 柜（配电柜）柜顶引出，沿墙上方走到飞奕集控箱顶，正对开关电源进箱
+  const p4 = new V3(...V(DUTY4, [-0.4, DUTY4.h + 0.02, -0.2])), fp = ftop(PS_X);
   item('fpow', [M], pipe(G, [p4.toArray(), [p4.x, 2.3, p4.z], [p4.x, 2.3, fp.z], [fp.x, 2.3, fp.z], fp.toArray()], WIRE_R, '#4a4f55'),
-    pipe(FI, [[0.33, 0.9, 0.06], [0.33, 0.83, 0.06], [PS_X, 0.83, 0.06], [PS_X, 0.8, 0.06]], 0.003, '#4a4f55'),
+    pipe(FI, [[PS_X, FB_H, 0.06], [PS_X, PS_Y + 0.1, 0.06]], 0.003, '#4a4f55'),
     X.tag(world, '220V · 从旁边 4# 柜引来', [AX0 + 0.3, 2.45, (p4.z + fp.z) / 2], 'tag tag-dim tag-lib'));
-  // 485 改线：两台主机控制柜顶 → 沿顶板 → 飞奕集控箱南上角进箱接 WTEE；W01L → WTEE；WTEE 另一路出箱顶 → 原有集控箱（原来那根总线收起）
+  // 485 改线：两台主机控制柜顶 → 沿顶板 → 飞奕集控箱北上角进箱，沿北壁下来接 WTEE 顶上；W01L 底下 → 正下方 WTEE；
+  //   WTEE 底下另一路 → 往南沿箱子南壁上去 → 出箱顶 → 原有集控箱（原来那根总线收起）
+  const WT_TOP = WT_Y + WT_H / 2, WT_BOT = WT_Y - WT_H / 2;
   const f485 = CH.map((c, i) => {
-    const lx = -0.315 - 0.014 * i, t = ftop(lx), Y = 3.46 + 0.04 * i, e = c.exit;
+    const lx = 0.215 + 0.012 * i, t = ftop(lx), Y = 3.46 + 0.04 * i, e = c.exit;
     const pts = [e.toArray(), [e.x, Y, e.z], [e.x, Y, t.z], [t.x, Y, t.z], t.toArray()];
-    const wx = FT_X(i), zz = 0.07 + 0.006 * i, yy = 0.52 + 0.012 * i;
+    const wx = FT_X(i), zz = 0.07 + 0.006 * i, yy = R1 - 0.05 + 0.01 * i, ux = -0.232 - 0.006 * i, uy = WT_BOT - 0.022 - 0.007 * i;
     item(() => has('f485') && LIB.stage !== 6, [M], pipe(G, pts, WIRE_R, GREEN));
     item('f485', [M],
-      pipe(FI, [[lx, 0.9, zz], [lx, yy, zz], [wx - 0.008, yy, zz], [wx - 0.008, 0.479, 0.03]], 0.0022, GREEN), // 主机来的 → WTEE
-      pipe(FI, [[FW_X(i), 0.652, 0.045], [FW_X(i), 0.585, 0.045], [wx + 0.008, 0.585, 0.045], [wx + 0.008, 0.479, 0.03]], 0.0022, GREEN), // W01L → WTEE
-      pipe(FI, [[wx, 0.421, 0.03], [wx, 0.395 - 0.008 * i, 0.05], [-0.01 + 0.012 * i, 0.395 - 0.008 * i, 0.05], [-0.01 + 0.012 * i, 0.9, 0.05]], 0.0022, GREEN)); // WTEE → 出箱顶去原有集控箱
+      pipe(FI, [[lx, FB_H, zz], [lx, yy, zz], [wx + 0.008, yy, zz], [wx + 0.008, WT_TOP, 0.03]], 0.0022, GREEN), // 主机来的 → WTEE
+      pipe(FI, [[wx - 0.008, R1 - 0.004, 0.045], [wx - 0.008, WT_TOP, 0.03]], 0.0022, GREEN), // W01L → 正下方的 WTEE
+      pipe(FI, [[wx, WT_BOT, 0.03], [wx, uy, 0.05], [ux, uy, 0.05], [ux, FB_H, 0.05]], 0.0022, GREEN)); // WTEE → 出箱顶去原有集控箱
     return { pts, dot: pulse(G, path([...pts].reverse()), { color: DOT, r: 0.035 }) }; // 光点：飞奕集控箱 → 主机
   });
-  { const t = ftop(-0.004), b = top(-0.2);
+  { const t = ftop(-0.235), b = top(-0.2);
     item('f485', [M], pipe(G, [t.toArray(), [t.x, 3.3, t.z], [b.x, 3.3, t.z], [b.x, 3.3, b.z], b.toArray()], WIRE_R, GREEN)); }
-  // FQ24 的 485 线：FQ24 底下 → 箱里右边上去 → 出箱顶 → 墙上方 → 4# 柜顶 → 进柜手拉手接两台变频器的 485 口（原有集控箱去 4# 柜的控制线不动）
-  const fv = ftop(0.29), v4 = new V3(...V(DUTY4, [0.25, DUTY4.h + 0.02, 0.124]));
+  // FQ24 的 485 线：FQ24 底下 → 往南贴着箱子南壁上去 → 出箱顶 → 墙上方 → 4# 柜顶 → 进柜手拉手接两台变频器的 485 口（原有集控箱去 4# 柜的控制线不动）
+  const fv = ftop(-0.245), v4 = new V3(...V(DUTY4, [0.25, DUTY4.h + 0.02, 0.124]));
   const fVfdOut = [fv.toArray(), [fv.x, 2.55, fv.z], [v4.x, 2.55, fv.z], [v4.x, 2.55, v4.z], v4.toArray()];
   item('fvfd', [M], pipe(G, fVfdOut, WIRE_R, GREEN),
-    pipe(FI, [[FQ_X(0), 0.133, 0.04], [FQ_X(0), 0.112, 0.04], [0.29, 0.112, 0.06], [0.29, 0.9, 0.075]], 0.0022, GREEN),
+    pipe(FI, [[FQ_X(0), R3 + 0.004, 0.04], [FQ_X(0), R3 - 0.025, 0.04], [-0.245, R3 - 0.025, 0.06], [-0.245, FB_H, 0.06]], 0.0022, GREEN),
     pipe(DUTY4.g, [[0.25, DUTY4.h, 0.124], [0.25, 1.315, 0.124], [-0.155, 1.315, 0.124]], 0.004, GREEN));
   const fToVfd = pulse(G, path(fVfdOut), { color: DOT, r: 0.035 });
-  // 总管两支温度传感器 → 飞奕集控箱（进箱接 FQ24 上面的端子）
-  const fSens = [['CS', 0.055, 3.38, 'fcs'], ['EV', 0.07, 3.42, 'fev']].filter(([k]) => HDR?.[k]).map(([k, lx, y, key]) => {
-    const [ex, ey, ez] = HDR[k].exit, t = ftop(lx), dx = k === 'EV' ? 0.012 : -0.012, yy = 0.3 + (k === 'EV' ? 0.01 : 0);
+  // 总管两支温度传感器 → 飞奕集控箱：从 W01L 和开关电源中间的空当下来，接 FQ24 顶上的端子
+  const fSens = [['CS', -0.128, 3.38, 'fcs'], ['EV', -0.14, 3.42, 'fev']].filter(([k]) => HDR?.[k]).map(([k, lx, y, key]) => {
+    const [ex, ey, ez] = HDR[k].exit, t = ftop(lx), dx = k === 'EV' ? 0.014 : -0.014, yy = R3 + 0.115 + (k === 'EV' ? 0.008 : 0);
     const pts = [[ex, ey, ez], [ex, y, ez], [ex, y, t.z], [t.x, y, t.z], t.toArray()];
-    item(key, [M], pipe(G, pts, WIRE_R, GREEN), pipe(FI, [[lx, 0.9, 0.08], [lx, yy, 0.08], [FQ_X(0) + dx, yy, 0.08], [FQ_X(0) + dx, 0.268, 0.04]], 0.0022, GREEN));
+    item(key, [M], pipe(G, pts, WIRE_R, GREEN), pipe(FI, [[lx, FB_H, 0.085], [lx, yy, 0.085], [FQ_X(0) + dx, yy, 0.085], [FQ_X(0) + dx, R3 + 0.088, 0.04]], 0.0022, GREEN));
     return pulse(G, path(pts), { color: DOT, r: 0.035 });
   });
-  // 箱顶两根 4G 吸盘天线（两台 W01L 各一根），箱里天线线接 W01L 顶上
+  // 箱顶两根 4G 吸盘天线（两台 W01L 各一根），天线线从 W01L 顶上直接往上出箱顶
   const fAnt = [0, 1].map((k) => {
-    const lx = -0.2 + 0.05 * k, b = new V3(...V(FB, [lx, FB.h, -0.02]));
+    const lx = FW_X(k), b = new V3(...V(FB, [lx, FB.h, -0.02]));
     const tip = new THREE.Object3D();
     tip.position.set(b.x, b.y + 0.2, b.z);
     SIG.add(tip);
-    item('fant', [M], cyl(world, 0.008, 0.2, [b.x, b.y + 0.1, b.z], MAT.dark, { segments: 8 }), pipe(FI, [[FW_X(k), 0.75, 0.03], [FW_X(k), 0.8 - 0.012 * k, 0.03], [lx, 0.8 - 0.012 * k, 0.03], [lx, 0.9, 0.03]], 0.0016, '#1d1f22'));
+    item('fant', [M], cyl(world, 0.008, 0.2, [b.x, b.y + 0.1, b.z], MAT.dark, { segments: 8 }), pipe(FI, [[lx, R1 + 0.15, 0.03], [lx, FB_H, 0.03]], 0.0016, '#1d1f22'));
     return { tip, wv: waves(SIG, tip.position.toArray(), { size: 0.3 }), up: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.8, dots: 4, speed: 0.45, opacity: 0.85, near: 0.03, far: 0.12 }), dn: link(SIG, CLOUDV, tip, { color: ORANGE, lift: 0.6, dots: 3, speed: 0.6, opacity: 0.95, near: 0.035, far: 0.13 }) };
   });
   // ② 西墙上预留新箱子的位置：绿色虚线框 + 牌子（箱子挂上以后就不画了）。框画在箱子背板的位置（和箱子同一个朝向）
@@ -234,7 +240,8 @@ export default function planA4(ctx) {
     const zb = -FB.d / 2 + 0.006;
     for (let i = 0; i < 10; i++) {
       const u = (i + 0.5) / 10;
-      for (const [x, y, w, h] of [[-0.35 + u * 0.7, 0.9, 0.045, 0.014], [-0.35 + u * 0.7, 0, 0.045, 0.014], [-0.35, u * 0.9, 0.014, 0.055], [0.35, u * 0.9, 0.014, 0.055]]) {
+      const hw = FB_W / 2;
+      for (const [x, y, w, h] of [[-hw + u * FB_W, FB_H, 0.035, 0.012], [-hw + u * FB_W, 0, 0.035, 0.012], [-hw, u * FB_H, 0.012, 0.04], [hw, u * FB_H, 0.012, 0.04]]) {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), MF);
         m.position.set(x, y, zb);
         g.add(m);
@@ -242,7 +249,7 @@ export default function planA4(ctx) {
     }
     G.add(g);
     const c = FB.g.position;
-    item(() => has('fspot') && !has('fbox'), [M], g, X.tag(world, '<b>预留</b> · 新加的飞奕集控箱挂这里<br>墙上有位置 · 旁边 4# 柜有 220V', [AX0 + 0.1, c.y + 1.15, c.z], `${TG} tag-note`));
+    item(() => has('fspot') && !has('fbox'), [M], g, X.tag(world, '<b>预留</b> · 新加的飞奕集控箱挂这里<br>墙上有位置 · 旁边 4# 柜有 220V', [AX0 + 0.1, c.y + FB_H + 0.25, c.z], `${TG} tag-note`));
   }
 
   // ---------- 牌子 ----------
@@ -274,7 +281,7 @@ export default function planA4(ctx) {
     item(seg3o(3), [M], X.tag(world, '<b>温度传感器</b>（进回水温度 + 变送器）<br>插在冷冻水供、回水总管上<br>线拉到配电室 4# 柜接 FQ24（接法待核）', [c.x + 1.3, c.y + 0.45, c.z], `${TG} tag-note tag-rec`));
     item(seg3n(3), [M], X.tag(world, '<b>温度传感器</b>（进回水温度 + 变送器）<br>插在冷冻水供、回水总管上<br>线拉到飞奕集控箱接 FQ24（接法待核）', [c.x + 1.3, c.y + 0.45, c.z], `${TG} tag-note tag-rec`)); }
   // 方式二 ③：第 1 站飞奕集控箱（配套牌 + 说明牌），第 2 站主机控制柜（不装东西，只改线）
-  const REC_FB = [-0.95, 0.7, 0.35]; // 箱子南边（门往南开，牌子再往南让开门）
+  const REC_FB = [-0.8, 0.45, 0.35]; // 箱子南边（门往南开，牌子再往南让开门）
   item(seg3n(0), [M], X.tag(FB.g, '<b>W01L × 2</b> · 每台主机一个　<b>FQ24 × 1</b> · 每 2 台水泵一个', [0, FB.h + 0.32, 0.1], `${TG} tag-rule`));
   item(seg3n(0), [M], X.tag(FB.g, '<b>新加的飞奕集控箱</b> · 门上贴飞奕标<br>W01L、FQ24、开关电源单独装在里面<br>客户原有的柜子不装东西，只改线', REC_FB, `${TG} tag-note tag-rec`));
   item(seg3n(1), [M], X.tag(c1.g, '<b>原有主机控制柜 · 不装东西</b><br>主控板 485 线改拉到飞奕集控箱', [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3], `${TG} tag-note tag-rec`));
@@ -406,7 +413,7 @@ export default function planA4(ctx) {
       { key: 'new', name: '新加飞奕箱', steps: [
         { text: '配电室西墙、原有集控箱南边挂一个新的飞奕集控箱（门上贴飞奕标）。客户原有的主机控制柜、原有集控箱都不装东西，只改线', show: ['fbox'], cam: 'a4fbox', doors: [] },
         { text: '打开飞奕集控箱，上面导轨卡上 W01L × 2（每台主机一个），中间导轨卡上 WTEE 三通转换器 × 2（待核）', show: ['fw'], cam: 'a4fboxIn', doors: ['fbox'] },
-        { text: '下面导轨卡上 FQ24 × 1（冷冻泵 1#、2# 共用），上面导轨右边卡上开关电源 120W（箱里 3 件产品以上用 120W）', show: ['ff'], cam: 'a4fboxIn', doors: ['fbox'] },
+        { text: '下面导轨卡上 FQ24 × 1（冷冻泵 1#、2# 共用），上面导轨左边（W01L 旁边）卡上开关电源 120W（箱里 3 件产品以上用 120W）', show: ['ff'], cam: 'a4fboxIn', doors: ['fbox'] },
         { text: '接电：220V 从旁边 4# 柜引过来，接开关电源；开关电源出 24V，接 W01L 和 FQ24', show: ['fpow'], cam: 'a4fpow', doors: ['fbox'] },
         { text: '改 485 线：两台主机控制柜里主控板的 485 线（原来接原有集控箱）改拉到飞奕集控箱，接 WTEE；WTEE 一路接 W01L，另一路接回原有集控箱', show: ['f485'], cam: 'a4f485', doors: ['fbox'], hand: true },
         { text: 'FQ24 的 485 线从飞奕集控箱拉到配电室 4# 柜，进柜手拉手接冷冻泵 1#、2# 两台变频器的 485 口（原有集控箱的线不动）', show: ['fvfd'], cam: 'a4fvfd', doors: ['fbox', 'duty4'] },
