@@ -239,7 +239,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
       sl.g.visible = on;
       sl.tag.userData.hidden = !on;
       for (const t of sl.sub) t.userData.hidden = !on || cmp;
-      sl.tag.position.y = cmp ? 2.1 + (s % 2) * 0.3 : 2.35;
+      sl.tag.position.y = cmp ? 2.1 + (s % 2) * 0.3 : 2.35 + (ns > 2 ? (s % 2) * 0.4 : 0); // 3 个水系统以上相邻的牌高低错开
       const own = withFq && !in24(s); // FQ24 箱不够：自己立一个 FQ31 箱
       for (const o of sl.fqBox) o.visible = own;
       for (const o of sl.toFq31) o.visible = own;
