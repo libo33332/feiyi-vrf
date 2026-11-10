@@ -189,7 +189,8 @@ export function buildLibA(X, ctx0) {
   // 步骤键：pb 控制箱、pbw 控制箱 → 4# 柜的线、tCS / tEV 两支温度传感器、tCSw / tEVw 它们的线、pant 控制箱天线（只有第 3 条有 FQ31，所以只有第 3 条有）
   const PB = { z: -0.85, x: AX0 + 0.11 };
   const pbox = X.cabinet({ at: [PB.x, 1.45, PB.z], rotY: Math.PI / 2, w: 0.52, h: 0.46, d: 0.2, plate: ["水泵", "控制箱"], name: "水泵控制箱", near: true, fly: true, rails: [0.1, 0.29] });
-  item("pb", PUMP_S, pbox.g);
+  // 箱壳：装了 pb（箱子 + 箱里产品）或 pbBox（只挂空箱子）都显示（11-10 01-2：第 3 条方式二「新加飞奕箱」先挂空箱、下一步再往里卡产品）；箱里产品、开关电源、线仍只跟 pb
+  item(() => LIB.installed.has("pb") || LIB.installed.has("pbBox"), PUMP_S, pbox.g);
   door("pbox", pbox);
   CABS.push([pbox, "pb"]);
   { // 11-10 用户：两台泵一个 FQ24。已有变频器是 4# 柜里冷冻泵 1#、2# 的两台（3# 备用），所以箱里只有 1 个 FQ24
@@ -238,12 +239,13 @@ export function buildLibA(X, ctx0) {
       l(dt, on, camera);
     });
   }
-  const sources = [...ROOMS.map((r) => [ROOM_S, r.at, true]), [FQ31_S, [pAnt[0], pAnt[1] + 0.2, pAnt[2]], false]]; // 第 4 条没有 FQ31，水泵控制箱不画 4G 上云
-  for (const [schemes, at, isRoom] of sources) {
+  // 第 4 条没有 FQ31，水泵控制箱不画 4G 上云；水泵控制箱这一根要箱顶装了天线（pant）才画（11-10 01-2：第 3 条方式一「原有柜子里加装」没有这个箱子，天线在 4# 柜顶，由 a3.js 自己画）
+  const sources = [...ROOMS.map((r) => [ROOM_S, r.at, true]), [FQ31_S, [pAnt[0], pAnt[1] + 0.2, pAnt[2]], false, "pant"]];
+  for (const [schemes, at, isRoom, need] of sources) {
     const w = waves(SIG, at, { size: 0.35 });
     const l = link(SIG, new THREE.Vector3(...at), CLOUDV, { color: BLUE, lift: 1.0, dots: 4, speed: 0.45, opacity: 0.85, near: 0.04, far: 0.14 }); // link 要的是 Vector3（给数组算不出弧线）
     updates.push((dt, camera, mode) => {
-      const on = LIB.open && schemes.includes(mode) && LIB.installed.has("cloud") && !(isRoom && (roomRow() || LIB.plan?.stages?.[LIB.stage]?.hideUplink)) ? 1 : 0;
+      const on = LIB.open && schemes.includes(mode) && LIB.installed.has("cloud") && (!need || LIB.installed.has(need)) && !(isRoom && (roomRow() || LIB.plan?.stages?.[LIB.stage]?.hideUplink)) ? 1 : 0;
       w(dt, on, camera);
       l(dt, on, camera);
     });
