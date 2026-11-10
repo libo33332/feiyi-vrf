@@ -7,7 +7,7 @@
 // ⑥：主机台数、典型房间数、水泵台数、水系统个数照第 4 条，三维里跟着加减；「项目点位数」只变清单（FQ11 = 点位数 ÷ 800 向上取整），群控柜上的牌子跟着变。
 import { mountRow } from '../lib-row.js';
 import { roomExtras, mountRooms } from './a2-rooms.js';
-import { mountPumpRow } from './a3-pumps.js';
+import { mountPumpRow, rowBoxes } from './a3-pumps.js';
 import { pipe } from '../kit/equipment.js';
 
 export const META = { mode: 9, name: '水冷机组 · 机房群控系统', products: ['FQ11', 'W01L', '4G温湿度', 'FQ24', '温度传感器'] };
@@ -166,7 +166,7 @@ export default function planA5(ctx) {
       { key: 'pumps', label: '带变频器的水泵台数', def: 2, min: 1, max: 8, cam: 'a5pump6' },
       { key: 'systems', label: '水系统个数', def: 1, min: 1, max: 4, cam: 'a5pump6' },
     ],
-    bom: (v) => [['FQ11', Math.ceil(v.points / 800), '每个项目每 800 个点一个'], ['W01L', v.chillers, '每台主机一个'], ['4G温湿度', v.rooms, '每个典型房间装一个'], ['FQ24', Math.ceil(v.pumps / 2), '每 2 台水泵一个'], ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）'], ['开关电源 50W', v.chillers + 1, '每个装飞奕产品的柜子 1 个：柜里 1～2 件用 50W，3 件以上或有 FQ11 用 120W（按柜内实际供电核定）（每台主机控制柜 1 个，水泵控制箱 1 个）'], ['开关电源 120W', 1, '每个装飞奕产品的柜子 1 个：柜里 1～2 件用 50W，3 件以上或有 FQ11 用 120W（按柜内实际供电核定）（机房群控柜里有 FQ11）']],
+    bom: (v) => [['FQ11', Math.ceil(v.points / 800), '每个项目每 800 个点一个'], ['W01L', v.chillers, '每台主机一个'], ['4G温湿度', v.rooms, '每个典型房间装一个'], ['FQ24', Math.ceil(v.pumps / 2), '每 2 台水泵一个'], ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）'], ['开关电源 50W', v.chillers + rowBoxes(v.pumps, v.systems, false), '每台主机控制柜 1 个、每个 FQ24 箱 1 个（柜里 1～2 件产品用 50W，按实际供电核定）'], ['开关电源 120W', 1, '机房群控柜 1 个（柜里有 FQ11 用 120W）']],
   };
 
   // 镜头看群控柜时，挡在镜头和柜子之间的管子先收起（总管、主机接管都从柜子前面经过），离开这几个镜头就放回来
