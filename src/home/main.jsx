@@ -3,9 +3,9 @@ import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./home.css";
 
-// 深色 / 浅色：先按上次的选择，没选过就跟系统
+// 深色 / 浅色：先按上次的选择（右上角按钮切过就记在本机），没选过默认浅色
 try {
-  const t = localStorage.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const t = localStorage.theme || "light";
   document.documentElement.classList.toggle("dark", t === "dark");
 } catch {}
 

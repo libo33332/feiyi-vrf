@@ -1,11 +1,9 @@
 // 产品库：全部飞奕产品和第三方配套，点进产品展厅 products/?id=型号
 import { PRODUCT_GROUPS } from "./model.js";
-import { Btn } from "./ui.jsx";
 
-export default function ProductLibrary({ onBack }) {
+export default function ProductLibrary() {
   return (
     <>
-      <Btn className="mb-4" onClick={onBack}>← 方案库</Btn>
       {PRODUCT_GROUPS.map((g) => (
         <section key={g.title}>
           <h2 className="mb-3 mt-2 flex items-baseline gap-2.5 text-base font-bold text-zinc-900">

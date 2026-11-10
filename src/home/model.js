@@ -85,10 +85,15 @@ export const SCENE_OF = {};
 
 // ---------- 目录显示：原文条目一个不少，做了三处简化 ----------
 // ① 「产品方案 › 系统级」每个方案都有，不占层级；② 大类（空调、供暖……）和投资档改成上方两排筛选，投资档不占一层，方案直接挂在设备下面；
-// ③ 只有一个下级的条目和下级合成一行（「在机房 · 水冷机组」），点它等于点下级
+// ③ 只有一个下级的条目和下级合成一行（「在机房 · 水冷机组」），点它等于点下级（合成后的行号是最下面那一级的）
 export const MAJORS = TREE[0].c[0].c.map((m) => m.t);
 export const INVESTS = ["小投资", "中投资", "大投资", "非节能需求"];
 export const investOf = (n) => SCHEMES[n.l]?.invest || "未标注";
+// 某个分类下面实际有哪几档投资（按 INVESTS 的顺序），左边目录在最末一级分类下面列出来，和原目录一样
+export const investsOf = (l) => {
+  const have = new Set(schemesUnder(NODE[l]).map(investOf));
+  return INVESTS.filter((v) => have.has(v));
+};
 function flat(n) {
   if (n.k === "invest") return (n.c || []).flatMap(flat);
   let o = { t: n.t, l: n.l, k: n.k, c: (n.c || []).flatMap(flat) };
@@ -97,31 +102,33 @@ function flat(n) {
 }
 export const FLAT = TREE[0].c[0].c.map((m) => ({ t: m.t, l: m.l, k: m.k, c: (m.c || []).flatMap(flat) }));
 
-// 按筛选得到要显示的目录：系统、投资档各选一个（没有「全部」），只留这一档的方案和通向它们的条目
-// 原文没标投资档的方案（分体机集中控制、工艺降温的冷却塔几条）、「同冷」这类引用不属于任何一档，哪一档都显示，免得筛掉看不到
-const anyInvest = (n) => (n.k === "scheme" ? investOf(n) === "未标注" : !n.c.length);
-function keep(n, invest) {
-  if (!n.c.length) return n.k !== "scheme" || investOf(n) === invest || anyInvest(n) ? n : null;
-  const c = n.c.map((x) => keep(x, invest)).filter(Boolean);
-  return c.length ? { ...n, c } : null;
+// 筛选：系统、投资档各选一个，都可以选「全部」。原文没标投资档的方案（分体机集中控制、工艺降温的冷却塔几条）不属于任何一档，哪一档都算进去，免得筛掉看不到
+export const ALL = "全部";
+const investOk = (n, invest) => invest === ALL || investOf(n) === invest || investOf(n) === "未标注";
+// 某一项（FLAT 里的）下面有没有符合投资档的方案
+const hasScheme = (n, invest) => (n.k === "scheme" ? investOk(n, invest) : n.c.some((c) => hasScheme(c, invest)));
+// 左边目录只显示分类（不显示具体方案，方案在中间卡片列表里）：去掉方案和「同冷」这类引用，只留下面有这一档方案的分类
+function cats(n, invest) {
+  if (n.k === "scheme" || !n.c.length || !hasScheme(n, invest)) return null;
+  return { ...n, c: n.c.map((x) => cats(x, invest)).filter(Boolean) };
 }
-export const visibleTree = ({ major, invest }) => FLAT.find((m) => m.t === major).c.map((n) => keep(n, invest)).filter(Boolean);
-const countIn = (n, inv) => (n.k === "scheme" ? (investOf(n) === inv ? 1 : 0) : n.c.reduce((a, c) => a + countIn(c, inv), 0));
-export const majorHas = (major) => FLAT.find((m) => m.t === major).c.length > 0;
-export const investHas = (major, invest) => countIn(FLAT.find((m) => m.t === major), invest) > 0;
+const majorsOf = (major) => (major === ALL ? FLAT : FLAT.filter((m) => m.t === major));
+// 系统选「全部」时，各系统（空调、供暖……）自己作为顶层分类
+export const categoryTree = ({ major, invest }) =>
+  major === ALL ? FLAT.map((m) => cats(m, invest)).filter(Boolean) : majorsOf(major).flatMap((m) => m.c.map((n) => cats(n, invest)).filter(Boolean));
+export const majorHas = (major) => majorsOf(major).some((m) => m.c.length > 0);
+export const investHas = (major, invest) => majorsOf(major).some((m) => hasScheme(m, invest));
+// 中间卡片列表要显示的方案：在选中的分类（cat，原文行号）下面、符合系统和投资档；没选分类就是这个系统下的全部
+export const schemesIn = ({ major, invest }, cat) => {
+  const roots = cat != null ? [NODE[cat]] : major === ALL ? [TREE[0]] : TREE[0].c[0].c.filter((m) => m.t === major);
+  return roots.flatMap((r) => schemesUnder(r)).filter((n) => investOk(n, invest));
+};
 
 // 某一项（原文树里的）下面的方案，按投资档筛
 export const schemesUnder = (n, invest, out = []) => (
   n.k === "scheme" ? (!invest || investOf(n) === invest) && out.push(n) : (n.c || []).forEach((c) => schemesUnder(c, invest, out)), out
 );
-// 某个方案所在的筛选：它的大类 + 它的投资档（没标投资档的哪一档都显示，用 fallback）
-export const filterOf = (l, fallback) => {
-  let m = l;
-  while (PARENT[m] != null && PARENT[PARENT[m]] != null && PARENT[PARENT[PARENT[m]]] != null) m = PARENT[m];
-  const inv = investOf(NODE[l]);
-  return { major: NODE[m].t, invest: INVESTS.includes(inv) ? inv : fallback };
-};
-export const DEFAULT_FILTER = { major: "空调", invest: "小投资" };
+export const DEFAULT_FILTER = { major: ALL, invest: ALL };
 export const rateOf = (l) => SCHEMES[l]?.metric?.c || "";
 
 // ---------- 产品库 ----------

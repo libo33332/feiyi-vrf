@@ -17,7 +17,7 @@ export function Counter({ value, min = 0, onChange, inputClass = "bg-slate-100" 
 }
 
 export const RateTag = ({ rate, className = "" }) => (
-  <span className={"rounded-md bg-brand px-2.5 py-0.5 text-sm font-semibold text-white " + className}>节能率 {rate}</span>
+  <span className={"rounded-md bg-brand px-2.5 py-0.5 text-sm font-semibold text-[#fff] " + className}>节能率 {rate}</span>
 );
 
 // 页面右上角的深色 / 浅色切换按钮
