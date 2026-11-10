@@ -6,6 +6,7 @@
 // 原文三样都不是飞奕产品（本地服务器、公网固定 IP 是第三方 / 运营商的；本地部署的群控系统按飞奕平台本地版画，待核），META.products 空着，底部没有产品卡片。
 // 原文没写：要不要 FQ11、主机和变频器接哪个口（485 还是网口）、配套原则 —— 画面里都标「待核」；交换机、光猫、机架显示器是本地部署必要的配套，画成示意，不进清单。
 // 数字（出水 7 ℃、冷冻泵 50 → 45 Hz）、界面内容都是示意。本条的件只登记方案号 15。
+// 11-10 线变细（用户：太粗像水管）：柜外网线半径 0.009、光纤 0.007，柜内跳线 0.0035；光点也调小。
 import { pipe, block, mat, SUP, RET } from '../kit/equipment.js';
 import { tray, labelHider } from './a7-parts.js';
 import { rackFrame, ont, switch16, server2u, kvm, drawReq, drawCut, drawLaptop, draw4G } from './a13-parts.js';
@@ -13,7 +14,7 @@ import { rackFrame, ont, switch16, server2u, kvm, drawReq, drawCut, drawLaptop, 
 export const META = { mode: 15, name: '水冷机组 · 本地系统', products: [] };
 
 export default function planA13(ctx) {
-  const { X, THREE, LIB, item, world, door, DUTY4, AX0, c1, c2, VIEW, V, cabBox, ptBox, union, chlBox, link, waves, pulse, sprite, drawCloud, SIG, BLUE, ORANGE, GREEN } = ctx;
+  const { X, THREE, LIB, item, world, door, DUTY4, duty4Sw = [], AX0, c1, c2, VIEW, V, cabBox, ptBox, union, chlBox, link, waves, pulse, sprite, drawCloud, SIG, BLUE, ORANGE, GREEN } = ctx;
   const M = META.mode, ME = [M];
   const V3 = THREE.Vector3, TG = 'tag tag-main tag-lib';
   const bx = (x0, y0, z0, x1, y1, z1) => new THREE.Box3(new V3(x0, y0, z0), new V3(x1, y1, z1));
@@ -69,7 +70,7 @@ export default function planA13(ctx) {
     const t = topOf(DUTY4), y = TY + 0.09, z = TZ + 0.08, e = RT(-0.06);
     runs.push({ key: 'n2', port: 4, name: '4# 柜（冷冻泵变频器）', pts: [t, [t[0], y, t[2]], [t[0], y, z], [e[0], y, z], [e[0], y, e[2]], e] });
   }
-  for (const r of runs) item(r.key, ME, pipe(world, r.pts, 0.012, NET));
+  for (const r of runs) item(r.key, ME, pipe(world, r.pts, 0.009, NET));
   // 桥架：后墙一路（配电室西头 → 机柜上方），4# 柜那一段沿 z 过来
   item('n1', ME, tray(world, { axis: 'x', from: Math.min(...runs.map((r) => r.pts[0][0])) - 0.2, to: RK.x + 0.1, y: TY, at: TZ + 0.05, width: 0.16 }));
   if (DUTY4) item('n2', ME, tray(world, { axis: 'z', from: TZ - 0.03, to: topOf(DUTY4)[2] + 0.1, y: TY, at: topOf(DUTY4)[0], width: 0.14 }));
@@ -89,14 +90,14 @@ export default function planA13(ctx) {
   world.add(entry);
   block(entry, [EB.x - 0.08, EB.y - 0.2, EB.z - 0.17], [EB.x + 0.04, EB.y + 0.2, EB.z + 0.17], mat('#c9cdd0', { rough: 0.5 }));
   block(entry, [EB.x - 0.085, EB.y - 0.18, EB.z - 0.15], [EB.x - 0.08, EB.y + 0.18, EB.z + 0.15], mat('#b9bec2', { rough: 0.5 }));
-  pipe(entry, [[-1.6, EB.y + 0.12, EB.z], [EB.x + 0.04, EB.y + 0.12, EB.z]], 0.012, FIBER); // 光纤从墙外穿进来
+  pipe(entry, [[-1.6, EB.y + 0.12, EB.z], [EB.x + 0.04, EB.y + 0.12, EB.z]], 0.007, FIBER); // 光纤从墙外穿进来
   item('p13wall', ME, entry);
   const eTop = RT(0.1);
   const cutX = -3.4;
   const fA = [[EB.x - 0.02, EB.y + 0.2, EB.z], [EB.x - 0.02, 3.3, EB.z], [cutX, 3.3, EB.z]];
   const fC = [[cutX, 3.3, EB.z], [cutX - 0.3, 3.3, EB.z]];
   const fB = [[cutX - 0.3, 3.3, EB.z], [eTop[0], 3.3, EB.z], [eTop[0], 3.3, eTop[2]], eTop];
-  const fiberA = pipe(world, fA, 0.009, FIBER), fiberB = pipe(world, fB, 0.009, FIBER), fiberC = pipe(world, fC, 0.009, FIBER);
+  const fiberA = pipe(world, fA, 0.007, FIBER), fiberB = pipe(world, fB, 0.007, FIBER), fiberC = pipe(world, fC, 0.007, FIBER);
   item('fib', ME, fiberA, fiberB);
   const cutNow = () => fxNow() && LIB.fxT >= TL.cut0 && LIB.fxT < TL.cut1;
   item(() => LIB.installed.has('fib') && !cutNow(), ME, fiberC);
@@ -169,10 +170,10 @@ export default function planA13(ctx) {
     for (let i = 1; i < pts.length; i++) p.add(new THREE.LineCurve3(new V3(...pts[i - 1]), new V3(...pts[i])));
     return p;
   };
-  const dataDots = runs.map((r) => [0, 1, 2].map(() => pulse(SIG, path(r.pts), { color: '#b8ffcf', r: 0.05 })));
+  const dataDots = runs.map((r) => [0, 1, 2].map(() => pulse(SIG, path(r.pts), { color: '#b8ffcf', r: 0.04 })));
   const cmdRun = runs.find((r) => r.key === 'n2');
-  const cmdDots = cmdRun ? [0, 1, 2].map(() => pulse(SIG, path(cmdRun.pts), { color: '#ffb86b', r: 0.055 })) : [];
-  const fibDots = [0, 1].map(() => pulse(SIG, path([...fA, ...fC.slice(1), ...fB.slice(1)]), { color: '#9ad8ff', r: 0.05 }));
+  const cmdDots = cmdRun ? [0, 1, 2].map(() => pulse(SIG, path(cmdRun.pts), { color: '#ffb86b', r: 0.045 })) : [];
+  const fibDots = [0, 1].map(() => pulse(SIG, path([...fA, ...fC.slice(1), ...fB.slice(1)]), { color: '#9ad8ff', r: 0.04 }));
   const portPatch = SW.ports.map((p, k) => (k < 5 ? null : pipe(rk.g, [[p[0], p[1], p[2] + 0.005], [p[0], p[1] - 0.03, FR + 0.03], [-0.215, p[1] - 0.03, FR + 0.03], [-0.215, 1.58, FR + 0.03]], 0.0035, NET))); // ⑥ 多接的设备：示意跳线
   portPatch.forEach((m) => m && (m.visible = false));
   const portTag = X.tag(world, '', at(0.5, 1.5), `${TG} tag-rule`);
@@ -252,6 +253,8 @@ export default function planA13(ctx) {
     }
     lastT = t;
     pumpNames(on);
+    // 4# 柜门上两台冷冻泵变频器的转换开关（共用部分每帧先摆回「手动」）：系统部署好、本地系统接管调频以后在「自动」（⑤ 里本地下发 50 → 45 Hz）
+    if (on && (LIB.stage >= 5 || LIB.installed.has('dep'))) for (const sw of duty4Sw) sw.set?.(1);
     // 冷冻水总管（整根粗管，一头在保留区里不虚化）：镜头在后墙、配电室这边时横在镜头前，本条一直收起（本条不讲水）
     if (on || mainsHid) {
       mains ??= findMains();
