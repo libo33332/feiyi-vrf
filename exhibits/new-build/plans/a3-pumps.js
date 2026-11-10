@@ -53,12 +53,13 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
     return n;
   };
   const BOX = mat('#d3d6d8', { rough: 0.5, metal: 0.1 });
-  const WR = 0.007; // 箱外 485 线半径
+  const WR = ctx.WIRE_R ?? 0.007; // 箱外 485 线半径
+  const PSU_BIG = [0.1, 0.16, 0.1];
   // 开关电源（共用部分的 ctx.psu 画；还没有就先空着位置）：放在小箱底部，红黑线接到箱里的产品
   const psuAt = (parent, at, to) => {
     if (typeof ctx.psu !== 'function') return null;
     try {
-      return ctx.psu(parent, at, { watt: 50, to });
+      return ctx.psu(parent, at, { watt: 50, to, size: PSU_BIG }); // 小箱里的产品都放大了 2.2 倍，电源也放大一点（约 1.8 倍），不然缩成一小块
     } catch (err) {
       console.warn('方案库水泵一排：开关电源没画出来', err);
       return null;
@@ -93,7 +94,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
       for (const x of [-0.6, 0.6]) block(g, [x - 0.025, 0, dz - 0.05], [x + 0.025, PY - PR, dz + 0.05], MAT.steel); // 管架
     }
     const own = stand(g, [BX, 0, 0], 'FQ31');
-    psuAt(own, [0.06, 0.08, -0.08], [[0, 0.58, -0.06]]);
+    psuAt(own, [0.075, 0.1, -0.085], [[0, 0.58, -0.06]]);
     const fqBox = [own, cyl(g, 0.008, 0.2, [BX + 0.08, BH + 0.1, -0.04], MAT.dark, { segments: 8 })]; // 自己的 FQ31 箱（FQ24 箱不够时才出）+ 4G 天线
     const tag = X.tag(g, '', [0, 2.35, 0], 'tag tag-main tag-lib tag-rule');
     const sub = [['供水', -DZ], ['回水', DZ]].map(([n, dz]) => X.tag(g, n, [0.95, PY + 0.3, dz], 'tag tag-main tag-lib'));
@@ -166,7 +167,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
         tip.position.set(0.08, BH + 0.2, -0.04);
         fq.add(tip);
         f31 = { objs: [p31, ant], wv: waves(fq, tip.position.toArray(), { size: 0.35 }), ln: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.9, dots: 5, speed: 0.5, opacity: 1, near: 0.05, far: 0.2 }) };
-        psuAt(fq, [0.07, 0.08, -0.08], [[0, 0.68, -0.06], [0, 0.3, -0.06]]);
+        psuAt(fq, [0.075, 0.1, -0.085], [[-0.06, 0.68, -0.06], [0, 0.3, -0.06]]); // 接 FQ24 的线走 FQ31 左边，不从它正面穿过
       }
       return { g, x: X0 - GAP * Math.min(k, 2), s: 0, tag, wire, fq, fqTag, f31, runCl, stbCl, vfdG };
     });
