@@ -4,7 +4,7 @@
 //   ③ 新变频柜（变频器 × 2：常用泵 1#、2# 每台一个；FQ24 × 1：每 2 台水泵一个；开关电源 50W）+ 两支温度传感器 → ④ 照施工顺序 7 步 →
 //   ⑤ 温度传感器测到温差偏小 → FQ24 → 变频器 50 → 40 Hz → 冷冻泵转慢、温差回升 → ⑥ 水泵、变频器、FQ24、水系统按填的数加减（a3-pumps.js 的 vfd 开关）。
 // 原文这一条没有 FQ31，上云怎么走没写（待核）：画面里不画 4G、不画云平台，⑤ 画成 FQ24 在本地按温差调频；温度传感器怎么接进 FQ24 也没写（待核），画面里线拉到 FQ24。
-// 场景里配电室 4# 柜画的是「已经有变频器」的柜子（第 3、4 条用），和这一条「原来定频」对不上：这一条不打开、不保留 4# 柜（虚化），原有启动回路标在 3# 柜上（示意）。
+// 场景里配电室 4# 柜画的是「已经有变频器」的柜子（第 3、4 条用），和这一条「原来定频」对不上：这一条不打开、不保留 4# 柜（虚化），原有启动回路标在 5# 柜上（示意；11-10 用户删了 1#～3# 落地柜，从 3# 柜挪到 5# 柜）。
 // 本条三维件只给方案 11；温度传感器自己新建一套（位置和总管上第 3、4 条那两支一样），不动共用件。
 // 11-10 口径（用户：「我们只是演示，备用泵就放在那就行，主要就体现 FQ24 每 2 台水泵一个就够了」）：FQ24 个数 = ⌈常用（带变频器）台数 ÷ 2⌉，③ ⑥ 都是 1 个；
 //   牌子、清单照原文写「每 2 台水泵一个」，备用泵照旧摆着（灰色），不专门标注。
@@ -139,21 +139,22 @@ export default function planA7(ctx) {
   // ---------- 新变频柜的门（门外面 z = 0.02，合页在左，x 0～w）：每台变频器一套柜门操作单元（照 04 的 pumpStation：运行 / 故障灯、手动 · 停止 · 自动转换开关、启停按钮） ----------
   // FQ24 说明书草稿（产品知识库 15，待核）：转换开关切到「自动」（远程 / 飞奕）后 FQ24 接管调频；切回「手动」恢复柜门按钮控制
   const sws = [0, 1].map((i) => pumpStation(vc.pivot, [0.3 + i * 0.4, 0.72, 0.02], `${i + 1}# 变频器`));
-  // ---------- 配电室 3# 柜（原有冷冻泵启动回路，示意）门面板：工频直接启动；电机线改接后 1#、2# 那两组灯灭 ----------
-  const C3F = [AX0 + 0.672, 1.32, 2.06];
-  const panelBefore = decal(world, 0.56, 0.36, C3F, startPanelDraw(false), { px: 512, rotY: Math.PI / 2 });
-  const panelAfter = decal(world, 0.56, 0.36, C3F, startPanelDraw(true), { px: 512, rotY: Math.PI / 2 });
+  // ---------- 配电室 5# 柜（原有冷冻泵启动回路，示意）门面板：工频直接启动；电机线改接后 1#、2# 那两组灯灭 ----------
+  //   5# 柜门上 0.92 m 高已经有一排 3 块电表（main.js）：面板放在电表上面（1.25～1.61 m），不叠在一起
+  const C5F = [AX0 + 0.672, 1.43, 0.12];
+  const panelBefore = decal(world, 0.56, 0.36, C5F, startPanelDraw(false), { px: 512, rotY: Math.PI / 2 });
+  const panelAfter = decal(world, 0.56, 0.36, C5F, startPanelDraw(true), { px: 512, rotY: Math.PI / 2 });
   item(() => LIB.stage !== 6 && !LIB.installed.has('vmo'), ME, panelBefore);
   item(() => LIB.stage !== 6 && LIB.installed.has('vmo'), ME, panelAfter);
 
   // ---------- 柜外的线（世界坐标） ----------
-  // 电源：配电室 3# 柜（原有冷冻泵启动回路，示意）柜顶 → 往上 3.6 m → 穿隔墙 → 新变频柜顶
-  const C3 = [AX0 + 0.33, 2.2, 2.06];
+  // 电源：配电室 5# 柜（原有冷冻泵启动回路，示意）柜顶 → 往上 3.6 m → 往南越过 4# 柜 → 穿隔墙 → 新变频柜顶
+  const C5 = [AX0 + 0.33, 2.2, 0.12];
   const top = (lx) => at(lx, VC.h);
   const pwTop = top(PW_LX);
-  const feed = [C3, [C3[0], 3.6, C3[2]], [C3[0], 3.6, pwTop[2]], [pwTop[0], 3.6, pwTop[2]], pwTop];
+  const feed = [C5, [C5[0], 3.6, C5[2]], [C5[0], 3.6, pwTop[2]], [pwTop[0], 3.6, pwTop[2]], pwTop];
   item('vpw', ME, pipe(world, feed, 0.02, DARK));
-  item(() => LIB.installed.has('vpw') && stepNow() === 1, ME, X.tag(world, '电源：配电室原有冷冻泵回路 → 新变频柜', [(C3[0] + pwTop[0]) / 2, 3.85, pwTop[2]], `${TG} tag-note`));
+  item(() => LIB.installed.has('vpw') && stepNow() === 1, ME, X.tag(world, '电源：配电室原有冷冻泵回路 → 新变频柜', [(C5[0] + pwTop[0]) / 2, 3.85, pwTop[2]], `${TG} tag-note`));
   // 电机线：两台变频器 → 往上 3.4 m → 往南到 4.05 → 往东到 1#、2# 冷冻泵 → 下到电机接线盒（电机在泵的南头）
   const motorRuns = [0, 1].map((i) => {
     const s = top(MO_LX[i]), P = CHWP[i], zr = 4.05 + i * 0.07, y = 3.4 - i * 0.06;
@@ -163,7 +164,7 @@ export default function planA7(ctx) {
   // 电缆桥架：电机线沿顶板走（先往南、再往东到冷冻泵上方），电源线从配电室穿隔墙过来；电缆躺在桥架里
   const mx = top(MO_LX[0])[0];
   item('vmo', ME, tray(world, { axis: 'z', from: top(MO_LX[1])[2] - 0.12, to: 4.2, y: 3.27, at: mx }), tray(world, { axis: 'x', from: mx - 0.1, to: CHWP[0].gx + 0.3, y: 3.27, at: 4.085 }));
-  item('vpw', ME, tray(world, { axis: 'z', from: C3[2] - 0.1, to: pwTop[2] + 0.1, y: 3.53, at: C3[0], width: 0.16 }), tray(world, { axis: 'x', from: C3[0] - 0.08, to: pwTop[0] + 0.08, y: 3.53, at: pwTop[2], width: 0.16 }));
+  item('vpw', ME, tray(world, { axis: 'z', from: C5[2] - 0.1, to: pwTop[2] + 0.1, y: 3.53, at: C5[0], width: 0.16 }), tray(world, { axis: 'x', from: C5[0] - 0.08, to: pwTop[0] + 0.08, y: 3.53, at: pwTop[2], width: 0.16 }));
   item(() => LIB.installed.has('vmo') && stepNow() === 2, ME, X.tag(world, '电机线：变频器 → 1#、2# 冷冻泵', [(VC.x + CHWP[1].gx) / 2, 3.65, 4.05], `${TG} tag-note`));
   // 温度传感器：自己新建一套（只给方案 11），位置和总管上第 3、4 条那两支一样
   const SENS = ['CS', 'EV'].filter((k) => HDR[k]).map((k) => {
@@ -194,14 +195,15 @@ export default function planA7(ctx) {
   const dtTag = X.tag(world, '', mid(), TG);
   setTag(dtTag, dtText(2.5), true);
   item('p7Dt', ME, dtTag);
-  item('p7Fix', ME, X.tag(world, '配电室原有冷冻泵启动回路<br><b>工频直接启动 · 改造前没有变频器</b>', [C3[0] + 0.3, 2.55, C3[2]], `${TG} tag-warn`));
+  item(() => LIB.installed.has('p7Fix') && westView(), ME, X.tag(world, '配电室原有冷冻泵启动回路<br><b>工频直接启动 · 改造前没有变频器</b>', [C5[0] + 0.3, 2.55, C5[2]], `${TG} tag-warn`)); // 只在镜头对着机房西头时出（看冷冻泵、总管时这块牌会被切半露在画面左上角）
   // ② 新变频柜放哪：地上一块绿色半透明的框 + 牌子；总管上要装传感器的位置：绿环
   const GLOW = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
   const site = new THREE.Mesh(new THREE.PlaneGeometry(VC.d + 0.2, VC.w + 0.2), GLOW);
   site.rotation.x = -Math.PI / 2;
   site.position.set(VC.x, 0.02, VC.z);
   world.add(site);
-  item('p7Site', ME, site, X.tag(world, '<b>这里</b>放新变频柜（靠配电室，电源近）', [VC.x + 0.2, 1.2, VC.z], `${TG} tag-note`));
+  item('p7Site', ME, site);
+  item(() => LIB.installed.has('p7Site') && westView(), ME, X.tag(world, '<b>这里</b>放新变频柜（靠配电室，电源近）', [VC.x + 0.2, 1.2, VC.z], `${TG} tag-note`)); // 同上：看总管那一站不出
   const rings = ['CS', 'EV'].map((k) => {
     const p = sp(k);
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.09, 28, 1, true), GLOW);
@@ -233,8 +235,8 @@ export default function planA7(ctx) {
 
   // ---------- 镜头（自动取景） ----------
   VIEW.p7pumps = () => ({ box: union(bx(-8.8, 0, PZ - 1.1, -3.9, 3.7, PZ + 1.0), ptBox(sp('CS'), 0.5)), dir: [0.45, 0.5, 1] });
-  VIEW.p7fix = () => ({ box: union(bx(-20.1, 0, 1.5, -19.3, 2.9, 2.6), ptBox([C3[0] + 0.3, 2.55, C3[2]], 0.5)), dir: [1, 0.3, 0.35] });
-  VIEW.p7site = () => ({ box: union(bx(VC.x - 0.4, 0, VC.z - 0.7, VC.x + 0.4, 1.6, VC.z + 0.7), ptBox([C3[0], 2.4, C3[2]], 0.4)), dir: [1, 0.55, 0.4] });
+  VIEW.p7fix = () => ({ box: union(bx(-20.1, 0, -0.4, -19.3, 2.9, 0.64), ptBox([C5[0] + 0.3, 2.55, C5[2]], 0.5)), dir: [1, 0.3, 0.35] });
+  VIEW.p7site = () => ({ box: union(bx(VC.x - 0.4, 0, VC.z - 0.7, VC.x + 0.4, 1.6, VC.z + 0.7), ptBox([C5[0], 2.4, C5[2]], 0.4)), dir: [1, 0.55, 0.4] });
   VIEW.p7hdr = () => ({ box: union(ptBox(sp('CS'), 0.7), ptBox(sp('EV'), 0.7), ptBox(ruleAt, 0.35)), dir: [0.45, 0.55, 1], pad: 1.25 });
   VIEW.p7cab = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, [1.0, 0.8, 0.2]), 0.3)), dir: [1, 0.1, -0.3], pad: 1.02 });
   const cbox = (a, b) => new THREE.Box3().setFromPoints([new V3(...V(vc, a)), new V3(...V(vc, b))]);
@@ -371,8 +373,8 @@ export default function planA7(ctx) {
     row.tick(dt, mode);
   }
 
-  // region：冷冻泵、总管（只留水泵这一段，在原有电动阀那里断开）、配电室 3# 柜（原有启动回路）。4# 柜（画的是已有变频器的柜子）不留，虚化
+  // region：冷冻泵、总管（只留水泵这一段，在原有电动阀那里断开）、配电室 5# 柜（原有启动回路）。4# 柜（画的是已有变频器的柜子）不留，虚化
   const HDRS = [];
   for (const [zc, xs] of [[Z.CS, [[-8.0, -4.8], [-4.0, -2]]], [Z.EV, [[-8.4, -2]]]]) for (const [x0, x1] of xs) HDRS.push([[x0, 2.7, zc - 0.15], [x1, 3.2, zc + 0.15], [SUP, RET]]);
-  return { plan, tick, region: ['pumps', ...HDRS, [[-20.1, 0, 1.58], [-19.3, 2.7, 2.54]]] };
+  return { plan, tick, region: ['pumps', ...HDRS, [[-20.1, 0, -0.38], [-19.3, 2.7, 0.6]]] };
 }
