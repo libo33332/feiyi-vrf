@@ -84,8 +84,8 @@ const X = createExhibit({
         fq11: `${r.online} 台在线`,
         e51: st.fault ? "低压 0.38 MPa · 缺氟" : "低压 0.92 MPa · 正常",
         odu: st.mode === 2 && st.fault ? "故障 · 低压保护" : "运行",
-        f18: CARD.in ? "开 · 26 ℃" : "关",
-        card: CARD.in ? "已插卡 · 风盘开" : "已拔卡 · 风盘关",
+        f18: !CARD.in ? "断电" : CARD.on ? "自动开机 · 制冷 26 ℃" : "已得电 · 正在开机",
+        card: !CARD.in ? "已拔卡 · 断电，风盘关" : CARD.on ? "已插卡 · 温控器自动开空调" : "已插卡 · 温控器得电",
         ...(EASTR ? EASTR.screens(r) : {}),
         ...(A_LIB ? A_LIB.screens() : {}),
       },
@@ -608,9 +608,11 @@ const AHUS = [0, 1].map((i) => {
 });
 
 // ---------- 3F、4F：客房风机盘管 + F18G ----------
-// 4F 客房：F18G 旁边一个酒店插卡取电开关。演示循环：插卡 → 风盘开、F18G 屏幕亮；拔卡 → 风盘停、屏幕灭（点卡槽也能手动插 / 拔）
-const CARD = { in: true, t: 1, timer: 0, period: 5 };
-const FCU_ON = (i) => i === 2 || CARD.in;
+// 4F 客房：F18G 旁边一个酒店插卡取电开关。演示循环（点卡槽也能手动插 / 拔）：
+//   插卡 → F18G 得电、屏幕亮（「已得电 · 正在开机」）→ 1.4 秒后温控器自动开空调（「自动开机 · 制冷 26 ℃」），风盘才转、出风、水路流动；
+//   拔卡 → 断电，屏幕灭、风盘停（11-10 用户：插卡后要体现温控器得电并自动开空调，不是一上电风盘就转）
+const CARD = { in: true, t: 1, timer: 0, period: 6, since: 9, on: true, AUTO: 1.4 };
+const FCU_ON = (i) => i === 2 || CARD.on;
 const FCUS = [2, 3].map((i) => {
   const y = FLOORS[i];
   hotelRoom(world, -11.2, y, -3, { wardrobe: false }); // 留空：4G 温湿度 x -8.2～-7.4、F18G / 插卡 x -6.7～-6.2（见 plans/room-kit.js）；衣柜不画：从南边看会挡住 F18G
@@ -655,15 +657,26 @@ const FCUS = [2, 3].map((i) => {
       F.card.k.position.y = g.position.y + (b.min.y + b.max.y) / 2; // 卡槽和温控器并排、中心同高
       return true;
     };
-    F.screen = (on) => {
+    // F.screen(state)：0 断电（暗屏）、1 刚得电（亮屏、空调还没开）、2 自动开机后（制冷 26 ℃）
+    F.screen = (state) => {
+      const on = state === 2;
       const c = cv.getContext("2d");
-      c.fillStyle = on ? "#d9f1ff" : "#3a3f43";
+      c.fillStyle = state ? "#d9f1ff" : "#3a3f43";
       c.fillRect(0, 0, 360, 252);
+      if (state === 1) {
+        c.fillStyle = "#16242e";
+        c.textBaseline = "alphabetic";
+        c.font = "bold 44px sans-serif";
+        c.fillText("已通电", 16, 96);
+        c.font = "28px sans-serif";
+        c.fillText("空调 关 → 自动开机…", 16, 160);
+        c.fillText("室内温度 29℃", 16, 220);
+      }
       if (on) {
         c.fillStyle = "#16242e";
         c.textBaseline = "alphabetic";
         c.font = "26px sans-serif";
-        c.fillText("空调", 16, 38);
+        c.fillText("空调 开", 16, 38);
         c.fillText("室内温度 29℃", 196, 38);
         c.fillText("设定", 16, 120);
         c.font = "bold 120px sans-serif";
@@ -675,7 +688,7 @@ const FCUS = [2, 3].map((i) => {
       }
       tex.needsUpdate = true;
     };
-    F.screen(true);
+    F.screen(2);
     // 插卡取电开关：白色面板 + 卡槽，房卡从上往下插进去
     const k = new THREE.Group();
     k.position.set(-6.36, y + 1.3, -2.99);
@@ -1163,6 +1176,8 @@ onFrame((dt, r, st) => {
   // 4F 房卡：每 5 秒自动插 / 拔一次；卡平滑滑进滑出（插到底后露出 2 厘米）
   if ((CARD.timer += dt) > CARD.period) (CARD.in = !CARD.in), (CARD.timer = 0);
   CARD.t = ease(CARD.t, CARD.in ? 1 : 0, dt, 0.18);
+  CARD.since = CARD.in ? CARD.since + dt : 0; // 插卡（得电）后过了几秒
+  CARD.on = CARD.in && CARD.since >= CARD.AUTO; // 温控器自动开空调：得电后 1.4 秒
   FCUS.forEach((F, k) => {
     const on = FCU_ON(k + 2);
     F.air(dt, on);
@@ -1170,8 +1185,10 @@ onFrame((dt, r, st) => {
     if (!F.card) return;
     if (!F.fitted) F.fitted = F.fitScreen();
     F.card.card.position.y = -0.035 + (1 - CARD.t) * 0.09; // 插到底：槽口上露出约 3 厘米；拔出：整张卡悬在槽口上方
-    F.card.lamp.material.emissiveIntensity = on ? 1.5 : 0;
-    if (F.lit !== on) F.screen(on), (F.lit = on);
+    F.card.lamp.material.emissiveIntensity = CARD.in ? 1.5 : 0; // 取电指示灯：插卡就亮（得电），不等空调开；拔卡灭成暗灰
+    if (F.card.lampOn !== CARD.in) F.card.lamp.material.color.set(CARD.in ? "#3fd27a" : "#4a4f52"), (F.card.lampOn = CARD.in);
+    const scr = !CARD.in ? 0 : on ? 2 : 1;
+    if (F.lit !== scr) F.screen(scr), (F.lit = scr);
   });
   ODUS.forEach((o) => {
     const bad = st.mode === 2 && st.fault && o === FAULTY;
@@ -1214,9 +1231,9 @@ const BUILDINGS = [
       ["看 B1 制冷机房", () => X.flyTo([-7.5, 6.0, 13.0], [-10.5, 1.2, 0.8])],
       ["看屋面冷却塔", () => X.flyTo([-4.5, 25.0, 11.5], [-9.3, 18.3, 0.6])],
       ["看组合式空调箱", () => X.flyTo([-6.0, 7.2, 6.0], [-9.0, 5.2, -1.0])],
-      ["看 4F 客房插卡取电（风盘跟着开关）", () => X.flyTo([-6.15, 15.65, -2.15], [-6.4, 15.45, -3.0])],
+      ["看 4F 客房插卡取电（自动开空调）", () => X.flyTo([-6.15, 15.65, -2.15], [-6.4, 15.45, -3.0])],
     ],
-    rows: (r) => [["冷量", `${fmt(r.plantQ, 0)} kW`], ["机房 COP", fmt(r.plantCop, 2)], ["冷水机组", "1# 运行 · 2# 备用"], ["4F 客房", CARD.in ? "已插卡 · 风盘开" : "已拔卡 · 风盘关"]],
+    rows: (r) => [["冷量", `${fmt(r.plantQ, 0)} kW`], ["机房 COP", fmt(r.plantCop, 2)], ["冷水机组", "1# 运行 · 2# 备用"], ["4F 客房", !CARD.in ? "已拔卡 · 断电" : CARD.on ? "插卡 · 温控器自动开空调" : "插卡 · 温控器得电"]],
   },
   { id: "B", label: LBL_B, title: "B 楼 · 多联机" }, // B 楼用 sensor-demo.js 原来的「智能传感」面板
   {
