@@ -10,7 +10,7 @@ import { buildCabinetInterior, cabinetLights } from "./cabinet-interior.js";
 import { PRODUCTS, ROLES } from "../../../src/product-models.js";
 import BUYERS from "../../../data/buyers.json";
 import SCENARIOS from "../../../data/scenarios.json";
-const BUYER_LABELS = { A: "工程总包", B: "节能分包", C: "渠道商", D: "机电厂家", E: "售后服务", F: "终端客户" };
+const BUYER_LABELS = { A: "工程总包", B: "节能分包", C: "渠道商", D: "机电厂家", E: "官方售后", F: "工程人员" };
 
 // 方案清单统一从矩阵数据（data/scenarios.json）读：方案名、卖给谁、用到的产品。场景里不要再手写一份，
 // 否则首页和场景页会各说各的。方案的控制规则写在场景 main.js 的注释或 solve() 里。

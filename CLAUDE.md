@@ -84,7 +84,7 @@
 | 产品资料：名称、作用说明、矩阵说明、接口、照片 | `data/products.json` |
 | 产品模型、照片、缩略图（场景面板用 `public/thumbs/`，首页用 `assets/products/`） | `public/models/`、`public/photos/`、`public/thumbs/`、`assets/products/` |
 | 方案矩阵：场景 × 方案 × 卖给谁 × 产品 | `data/scenarios.json` |
-| 客户类型（工程总包……终端客户） | `data/buyers.json` |
+| 客户类型（工程总包……工程人员） | `data/buyers.json` |
 | 场景清单：编号、顺序、文件夹名 | `src/scenes.js` |
 | 场景页的壳：顶栏、返回、左右箭头、标注 / 视角按钮、面板骨架 | `src/scene-shell.js`（17 个场景共用；02 首页不显示，左右箭头跳过它） |
 | 场景页统一样式：左上角「产品 / 场景」切换、方案按钮选中，用飞奕品牌蓝 `#0151A4`（盖过各场景 `kit/fullscreen.css` 里的写法） | `app/styles/scene-shell.css` |
