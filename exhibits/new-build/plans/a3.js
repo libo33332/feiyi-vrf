@@ -248,7 +248,7 @@ export default function planA3(ctx) {
       { key: 'systems', label: '水系统个数', def: 1, min: 1, max: SYS_MAX, cam: 'p3row' },
     ],
     // 开关电源个数 = ⑥ 一排里装飞奕产品的箱子个数（rowBoxes，和三维对得上）；每个箱子 FQ24 + FQ31 最多 2 件，都是 50W
-    bom: (v) => [['FQ24', Math.ceil(v.pumps / 2), '每 2 台水泵一个'], ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）'], ['FQ31', v.systems, '原文没写配套原则，先按每个水系统 1 个（待核）'], ['开关电源 50W', rowBoxes(v.pumps, v.systems), '每个装飞奕产品的柜子 1 个：柜里 1～2 件用 50W，3 件以上或有 FQ11 用 120W（按柜内实际供电核定）']],
+    bom: (v) => [['FQ24', Math.ceil(v.pumps / 2), '每 2 台水泵一个'], ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）'], ['FQ31', v.systems, '原文没写配套原则，先按每个水系统 1 个（待核）'], ['开关电源 50W', rowBoxes(v.pumps, v.systems), '每个装 FQ24、FQ31 的箱子 1 个（箱里 1～2 件产品用 50W，按实际供电核定）']],
   };
 
   // 镜头贴近总管时，场景原有的「冷冻水泵 1#」这类灰字牌会飘在管子上：这几站先收起
