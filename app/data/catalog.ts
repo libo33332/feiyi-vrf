@@ -3,6 +3,7 @@ import PRODUCT_DATA from "../../data/products.json";
 import SCENARIO_DATA from "../../data/scenarios.json";
 import BUYER_DATA from "../../data/buyers.json";
 import { SCENES } from "../../src/scenes.js";
+import { publicUrl } from "../base";
 
 export interface Product {
   id: string;
@@ -61,7 +62,8 @@ export const shownScenes = scenes.filter((s) => !s.hidden);
 export const sceneBySlug = (slug: string) => scenes.find((s) => s.slug === slug);
 // 网址和原来一样：exhibits/<文件夹>/?mode=2
 export const sceneLink = (slug: string, mode?: number) => `/exhibits/${slug}/${mode ? `?mode=${mode}` : ""}`;
-export const listLink = (tab: "products" | "scenes") => `/?tab=${tab}`;
+// 首页（src/home/，飞奕方案库）是另一个 React 程序：从产品页、场景页回首页都是整页跳转（用 <a href>，不用路由的 Link）
+export const homeLink = (tab?: "ai" | "products" | "scenes") => publicUrl(tab ? `?tab=${tab}` : "");
 
 // 一个产品用在哪些场景的哪些方案里（按矩阵）
 export function usesOf(id: string) {
@@ -71,4 +73,4 @@ export function usesOf(id: string) {
 }
 
 // public/ 下的文件（照片、模型）的完整地址：页面现在不一定在根目录（products/、exhibits/<文件夹>/），按网站根目录算
-export { publicUrl } from "../base";
+export { publicUrl };

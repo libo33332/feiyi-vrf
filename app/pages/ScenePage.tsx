@@ -4,13 +4,16 @@
 // 每个场景都在一个干净的页面里运行：
 //   - 场景会往 body 上加元素、加类名，还有自己的每帧循环、键盘监听，原来是一个场景一张页面，离开页面浏览器全部清掉；
 //   - 所以这里一张页面最多运行一个场景：离开场景（点链接、浏览器后退）、或者在已经运行过场景的页面里再进场景，都重新载入页面。
-//   - 从首页、产品页点进场景不重新载入（页面里还没运行过场景）。
-import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router";
+//   - 从产品页点进场景不重新载入（页面里还没运行过场景）；首页是另一个程序，从首页进来本来就是整页打开。
+// 从首页方案库跳过来（网址带 plan=<方案的原文行号>）：右边加配置清单（ui/PlanCart.tsx），顶栏「方案库」是当前页，「返回」回到那个方案。
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { useParams, useSearchParams } from "react-router";
 import { sceneShell } from "../../src/scene-shell.js";
 import SHELL_CSS from "../styles/scene-shell.css?inline";
 import { sceneBySlug } from "../data/catalog";
 import NotFound from "./NotFound";
+
+const PlanCart = lazy(() => import("../ui/PlanCart")); // 方案库的数据只在带 plan 时才加载
 
 const CSS = import.meta.glob<string>("../../exhibits/*/kit/fullscreen.css", { query: "?inline", import: "default" });
 const MAIN = import.meta.glob("../../exhibits/*/main.js");
@@ -20,10 +23,13 @@ let running: string | null = null;
 
 export default function ScenePage() {
   const { slug = "" } = useParams();
+  const [params] = useSearchParams();
+  const planNo = Number(params.get("plan"));
+  const plan = Number.isInteger(planNo) && planNo > 0 ? planNo : null;
   const entry = sceneBySlug(slug);
   const [css, setCss] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const shell = useMemo(() => (entry ? sceneShell(entry) : ""), [entry]);
+  const shell = useMemo(() => (entry ? sceneShell(entry, { plan }) : ""), [entry, plan]);
 
   // 1. 加载样式。页面里已经运行过别的场景：重新载入，换一张干净的页面
   useEffect(() => {
@@ -71,5 +77,14 @@ export default function ScenePage() {
   if (!entry) return <NotFound />;
   if (error) return <p style={{ padding: 24, fontFamily: "monospace", whiteSpace: "pre-wrap" }}>场景加载失败：{error}</p>;
   if (css === null) return null;
-  return <div className="scene-root" style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: shell }} />;
+  return (
+    <>
+      <div className="scene-root" style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: shell }} />
+      {plan && (
+        <Suspense fallback={null}>
+          <PlanCart plan={plan} />
+        </Suspense>
+      )}
+    </>
+  );
 }

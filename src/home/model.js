@@ -60,7 +60,7 @@ export const NODE = {}, PARENT = {};
 })(TREE, null);
 
 // ---------- 目录项 → 3D 场景 ----------
-const mapOf = (n) => MAP[n.l] && { slug: MAP[n.l][0], mode: MAP[n.l][1] || 1 };
+const mapOf = (n) => MAP[n.l] && { slug: MAP[n.l][0], mode: MAP[n.l][1] ?? 1, extra: MAP[n.l][2] || "" }; // mode 0：不指定方案；extra：额外网址参数（01 方案库 lib=N）
 const below = (n, set = new Set()) => (mapOf(n) && set.add(mapOf(n).slug), (n.c || []).forEach((c) => below(c, set)), set);
 // 下面每个方案落到的场景（上级写了对应的方案算上级的场景，"" 表示没对应）
 const schemeSlugs = (n, up = null, set = new Set()) => {
@@ -76,12 +76,20 @@ export const SCENE_OF = {};
     const sub = [...below(n)];
     const leaves = schemeSlugs(n);
     let v = mapOf(n);
-    if (!v && leaves.size === 1 && !leaves.has("")) v = { slug: sub[0], mode: (n.c || []).map(mapOf).find((x) => x && x.slug === sub[0])?.mode || 1 };
+    if (!v && leaves.size === 1 && !leaves.has("")) v = { slug: sub[0], mode: (n.c || []).map(mapOf).find((x) => x && x.slug === sub[0])?.mode || 1, extra: "" };
     if (!v) v = [...up].reverse().map(mapOf).find(Boolean);
     SCENE_OF[n.l] = v || null;
     if (n.c) walk(n.c, [...up, n]);
   }
 })(TREE, []);
+
+// 场景页网址（首页在网站根目录，用相对网址，部署在子目录也对）。plan：从方案库跳过去时带上方案的原文行号，场景页右边按它显示配置清单、「返回」回到这个方案
+export function sceneHref({ slug, mode, extra } = {}, plan) {
+  const q = [mode ? `mode=${mode}` : "", extra || "", plan != null ? `plan=${plan}` : ""].filter(Boolean).join("&");
+  return `exhibits/${slug}/${q ? "?" + q : ""}`;
+}
+// 场景清单（src/scenes.js）里的名字、编号
+export const SCENE_INFO = Object.fromEntries(SCENES.map((s) => [s.slug, { ...s, no: String(s.no).padStart(2, "0") }]));
 
 // ---------- 目录显示：原文条目一个不少，做了三处简化 ----------
 // ① 「产品方案 › 系统级」每个方案都有，不占层级；② 大类（空调、供暖……）和投资档改成上方两排筛选，投资档不占一层，方案直接挂在设备下面；

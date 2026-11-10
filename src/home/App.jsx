@@ -1,8 +1,9 @@
-// 首页：顶栏三个 tab（React Bits 的 RubberSegment）——
-//   方案库：左边纯筛选（系统、投资档、分类），中间符合筛选的方案卡片列表（可搜索），选中方案后中间换成它的 3D 场景、右边它的配置清单（计算器）；
+// 首页：顶栏四个 tab（React Bits 的 RubberSegment）——
+//   方案库：左边纯筛选（系统、投资档、分类），中间符合筛选的方案卡片列表（可搜索），选中方案后中间换成它对应的 3D 场景（点了整页跳进场景页，不嵌 iframe）、右边它的配置清单（计算器）；
 //   AI 找方案：整页和 AI 对话找方案，没有左边目录；
-//   产品库：产品列表。
-// 网址：?tab=ai AI 找方案（?q= 带第一句话）；?tab=products 产品库；?node=<原文行号> 选中目录里的一项（可以直接发给别人）
+//   产品库：产品列表；
+//   场景库：全部 3D 场景（src/scenes.js），按客户类型筛选。
+// 网址：?tab=ai AI 找方案（?q= 带第一句话）；?tab=products 产品库；?tab=scenes 场景库（&buyer=B）；?node=<原文行号> 选中目录里的一项（可以直接发给别人，场景页「返回」也回到这里）
 import { useEffect, useState } from "react";
 import Sidebar from "./Sidebar.jsx";
 import logo from "./logo.svg"; // 飞奕方案库 logo（原件 ~/Fy/飞奕logo/飞奕方案库.svg）
@@ -11,6 +12,7 @@ import { SolutionView } from "./Solution.jsx";
 import Cart from "./Cart.jsx";
 import Finder from "./Finder.jsx";
 import SchemeList from "./SchemeList.jsx";
+import SceneLibrary from "./SceneLibrary.jsx";
 import RubberSegment from "./RubberSegment.jsx";
 import { ThemeToggle, useDark } from "./ui.jsx";
 import { ALL, NODE, SCENE_OF, schemesUnder, DEFAULT_FILTER, investHas, categoryTree } from "./model.js";
@@ -23,6 +25,7 @@ const TABS = [
   { value: "index", label: "方案库" },
   { value: "ai", label: "AI 找方案" },
   { value: "products", label: "产品库" },
+  { value: "scenes", label: "场景库" },
 ];
 const initTab = TABS.some((t) => t.value === q.get("tab")) ? q.get("tab") : q.get("q") ? "ai" : "index";
 
@@ -59,6 +62,7 @@ export default function App() {
     if (tab !== "index") p.set("tab", tab);
     // AI 对话的第一句不写进网址：刷新、切回来都是新对话，不会把上一句再发一遍
     if (tab === "index" && sel != null) p.set("node", sel);
+    if (tab === "scenes" && new URLSearchParams(location.search).get("buyer")) p.set("buyer", new URLSearchParams(location.search).get("buyer")); // 场景库的客户类型筛选由 SceneLibrary 自己记
     const url = p.size ? "?" + p : location.pathname;
     const now = new URLSearchParams(location.search);
     const moved = (now.get("tab") || "index") !== tab || (tab === "index" && now.get("node") !== (sel == null ? null : String(sel)));
@@ -76,7 +80,7 @@ export default function App() {
     return () => removeEventListener("popstate", onPop);
   }, []);
   useEffect(() => {
-    document.body.classList.toggle("overflow-hidden", tab !== "products" && innerWidth > 900); // 方案库、AI 找方案占满一屏，页面本身不滚：目录、清单各自在框里滚
+    document.body.classList.toggle("overflow-hidden", tab !== "products" && tab !== "scenes" && innerWidth > 900); // 方案库、AI 找方案占满一屏，页面本身不滚：目录、清单各自在框里滚；产品库、场景库整页滚
     scrollTo(0, 0);
   }, [tab]);
   const setFolded = (side, on) => {
@@ -115,6 +119,17 @@ export default function App() {
     </header>
   );
 
+  if (tab === "scenes")
+    return (
+      <div className="flex flex-col">
+        <ThemeToggle />
+        {header}
+        <main className="mx-auto mb-24 mt-2 w-[min(1280px,100%-32px)]">
+          <SceneLibrary />
+        </main>
+      </div>
+    );
+
   if (tab === "products")
     return (
       // 三个 tab 外层都用同一种 div、顶栏在同一个位置，切 tab 时 React 复用同一个 RubberSegment，滑块才有动画（外层换成别的元素会重建它，直接跳过去）
@@ -139,7 +154,7 @@ export default function App() {
       </div>
     );
 
-  // 方案库：选中方案时中间是它的 3D 场景（没做 3D 的是空状态）、右边配置清单；没选时中间是全部方案列表
+  // 方案库：选中方案时中间是它对应的 3D 场景（缩略图 + 进入按钮，没做 3D 的是空状态）、右边配置清单；没选时中间是全部方案列表
   const n = sel != null ? NODE[sel] : null;
 
   // 照后台管理系统的结构：左边整条侧栏（logo + 目录），中间 3D 或方案列表，右边配置清单
@@ -166,11 +181,11 @@ export default function App() {
           />
         )}
         <div className="flex min-h-0 min-w-0 flex-col overflow-hidden max-[900px]:h-[70vh]">
-          {n ? <SolutionView n={n} scene={SCENE_OF[n.l]} onBack={() => setSel(null)} /> : <SchemeList filter={filter} setFilter={setFilter} cat={cat} onCat={setCat} onSelect={setSel} onAI={(kw) => (setAiStart(kw), setTab("ai"))} />}
+          {n ? <SolutionView n={n} scene={SCENE_OF[n.l]} onBack={() => setSel(null)} onScenes={() => setTab("scenes")} /> : <SchemeList filter={filter} setFilter={setFilter} cat={cat} onCat={setCat} onSelect={setSel} onAI={(kw) => (setAiStart(kw), setTab("ai"))} />}
         </div>
                 {n && !fold.r && (
           <div className="flex min-h-0 flex-col py-4 pr-4">
-            <Cart l={n.l} onFold={() => setFolded("r", true)} />
+            <Cart key={n.l} l={n.l} onFold={() => setFolded("r", true)} />
           </div>
         )}
         {fold.l && (

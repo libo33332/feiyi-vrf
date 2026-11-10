@@ -421,7 +421,8 @@ export function mountLibrary(X, { A, retro, campus }) {
       }
     }
   };
-  function open() {
+  // seq：直接打开第几条（首页方案库跳过来时网址带 lib=N，见 main.js）；不给就是上次看的那条
+  function open(seq) {
     if (LIB.open) return;
     LIB.open = true;
     document.body.classList.add("lib-open");
@@ -429,7 +430,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     detail.classList.add("on");
     setRetro(true);
     fit();
-    select(S.seq ?? 1);
+    select(INDEX.some((x) => x.seq === seq) ? seq : S.seq ?? 1);
   }
   function close({ toA = true } = {}) {
     if (!LIB.open) return;

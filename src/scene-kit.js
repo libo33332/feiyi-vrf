@@ -10,7 +10,7 @@ import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer
 export { THREE };
 
 export const COLORS = {
-  paper: "#f4f4f5", // 3D 场景背景，和首页底色同色（首页右边嵌 3D 时连成一片）
+  paper: "#f4f4f5", // 3D 场景背景，和首页底色同色（2026-11-09 方案库首页定的）
   white: "#f7f7f5",
   panel: "#e9eae8",
   wall: "#eeede9",

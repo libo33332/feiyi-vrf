@@ -1,9 +1,9 @@
 /* 首页样式：Tailwind CSS v4（@tailwindcss/vite），组件里直接写工具类，这里只放主题色和 Tailwind 写不了的几条。
-   只有首页引这份 css，场景页、产品展厅不受 Tailwind 的基础样式影响。页面底色和 3D 场景背景同色（#f4f4f5），3D 和页面连成一片 */
+   只有首页引这份 css，场景页、产品页不受 Tailwind 的基础样式影响（首页和它们之间是整页跳转）。页面底色和 3D 场景背景同色（#f4f4f5） */
 @import "tailwindcss";
 
 /* 深色模式：<html class="dark">（右上角按钮切换，记在本机）。组件用的白、zinc、slate 色阶在深色下整体反过来，
-   不用给每个组件单独写 dark: 类；品牌蓝不变。3D 场景在 iframe 里，不跟着变 */
+   不用给每个组件单独写 dark: 类；品牌蓝不变。3D 场景是单独的页面，不跟着变 */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {

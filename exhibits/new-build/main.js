@@ -1263,3 +1263,7 @@ const CAMPUS = mountCampus(X, {
 });
 LIBUI = mountLibrary(X, { A: A_LIB, retro: RETRO, campus: CAMPUS });
 X.start();
+// 首页方案库点「进入 3D 场景」跳过来：网址带 lib=N，直接进 A 楼、打开方案库第 N 条（2026-11-10，对应关系在 data/index-map.json）
+// 和园区 ?b=楼号 一样，等模型加载一会儿再进楼（1.5 秒）
+const LIB_SEQ = Number(new URLSearchParams(location.search).get("lib"));
+if (LIB_SEQ > 0 && !new URLSearchParams(location.search).has("thumb")) setTimeout(() => (CAMPUS.setFocus("A", { instant: true }), LIBUI.open(LIB_SEQ)), 1500);
