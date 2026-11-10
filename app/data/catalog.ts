@@ -37,7 +37,7 @@ export const products = PRODUCT_DATA as Product[];
 const scenarios = SCENARIO_DATA as { name: string; solutions: Solution[] }[];
 export const buyers = BUYER_DATA as Record<string, string>;
 // 卖给谁：按钮上用短名，悬停看全称
-export const BUYER_SHORT: Record<string, string> = { A: "工程总包", B: "节能分包", C: "渠道商", D: "机电厂家", E: "售后服务", F: "终端客户" };
+export const BUYER_SHORT: Record<string, string> = { A: "工程总包", B: "节能分包", C: "渠道商", D: "机电厂家", E: "官方售后", F: "工程人员" }; // 2026-11-10 用户改名：售后服务 → 官方售后，终端客户 → 工程人员
 
 // 缩略图：构建时由 Vite 收集，文件名就是型号（/ 换成 _）或场景文件夹名
 const byFile = (files: Record<string, string>) =>

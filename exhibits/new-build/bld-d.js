@@ -6,7 +6,8 @@
 // 没带过来的：03 方案 1～5 的分步演示（demo.js、demo2.js）；03 方案 1 里装在 8# 模块电控箱里的那台 W01G（只在那个方案出现）。
 // 坐标：组内照 03 原坐标（米），整组挪到园区后排（gx, gz）。
 import { THREE } from "./kit/exhibit-kit.js";
-import { M as MAT, SUP, RET, DRAIN, CABLE, building, airCooledModule, pump, ceilingFcu, guestRoom, pipeSensor, tee, pipe, block, cyl, mat, label } from "./kit/equipment.js";
+import { M as MAT, SUP, RET, DRAIN, CABLE, building, airCooledModule, pump, ceilingFcu, pipeSensor, tee, pipe, block, cyl, mat, label } from "./kit/equipment.js";
+import { hotelRoom } from "./plans/room-kit.js"; // 酒店客房（11-09 01-1）
 import { markProducts } from "./p1-cabinets.js";
 import { eValve } from "./valve-glb.js";
 import { meterRow } from "./waitanyuan-parts.js";
@@ -42,7 +43,7 @@ export function mountD(X, { FLOORS, GRADE, dropWall, gx, gz }) {
   // 风盘靠后墙，接管朝 +x；供水从楼前的出水立管沿 z = -3.6 走过来，回水沿 x = -0.3（低一层）回到楼前的回水立管
   const FCUS = [], VALVES = [], VALVE_LAMPS = [];
   FL.forEach((y, i) => {
-    guestRoom(DG, -4.8, y, Z0);
+    hotelRoom(DG, -4.8, y, Z0, { floor: [X0 + 4.8, X1 + 4.8, Z1 - Z0 - 0.2], partition: null, desk: { dx: 2.8 }, lounge: { dx: 6.0, dz: 2.8 }, wardrobe: false }); // 11-10 用户：木地板、墙裙、墙布铺满整层（照 C 楼），前沿留 0.2 m 楼板边，不要隔墙；沙发摆到东边那半层。留空：F18G x -2.3、1F 后墙 4G 温湿度 x -5.2 离地 1.45 m（床头柜台灯只到 1.0 m）、回水管和 FQ71A 在 x -0.3 一带；冷凝水立管在 z -4.7，不碰墙布
     const fcu = ceilingFcu(DG, [-1.5, y, -4.65]);
     fcu.air = air(fcu.outlet);
     FCUS.push(fcu);

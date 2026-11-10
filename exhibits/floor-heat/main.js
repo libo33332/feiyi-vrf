@@ -149,7 +149,8 @@ const dedupe = (pts) => pts.filter((p, i) => !i || p.some((v, k) => Math.abs(v -
 const wire = (pts, parent = world) => pipe(parent, dedupe(pts), 0.008, CABLE);
 const cap = (parent, at, axis, color, r = R) => cyl(parent, r * 1.2, 0.04, at, mat(color, { rough: 0.4 }), { axis, segments: 20 }); // 管端封堵
 // 传感器：用产品库的「温度传感器」造型（11-05 主理人换的模型，同 14 / 15），立在管顶、探头往下插进管里 dip 毫米。返回 { g, exit }，exit 为信号线出线口的世界坐标
-const SENSOR = { temperature: { id: "温度传感器", s: 2.6, exit: [29, 93, 0], dip: 100 }, pressure: { id: "压力传感器", s: 2.0, exit: [32, 186, 0], dip: 0 } };
+// 温度传感器 11-06 换成带接线盒的插入式模型（高 260 mm）：探杆 0～90 mm、接头 90～110 mm、往上是接线盒，电缆头朝 -x 伸出（高约 195 mm）；探杆偏离模型中心 ox = 13 mm，挪回管子中心。tagY：标签高度（米）
+const SENSOR = { temperature: { id: "温度传感器", s: 1.1, exit: [-88, 195, 0], dip: 50, ox: 13, tagY: 0.4 }, pressure: { id: "压力传感器", s: 2.0, exit: [32, 186, 0], dip: 0 } };
 function sensor(kind, at, rot, name, parent = world) {
   const p = SENSOR[kind];
   const g = new THREE.Group();
@@ -157,9 +158,9 @@ function sensor(kind, at, rot, name, parent = world) {
   g.position.set(...at);
   if (rot) g.quaternion.copy(rot);
   const m = X.product(p.id, p.s);
-  m.position.y = -p.dip * 0.001; // 插入式探头：下端插进管里 dip 毫米
+  m.position.set(-(p.ox ?? 0) * 0.001 * p.s, -p.dip * 0.001, 0); // 插入式探头：下端插进管里 dip 毫米
   g.add(m);
-  g.userData.tag = tag(g, name, [0, 0.62, 0], "tag tag-near");
+  g.userData.tag = tag(g, name, [0, p?.tagY ?? 0.62, 0], "tag tag-near");
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.4, tag: g.userData.tag });
   g.updateMatrixWorld(true);
   return { g, exit: g.localToWorld(new THREE.Vector3(...p.exit.map((v, k) => v * 0.001 * p.s - (k === 1 ? p.dip * 0.001 : 0)))).toArray() };
