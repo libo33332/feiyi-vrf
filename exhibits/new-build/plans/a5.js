@@ -36,7 +36,8 @@ export default function planA5(ctx) {
   ctx.psu(gcab.inside, [0.27, 0.3, 0], { watt: 120, key: 'g5cab', schemes: [M], to: [[0.03, 0.5, 0.03]] });
   const CAB_TOP = [CAB_AT[0] + 0.25, CAB_AT[1] + 1.0, CAB_AT[2] + 0.05];
   // FQ24（水泵控制箱，配电室西墙）→ 群控柜的网线：沿顶板下走（和桥架同高），到柜顶往下接进去
-  const PBX = AX0 + 0.3, PBZ = -0.85;
+  // 11-10：6# 柜删了，水泵控制箱挪到 4# 柜南边的西墙上（lib-a.js 的 PB，01-2 改）；这里按箱子实际位置算，箱子挪了线跟着走
+  const PBX = AX0 + 0.3, PBZ = pbox.g.position.z;
   const NET = [[PBX, 1.91, PBZ + 0.15], [PBX, 3.5, PBZ + 0.15], [PBX, 3.5, -2.75], [CAB_TOP[0], 3.5, -2.75], [CAB_TOP[0], CAB_TOP[1], -2.75]];
   item('g5net', [M], pipe(world, NET, 0.009, '#33507a')); // 网线（深蓝灰）：11-10 统一粗细，网线 0.009
   item('g5net', [M], X.tag(world, '网线 · FQ24 → FQ11（组网方式待核）', [-12.5, 3.62, -2.75], 'tag tag-dim tag-lib'));
@@ -151,7 +152,7 @@ export default function planA5(ctx) {
       { text: '两台主机柜顶各装 4G 吸盘天线，接上电源，W01L 指示灯亮', show: ['ant1', 'ant2'], cam: 'top1', doors: ['c1'] },
       { text: '3F 客房后墙 1.5 m 装一台 4G 温湿度；下面 220V 插座插上电源适配器（转 24V），线顺墙接到温湿度出线口', show: ['r1', 'r1p'], cam: 'b2rm3', doors: [] },
       { text: '4F 客房同样装一台（每个典型房间一个）', show: ['r2', 'r2p'], cam: 'b2rm4', doors: [] },
-      { text: '配电室 6# 柜上方挂水泵控制箱：里面 FQ24 × 1（冷冻泵 1#、2# 两台泵一个）和开关电源（50W）', show: ['pb'], cam: 'a5pbox', doors: ['pbox'] },
+      { text: '配电室 4# 柜旁边的西墙上挂水泵控制箱：里面 FQ24 × 1（冷冻泵 1#、2# 两台泵一个）和开关电源（50W）', show: ['pb'], cam: 'a5pbox', doors: ['pbox'] },
       { text: 'FQ24 的 485 线接到 4# 柜里冷冻泵的变频器', show: ['pbw'], cam: 'a5wire', doors: ['pbox', 'duty4'] },
       { text: '冷冻水供水、回水总管各装一支温度传感器（一套），线拉回水泵控制箱', show: ['tCS', 'tCSw', 'tEV', 'tEVw'], cam: 'a5hdr', doors: [] },
       { text: 'B1 后墙挂机房群控柜，FQ11 群控主控器和开关电源（120W）卡上导轨', show: ['g5cab', 'g5rec'], cam: 'g5', doors: ['g5'] },
