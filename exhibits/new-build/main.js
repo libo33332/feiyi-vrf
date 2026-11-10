@@ -27,6 +27,34 @@ import { buildChillerCabs } from "./chiller-cabs.js";
 import { pumpStation } from "./ctrl-parts.js"; // 4# 柜门每台变频器一个转换开关（11-10，照 04）
 import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, outdoorUnit, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, ahu, duct, cassette, fanStack, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "./kit/equipment.js";
 
+// 网址带 lib=N（首页方案库「看 3D 演示」跳过来）：直接打开 A 楼方案库第 N 条。
+// 先盖一层「正在打开方案库」，园区全景和面板都不露出来；模型加载完再把镜头直接摆到位，把这一层淡出（11-10 用户：不要先闪一下园区全景再跳过去）
+const URLQ = new URLSearchParams(location.search);
+const LIB_SEQ = URLQ.has("thumb") ? 0 : Number(URLQ.get("lib")) || 0;
+const LIB_VEIL = LIB_SEQ > 0 ? document.createElement("div") : null;
+if (LIB_VEIL) {
+  LIB_VEIL.className = "lib-veil";
+  LIB_VEIL.innerHTML = `<span><i></i>正在打开方案库…</span>`;
+  document.body.append(LIB_VEIL);
+  window.__libBoot = { veil: performance.now() }; // 调试：遮罩出现、方案库打开的时间（毫秒）和当时的模型加载数
+}
+// 模型（GLB）都走 three.js 默认的加载管理器：数每一个开始、结束（它的 onStart 只在第一个开始时报一次，不能拿来数），用来判断「都加载完了」
+const LOADS = { total: 0, done: 0, last: performance.now() };
+if (LIB_VEIL) {
+  const mgr = THREE.DefaultLoadingManager;
+  const { itemStart, itemEnd } = mgr;
+  mgr.itemStart = function (url) {
+    LOADS.total++;
+    LOADS.last = performance.now();
+    return itemStart.call(this, url);
+  };
+  mgr.itemEnd = function (url) { // 加载失败时 three.js 也会调 itemEnd
+    LOADS.done++;
+    LOADS.last = performance.now();
+    return itemEnd.call(this, url);
+  };
+}
+
 const ALL = ["W01G", "FQ11", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "FQ71A", "S75G", "A02S/F/EG", "A03FG", "B25LG", "W03G", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器", "FD01G", "FD02G"];
 const MODES = [
   { id: 1, name: "全品类空调主机采集 + 末端温控 + 能源管理", targets: ["A","B","C","D"], products: ALL, rule: "A 楼水冷主机、组合式空调箱、风盘，B 楼 10 台多联机外机全部接进一个平台；1F、2F 外机里的 S75G 直接上云，屋面控制柜里 A02 / A03FG 汇总外机和内机，8 块电表计屋面外机用电；A 楼机房照外滩源一期：3 台智能模块控制柜（FQ12 + W01G + FQ31 / FQ22 模块）做机房群控，冷却塔 2 台控制柜；D 楼风冷模块类小机房 W01G + FQ24 管模块和水泵、客房 F18G + FQ71A；E 楼门店 / 办公室 / 机房风管机每台一台 B25LG、机房 FQ12 主备；F 楼阴凉库 / 档案库 / 精密仪器室恒温恒湿直膨机各一台 W03G + 4G 温湿度，FQ12 本地闭环" },
@@ -1263,3 +1291,20 @@ const CAMPUS = mountCampus(X, {
 });
 LIBUI = mountLibrary(X, { A: A_LIB, retro: RETRO, campus: CAMPUS });
 X.start();
+// 网址带 lib=N：模型都加载完（连续 0.3 秒没有新的开始加载；最多等 10 秒）→ 进 A 楼、打开方案库第 N 条、镜头直接到位 → 下一帧淡出遮罩
+if (LIB_VEIL) {
+  const t0 = performance.now();
+  const ready = () => {
+    const now = performance.now();
+    const idle = LOADS.done >= LOADS.total && now - LOADS.last > 300;
+    if (!(idle && now - t0 > 200) && now - t0 < 10000) return void setTimeout(ready, 100);
+    CAMPUS.setFocus("A", { instant: true });
+    LIBUI.open(LIB_SEQ, { instant: true });
+    Object.assign(window.__libBoot, { open: performance.now(), loads: `${LOADS.done} / ${LOADS.total}` });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      LIB_VEIL.classList.add("out");
+      setTimeout(() => LIB_VEIL.remove(), 400);
+    }));
+  };
+  ready();
+}
