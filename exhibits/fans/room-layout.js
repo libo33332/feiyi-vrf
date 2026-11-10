@@ -46,10 +46,11 @@ export function buildRoomFloor(exhibit){
   });
   // Both floors retain a dry electrical box; only 3F has FCU branches.
   const roomCabinets=[3.3,6.6].map((level,index)=>{
-    const cabinet=exhibit.cabinet({at:[-7.78,level+1,.6],rotY:Math.PI/2,w:.7,h:.8,d:.25,plate:[`${index+2}F 左侧设备间`,'配电 / 普通电表'],fly:true,fitout:true});fitCabinet(cabinet,'room');
-    const sw=exhibit.product('4G开关',1.2);sw.position.set(-.13,.575,.012);cabinet.inside.add(sw);
-    const meter=exhibit.product('电表',1.2);meter.position.set(.09,.59,.012);cabinet.inside.add(meter);
-    exhibit.tag(cabinet.g,`${index+2}F · 4G 开关 / 电表`,[0,1,.18],'tag tag-near');return cabinet;
+    const big=index===0; // 1F 这台搬到夹层做恒压差 / 变风量控制柜：加宽加厚，装得下变频器
+    const cabinet=exhibit.cabinet({at:[-7.78,level+1,.6],rotY:Math.PI/2,w:big?1:.7,h:big?1.1:.8,d:big?.45:.25,plate:index===0?['风机控制','FQ31 / FQ24 / 变频器']:[`${index+2}F 左侧设备间`,'配电 / 普通电表'],fly:true,fitout:true});fitCabinet(cabinet,big?'fan':'room');
+    const sw=exhibit.product('4G开关',1.2);sw.position.set(big?-.3:-.13,big?.8:.575,.012);cabinet.inside.add(sw);
+    const meter=exhibit.product('电表',1.2);meter.position.set(big?-.05:.09,big?.815:.59,.012);cabinet.inside.add(meter);
+    exhibit.tag(cabinet.g,index===0?'风机控制柜 · FQ31 / FQ24 / 变频器 / FQ22':`${index+2}F · 4G 开关 / 电表`,[0,big?1.3:1,big?.3:.18],'tag tag-near');return cabinet;
   });
   installRoomEnvironment(exhibit);
   return {ROOMS:rooms,ROOM_CABINETS:roomCabinets,roomAccessories,roomZones,meterGroups,panSensors,panWater};
