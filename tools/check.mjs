@@ -22,6 +22,7 @@ const BUYERS = json("data/buyers.json");
 const ids = new Set(PRODUCTS.map((p) => p.id));
 
 // ---------- 1. 生成的页面和生成脚本是否同步 ----------
+// 首页、产品页、场景页的入口 html 都由 build-scenes.mjs 生成（首页是 src/home/ 的入口，其余是新框架 app/ 的入口），不能手改、不能被旧分支盖掉
 for (const script of ["build-scenes.mjs"]) {
   try {
     execFileSync(process.execPath, [script, "--check"], { cwd: root, stdio: "pipe" });

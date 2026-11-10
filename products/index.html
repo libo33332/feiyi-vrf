@@ -3,35 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>产品 · 飞奕方案库</title>
-<link rel="stylesheet" href="../src/exhibit.css">
-<link rel="stylesheet" href="./products.css">
+<title>产品 · 飞奕百宝箱</title>
 </head>
 <body>
-<main class="page pv">
-  <nav class="pv-top"><a href="../index.html" data-back>← 返回</a><a href="../index.html">方案库</a><a href="../index.html?tab=products">产品库</a></nav>
-  <div class="pv-grid">
-    <nav class="pv-list" data-list></nav>
-    <section class="pv-main">
-      <header class="head">
-        <div><span class="meta" data-cat></span><h1><span data-id></span> <small data-name></small></h1></div>
-        <p class="hint">拖拽旋转 · 滚轮缩放 · 右键平移
-          <button type="button" class="ghost" data-spin aria-pressed="true">自动旋转</button>
-          <button type="button" class="ghost" data-view="front">正面</button>
-          <button type="button" class="ghost" data-view="side">侧面</button>
-          <button type="button" class="ghost" data-view="top">俯视</button>
-        </p>
-      </header>
-      <div class="stage pv-stage"><div class="pv-loading" data-loading>加载模型…</div></div>
-      <p class="pv-nav"><button type="button" class="ghost" data-prev>← 上一个</button> <span data-pos></span> <button type="button" class="ghost" data-next>下一个 →</button></p>
-    </section>
-    <aside class="pv-info" data-info></aside>
-  </div>
-</main>
-<script>
-// 从首页（方案库 / 产品库）点进来的，「返回」回到原来的位置（含选中的方案）；直接打开的回首页
-document.querySelector("[data-back]").addEventListener("click", (e) => { if (document.referrer.startsWith(location.origin) && history.length > 1) (e.preventDefault(), history.back()); });
-</script>
-<script type="module" src="./main.js"></script>
+<div id="root"></div>
+<script type="module" src="../app/main.tsx"></script>
 </body>
 </html>

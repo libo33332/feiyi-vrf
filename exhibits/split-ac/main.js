@@ -1616,7 +1616,7 @@ addEventListener("keydown", (e) => { if (/^[12]$/.test(e.key) && document.active
 
 // ---------- 底部方案栏：方案名、卖给谁、产品读矩阵 data/scenarios.json ----------
 const MATRIX = SCENARIOS.find((s) => s.name === "分体机控制").solutions;
-const BUYER = { A: "工程总包", B: "节能分包", C: "渠道商", D: "机电厂家", E: "售后服务", F: "终端客户" };
+const BUYER = { A: "工程总包", B: "节能分包", C: "渠道商", D: "机电厂家", E: "官方售后", F: "工程人员" };
 const STRATEGIES = [
   { rule: "FD02G 用红外接管分体机遥控器，4G 直接上云，不改空调线路、不用布线；云端单台或全楼远程开关、调温、改模式，按日程自动开关机，同时看到每台的室温和用电",
     acts: [["sched-on", "跳到 08:29 看上班开机"], ["sched-off", "跳到 17:59 看下班关机"], ["fault-random", "随机一台故障"]] },

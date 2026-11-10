@@ -4,6 +4,10 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { SCENES } from "./src/scenes.js";
 
+// 两个 React 程序，网址和原来的多页面一样（入口 html 都由 build-scenes.mjs 生成）：
+// - 首页 index.html → src/home/（飞奕方案库：方案库 / AI 找方案 / 产品库 / 场景库，React + Tailwind CSS v4）；
+// - 产品页 products/index.html、场景页 exhibits/<文件夹>/index.html → app/（新框架；场景代码在进场景时才加载，不用 iframe）。
+// 首页和产品页、场景页之间都是整页跳转，Tailwind 的样式只在首页加载，不会影响场景页。
 export default defineConfig({
   base: "./",
   resolve: { alias: { "@": resolve(import.meta.dirname, "src") } }, // shadcn 组件用 @/ 引用 src/
@@ -16,7 +20,7 @@ export default defineConfig({
         : { target: "https://3d.feiyikj.cn", changeOrigin: true, rewrite: (p) => "/baibaoxiang" + p },
     },
   },
-  plugins: [react(), tailwindcss()], // 首页（src/home/）用 React + Tailwind；场景页、产品展厅不用
+  plugins: [react(), tailwindcss()],
   build: {
     rollupOptions: {
       input: {

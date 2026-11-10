@@ -1,7 +1,8 @@
 // 改动范围把关：npm run guard（本机推送前跑；GitHub 上每个 PR 也会自动跑）。
 // 规则：
 //   场景分支固定为 scene/<两位编号>（每个编号一个，长期使用）：只能改该编号的文件夹 exhibits/<文件夹>/、
-//     该编号的首页缩略图 assets/scenes/<文件夹>.png，以及换缩略图后重新生成的 index.html；PR 标题要以「<编号> 」开头。
+//     该编号的首页缩略图 assets/scenes/<文件夹>.png；PR 标题要以「<编号> 」开头。
+//     （根目录 index.html 现在是新框架的入口，换缩略图不用再生成它，场景分支不能改）
 //   公共分支 common/<英文简述>：不限文件，由主理人审。
 //   其他分支名、在 main 上直接改：不通过。
 // 只读，不改任何文件。不通过时退出码 1。
@@ -45,7 +46,7 @@ const no = m[1];
 const scene = SCENES.find((s) => s.no === Number(no)); // 编号写在 scenes.js 的 no 里（撤掉的编号空着，不按排第几个算）
 if (!scene) fail([RETIRED[Number(no)] ? `编号 ${no} 已经撤掉：${RETIRED[Number(no)]}` : `编号 ${no} 不存在，现有编号：${SCENES.map((s) => String(s.no).padStart(2, "0")).join(" ")}`]);
 
-const allowed = (f) => f.startsWith(`exhibits/${scene.slug}/`) || f === `assets/scenes/${scene.slug}.png` || f === "index.html";
+const allowed = (f) => f.startsWith(`exhibits/${scene.slug}/`) || f === `assets/scenes/${scene.slug}.png`;
 const outside = unique.filter((f) => !allowed(f));
 const problems = [];
 if (outside.length) problems.push(`${no} 号（${scene.name}）的分支只能改 exhibits/${scene.slug}/ 和 assets/scenes/${scene.slug}.png，下面这些文件不该改：`, ...outside.map((f) => `  - ${f}`));
