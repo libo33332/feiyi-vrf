@@ -115,6 +115,7 @@ const X = createExhibit({
         odu: st.mode === 2 && st.fault ? "故障 · 低压保护" : "运行",
         f18: !CARD.in ? "断电" : CARD.on ? "自动开机 · 制冷 26 ℃" : "已得电 · 正在开机",
         card: !CARD.in ? "已拔卡 · 断电，风盘关" : CARD.on ? "已插卡 · 温控器自动开空调" : "已插卡 · 温控器得电",
+        cardstep: !CARD.in ? "拔卡 → 断电：温控器屏幕灭、风盘停" : CARD.on ? "② 温控器自动开空调 → 风盘出风制冷" : "① 插卡 → 温控器得电，屏幕亮（空调还没开）",
         ...(EASTR ? EASTR.screens(r) : {}),
         ...(A_LIB ? A_LIB.screens() : {}),
       },
@@ -647,8 +648,11 @@ const AHUS = [0, 1].map((i) => {
 // 4F 客房：F18G 旁边一个酒店插卡取电开关。演示循环（点卡槽也能手动插 / 拔）：
 //   插卡 → F18G 得电、屏幕亮（「已得电 · 正在开机」）→ 1.4 秒后温控器自动开空调（「自动开机 · 制冷 26 ℃」），风盘才转、出风、水路流动；
 //   拔卡 → 断电，屏幕灭、风盘停（11-10 用户：插卡后要体现温控器得电并自动开空调，不是一上电风盘就转）
-const CARD = { in: true, t: 1, timer: 0, period: 6, since: 9, on: true, AUTO: 1.4 };
+// 11-11 用户：演示里只看得到上电、看不出自动开空调 —— 原来按钮镜头只框温控器和卡槽，吊顶风盘出风不在画面里。
+//   改成：按钮从「拔卡」开始放一遍，镜头同时框住温控器、插卡开关和吊顶风盘；墙上一块步骤牌写当前是哪一步；得电到自动开机拉长到 2 秒，看得清两步
+const CARD = { in: true, t: 1, timer: 0, period: 7, since: 9, on: true, AUTO: 2.0 };
 const FCU_ON = (i) => i === 2 || CARD.on;
+const CARD_CAM = { pos: [-5.9, FLOORS[3] + 2.0, 1.6], target: [-6.25, FLOORS[3] + 1.85, -2.85] }; // 4F：温控器、插卡开关（墙上 1.3 m）和吊顶风盘出风口（2.7 m）同框
 const FCUS = [2, 3].map((i) => {
   const y = FLOORS[i];
   hotelRoom(world, -11.2, y, -3, { floor: [AX0 + 11.2, 9.2, 7.5], partition: null, lounge: { dx: -4.0, dz: 2.6 }, wardrobe: false }); // 11-10 用户：别「场景里套场景」，木地板、墙裙、墙布铺满整层（x AX0～-2，前沿留 0.3 m 楼板边；进深 7.5：地板中心 z 0.75 落在方案库 rooms 保留区里，虚化时跟着家具一起留下），不要隔墙；沙发往西摆开。留空：4G 温湿度 x -8.2～-7.4、F18G / 插卡 x -6.7～-6.2；衣柜不画：从南边看会挡住 F18G；立管在 z -2.8 以前，不碰墙布
@@ -744,6 +748,8 @@ const FCUS = [2, 3].map((i) => {
     block(card, [-0.027, 0.06, 0.0061], [0.027, 0.085, 0.0063], mat("#b8892f", { rough: 0.4 })); // 卡面的酒店标识条
     F.card = { card, lamp, k };
     const cardTag = tag(k, `插卡取电 <b data-screen="card"></b>`, [0, 0.16, 0.05]);
+    const stepTag = tag(world, `<b data-screen="cardstep"></b>`, [-5.95, y + 2.05, -2.85]); // 步骤牌：温控器和吊顶风盘之间
+    X.onFrame(() => (stepTag.userData.hidden = LIB.open)); // 只给园区的插卡演示用；方案库里不出（第 6 条是平台远程关风盘，没人拔卡，这句话会说错）
     focusable(k, { dir: [0.15, 0.1, 1], dist: 0.7, tag: cardTag, action: () => ((CARD.in = !CARD.in), (CARD.timer = 0)) });
   }
   focusable(g, { dir: [0.15, 0.1, 1], dist: 0.9, tag: g.userData.tag });
@@ -1267,7 +1273,7 @@ const BUILDINGS = [
       ["看 B1 制冷机房", () => X.flyTo([-7.5, 6.0, 13.0], [-10.5, 1.2, 0.8])],
       ["看屋面冷却塔", () => X.flyTo([-4.5, 25.0, 11.5], [-9.3, 18.3, 0.6])],
       ["看组合式空调箱", () => X.flyTo([-6.0, 7.2, 6.0], [-9.0, 5.2, -1.0])],
-      ["看 4F 客房插卡取电（自动开空调）", () => X.flyTo([-6.15, 15.65, -2.15], [-6.4, 15.45, -3.0])],
+      ["看 4F 客房插卡取电（自动开空调）", () => ((CARD.in = false), (CARD.timer = CARD.period - 1.6), X.flyTo(CARD_CAM.pos, CARD_CAM.target))], // 先拔卡，1.6 秒后插卡，从头看一遍
     ],
     rows: (r) => [["冷量", `${fmt(r.plantQ, 0)} kW`], ["机房 COP", fmt(r.plantCop, 2)], ["冷水机组", "1# 运行 · 2# 备用"], ["4F 客房", !CARD.in ? "已拔卡 · 断电" : CARD.on ? "插卡 · 温控器自动开空调" : "插卡 · 温控器得电"]],
   },

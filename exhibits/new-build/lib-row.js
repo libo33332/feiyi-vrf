@@ -11,12 +11,19 @@ import { cloneVisual } from "./lib-icons.js";
 
 export const ROW_MAX = 8;
 
-export function mountRow(ctx, { modes, inCab = () => true }) {
+// span（可选，2026-11-11 第 5 条加）：3 台以上时这一排从东到西排在哪一段 [东头 x, 西头 x]，每帧读。不传就是原来的 -5.2～-16.4（第 1～4 条照旧）；
+//   第 5 条方式二「新加飞奕箱」后墙东段挂着机房群控柜（x -6.27～-5.43），传 [-7.3, -16.75] 让开它和打开的柜门。
+export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -16.4] }) {
   const { X, world, LIB, CHLS, CHL_CABS, CHL_Z, SIG, CLOUDV, ptBox, union } = ctx;
   const V3 = THREE.Vector3;
   const CHL_X = CHLS.map((c) => c.gx);
   const cloud = [-10.8, 3.6, CHL_Z + 1.0];
-  const rowX = (n) => (n === 1 ? [CHL_X[0]] : n === 2 ? [...CHL_X] : Array.from({ length: n }, (_, k) => -5.2 - (k * 11.2) / (n - 1)));
+  const rowX = (n) => {
+    if (n === 1) return [CHL_X[0]];
+    if (n === 2) return [...CHL_X];
+    const [x0, x1] = span();
+    return Array.from({ length: n }, (_, k) => x0 + ((x1 - x0) * k) / (n - 1));
+  };
   const count = () => Math.max(1, Math.min(ROW_MAX, LIB.rowN ?? 2));
   const ROW = { slots: null, frames: 0, sig: 0, cab: true };
   const ROWG = new THREE.Group();
