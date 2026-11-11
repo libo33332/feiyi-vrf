@@ -24,22 +24,39 @@ import { buildCabinetInterior } from "./kit/cabinet-interior.js";
 import { mountLibrary } from "./plan-library.js";
 import { hotelRoom } from "./plans/room-kit.js"; // 酒店客房（11-09 01-1：原来的 guestRoom 只有一张床和一个床头柜，太简陋）
 import { buildChillerCabs } from "./chiller-cabs.js";
+import feiyiLogo from "../../src/assets/feiyi-logo.svg?inline"; // 加载遮罩上的飞奕标识（和控制柜门上的是同一个文件）。?inline：直接嵌在代码里，遮罩一出来标识就在，不用再等一次下载
 import { pumpStation } from "./ctrl-parts.js"; // 4# 柜门每台变频器一个转换开关（11-10，照 04）
 import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, outdoorUnit, chiller, pump, coolingTower, ceilingFcu, guestRoom, officeDesk, ahu, duct, cassette, fanStack, tee, pipe, block, box, cyl, mat, label, inlineHeatMeter, drainRiser } from "./kit/equipment.js";
 
 // 网址带 lib=N（首页方案库「看 3D 演示」跳过来）：直接打开 A 楼方案库第 N 条。
-// 先盖一层「正在打开方案库」，园区全景和面板都不露出来；模型加载完再把镜头直接摆到位，把这一层淡出（11-10 用户：不要先闪一下园区全景再跳过去）
+// 先盖一层加载遮罩，园区全景和面板都不露出来；模型加载完再把镜头直接摆到位，把这一层淡出（11-10 用户：不要先闪一下园区全景再跳过去）
+// 遮罩中间是飞奕标识 + 一条进度 + 一行小字（11-11 用户：加载要体现飞奕的名称；原来只有一个转圈和「正在打开方案库…」）
 const URLQ = new URLSearchParams(location.search);
 const LIB_SEQ = URLQ.has("thumb") ? 0 : Number(URLQ.get("lib")) || 0;
 const LIB_VEIL = LIB_SEQ > 0 ? document.createElement("div") : null;
 if (LIB_VEIL) {
   LIB_VEIL.className = "lib-veil";
-  LIB_VEIL.innerHTML = `<span><i></i>正在打开方案库…</span>`;
+  LIB_VEIL.innerHTML = `<div class="lib-veil-box"><img src="${feiyiLogo}" alt="飞奕 · 专注中央空调接入"><div class="lib-veil-bar"><i class="creep"></i><i class="real"></i></div><p>正在加载 3D 演示…</p></div>`;
   document.body.append(LIB_VEIL);
   window.__libBoot = { veil: performance.now() }; // 调试：遮罩出现、方案库打开的时间（毫秒）和当时的模型加载数
+  // 先让浏览器把遮罩画到屏幕上，再往下搭场景：下面搭楼、摆设备会占住页面两秒左右，不先让这一下，这两秒里遮罩画不出来，露着的是场景外壳。
+  // 等两帧（第二帧开始时第一帧已经上屏）；标签页在后台时不出帧，最多等 150 毫秒
+  await new Promise((go) => {
+    const t = setTimeout(go, 150);
+    requestAnimationFrame(() => requestAnimationFrame(() => (clearTimeout(t), go())));
+  });
 }
 // 模型（GLB）都走 three.js 默认的加载管理器：数每一个开始、结束（它的 onStart 只在第一个开始时报一次，不能拿来数），用来判断「都加载完了」
 const LOADS = { total: 0, done: 0, last: performance.now() };
+// 遮罩上的进度条：已加载数 ÷ 已知总数。只进不退（模型里的贴图会接着开始加载，总数还会涨）；方案库没摆好之前最多到 96%，摆好了才到 100%。
+// 头一两秒页面忙着搭场景、模型也还没到，这里一次都跑不了：那一段由样式里的 .creep 自己慢慢走到三成（fullscreen.css），两段同色、取长的那段。
+// 不显示百分比数字：页面忙的时候数字更新不了，会停在 0 再一下跳到三四十
+let veilPct = 0;
+const veilProgress = (full) => {
+  if (!LIB_VEIL) return;
+  veilPct = full ? 1 : Math.max(veilPct, Math.min(0.96, LOADS.total ? LOADS.done / LOADS.total : 0));
+  LIB_VEIL.querySelector(".lib-veil-bar .real").style.transform = `translateX(${(veilPct - 1) * 100}%)`;
+};
 if (LIB_VEIL) {
   const mgr = THREE.DefaultLoadingManager;
   const { itemStart, itemEnd } = mgr;
@@ -51,6 +68,7 @@ if (LIB_VEIL) {
   mgr.itemEnd = function (url) { // 加载失败时 three.js 也会调 itemEnd
     LOADS.done++;
     LOADS.last = performance.now();
+    veilProgress();
     return itemEnd.call(this, url);
   };
 }
@@ -1306,6 +1324,7 @@ if (LIB_VEIL) {
     if (!(idle && now - t0 > 200) && now - t0 < 10000) return void setTimeout(ready, 100);
     CAMPUS.setFocus("A", { instant: true });
     LIBUI.open(LIB_SEQ, { instant: true });
+    veilProgress(true);
     Object.assign(window.__libBoot, { open: performance.now(), loads: `${LOADS.done} / ${LOADS.total}` });
     requestAnimationFrame(() => requestAnimationFrame(() => {
       LIB_VEIL.classList.add("out");
