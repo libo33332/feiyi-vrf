@@ -78,7 +78,7 @@
   color: #18181b;
 }
 
-/* 首页右边配置清单接管了 01 方案库第 ⑥ 块的台数（html.lib-sync，app/pages/ScenePage.tsx 收到首页发来的数字才加，先试第 2 条）：
+/* 首页右边配置清单接管了 01 方案库第 ⑥ 块的台数（html.lib-sync，app/pages/ScenePage.tsx 收到首页发来的数字才加，现在是小投资 4 条，列在 src/home/Cart.jsx 的 SYNC_3D）：
    第 ⑥ 块自己的台数加减、清单、产品小卡藏掉，说明前面加「在右边「配置清单」里」；①～⑤ 块不变 */
 .lib-sync .lib-calc,
 .lib-sync .lib-bom,

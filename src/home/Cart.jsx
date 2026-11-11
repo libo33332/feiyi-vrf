@@ -5,9 +5,9 @@ import { cartOf, rateOf, UNIT, yuan, scaleOf, autoQty, priceOf, totalOf, loadCar
 import { Btn, Counter, RateTag } from "./ui.jsx";
 
 // 中间的 3D 跟着这里的「项目规模」加减（2026-11-11 用户：01 第 ⑥ 块的台数、清单和这里重复，合成一张，只留这里）。
-// 先试第 2 条「主机+室内温度计」（原文行 12）：列在这里的方案才把数字发给中间的 3D（app/pages/ScenePage.tsx 收），
-// 改了数字，3D 翻到第 ⑥ 块，按这里的数画主机、客房；3D 自己第 ⑥ 块的台数、清单就藏掉
-const SYNC_3D = new Set([12]);
+// 列在这里的方案（原文行号）才把数字发给中间的 3D（app/pages/ScenePage.tsx 收）；改了数字，3D 翻到第 ⑥ 块，按这里的数画；3D 自己第 ⑥ 块的台数、清单就藏掉。
+// 先试第 2 条「主机+室内温度计」（12），同一天用户要求小投资 4 条都这样：8 单控主机+天气预报、12、18 单控水泵已有变频器、24 主机+已有变频器+室内温度计（01 方案库第 1～4 条）
+const SYNC_3D = new Set([8, 12, 18, 24]);
 
 export default function Cart({ l, onFold }) {
   const { scheme: s, items, bases } = useMemo(() => cartOf(l), [l]);
