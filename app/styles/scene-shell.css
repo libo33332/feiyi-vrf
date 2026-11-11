@@ -44,37 +44,41 @@
 /* 01 全品类空调群控的 A 楼方案库（body.lib-open）嵌着时，左上角的路径条（‹ 全品类空调群控 / A 楼 · 水机系统 / 方案库）
    和方案小卡（方案名、点名字换方案、投资档、节能率）也藏掉（2026-11-11 用户：这部分也不需要了）：
    选哪条方案由首页的方案列表定；在 3D 里换方案，首页右边的配置清单不会跟着变。
-   路径条上的「‹」跟着没了，所以把外壳的「← 返回」（01 方案库里原本连标题一起藏着）单独放回左上角，
-   样子和右上角「标注」「回到默认视角」一样（白色小按钮），点了回首页的方案列表。
+   路径条上的「‹」跟着没了，回方案列表靠下面统一的「← 返回」。
    01 的文件没动：小卡不占位置以后，01 自己会把模型摆进多出来的那块画面。单独打开 01（不嵌着）不受影响。 */
 .embedded .lib-crumbbar,
 .embedded .lib-tree {
   display: none !important;
 }
-.embedded body.lib-open .fs-title {
+
+/* 嵌着时的「← 返回」，所有场景一个样（2026-11-11 用户：索引的 3D 场景里返回按钮样式统一，照 01 方案库那个）：
+   外壳原来那个灰字「← 返回」藏掉（各场景位置、大小不一样，多联机、分体机连标题区带它一起藏了），
+   换成 app/pages/ScenePage.tsx 放在页面左上角的独立按钮 .embed-back：白色小按钮，和 01 方案库右上角「标注」「回到默认视角」同一套样子、同高 34。
+   场景标题（场景名）照旧在原来的位置，只是上面少了那行灰字 */
+.embedded .fs-back {
+  display: none !important;
+}
+.embed-back {
   position: fixed;
   top: 16px;
   left: 22px;
-  display: block !important;
-}
-.embedded body.lib-open .fs-title > :not(.fs-back) {
-  display: none !important;
-}
-.embedded body.lib-open .fs-back {
+  z-index: 70; /* 01 加载遮罩是 60：加载中也能点回去 */
   display: flex;
   align-items: center;
   height: 34px;
-  margin: 0;
   padding: 0 12px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.86);
   color: #3f3f46;
   font-size: 13px;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 8px 24px -10px rgba(24, 24, 27, 0.25);
 }
-.embedded body.lib-open .fs-back:hover {
+.embed-back:hover {
   color: #18181b;
 }
 

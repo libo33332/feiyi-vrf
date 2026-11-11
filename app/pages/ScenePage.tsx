@@ -43,6 +43,20 @@ if (EMBED) {
   syncScale();
 }
 
+// 嵌着时的「← 返回」（2026-11-11 用户：索引的 3D 场景里返回按钮样式统一）：外壳原来那个灰字「← 返回」在各场景的样子、位置都不一样，
+// 多联机、分体机还把整个标题区藏了，连返回都没有。所以嵌着时外壳的那个藏掉（scene-shell.css），另在页面左上角放一个独立的按钮，
+// 样子照 01 方案库（白色小按钮，和右上角「标注」「回到默认视角」同高）。放在 body 上、不放进标题区，场景藏标题区也藏不掉它；层级在 01 加载遮罩之上，加载中也能回去
+function embedBack() {
+  if (document.querySelector(".embed-back")) return;
+  const a = document.createElement("a");
+  a.className = "embed-back";
+  a.href = "../../index.html";
+  a.textContent = "← 返回";
+  a.title = "回到方案列表";
+  a.addEventListener("click", (e) => (e.preventDefault(), tellHome("back")));
+  document.body.append(a);
+}
+
 // 首页右边配置清单改「项目规模」，01 方案库第 ⑥ 块跟着加减（2026-11-11 用户：第 ⑥ 块的台数、清单和右边重复，合成一张，只留右边；先试第 2 条，同一天推广到小投资 4 条）。
 //   01 自己对外留了 window.__lib（exhibits/new-build/plan-library.js 末尾）：S.qty 是第 ⑥ 块的台数，setStage(6) 翻到第 ⑥ 块，所以这里不用改 01 的文件。
 //   在第 ⑥ 块里改数：照 01 自己的台数框走（框藏着但还在，填进去触发 change）——和在 3D 里点 − / + 一模一样：01 记下改的是哪一项（第 4 条只有改房间数时才出客房一排）、
@@ -134,6 +148,7 @@ export default function ScenePage() {
     style.dataset.scene = slug;
     style.textContent = css + "\n" + SHELL_CSS; // 统一样式放在场景样式后面，优先生效
     document.head.append(style);
+    if (EMBED) embedBack(); // 样式挂上以后再放，免得先闪一下没样式的链接
     document.title = `${entry.name} · 飞奕百宝箱`;
     if (!running) {
       running = slug;
