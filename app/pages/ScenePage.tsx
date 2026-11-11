@@ -5,7 +5,7 @@
 //   - 场景会往 body 上加元素、加类名，还有自己的每帧循环、键盘监听，原来是一个场景一张页面，离开页面浏览器全部清掉；
 //   - 所以这里一张页面最多运行一个场景：离开场景（点链接、浏览器后退）、或者在已经运行过场景的页面里再进场景，都重新载入页面。
 //   - 从产品页点进场景不重新载入（页面里还没运行过场景）；首页是另一个程序，从首页进来本来就是整页打开。
-// 场景页不认方案：从首页方案详情点「看 3D 演示」进来和从场景库进来一样。只有「← 返回」：从首页点进来的，直接后退回原来那一页（方案详情、场景库），不另开一页。
+// 场景页不认方案：嵌在首页方案库中间（见下面 EMBED）和从场景库进来，场景本身一样。「← 返回」：从首页场景库点进来的，直接后退回原来那一页，不另开一页；嵌着的回首页的方案列表。
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { sceneShell } from "../../src/scene-shell.js";
@@ -26,6 +26,62 @@ function cameFromHome() {
 
 const CSS = import.meta.glob<string>("../../exhibits/*/kit/fullscreen.css", { query: "?inline", import: "default" });
 const MAIN = import.meta.glob("../../exhibits/*/main.js");
+
+// 嵌在首页方案库中间的 iframe 里（src/home/Solution.jsx，2026-11-11 用户：选中方案后中间直接显示模型）：场景照常是一张单独的页面、场景代码不用改，
+// 只是外面有首页的顶栏、左边目录、右边配置清单，所以：
+//   - html 加 embedded：藏掉顶部 tab 和左右换场景的箭头（scene-shell.css）；
+//   - 「返回」交给首页（回方案列表）：外壳的「← 返回」和场景里的 history.back()（01 方案库的「‹」）都改成给首页发消息（src/home/App.jsx 收）；
+//   - 场景里的链接（产品详情……）在整页打开，不在这个小框里打开。
+const EMBED = window.self !== window.top;
+const tellHome = (what: string) => window.parent.postMessage({ bbx: what }, location.origin);
+if (EMBED) {
+  document.documentElement.classList.add("embedded");
+  const base = document.createElement("base");
+  base.target = "_top";
+  document.head.append(base);
+  history.back = () => tellHome("back");
+  syncScale();
+}
+
+// 首页右边配置清单改「项目规模」，01 方案库第 ⑥ 块跟着加减（2026-11-11 用户：第 ⑥ 块的台数、清单和右边重复，合成一张，只留右边）。
+//   01 自己对外留了 window.__lib（exhibits/new-build/plan-library.js 末尾）：S.qty 是第 ⑥ 块的台数，setStage(6) 按新台数重画、重新取景，所以这里不用改 01 的文件。
+//   首页 Cart.jsx 的 SYNC_3D 里列了的方案才发数字过来（先试第 2 条）；收到过数字的页面 html 加 lib-sync，第 ⑥ 块自己的台数、清单、产品小卡藏掉（scene-shell.css）。
+//   名字对法：01 的台数名以右边的名字开头就算一项（「主机」→「主机台数」、「典型房间」→「典型房间数」）；超出 01 能画的范围按 01 的上下限画。
+type LibCalc = { key: string; label: string; min?: number; max?: number };
+type Lib = {
+  S: { seq: number; stage: number; qty: Record<number, Record<string, number>> };
+  LIB: { open?: boolean; plan?: { calc?: LibCalc[] } | null };
+  setStage: (n: number) => void;
+};
+function syncScale() {
+  const lib = () => (window as unknown as { __lib?: Lib }).__lib;
+  const ready = () => {
+    const l = lib();
+    return !!(l?.LIB.open && l.S.seq && l.LIB.plan && !document.querySelector(".lib-veil"));
+  };
+  addEventListener("message", (e: MessageEvent) => {
+    if (e.origin !== location.origin || e.source !== window.parent || e.data?.bbx !== "scale" || !ready()) return;
+    const { S, LIB, setStage } = lib()!;
+    let hit = false;
+    for (const [name, v] of Object.entries((e.data.scale ?? {}) as Record<string, number>)) {
+      const c = LIB.plan?.calc?.find((x) => x.label.startsWith(name));
+      if (!c) continue;
+      S.qty[S.seq][c.key] = Math.max(c.min ?? 0, Math.min(c.max ?? 999, Math.round(v)));
+      hit = true;
+    }
+    if (!hit) return;
+    document.documentElement.classList.add("lib-sync");
+    if (e.data.go || S.stage === 6) setStage(6);
+    else if (S.stage !== 4) setStage(S.stage); // 刷新产品小卡角上的数量；④ 正一步步装着就不打断
+  });
+  // 01 搭好、打开方案库以后，问首页要一次数字（首页换方案会换一个新的 iframe，所以每张页面只问一次；不是 01 的场景一分钟后不再等）
+  const t0 = performance.now();
+  const ask = () => {
+    if (ready()) tellHome("want-scale");
+    else if (performance.now() - t0 < 60000) setTimeout(ask, 300);
+  };
+  ask();
+}
 
 // 这张页面里已经运行的场景（只会有一个）
 let running: string | null = null;
@@ -72,9 +128,15 @@ export default function ScenePage() {
       location.reload();
     };
     window.addEventListener("popstate", leave);
-    // 「← 返回」：从首页点进来的就后退（回到方案详情 / 场景库原来的位置和筛选），否则照链接回场景库
+    // 「← 返回」：嵌在首页里的告诉首页回方案列表；从首页场景库点进来的就后退（回到原来的位置和筛选），否则照链接回场景库
     const back = (e: MouseEvent) => {
-      if (!(e.target as Element).closest?.(".fs-back") || !cameFromHome()) return;
+      if (!(e.target as Element).closest?.(".fs-back")) return;
+      if (EMBED) {
+        e.preventDefault();
+        tellHome("back");
+        return;
+      }
+      if (!cameFromHome()) return;
       e.preventDefault();
       history.back();
     };

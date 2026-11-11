@@ -1,12 +1,12 @@
 // 首页：顶栏四个 tab（React Bits 的 RubberSegment）——
-//   方案库：左边纯筛选（系统、投资档、分类），中间符合筛选的方案卡片列表（可搜索）；点方案进方案详情页：中间是方案原文（位置、投资档、节能怎么算、用什么产品和配套原则、备注）
-//     和「相关 3D 场景」，右边配置清单（计算器）。方案和场景分开：详情页里点「看 3D」才整页跳进场景页，场景页不认方案、不放配置清单（2026-11-10 用户选的）；
+//   方案库：左边纯筛选（系统、投资档、分类），中间符合筛选的方案卡片列表（可搜索）；点方案：中间直接放这个方案对应的 3D 场景（iframe 嵌场景页，Solution.jsx），
+//     右边配置清单（计算器）。2026-11-11 用户：中间原来的标题、节能怎么算、「相关 3D 场景」卡片都不要了，直接显示模型（11-10 定的是详情页里点「看 3D」才整页跳进场景页）；
 //   AI 找方案：整页和 AI 对话找方案，没有左边目录；
 //   产品库：产品列表；
 //   场景库：全部 3D 场景（src/scenes.js），按客户类型筛选。
 // 网址（都可以直接发给别人、刷新、前进后退）：
 //   方案库列表：?sys=空调&invest=小投资&cat=<分类的原文行号>&kw=<搜索词>，筛选都记在网址里；
-//   方案详情：?node=<原文行号>（是条目就打开它下面第一个方案），列表的筛选也留在网址里；从场景页按「← 返回」或浏览器后退，回到原来那一页；
+//   选中方案（中间是 3D）：?node=<原文行号>（是条目就打开它下面第一个方案），列表的筛选也留在网址里；3D 里的「← 返回」或浏览器后退，回到方案列表；
 //   ?tab=ai AI 找方案（?q= 带第一句话）；?tab=products 产品库；?tab=scenes 场景库（&buyer=B）。
 import { useEffect, useState } from "react";
 import Sidebar from "./Sidebar.jsx";
@@ -20,6 +20,28 @@ import SceneLibrary from "./SceneLibrary.jsx";
 import RubberSegment from "./RubberSegment.jsx";
 import { ThemeToggle, useDark } from "./ui.jsx";
 import { ALL, NODE, MAJORS, INVESTS, schemesUnder, investHas, categoryTree } from "./model.js";
+
+// 栏收起后贴在网页左 / 右边缘的小把手：圆角小标签，和卡片同一套白底、细边、轻阴影；箭头朝展开的方向，鼠标移上去往外伸一点
+function EdgeTab({ side, label, onClick }) {
+  const l = side === "l";
+  return (
+    <button
+      type="button"
+      title={"展开" + label}
+      onClick={onClick}
+      className={
+        "fixed top-1/2 z-20 flex -translate-y-1/2 cursor-pointer flex-col items-center gap-1 border border-zinc-200 bg-white py-3 text-xs text-zinc-600 shadow-[0_2px_10px_rgb(0_0_0/.08)] transition-[padding,color] duration-150 hover:text-brand " +
+        (l ? "left-0 rounded-r-xl border-l-0 pl-1 pr-1.5 hover:pl-2" : "right-0 rounded-l-xl border-r-0 pl-1.5 pr-1 hover:pr-2")
+      }
+    >
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={l ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
+      </svg>
+      {/* 竖排字距会在最后一个字下面多出一截，用负边距抵掉，上下才对称 */}
+      <span className="-mb-[.18em] tracking-[.18em] [writing-mode:vertical-rl]">{label}</span>
+    </button>
+  );
+}
 
 // ?node= 是条目就取它下面第一个方案
 const pick = (l) => (NODE[l] && (NODE[l].k === "scheme" || !NODE[l].c) ? l : NODE[l] && schemesUnder(NODE[l])[0]?.l);
@@ -54,8 +76,11 @@ export default function App() {
   const [openMap, setOpenMap] = useState({});
   const [query, setQuery] = useState(START.query);
   const [aiStart, setAiStart] = useState(""); // 从方案库的空结果页点「AI 找方案」：把搜索框里的词带过去当第一句发出去
-  // 左边目录、右边清单都能收起，收起后在网页边缘留一个小梯形把手，点它展开；状态记在本机
+  // 左边目录、右边清单都能收起，收起后在网页边缘留一个小把手（EdgeTab），点它展开；状态记在本机
   const [fold, setFold] = useState(() => ({ l: !!localStorage.sxFold, r: !!localStorage.sxFoldR }));
+  // 看 3D（选中方案）时左边方案筛选默认收起（2026-11-11 用户），中间宽一些；点边缘把手展开的只管这一个方案，下次打开方案又先收起。
+  // 方案列表那边收不收照旧按 fold.l。记的是「给哪个方案展开了」，换方案自然就收起
+  const [filterFor, setFilterFor] = useState(null);
 
   const setFilter = (f) => {
     // 换系统时这个系统没有当前投资档的方案：投资档换回「全部」
@@ -104,6 +129,12 @@ export default function App() {
     };
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
+  }, []);
+  // 中间嵌着的 3D 场景（iframe）里点「← 返回」：场景页发消息过来（app/pages/ScenePage.tsx），回方案列表
+  useEffect(() => {
+    const onMsg = (e) => e.origin === location.origin && e.data?.bbx === "back" && setSel(null);
+    addEventListener("message", onMsg);
+    return () => removeEventListener("message", onMsg);
   }, []);
   useEffect(() => {
     document.body.classList.toggle("overflow-hidden", tab !== "products" && tab !== "scenes" && innerWidth > 900); // 方案库、AI 找方案占满一屏，页面本身不滚：目录、清单各自在框里滚；产品库、场景库整页滚
@@ -180,8 +211,10 @@ export default function App() {
       </div>
     );
 
-  // 方案库：选中方案时中间是方案详情（原文 + 相关 3D 场景）、右边配置清单；没选时中间是方案列表
+  // 方案库：选中方案时中间是这个方案对应的 3D 场景、右边配置清单；没选时中间是方案列表
   const n = sel != null ? NODE[sel] : null;
+  const foldL = n ? filterFor !== sel : fold.l; // 看 3D 时默认收起，见上面 filterFor
+  const setFoldL = (on) => (n ? setFilterFor(on ? null : sel) : setFolded("l", on));
 
   // 照后台管理系统的结构：左边整条侧栏（logo + 目录），中间 3D 或方案列表，右边配置清单
   return (
@@ -191,10 +224,10 @@ export default function App() {
     <main
       className={
         "grid min-h-0 flex-1 max-[900px]:grid-cols-1 " +
-        (fold.l ? (fold.r || !n ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_376px]") : fold.r || !n ? "grid-cols-[340px_minmax(0,1fr)]" : "grid-cols-[340px_minmax(0,1fr)_376px]") // 方案列表没有右栏
+        (foldL ? (fold.r || !n ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_376px]") : fold.r || !n ? "grid-cols-[340px_minmax(0,1fr)]" : "grid-cols-[340px_minmax(0,1fr)_376px]") // 方案列表没有右栏
       }
     >
-        {!fold.l && (
+        {!foldL && (
           <Sidebar
             filter={filter}
             setFilter={setFilter}
@@ -203,22 +236,22 @@ export default function App() {
             onInvest={pickInvest}
             openMap={openMap}
             setOpen={(l, v) => setOpenMap((m) => ({ ...m, [l]: v }))}
-            onFold={() => setFolded("l", true)}
+            onFold={() => setFoldL(true)}
           />
         )}
         <div className="flex min-h-0 min-w-0 flex-col overflow-hidden max-[900px]:h-[70vh]">
-          {n ? <SolutionView n={n} onBack={() => setSel(null)} onScenes={() => setTab("scenes")} /> : <SchemeList filter={filter} setFilter={setFilter} cat={cat} onCat={setCat} kw={kw} setKw={setKw} onSelect={setSel} onAI={(w) => (setAiStart(w), setTab("ai"))} />}
+          {n ? <SolutionView n={n} onBack={() => setSel(null)} onScenes={() => setTab("scenes")} fold={{ ...fold, l: foldL }} /> : <SchemeList filter={filter} setFilter={setFilter} cat={cat} onCat={setCat} kw={kw} setKw={setKw} onSelect={setSel} onAI={(w) => (setAiStart(w), setTab("ai"))} />}
         </div>
                 {n && !fold.r && (
           <div className="flex min-h-0 flex-col py-4 pr-4">
             <Cart key={n.l} l={n.l} onFold={() => setFolded("r", true)} />
           </div>
         )}
-        {fold.l && (
-          <button type="button" className="fixed top-1/2 z-20 -translate-y-1/2 cursor-pointer border border-slate-200 bg-white px-[7px] py-4 text-[13px] tracking-[.2em] text-slate-700 shadow-md [writing-mode:vertical-rl] hover:bg-slate-100 hover:text-brand edge-l left-0 rounded-r-[10px] border-l-0" onClick={() => setFolded("l", false)} title="展开方案目录">方案目录</button>
+        {foldL && (
+          <EdgeTab side="l" label="方案目录" onClick={() => setFoldL(false)} />
         )}
         {fold.r && n && (
-          <button type="button" className="fixed top-1/2 z-20 -translate-y-1/2 cursor-pointer border border-slate-200 bg-white px-[7px] py-4 text-[13px] tracking-[.2em] text-slate-700 shadow-md [writing-mode:vertical-rl] hover:bg-slate-100 hover:text-brand edge-r right-0 rounded-l-[10px] border-r-0" onClick={() => setFolded("r", false)} title="展开配置清单">配置清单</button>
+          <EdgeTab side="r" label="配置清单" onClick={() => setFolded("r", false)} />
         )}
     </main>
     </div>

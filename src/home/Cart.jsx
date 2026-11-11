@@ -1,8 +1,13 @@
 // 每个方案的配置计算器（像购物车），页面右栏：上面填项目规模（主机几台、水泵几台……），中间是配套清单（图、名称、配套规则、数量），下面是合计。
 // 计算（配套规则、数量、单价、合计）在 cart.js。
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cartOf, rateOf, UNIT, yuan, scaleOf, autoQty, priceOf, totalOf, loadCart, saveCart } from "./cart.js";
 import { Btn, Counter, RateTag } from "./ui.jsx";
+
+// 中间的 3D 跟着这里的「项目规模」加减（2026-11-11 用户：01 第 ⑥ 块的台数、清单和这里重复，合成一张，只留这里）。
+// 先试第 2 条「主机+室内温度计」（原文行 12）：列在这里的方案才把数字发给中间的 3D（app/pages/ScenePage.tsx 收），
+// 改了数字，3D 翻到第 ⑥ 块，按这里的数画主机、客房；3D 自己第 ⑥ 块的台数、清单就藏掉
+const SYNC_3D = new Set([12]);
 
 export default function Cart({ l, onFold }) {
   const { scheme: s, items, bases } = useMemo(() => cartOf(l), [l]);
@@ -10,6 +15,19 @@ export default function Cart({ l, onFold }) {
   const [scale, setScale] = useState(() => loadCart(l).scale);
   const [manual, setManual] = useState(() => loadCart(l).manual);
   useEffect(() => saveCart(l, { scale, manual }), [l, scale, manual]);
+  // 发给中间 3D 的数字：刚打开这个方案、3D 搭好来要（want-scale）时只同步数字；之后在这里改了数字才让 3D 翻到第 ⑥ 块
+  const sizes = JSON.stringify(SYNC_3D.has(l) ? Object.fromEntries(bases.map((b) => [b, scaleOf(scale, b)])) : null);
+  const sent = useRef(sizes);
+  useEffect(() => {
+    if (sizes === "null") return;
+    const frame = () => document.querySelector("main iframe")?.contentWindow;
+    const send = (go) => frame()?.postMessage({ bbx: "scale", scale: JSON.parse(sizes), go }, location.origin);
+    send(sent.current !== sizes);
+    sent.current = sizes;
+    const onMsg = (e) => e.origin === location.origin && e.source === frame() && e.data?.bbx === "want-scale" && send(false);
+    addEventListener("message", onMsg);
+    return () => removeEventListener("message", onMsg);
+  }, [sizes]);
   const card = "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] bg-white shadow-sm max-[900px]:max-h-[60vh]";
   const head = (
     <div className="flex items-center justify-between px-3.5 pb-2.5 pt-3.5">{/* 深浅色按钮已经在顶栏那一行，不用再给它留位置，收起按钮贴右边 */}
@@ -57,7 +75,11 @@ export default function Cart({ l, onFold }) {
                 {x.img && <img src={x.img} alt="" className="block size-full object-cover" />}
               </Img>
               <div className="flex min-w-0 flex-col gap-0.5">
-                <b className="text-base leading-snug text-zinc-900">{x.name}</b>
+                {x.id ? (
+                  <a href={`products/?id=${encodeURIComponent(x.id)}`} title={`查看 ${x.id} 详情`} className="text-base font-bold leading-snug text-zinc-900 no-underline hover:text-brand">{x.name}</a>
+                ) : (
+                  <b className="text-base leading-snug text-zinc-900">{x.name}</b>
+                )}
                 <span className="self-start rounded-[5px] bg-zinc-100 px-2 text-xs leading-relaxed text-zinc-600">{x.rule || "按项目配置"}</span>
                 <div className="mt-auto flex items-center justify-between pt-1.5">
                   <span className="text-lg font-bold leading-none text-brand">
