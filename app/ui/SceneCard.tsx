@@ -39,7 +39,7 @@ export default function SceneCard({ scene, buyer }: { scene: SceneEntry; buyer: 
         displayOverlayContent
         overlayContent={
           <>
-            <span className={s.tiltNo}>{scene.no}</span>
+            <span className={s.tiltNo}>{scene.seq}</span>
             <span className={s.tiltCount}>{scene.solutions.length} 种方案</span>
           </>
         }

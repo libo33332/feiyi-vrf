@@ -7,3 +7,6 @@ launch.json
 .gstack/
 .claude/settings.local.json
 *.log
+
+# 组件库授权（shadcn 拉 ReactBits 用），不进仓库
+.env.local
