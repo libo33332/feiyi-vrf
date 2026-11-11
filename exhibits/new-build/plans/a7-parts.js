@@ -92,8 +92,8 @@ export function tray(parent, { axis = 'x', from, to, y, at, width = 0.2, ceil = 
 }
 
 // 原有冷冻泵启动柜（工频直接启动）的门面板：三台泵各一组「运行灯（绿）· 停止灯（红）· 启动 / 停止按钮」，标题写工频直接启动。
-// after = true：1#、2# 已改接新变频柜，这两组灯灭、标「已改接变频柜」
-export function startPanelDraw(after) {
+// after = true：1#、2# 已经不走工频启动了，这两组灯灭、下面标一行字 moved（方式二「已改接变频柜」，方式一「已改成变频」）；title 是面板顶上那行字
+export function startPanelDraw(after, moved = '已改接变频柜', title = '冷冻泵启动柜 · 工频直接启动') {
   return (c, W, H) => {
     c.fillStyle = '#e3e6e8';
     c.fillRect(0, 0, W, H);
@@ -104,12 +104,12 @@ export function startPanelDraw(after) {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.font = `bold ${H * 0.11}px ${FONT}`;
-    c.fillText('冷冻泵启动柜 · 工频直接启动', W / 2, H * 0.12);
+    c.fillText(title, W / 2, H * 0.12);
     for (let i = 0; i < 3; i++) {
-      const cx = W * (0.2 + i * 0.3), moved = after && i < 2, run = !moved && i < 2;
+      const cx = W * (0.2 + i * 0.3), gone = after && i < 2, run = !gone && i < 2;
       const dot = (x, y, r, col) => (c.beginPath(), c.arc(x, y, r, 0, Math.PI * 2), (c.fillStyle = col), c.fill());
       dot(cx - W * 0.06, H * 0.36, H * 0.07, run ? '#3dff6e' : '#2c5a3a');
-      dot(cx + W * 0.06, H * 0.36, H * 0.07, !run && !moved ? '#ff4a3d' : '#5a2c2c');
+      dot(cx + W * 0.06, H * 0.36, H * 0.07, !run && !gone ? '#ff4a3d' : '#5a2c2c');
       dot(cx - W * 0.06, H * 0.58, H * 0.06, '#2f9e4f');
       dot(cx + W * 0.06, H * 0.58, H * 0.06, '#c8302b');
       c.fillStyle = '#2a3036';
@@ -117,7 +117,7 @@ export function startPanelDraw(after) {
       c.fillText('运行   停止', cx, H * 0.47);
       c.font = `bold ${H * 0.09}px ${FONT}`;
       c.fillText(`${i + 1}# 泵${i === 2 ? '（备用）' : ''}`, cx, H * 0.75);
-      if (moved) (c.fillStyle = '#c2410c'), (c.font = `bold ${H * 0.075}px ${FONT}`), c.fillText('已改接变频柜', cx, H * 0.88);
+      if (gone) (c.fillStyle = '#c2410c'), (c.font = `bold ${H * 0.075}px ${FONT}`), c.fillText(moved, cx, H * 0.88);
     }
   };
 }
@@ -149,6 +149,27 @@ export function terminals(parent, [x0, x1], y, { pitch = 0.012, h = 0.05 } = {})
     for (const dy of [-h * 0.3, h * 0.3]) P.cyl([x, y + dy, 0.0505], 0.0028, 0.001, '#c9a13b', { axis: 'z', seg: 8, kind: 'metal' });
   }
   P.build(parent);
+}
+
+// 预留位：一圈绿色虚线框（长方体的 12 条边，每条边切成几段小方条；不透明、不受灯光影响）。给落地柜、挂墙箱的「先留好位置」用，返回组
+export function dashedBox(parent, [x0, y0, z0], [x1, y1, z1], { color = '#35c46a', t = 0.014, pitch = 0.16 } = {}) {
+  const P = new Parts();
+  const seg = (a, b) => {
+    const n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / pitch));
+    for (let i = 0; i < n; i++) {
+      const p0 = a.map((v, k) => v + ((b[k] - v) * (i + 0.2)) / n), p1 = a.map((v, k) => v + ((b[k] - v) * (i + 0.8)) / n);
+      P.block(p0.map((v, k) => Math.min(v, p1[k]) - t / 2), p0.map((v, k) => Math.max(v, p1[k]) + t / 2), color, 'glow');
+    }
+  };
+  for (const u of [0, 1]) for (const v of [0, 1]) {
+    seg([x0, u ? y1 : y0, v ? z1 : z0], [x1, u ? y1 : y0, v ? z1 : z0]);
+    seg([u ? x1 : x0, y0, v ? z1 : z0], [u ? x1 : x0, y1, v ? z1 : z0]);
+    seg([u ? x1 : x0, v ? y1 : y0, z0], [u ? x1 : x0, v ? y1 : y0, z1]);
+  }
+  const g = new THREE.Group();
+  parent.add(g);
+  P.build(g);
+  return g;
 }
 
 // 收起场景里原有的几块文字牌（例如镜头贴近总管时飘在管子上的「冷冻水泵 1#」灰字）：只还原自己收起的，不碰别人设的

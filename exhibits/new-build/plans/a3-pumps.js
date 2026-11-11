@@ -17,6 +17,8 @@
 //   两支温度传感器的线改接到水泵一排的 FQ24 箱（水系统 1 接泵 1#、2# 那个，水系统 2 接泵 3#、4# 那个……FQ24 不够就都接最后一个）。原文第 4 条没写温度传感器怎么接，标「待核」。
 // 第 3 条方式一「原有柜子里加装」（11-10，inCab 返回 true）：不立新箱子，每 2 台泵中间画一个客户原有的变频柜（两台变频器，不贴飞奕标），FQ24、FQ31、开关电源装进柜里；
 //   水系统 s 的 FQ31 装进第 min(s, 柜数 − 1) 个柜（水系统比柜多时，多出来的都装进最后一个柜），温度传感器的线接进那个柜；柜里 3 件以上开关电源换 120W。cabLoads(泵, 水系统) 给清单算每个柜几件。
+// 第 7 条方式一「原有柜子里加装」（11-11，vfd 和 inCab 都返回 true，下面叫 vcab）：不立变频器小箱、不立 FQ24 箱，每 2 台常用泵中间画一个客户原有的启动柜（oldCab 那个柜子，不贴飞奕标），
+//   柜里变频器（常用泵每台一个，单数台的最后一个柜只有一台）+ FQ24 + 开关电源 50W，电机线（深色）从柜子接到常用泵；备用泵那头不画柜子。只有 vfd + inCab 同时为真才走到，别的组合照旧。
 // 这一块原来装好的控制箱、总管上的传感器、线和云平台图标由 a3.js 用 stages[6].hide 收起来，云平台图标这里自己画一个（不会出现两朵云）。第 4 条要用时 modes 写 [6, 7]。
 import { THREE } from '../kit/exhibit-kit.js';
 import { block, cyl, pipe, mat, M as MAT, SUP, RET } from '../kit/equipment.js';
@@ -98,10 +100,12 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
   function oldCab(parent) {
     const g = stand(parent, [-GAP / 2, 0, 0], null, { w: CW, h: CH, d: CD });
     g.visible = false;
+    const vfdW = []; // 西边那台变频器和它那一小段 485（第 7 条方式一单数台的最后一个柜只有一台变频器时收起）
     for (const x of [-0.13, 0.13]) {
       const p = X.product('变频器', 2.0);
       p.position.set(x, 0.9, CZ);
       g.add(p);
+      if (x < 0) vfdW.push(p);
     }
     const fq = X.product('FQ24', 1.8);
     fq.position.set(-0.19, CY, CZ);
@@ -114,7 +118,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
     });
     const zw = CZ + 0.05;
     pipe(g, [[-0.19, CY + 0.17, zw], [-0.19, 0.8, zw], [0.13, 0.8, zw], [0.13, 0.9, zw]], 0.005, GREEN); // 485：FQ24 → 两台变频器（手拉手）
-    pipe(g, [[-0.13, 0.8, zw], [-0.13, 0.9, zw]], 0.005, GREEN);
+    vfdW.push(pipe(g, [[-0.13, 0.8, zw], [-0.13, 0.9, zw]], 0.005, GREEN));
     // 开关电源：按柜里几件产品各备一个（n31 = 0～4），tick 里只开对的那个；3 件以上 120W
     const psus = F31X.concat([null]).map((_, n31) => {
       const r = psuAt(g, [0.19, 0.16, CZ - 0.002], [[-0.19, CY, CZ + 0.03], ...F31X.slice(0, n31).map((x) => [x, CY, CZ + 0.03])], 1 + n31 >= 3 ? 120 : 50);
@@ -126,7 +130,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
     tip.position.set(0.2, CH + 0.2, -0.05);
     g.add(tip);
     const tag = X.tag(g, '', [0, CH + 0.4, 0], 'tag tag-main tag-lib tag-rule'); // 挂在柜子上（FQ24 箱藏起来时，挂在箱子上的牌也跟着不显示）
-    return { g, f31s, psus, ant, tag, wv: waves(g, tip.position.toArray(), { size: 0.35 }), ln: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.9, dots: 5, speed: 0.5, opacity: 1, near: 0.05, far: 0.2 }) };
+    return { g, f31s, psus, ant, tag, vfdW, wv: waves(g, tip.position.toArray(), { size: 0.35 }), ln: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.9, dots: 5, speed: 0.5, opacity: 1, near: 0.05, far: 0.2 }) };
   }
 
   // ---------- 水系统（建一次；温度传感器复制总管上那支的样子，模型加载完再复制） ----------
@@ -250,6 +254,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
     }
     G.visible = live;
     const withFq = fq31(mode), withVfd = vfd(mode), cabs = !withVfd && inCab(mode);
+    const vcab = withVfd && inCab(mode); // 第 7 条方式一：变频器、FQ24、开关电源装进原有启动柜
     const duty = withVfd ? Math.max(0, Math.min(nP(), Math.round(Number(LIB.qty?.duty ?? nP())))) : 0;
     const standby = (k) => (withVfd ? k >= duty : k % 3 === 2);
     if (live) (S.withFq = withFq), (S.withVfd = withVfd);
@@ -273,15 +278,16 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
       if (sl.runCl) sl.runCl.visible = !sb;
       if (sl.stbCl) sl.stbCl.visible = sb;
       html(sl.tag, cmp ? `<b>${k + 1}#</b>${sb ? ' 备用' : ''}` : withVfd ? `<b>${k + 1}# 泵</b> · ${sb ? '备用 定频' : '变频'}` : `<b>${k + 1}# 冷冻泵</b>${sb ? ' · 备用' : ''}`);
-      sl.vfdG.visible = on && withVfd && !sb;
+      sl.vfdG.visible = on && withVfd && !sb && !vcab;
       sl.wire.visible = on && !withVfd && !cabs; // 第 7 条：485 线从 FQ24 接到变频器（在 vfdG 里），不直接画到泵上；方式一：泵接的是原有变频柜的电机线
-      sl.mot.visible = on && cabs;
+      sl.mot.visible = on && (cabs || (vcab && !sb));
       if (sl.fq) {
         const last = withVfd ? duty : n, single = k + 1 >= last; // 单数台的最后一台：一个 FQ24 只管它一台
-        sl.fq.visible = k / 2 < nFq && !cabs; // 第 7 条：备用泵那头不立 FQ24 箱；方式一：不立新箱子，画原有变频柜
+        sl.fq.visible = k / 2 < nFq && !cabs && !vcab; // 第 7 条：备用泵那头不立 FQ24 箱；方式一：不立新箱子，画原有变频柜
         const j = k / 2, m31 = on && !cabs && in24(j) && j < ns; // 这个箱子里也装了水系统 j 的 FQ31
         const n31 = cabs ? cab31(j, nFq, ns) : 0; // 方式一：这个柜里装几个 FQ31
-        sl.oc.g.visible = cabs && k / 2 < nFq;
+        sl.oc.g.visible = (cabs || vcab) && k / 2 < nFq;
+        for (const o of sl.oc.vfdW) o.visible = !(vcab && single); // vcab 单数台：这个柜只有东边那一台变频器
         sl.oc.f31s.forEach((p, i) => (p.visible = i < n31));
         sl.oc.psus.forEach((p, i) => p && (p.visible = i === n31));
         sl.oc.ant.visible = n31 > 0;
@@ -294,7 +300,8 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
         sl.oc.tag.userData.hidden = !(on && sl.s > 0.9 && sl.oc.g.visible);
         const pumpsOf = single ? `泵 ${k + 1}#` : `泵 ${k + 1}#、${k + 2}#`;
         const sysOf = n31 === 1 ? `水系统 ${j + 1}` : `水系统 ${Array.from({ length: n31 }, (_, i) => j + 1 + i).join('、')}`;
-        if (cabs) html(sl.oc.tag, `<b>原有变频柜</b> · ${pumpsOf}<br><b>FQ24 × 1</b>${n31 ? ` + <b>FQ31 × ${n31}</b>（${sysOf}）` : ''}<br>开关电源 ${1 + n31 >= 3 ? 120 : 50}W`);
+        if (vcab) html(sl.oc.tag, `<b>原有启动柜</b> · ${pumpsOf}<br><b>变频器 × ${single ? 1 : 2}</b> + <b>FQ24 × 1</b><br>开关电源 50W`);
+        else if (cabs) html(sl.oc.tag, `<b>原有变频柜</b> · ${pumpsOf}<br><b>FQ24 × 1</b>${n31 ? ` + <b>FQ31 × ${n31}</b>（${sysOf}）` : ''}<br>开关电源 ${1 + n31 >= 3 ? 120 : 50}W`);
         else html(sl.fqTag, cmp ? (m31 ? '<b>FQ24 + FQ31</b>' : '<b>FQ24 × 1</b>') : `<b>FQ24 × 1</b> · ${pumpsOf}${m31 ? `<br><b>FQ31 × 1</b> · 水系统 ${j + 1}（4G 上云）` : `<br>485 接${withVfd ? '变频器' : '各自变频器'}`}`);
         sl.fqTag.position.y = cmp ? BH + 0.35 + ((k / 2) % 2) * 0.25 : BH + 0.5; // 短牌时相邻的 FQ24 牌高低错开
       }
@@ -309,7 +316,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
       for (const o of sl.fqBox) o.visible = own;
       for (const o of sl.toFq31) o.visible = own;
       html(sl.tag, cmp ? `<b>水系统 ${s + 1}</b>` : withFq ? `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · FQ31 × 1` : `<b>水系统 ${s + 1}</b><br>温度传感器 × 2 · 接 FQ24（待核）`);
-      if (on && !own && sl.sens) wireToFq24(sl, n, nFq, cabs ? CH : BH);
+      if (on && !own && sl.sens) wireToFq24(sl, n, nFq, cabs || vcab ? CH : BH);
       if (sl.toFq24) for (const o of sl.toFq24.objs) o.visible = on && !own;
       sl.wv(dt, on && own ? 1 : 0, X.camera);
       sl.ln(dt, on && own ? 1 : 0, X.camera);
