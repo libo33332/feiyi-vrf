@@ -1,7 +1,7 @@
 // 每个方案的配置计算器（像购物车），页面右栏：上面填项目规模（主机几台、水泵几台……），中间是配套清单（图、名称、配套规则、数量），下面是合计。
 // 计算（配套规则、数量、单价、合计）在 cart.js。
 import { useEffect, useMemo, useRef, useState } from "react";
-import { cartOf, rateOf, UNIT, yuan, scaleOf, autoQty, priceOf, totalOf, loadCart, saveCart } from "./cart.js";
+import { cartOf, selfRateOf, UNIT, yuan, scaleOf, autoQty, priceOf, totalOf, loadCart, saveCart } from "./cart.js";
 import { Btn, Counter, RateTag } from "./ui.jsx";
 
 // 中间的 3D 跟着这里的「项目规模」加减（2026-11-11 用户：01 第 ⑥ 块的台数、清单和这里重复，合成一张，只留这里）。
@@ -44,6 +44,13 @@ export default function Cart({ l, onFold }) {
     );
 
   const valOf = (b) => scaleOf(scale, b);
+  // 改了项目规模的某一项：按这一项算数量的产品，手动改过的数作废、重新按配套规则算（2026-11-11 用户：主机改成 3 台，W01L 还是手动改过的 1，没联动）。
+  // 清单里照样能手动改数，下次再改项目规模时又跟着规则走
+  const setBase = (b, v) => {
+    setScale({ ...scale, [b]: v });
+    const drop = items.filter((x) => x.base === b && x.key in manual).map((x) => x.key);
+    if (drop.length) setManual(Object.fromEntries(Object.entries(manual).filter(([k]) => !drop.includes(k))));
+  };
   const qty = (x) => manual[x.key] ?? autoQty(x, scale);
   const unit = priceOf;
   const total = totalOf(items, qty);
@@ -60,7 +67,7 @@ export default function Cart({ l, onFold }) {
               <span className="flex-1">
                 {b}（{UNIT(b)}）
               </span>
-              <Counter value={valOf(b)} min={1} inputClass="bg-white" onChange={(v) => setScale({ ...scale, [b]: v })} />
+              <Counter value={valOf(b)} min={1} inputClass="bg-white" onChange={(v) => setBase(b, v)} />
             </div>
           ))}
         </div>
@@ -80,7 +87,7 @@ export default function Cart({ l, onFold }) {
                 ) : (
                   <b className="text-base leading-snug text-zinc-900">{x.name}</b>
                 )}
-                <span className="self-start rounded-[5px] bg-zinc-100 px-2 text-xs leading-relaxed text-zinc-600">{x.rule || "按项目配置"}</span>
+                <span className="self-start rounded-[5px] bg-zinc-100 px-2 text-xs leading-relaxed text-zinc-600">{x.rule || "按项目配置"}{x.tip && `（${x.tip}）`}</span>
                 <div className="mt-auto flex items-center justify-between pt-1.5">
                   <span className="text-lg font-bold leading-none text-brand">
                     {unit(x) ? (
@@ -106,7 +113,8 @@ export default function Cart({ l, onFold }) {
         <span>
           合计 <b className="text-2xl text-brand">{yuan(total)}</b>
         </span>
-        {rateOf(l) && <RateTag rate={rateOf(l)} />}
+        {/* 节能率报这一项自己省多少（原文「5%*50%」的 5%），不是乘了占比以后的系统省（2026-11-11 用户） */}
+        {selfRateOf(l) && <RateTag rate={selfRateOf(l)} />}
       </div>
     </div>
   );

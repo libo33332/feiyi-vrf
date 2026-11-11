@@ -138,7 +138,9 @@ export const schemesUnder = (n, invest, out = []) => (
   n.k === "scheme" ? (!invest || investOf(n) === invest) && out.push(n) : (n.c || []).forEach((c) => schemesUnder(c, invest, out)), out
 );
 export const DEFAULT_FILTER = { major: ALL, invest: ALL };
-export const rateOf = (l) => SCHEMES[l]?.metric?.c || "";
+export const rateOf = (l) => SCHEMES[l]?.metric?.c || ""; // 系统省：单项节能 × 占空调用电（原文「5%*50%」的 2.5%）
+// 自己省：单项节能（原文「5%*50%」的 5%）。方案列表卡片、右边配置清单底部的节能率都报这个（2026-11-11 用户：统一报自己省的百分比，所有方案都这样）
+export const selfRateOf = (l) => SCHEMES[l]?.metric?.a || "";
 
 // ---------- 产品库 ----------
 const usesOf = (id) => SCENARIOS.reduce((n, s) => n + s.solutions.filter((x) => x.products.includes(id)).length, 0);
