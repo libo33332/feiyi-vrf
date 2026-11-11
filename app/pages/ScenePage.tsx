@@ -43,10 +43,13 @@ if (EMBED) {
   syncScale();
 }
 
-// 首页右边配置清单改「项目规模」，01 方案库第 ⑥ 块跟着加减（2026-11-11 用户：第 ⑥ 块的台数、清单和右边重复，合成一张，只留右边）。
-//   01 自己对外留了 window.__lib（exhibits/new-build/plan-library.js 末尾）：S.qty 是第 ⑥ 块的台数，setStage(6) 按新台数重画、重新取景，所以这里不用改 01 的文件。
-//   首页 Cart.jsx 的 SYNC_3D 里列了的方案才发数字过来（先试第 2 条）；收到过数字的页面 html 加 lib-sync，第 ⑥ 块自己的台数、清单、产品小卡藏掉（scene-shell.css）。
-//   名字对法：01 的台数名以右边的名字开头就算一项（「主机」→「主机台数」、「典型房间」→「典型房间数」）；超出 01 能画的范围按 01 的上下限画。
+// 首页右边配置清单改「项目规模」，01 方案库第 ⑥ 块跟着加减（2026-11-11 用户：第 ⑥ 块的台数、清单和右边重复，合成一张，只留右边；先试第 2 条，同一天推广到小投资 4 条）。
+//   01 自己对外留了 window.__lib（exhibits/new-build/plan-library.js 末尾）：S.qty 是第 ⑥ 块的台数，setStage(6) 翻到第 ⑥ 块，所以这里不用改 01 的文件。
+//   在第 ⑥ 块里改数：照 01 自己的台数框走（框藏着但还在，填进去触发 change）——和在 3D 里点 − / + 一模一样：01 记下改的是哪一项（第 4 条只有改房间数时才出客房一排）、
+//   镜头去这一项的位置（方案 calc 里的 cam）、清单和产品小卡角上的数跟着变。刚打开、还不在第 ⑥ 块时只把数字写进去（不翻块、不动镜头）。
+//   首页 Cart.jsx 的 SYNC_3D 里列了的方案才发数字过来；收到过数字的页面 html 加 lib-sync，第 ⑥ 块自己的台数、清单、产品小卡藏掉（scene-shell.css）。
+//   名字对法：01 的台数名以右边的名字开头就算一项（「主机」→「主机台数」、「典型房间」→「典型房间数」）；开头对不上的再看包不包含（「水泵」→「带变频器的水泵台数」）；
+//   超出 01 能画的范围按 01 的上下限画。
 type LibCalc = { key: string; label: string; min?: number; max?: number };
 type Lib = {
   S: { seq: number; stage: number; qty: Record<number, Record<string, number>> };
@@ -59,20 +62,38 @@ function syncScale() {
     const l = lib();
     return !!(l?.LIB.open && l.S.seq && l.LIB.plan && !document.querySelector(".lib-veil"));
   };
+  const calcOf = (calc: LibCalc[] | undefined, name: string) => calc?.find((x) => x.label.startsWith(name)) ?? calc?.find((x) => x.label.includes(name));
   addEventListener("message", (e: MessageEvent) => {
     if (e.origin !== location.origin || e.source !== window.parent || e.data?.bbx !== "scale" || !ready()) return;
     const { S, LIB, setStage } = lib()!;
     let hit = false;
+    const changes: [string, number][] = []; // [01 的台数 key, 新的数]
     for (const [name, v] of Object.entries((e.data.scale ?? {}) as Record<string, number>)) {
-      const c = LIB.plan?.calc?.find((x) => x.label.startsWith(name));
+      const c = calcOf(LIB.plan?.calc, name);
       if (!c) continue;
-      S.qty[S.seq][c.key] = Math.max(c.min ?? 0, Math.min(c.max ?? 999, Math.round(v)));
       hit = true;
+      const n = Math.max(c.min ?? 0, Math.min(c.max ?? 999, Math.round(v)));
+      if (S.qty[S.seq][c.key] !== n) changes.push([c.key, n]);
     }
     if (!hit) return;
     document.documentElement.classList.add("lib-sync");
-    if (e.data.go || S.stage === 6) setStage(6);
-    else if (S.stage !== 4) setStage(S.stage); // 刷新产品小卡角上的数量；④ 正一步步装着就不打断
+    if (!e.data.go && S.stage !== 6) {
+      // 刚打开：只把数字写进去，刷新产品小卡角上的数量；④ 正一步步装着就不打断
+      for (const [k, n] of changes) S.qty[S.seq][k] = n;
+      if (changes.length && S.stage !== 4) setStage(S.stage);
+      return;
+    }
+    if (S.stage !== 6) setStage(6);
+    for (const [k, n] of changes) {
+      const box = document.querySelector<HTMLInputElement>(`.lib-calc [data-lib-qty="${k}"]`);
+      if (!box) {
+        S.qty[S.seq][k] = n; // 找不到 01 的台数框（01 改了界面）：至少把数写进去，重画一次
+        setStage(6);
+        continue;
+      }
+      box.value = String(n);
+      box.dispatchEvent(new Event("change", { bubbles: true }));
+    }
   });
   // 01 搭好、打开方案库以后，问首页要一次数字（首页换方案会换一个新的 iframe，所以每张页面只问一次；不是 01 的场景一分钟后不再等）
   const t0 = performance.now();
