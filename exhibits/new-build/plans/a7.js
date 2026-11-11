@@ -7,7 +7,7 @@
 //   方式一 old「原有柜子里加装」：打开配电室 5# 柜（客户原有的冷冻泵启动柜，不贴飞奕标；能开门的那台在 a7-cab5.js），拆掉 1#、2# 泵原来的工频启动器（接触器 + 热继电器），
 //     原位装 2 台变频器（进线接原来的分路开关、出线接原来的电机线），下排空导轨卡 FQ24 × 1 + 开关电源，485 短线在柜里接两台变频器，柜门每台变频器加一个转换开关；
 //     温度传感器的线拉到 5# 柜顶进线接 FQ24。不另加柜子。步骤键 o5spot / oRm / oVfd / oFq / o485 / oSw / otw / p7RuleO。
-//   方式二 new「新加变频柜」：机房西头靠配电室隔墙的预留位先放一台空的新变频柜（柜里有 FQ24，门上贴飞奕标），再装变频器、FQ24、开关电源，再接线：
+//   方式二 new「新加变频柜」：配电室里 4# 柜南边的空位（和原有 5#、4# 柜一排、靠西墙）先放一台空的新变频柜（柜里有 FQ24，门上贴飞奕标），再装变频器、FQ24、开关电源，再接线：
 //     电源从 5# 柜原有冷冻泵回路引来，变频器出线接 1#、2# 冷冻泵电机。步骤键 p7Site / vcBox / vc / vfq / v485 / vpw / vmo / tSw / p7Rule。
 //   两种都有：tS 两支温度传感器、vgo 调试（转换开关打到自动）。
 // 原文这一条没有 FQ31，上云怎么走没写（待核）：画面里不画 4G、不画云平台，⑤ 画成 FQ24 在本地按温差调频；温度传感器怎么接进 FQ24 也没写（待核），画面里线拉到 FQ24。
@@ -177,9 +177,10 @@ export default function planA7(ctx) {
   item(() => has('p7RuleO') && camIn('p7oIn') && open5(), ME, X.tag(C5.g, '<b>变频器 × 2</b> · 常用水泵对应一个<br><b>FQ24 × 1</b> · 每 2 台水泵一个<br><b>开关电源 50W × 1</b> · 每个装 FQ24 的柜子一个（装在 5# 柜里）', [1.45, 1.1, 0.3], `${TG} tag-rule`));
 
   // =====================================================================================================
-  // 方式二「新加变频柜」：机房西头，靠配电室隔墙，门朝东。柜子局部坐标：x → 往北（-z）、y 往上、z → 往东（+x）
+  // 方式二「新加变频柜」：配电室里，靠西墙、紧挨 4# 柜南边（和原有 5#、4# 柜一排），门朝东。柜子局部坐标：x → 往北（-z）、y 往上、z → 往东（+x）
+  // 11-11 用户：「加新柜子位置不能乱加，保持和原有柜子附近」——原来放在机房西头、隔墙外 x -17.2、z 2.6，离原有柜子两米多；挪到 4# 柜（z 1.09，宽 0.95）南边留 3 cm，背贴西墙
   // =====================================================================================================
-  const VC = { x: -17.2, z: 2.6, w: 1.0, h: 2.0, d: 0.55 };
+  const VC = { x: AX0 + 0.28, z: 2.1, w: 1.0, h: 2.0, d: 0.55 };
   const vc = X.cabinet({ at: [VC.x, 0, VC.z], rotY: Math.PI / 2, w: VC.w, h: VC.h, d: VC.d, plate: ['新增', '变频柜'], name: '新增变频柜', near: true, fly: true, rails: [0.39] }); // 柜里有 FQ24：门上贴飞奕标
   door('vfdc', vc);
   item(() => has('vcBox') || has('vc'), ME, vc.g); // 先放空柜（vcBox），再装变频器（vc）
@@ -267,11 +268,11 @@ export default function planA7(ctx) {
   site.position.set(VC.x, 0.02, VC.z);
   world.add(site);
   item('p7Site', ME, site, dashedBox(world, [VC.x - VC.d / 2, 0.02, VC.z - VC.w / 2], [VC.x + VC.d / 2, VC.h, VC.z + VC.w / 2]));
-  item(() => has('p7Site') && westView(), ME, X.tag(world, '<b>预留</b> · 新变频柜放这里（靠配电室，电源近）', [VC.x + 0.2, VC.h + 0.25, VC.z], `${TG} tag-note`)); // 看总管那一站不出
+  item(() => has('p7Site') && westView(), ME, X.tag(world, '<b>预留</b> · 新变频柜放这里（4# 柜旁边，和原有柜子一排）', [VC.x + 0.2, VC.h + 0.25, VC.z], `${TG} tag-note`)); // 看总管那一站不出
   // ④ 第 1 步：先放空柜
   item(() => stepIs('vcBox'), ME, X.tag(vc.g, '先放<b>空柜</b>（线槽、导轨、端子排）· 门上贴飞奕标', [1.0, 1.3, 0.2], `${TG} tag-note`));
   // 柜外的线（世界坐标）
-  // 电源：配电室 5# 柜（原有冷冻泵启动回路）柜顶 → 往上 3.6 m → 往南越过 4# 柜 → 穿隔墙 → 新变频柜顶
+  // 电源：配电室 5# 柜（原有冷冻泵启动回路）柜顶 → 往上 3.6 m → 往南越过 4# 柜 → 新变频柜顶（同在配电室，不用穿墙）
   const top = (lx) => at(lx, VC.h);
   const pwTop = top(PW_LX);
   const feed = [C5TOP, [C5TOP[0], 3.6, C5TOP[2]], [C5TOP[0], 3.6, pwTop[2]], [pwTop[0], 3.6, pwTop[2]], pwTop];
@@ -283,7 +284,7 @@ export default function planA7(ctx) {
     return [s, [s[0], y, s[2]], [s[0], y, zr], [P.gx + 0.1, y, zr], [P.gx + 0.1, 1.0, zr], [P.gx + 0.1, 1.0, PZ + 0.45], [P.gx + 0.1, 0.62, PZ + 0.45]];
   });
   item('vmo', ME, ...motorRuns.map((pts) => pipe(world, pts, 0.016, DARK)));
-  // 电缆桥架：电机线沿顶板走（先往南、再往东到冷冻泵上方），电源线从配电室穿隔墙过来；电缆躺在桥架里
+  // 电缆桥架：电机线沿顶板走（先往南、再往东穿隔墙到冷冻泵上方），电源线在配电室里沿西墙过来；电缆躺在桥架里
   const mx = top(MO_LX[0])[0];
   item('vmo', ME, tray(world, { axis: 'z', from: top(MO_LX[1])[2] - 0.12, to: 4.2, y: 3.27, at: mx }), tray(world, { axis: 'x', from: mx - 0.1, to: CHWP[0].gx + 0.3, y: 3.27, at: 4.085 }));
   item('vpw', ME, tray(world, { axis: 'z', from: C5TOP[2] - 0.1, to: pwTop[2] + 0.1, y: 3.53, at: C5TOP[0], width: 0.16 }), tray(world, { axis: 'x', from: C5TOP[0] - 0.08, to: pwTop[0] + 0.08, y: 3.53, at: pwTop[2], width: 0.16 }));
@@ -372,8 +373,8 @@ export default function planA7(ctx) {
   const cbox = (a, b) => new THREE.Box3().setFromPoints([new V3(...V(vc, a)), new V3(...V(vc, b))]);
   VIEW.p7cab5 = () => ({ box: union(cbox([-0.45, 0.25, -0.2], [0.45, 1.7, 0.25]), ptBox(V(vc, [1.0, 1.35, 0.2]), 0.25)), dir: [1, 0.15, -0.25], pad: 1.02 });
   VIEW.p7door = () => ({ box: union(cabBox(vc, 0.15), ptBox(V(vc, [1.1, 1.45, 0.2]), 0.4)), dir: [1, 0.12, -0.18], pad: 1.04 });
-  VIEW.p7feed = () => ({ box: union(cabBox(vc, 0.3), bx(-20.1, 1.6, 1.5, -19.3, 3.9, 3.1)), dir: [0.75, 0.45, 0.9] });
-  VIEW.p7motor = () => ({ box: union(cabBox(vc, 0.2), bx(VC.x - 0.9, 0, VC.z - 0.8, VC.x + 0.5, 2.4, VC.z + 0.8), bx(-8.4, 0, PZ - 0.9, -4.0, 3.5, 4.2)), dir: [0.12, 0.7, 1], pad: 1.12 }); // 柜子西边多留一点
+  VIEW.p7feed = () => ({ box: union(cabBox(vc, 0.3), bx(AX0 - 0.1, 1.6, C5TOP[2] - 0.3, AX0 + 0.7, 3.9, VC.z)), dir: [0.75, 0.45, 0.9] }); // 5# 柜顶 → 新变频柜顶那段电源线
+  VIEW.p7motor = () => ({ box: union(cabBox(vc, 0.2), bx(VC.x - 0.4, 0, VC.z - 0.8, VC.x + 0.5, 2.4, VC.z + 0.8), bx(-8.4, 0, PZ - 0.9, -4.0, 3.5, 4.2)), dir: [0.12, 0.7, 1], pad: 1.12 }); // 柜子背贴西墙，西边只留一点
   VIEW.p7wires = () => ({ box: union(cabBox(vc, 0.2), ptBox(sp('CS'), 0.4), ptBox(sp('EV'), 0.4), bx(VC.x, 1.4, 0.3, -4.6, 4.0, 3.4)), dir: [0.12, 0.45, 1] });
   // 方式一：5# 柜（柜门朝东、合页在南：往柜里看时从东、略偏北看，开着的门不挡）
   VIEW.p7oIn = () => ({ box: union(c5box([-0.47, 0.1, -0.32], [0.47, 2.2, 0.33]), ptBox(V(C5, [1.45, 1.1, 0.3]), 0.5)), dir: [1, 0.12, -0.28], pad: 1.03 }); // 整个柜内 + 北边的说明牌
@@ -434,13 +435,13 @@ export default function planA7(ctx) {
         key: 'new',
         name: '新加变频柜',
         stages: {
-          2: { say: '配电室 5# 柜有原来的冷冻泵电源；机房西头靠隔墙留着放新变频柜的位置；总管上有位置装温度传感器。', keys: ['p7Fix', 'p7Slots', 'p7Site'], cam: 'p7site', tour: [{ label: '新变频柜预留位', cam: 'p7site', hold: 3.4 }, hdrStop] },
+          2: { say: '配电室 5# 柜有原来的冷冻泵电源；旁边 4# 柜南边空着，留给新变频柜（和原有柜子一排）；总管上有位置装温度传感器。', keys: ['p7Fix', 'p7Slots', 'p7Site'], cam: 'p7site', tour: [{ label: '新变频柜预留位', cam: 'p7site', hold: 3.4 }, hdrStop] },
           3: { say: '新加一台变频柜（门上贴飞奕标）：常用泵每台一个变频器，每 2 台水泵一个 FQ24，柜里配一个开关电源；柜门每台变频器一个转换开关；再加两支温度传感器。', keys: ['vcBox', 'vc', 'vpw', 'vmo', 'vfq', 'v485', 'tS', 'tSw', 'p7Rule', 'p7RuleSen'], doors: ['vfdc'], cam: 'p7cab', tour: [{ label: '新变频柜', cam: 'p7cab', hold: 3.6 }, { label: '总管上的温度传感器', cam: 'p7hdr' }] },
           5: stage5(['vfdc'], 'p7cab5', '新变频柜 · FQ24 → 变频器'),
           6: { say: '点 − / + 改水泵台数、常用台数、水系统个数，画面里的水泵、变频器、FQ24 箱（带开关电源）、温度传感器跟着加减，清单跟着变。', hide: ['vcBox', 'vc', 'vpw', 'vmo', 'vfq', 'v485', 'tS', 'tSw', 'vgo'] },
         },
         steps: [
-          { text: '机房西头靠配电室隔墙的预留位，先放一台空的新变频柜（门上贴飞奕标），打开柜门', show: ['vcBox'], cam: 'p7cab', doors: ['vfdc'] },
+          { text: '配电室 4# 柜南边的空位（和原有柜子一排），先放一台空的新变频柜（门上贴飞奕标），打开柜门', show: ['vcBox'], cam: 'p7cab', doors: ['vfdc'] },
           { text: '柜里装 2 台变频器（常用水泵每台一个）和进线开关', show: ['vc'], cam: 'p7cab', doors: ['vfdc'] },
           { text: '柜里导轨卡上 FQ24 × 1（每 2 台水泵一个，管 1#、2#）和开关电源（50W，220V 转 24V，红、黑线接 FQ24）', show: ['vfq'], cam: 'p7cab', doors: ['vfdc'] },
           { text: '接线：FQ24 的 485 线（绿）在柜里手拉手接两台变频器', show: ['v485'], cam: 'p7cab', doors: ['vfdc'] },
