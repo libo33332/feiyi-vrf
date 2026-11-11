@@ -2,6 +2,7 @@
 // 场景里共用的暖通设备：剖开的楼体、风冷模块、水冷主机、冷却塔、水泵、风机盘管、组合式空调箱、多联机 / 分体机 / 风管机、阀门、传感器。
 // 单位：米，y 向上。每个函数返回设备的 Group，必要时附带接口坐标或动画句柄。
 import { THREE, COLORS, mat, box, block, cyl, ball, pipe, flange, loadModel, fit, canvasTexture, label } from "../../../src/scene-kit.js";
+import { Parts } from "../parts.js";
 
 export const M = {
   wall: mat(COLORS.wall, { rough: 0.95 }),
@@ -164,7 +165,30 @@ export function airCooledModule(parent, [cx, y, cz], { L = 2.2, W = 1.1, H = 2.0
 }
 
 // ---------- 水冷主机（冷机.glb，外滩源项目模型）：四个接管在 -x 端水室，蒸发器（+z 侧）、冷凝器（-z 侧）下进上出 ----------
-export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e" } = {}) {
+// openPanels（2026-11-09 照 08 能效检测加的）：机组顶上两个柜子在 chiller.glb 里是整块实体，打不开；挖掉这两块的三角面，
+// main.js 另按原位置、原大小做能开门的控制柜、配电柜（chiller-cabs.js）。范围按模型实测（模型坐标），按三角形中心判断。
+const PANEL_BOX = { control: [[-10.63, 2.29, -14.94], [-7.27, 10.75, -6.23]], power: [[-10.63, 2.7, -0.62], [-4.19, 12.9, 10.95]] };
+const PANEL_CUTS = [[[-10.7, 2.28, -14.95], [-7.26, 10.76, -6.22]], [[-11.3, 2.71, -0.63], [-4.18, 13.0, 10.96]]];
+const cutCache = new WeakMap();
+function cutPanels(model) {
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const src = o.geometry;
+    if (!cutCache.has(src)) {
+      const pos = src.getAttribute("position"), idx = src.index, keep = [];
+      for (let t = 0; t < idx.count; t += 3) {
+        const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+        const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3, cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
+        if (!PANEL_CUTS.some(([lo, hi]) => cx >= lo[0] && cx <= hi[0] && cy >= lo[1] && cy <= hi[1] && cz >= lo[2] && cz <= hi[2])) keep.push(a, b, c);
+      }
+      const geo = src.clone();
+      geo.setIndex(keep);
+      cutCache.set(src, geo);
+    }
+    o.geometry = cutCache.get(src);
+  });
+}
+export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e", openPanels = false } = {}) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   parent.add(g);
@@ -172,6 +196,7 @@ export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e" } =
   const W = (length * 27.49) / 60.72;
   // ready：模型加载后给出机组顶部电控箱顶面的中心（控制柜的通讯线从这里接入）
   const ready = loadModel("chiller.glb").then((model) => {
+    if (openPanels) cutPanels(model);
     model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) m.color?.set(color); });
     const holder = fit(model, length);
     holder.rotation.y = Math.PI / 2; // 模型长边沿 z，转 90° 让长边沿 x、水室（接管端）朝 -x
@@ -184,7 +209,14 @@ export function chiller(parent, [x, y, z], { length = 3.2, color = "#35b56e" } =
   const pz = 0.202 * W;
   const low = y + 0.278 * H;
   const high = y + 0.456 * H;
-  return { g, H, W, ready, ports: { evapIn: [px, low, z + pz], evapOut: [px, high, z + pz], condIn: [px, low, z - pz], condOut: [px, high, z - pz] } };
+  // panels：两个柜子原来的范围（和 ports 同一套坐标；+z 面是柜门外表面）。模型长 60.72（沿模型 z）、底面在模型 y = -12.97，模型绕 y 转了 90°：模型 z → +x，模型 -x → +z
+  const s = length / 60.7234;
+  const fromModel = ([mx, my, mz]) => [x + s * mz, y + s * (my + 12.9682), z - s * mx];
+  const span = ([a, b]) => {
+    const p = fromModel(a), q = fromModel(b);
+    return { min: p.map((v, i) => Math.min(v, q[i])), max: p.map((v, i) => Math.max(v, q[i])) };
+  };
+  return { g, H, W, ready, ports: { evapIn: [px, low, z + pz], evapOut: [px, high, z + pz], condIn: [px, low, z - pz], condOut: [px, high, z - pz] }, panels: { control: span(PANEL_BOX.control), power: span(PANEL_BOX.power) } };
 }
 
 // ---------- 横流冷却塔（照外滩源项目的建模）：底座、塔体、两侧进风百叶、顶部风筒和风机 ----------
@@ -222,20 +254,61 @@ export function coolingTower(parent, [x, y, z], { w = 2.0, d = 2.0, h = 2.4 } = 
 }
 
 // ---------- 立式端吸泵（水泵.glb，外滩源项目模型）：进口在 +x 端、出口在泵壳顶部 ----------
-// 返回 { g, inlet, outlet }（出口为竖直短管顶）
-export function pump(parent, [x, y, z], { rotY = Math.PI / 2, length = 1.5, color = "#7d8994", plinth = true } = {}) {
+// 水泵：卧式单级离心泵（一端进水、顶上出水）。整台按 1.5 m 长画：电机（散热筋、后风罩、接线盒、铭牌）→ 联轴器护罩 → 轴承架 → 泵体（涡壳，带压力表）→ 锥形吸入口 → 进水法兰。
+// 进水端的法兰（局部 +x 端）和顶上的出水法兰，位置和原来的 pump.glb 一样，接管不用改；泵底在 g 的 y = 0，轴线离泵底 0.32 m。
+// 运行染色（X.running → scene-kit 的 runLook）会把没打 userData.keep 的网格整个刷成运行色 / 停机灰：泵体、电机这些大件跟着变，
+// 法兰、螺栓、底座、护罩、接线盒、铭牌这些细节（Parts 合并出来的网格）打了 keep，颜色不变，细节才看得出来。
+// 返回 { g, ready, inlet, outlet }：零件是直接画出来的，ready 是一个已经完成的 Promise（外面的代码还在 .then 里等它）。
+export function pump(parent, [x, y, z], { rotY = Math.PI / 2, length = 1.5, color = '#7d8994', plinth = true } = {}) {
   if (plinth) block(parent, [x - 1.0, y, z - 0.4], [x + 0.9, y + 0.12, z + 0.4], M.conc);
   const g = new THREE.Group();
   g.position.set(x, y + 0.12, z);
   parent.add(g);
-  const ready = loadModel("pump.glb").then((model) => {
-    const holder = fit(model, length);
-    holder.rotation.y = rotY;
-    model.traverse((o) => o.isMesh && (o.material = mat(color, { rough: 0.45, metal: 0.35 })));
-    g.add(holder);
-  });
-  const k = length / 1.5;
-  return { g, ready, inlet: [x + 0.75 * k, y + 0.44 * k, z], outlet: [x + 0.19 * k, y + 0.707 * k, z - 0.005 * k] }; // 出口按 pump.glb 顶部法兰实测（之前横向偏了 4 厘米）
+  const k = length / 1.5, AX = 0.32;
+  const h = new THREE.Group();
+  h.scale.setScalar(k);
+  h.rotation.y = rotY - Math.PI / 2; // 零件已经按长边沿 x 画好，rotY 取默认值（π/2）时不再转
+  g.add(h);
+  const body = mat(color, { rough: 0.45, metal: 0.35 });
+  const axial = (r, len, cx, extra = {}) => cyl(h, r, len, [cx, AX, 0], body, { axis: 'x', segments: 40, ...extra });
+  // ---- 随运行变色的大件 ----
+  axial(0.165, 0.46, -0.39); // 电机机身
+  for (let i = 0; i < 6; i++) axial(0.177, 0.016, -0.585 + i * 0.075); // 散热筋
+  axial(0.158, 0.13, -0.685, { r2: 0.12 }); // 后风罩（尾部收小）
+  axial(0.1, 0.12, 0.03); // 轴承架
+  axial(0.215, 0.2, 0.19, { segments: 48 }); // 泵体（涡壳）
+  for (const cx of [0.092, 0.288]) axial(0.224, 0.012, cx, { segments: 48 }); // 泵体两面的凸缘
+  cyl(h, 0.075, 0.17, [0.19, 0.49, 0], body, { segments: 32 }); // 出水口短管（朝上）
+  axial(0.085, 0.4, 0.49, { r2: 0.16 }); // 吸入口：从泵体渐缩到管径
+  axial(0.085, 0.05, 0.715, { segments: 32 }); // 进水法兰前的直管
+  // ---- 细节：合并成几个网格，打 keep，不随运行变色 ----
+  const P = new Parts();
+  const STEEL = '#aab3bb', DARK = '#2b2f33', FRAME = '#4d555d', YELLOW = '#e3b93c';
+  P.block([-0.72, 0, -0.34], [0.72, 0.045, 0.34], FRAME); // 底座
+  for (const s of [-1, 1]) P.block([-0.56, 0.045, Math.min(s * 0.13, s * 0.2)], [-0.22, 0.16, Math.max(s * 0.13, s * 0.2)], FRAME); // 电机机脚
+  P.block([0.08, 0.045, -0.1], [0.3, 0.12, 0.1], FRAME); // 泵体支脚
+  P.block([-0.02, 0.045, -0.05], [0.08, 0.24, 0.05], FRAME); // 轴承架支脚
+  for (const sx of [-0.66, 0.66]) for (const sz of [-0.28, 0.28]) P.cyl([sx, 0.055, sz], 0.014, 0.02, STEEL, { seg: 6, kind: 'metal' }); // 地脚螺栓
+  P.cyl([-0.095, AX, 0], 0.122, 0.13, YELLOW, { axis: 'x', seg: 32 }); // 联轴器护罩
+  for (const cx of [-0.155, -0.035]) P.cyl([cx, AX, 0], 0.126, 0.01, '#9aa2a9', { axis: 'x', seg: 32, kind: 'metal' }); // 护罩两端的箍
+  P.box([-0.36, 0.535, 0], [0.14, 0.07, 0.11], DARK); // 接线盒
+  P.box([-0.36, 0.575, 0], [0.15, 0.01, 0.12], '#3a4046'); // 接线盒盖
+  P.cyl([-0.36, 0.535, 0.07], 0.014, 0.03, '#1b1e21', { axis: 'z', seg: 12 }); // 进线格兰
+  P.box([-0.4, AX + 0.02, 0.1665], [0.11, 0.065, 0.004], '#d8dde0'); // 电机铭牌
+  P.cyl([-0.752, AX, 0], 0.03, 0.008, DARK, { axis: 'x', seg: 16 }); // 风罩尾部中心
+  P.cyl([0.12, 0.52, 0.13], 0.006, 0.07, STEEL, { seg: 8, kind: 'metal' }); // 压力表接管
+  P.cyl([0.12, 0.575, 0.124], 0.039, 0.012, DARK, { axis: 'z', seg: 24, kind: 'metal' }); // 表壳
+  P.cyl([0.12, 0.575, 0.133], 0.033, 0.012, '#eef0f1', { axis: 'z', seg: 24 }); // 表盘
+  P.box([0.123, 0.58, 0.14], [0.003, 0.028, 0.002], '#d8432e'); // 指针
+  P.cyl([0.19, 0.575, 0], 0.115, 0.024, STEEL, { seg: 40, kind: 'metal' }); // 出水法兰（顶面 0.587，管子从这里往上）
+  P.cyl([0.738, AX, 0], 0.115, 0.024, STEEL, { axis: 'x', seg: 40, kind: 'metal' }); // 进水法兰（端面 0.75，管子从这里往外）
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4, c = Math.cos(a) * 0.093, d = Math.sin(a) * 0.093;
+    P.cyl([0.19 + c, 0.59, d], 0.009, 0.012, DARK, { seg: 6 }); // 出水法兰螺栓
+    P.cyl([0.75, AX + c, d], 0.009, 0.012, DARK, { axis: 'x', seg: 6 }); // 进水法兰螺栓
+  }
+  for (const m of P.build(h, { shadow: true })) m.userData.keep = true;
+  return { g, ready: Promise.resolve(), inlet: [x + 0.75 * k, y + 0.44 * k, z], outlet: [x + 0.19 * k, y + 0.707 * k, z - 0.005 * k] };
 }
 
 // ---------- 卧式暗装风机盘管（吊顶内）+ 送风口 / 回风口 + 冷凝水管；返回机身与 LED ----------

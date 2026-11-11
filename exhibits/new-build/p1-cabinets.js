@@ -22,6 +22,16 @@ export function markProducts(X, cab, key, texts = {}) {
     g.userData.cabinet = cab;
     cab.products.add(name);
     g.add(new THREE.Mesh(new THREE.BoxGeometry(it.w * k, it.h * k, 0.06), HIDDEN));
+    if (it.model) { // 版位里放产品库模型：按宽度缩放，底边对齐版位底边，背面贴安装板
+      const PM = { 变频器: [0.1092, 0.193] }[name];
+      if (PM) {
+        // 模型放进柜体（不放进产品件）：客户原有的变频器跟柜子一起显示、一起虚化。放进产品件的话，方案库会把它当成「我们的产品」一直实心显示，
+        //   柜子虚化了它还在，远景里像一个飘着的灰方块（11-09 走查：第 7 条「改造前没有变频器」时也冒出两台）
+        const s = (it.w * k) / PM[0], m = X.product(name, s);
+        m.position.set(g.position.x, g.position.y - (it.h * k) / 2, g.position.z - 0.048);
+        cab.inside.add(m);
+      }
+    }
     (groups[name] ??= []).push(g);
   }
   for (const [name, list] of Object.entries(groups)) {

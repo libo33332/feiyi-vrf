@@ -20,7 +20,7 @@ import { M as MAT, CABLE, building, ahu, duct, ceilingFcu, officeDesk, airCooled
 
 // ---------- 方案、颜色 ----------
 // 方案清单从矩阵读（2026-11-05 主理人同意，矩阵 data/scenarios.json 已按我们的方案改，场景名改成「供暖场景」）。
-// 设备以场景为准，卖给谁以用户给的新矩阵为准：节能分包 / 渠道商 / 终端客户；FQ31 只在「普通传感器 + FQ31」来源时出现；锅炉直供没有阀可调，不放 FQ23S
+// 设备以场景为准，卖给谁以用户给的新矩阵为准：节能分包 / 渠道商 / 工程人员；FQ31 只在「普通传感器 + FQ31」来源时出现；锅炉直供没有阀可调，不放 FQ23S
 const MODES = modesOf("供暖场景");
 const M_DIRECT = 1, M_BOILER = 2, M_CITY = 3, M_GEO = 4, M_RAD = 5;
 const MAIN_MODES = [M_DIRECT, M_BOILER, M_CITY, M_GEO]; // 主楼的四个方案；方案 5 只显示暖气片楼 // 方案号：以后再调顺序只改上面一行和这里

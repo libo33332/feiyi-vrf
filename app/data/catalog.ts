@@ -3,6 +3,7 @@ import PRODUCT_DATA from "../../data/products.json";
 import SCENARIO_DATA from "../../data/scenarios.json";
 import BUYER_DATA from "../../data/buyers.json";
 import { SCENES } from "../../src/scenes.js";
+import { publicUrl } from "../base";
 
 export interface Product {
   id: string;
@@ -24,6 +25,7 @@ export interface Solution {
   products: string[];
 }
 export interface SceneEntry {
+  seq: string; // 场景库里显示的编号：首页显示的场景按顺序 01、02……连着排（2026-11-10 用户：场景库编号重新排）；首页不显示的场景是 ""
   no: string; // 两位编号，例如 "08"
   slug: string; // 文件夹名，也是网址里的名字
   name: string;
@@ -37,7 +39,7 @@ export const products = PRODUCT_DATA as Product[];
 const scenarios = SCENARIO_DATA as { name: string; solutions: Solution[] }[];
 export const buyers = BUYER_DATA as Record<string, string>;
 // 卖给谁：按钮上用短名，悬停看全称
-export const BUYER_SHORT: Record<string, string> = { A: "工程总包", B: "节能分包", C: "渠道商", D: "机电厂家", E: "售后服务", F: "终端客户" };
+export const BUYER_SHORT: Record<string, string> = { A: "工程总包", B: "节能分包", C: "渠道商", D: "机电厂家", E: "官方售后", F: "工程人员" }; // 2026-11-10 用户改名：售后服务 → 官方售后，终端客户 → 工程人员
 
 // 缩略图：构建时由 Vite 收集，文件名就是型号（/ 换成 _）或场景文件夹名
 const byFile = (files: Record<string, string>) =>
@@ -54,14 +56,18 @@ export const productLink = (id: string) => `/products/?id=${encodeURIComponent(i
 export const scenes: SceneEntry[] = (SCENES as { no: number; slug: string; name: string; hint: string; hidden?: boolean }[]).map((s) => ({
   ...s,
   no: String(s.no).padStart(2, "0"),
+  seq: "",
   solutions: scenarios.find((x) => x.name === s.name)?.solutions ?? [],
   thumb: SCENE_THUMBS[s.slug],
 }));
 export const shownScenes = scenes.filter((s) => !s.hidden);
+// 显示用的编号连着排（02 首页不显示，后面的往前补）；src/scenes.js 里的 no 不动，分支名、改动检查还按它认
+shownScenes.forEach((s, i) => (s.seq = String(i + 1).padStart(2, "0")));
 export const sceneBySlug = (slug: string) => scenes.find((s) => s.slug === slug);
 // 网址和原来一样：exhibits/<文件夹>/?mode=2
 export const sceneLink = (slug: string, mode?: number) => `/exhibits/${slug}/${mode ? `?mode=${mode}` : ""}`;
-export const listLink = (tab: "products" | "scenes") => `/?tab=${tab}`;
+// 首页（src/home/，飞奕方案库）是另一个 React 程序：从产品页、场景页回首页都是整页跳转（用 <a href>，不用路由的 Link）
+export const homeLink = (tab?: "ai" | "products" | "scenes") => publicUrl(tab ? `?tab=${tab}` : "");
 
 // 一个产品用在哪些场景的哪些方案里（按矩阵）
 export function usesOf(id: string) {
@@ -71,4 +77,4 @@ export function usesOf(id: string) {
 }
 
 // public/ 下的文件（照片、模型）的完整地址：页面现在不一定在根目录（products/、exhibits/<文件夹>/），按网站根目录算
-export { publicUrl } from "../base";
+export { publicUrl };
