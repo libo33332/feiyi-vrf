@@ -38,8 +38,8 @@ export function ont(g, { y, front }) {
   return leds; // PON、LAN、LOS（红）、电源
 }
 
-// 交换机（1U，16 口）：返回每个口的灯 set(0～1) 和每个口在交换机正面的位置（柜子坐标）
-export function switch16(g, { y, front }) {
+// 交换机（1U，16 口）：返回每个口的灯 set(0～1) 和每个口在交换机正面的位置（柜子坐标）；label 是面板右边那行字（原有机柜里客户自己的那台写「原有交换机」）
+export function switch16(g, { y, front, label = '交换机 16 口' }) {
   const P = new Parts();
   box1u(P, y, 1, front, 0.25, '#2d3238');
   const ports = [];
@@ -51,9 +51,48 @@ export function switch16(g, { y, front }) {
   P.build(g);
   const leds = ports.map(([x, yy]) => led(g, [x + 0.011, yy + 0.004, front + 0.0012], '#52f07a', { size: [0.0035, 0.0035] }));
   decal(g, 0.07, 0.012, [0.17, y + 0.03, front + 0.0012], (c, W, H) => {
-    c.fillStyle = '#d6dade'; c.font = `bold ${H * 0.7}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('交换机 16 口', W / 2, H / 2 + 1);
+    c.fillStyle = '#d6dade'; c.font = `bold ${H * 0.7}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, W / 2, H / 2 + 1);
   }, { px: 256 });
   return { leds, ports };
+}
+
+// ---------- 客户原有弱电机柜里已经有的设备（方式一「装进原有机柜」，11-11）：配线架、录像机、UPS，都是示意，不是我们装的 ----------
+// 配线架（1U，24 口）：深灰面板 + 一排网口 + 几根已经插着的跳线头
+export function patchPanel(g, { y, front, label = '配线架 24 口' }) {
+  const P = new Parts();
+  box1u(P, y, 1, front, 0.1, '#3a3f45');
+  for (let k = 0; k < 24; k++) {
+    const x = -0.2 + k * 0.0145 + Math.floor(k / 6) * 0.012;
+    P.block([x - 0.0055, y + 0.012, front], [x + 0.0055, y + 0.024, front + 0.001], '#0d0f11');
+    if (k % 3 !== 2) P.block([x - 0.004, y + 0.013, front + 0.001], [x + 0.004, y + 0.023, front + 0.012], k % 2 ? '#3b82c4' : '#d9a23a'); // 已经插着的跳线头
+  }
+  P.build(g);
+  decal(g, 0.09, 0.011, [0.16, y + 0.034, front + 0.0012], (c, W, H) => {
+    c.fillStyle = '#d6dade'; c.font = `bold ${H * 0.75}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, W / 2, H / 2 + 1);
+  }, { px: 256 });
+}
+// 录像机这类 2U 设备：黑色面板 + 一条状态屏 + 几个按键
+export function box2u(g, { y, front, label = '硬盘录像机' }) {
+  const P = new Parts();
+  const hh = box1u(P, y, 2, front, 0.4, '#24282c');
+  P.block([-0.19, y + 0.03, front], [-0.05, y + hh - 0.02, front + 0.002], '#0b1118', 'gloss');
+  for (let k = 0; k < 5; k++) P.cyl([0.02 + k * 0.03, y + hh / 2, front + 0.002], 0.006, 0.004, '#5b6168', { axis: 'z', seg: 12 });
+  P.build(g);
+  led(g, [0.19, y + hh / 2, front + 0.002], '#52f07a', { size: [0.006, 0.006], round: true })(1);
+  decal(g, 0.1, 0.014, [0.12, y + hh - 0.014, front + 0.0022], (c, W, H) => {
+    c.fillStyle = '#c9ced2'; c.font = `bold ${H * 0.72}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, W / 2, H / 2 + 1);
+  }, { px: 256 });
+}
+// UPS（放在机柜最底下）：深灰机身 + 小屏
+export function ups(g, { y, front, h = 0.2 }) {
+  const P = new Parts();
+  P.block([-0.222, y, front - 0.42], [0.222, y + h, front], '#2d3238');
+  P.block([-0.19, y + h * 0.3, front], [-0.07, y + h * 0.75, front + 0.002], '#16303a', 'gloss');
+  for (let k = 0; k < 6; k++) P.block([0.0 + k * 0.03, y + h * 0.2, front], [0.02 + k * 0.03, y + h * 0.8, front + 0.0015], '#1d2125'); // 散热格栅
+  P.build(g);
+  decal(g, 0.07, 0.016, [-0.13, y + h * 0.88, front + 0.0012], (c, W, H) => {
+    c.fillStyle = '#c9ced2'; c.font = `bold ${H * 0.72}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('UPS', W / 2, H / 2 + 1);
+  }, { px: 160 });
 }
 
 // 本地服务器（2U）：银色面板、8 个硬盘位、电源键；返回电源灯和硬盘灯 set
