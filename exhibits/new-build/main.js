@@ -748,7 +748,8 @@ const FCUS = [2, 3].map((i) => {
     block(card, [-0.027, 0.06, 0.0061], [0.027, 0.085, 0.0063], mat("#b8892f", { rough: 0.4 })); // 卡面的酒店标识条
     F.card = { card, lamp, k };
     const cardTag = tag(k, `插卡取电 <b data-screen="card"></b>`, [0, 0.16, 0.05]);
-    tag(world, `<b data-screen="cardstep"></b>`, [-5.95, y + 2.05, -2.85]); // 步骤牌：温控器和吊顶风盘之间
+    const stepTag = tag(world, `<b data-screen="cardstep"></b>`, [-5.95, y + 2.05, -2.85]); // 步骤牌：温控器和吊顶风盘之间
+    X.onFrame(() => (stepTag.userData.hidden = LIB.open)); // 只给园区的插卡演示用；方案库里不出（第 6 条是平台远程关风盘，没人拔卡，这句话会说错）
     focusable(k, { dir: [0.15, 0.1, 1], dist: 0.7, tag: cardTag, action: () => ((CARD.in = !CARD.in), (CARD.timer = 0)) });
   }
   focusable(g, { dir: [0.15, 0.1, 1], dist: 0.9, tag: g.userData.tag });
