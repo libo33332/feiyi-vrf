@@ -501,6 +501,7 @@ body.lib-open .fs-panel > .lib-round[hidden] { display: none; }
 .lib-pbody .lib-sub { margin: 6px 0 0; font-size: 12.5px; line-height: 1.6; color: #71717a; }
 .lib-link { margin-left: 8px; padding: 0; border: 0; background: none; color: #0151a4; font: inherit; cursor: pointer; }
 .lib-link:hover { text-decoration: underline; }
+.lib-link[hidden] { display: none; } /* 节能效益「跳过演示」「再放一遍」按放没放完切换 */
 .lib-pbody .lib-ways { display: inline-flex; gap: 2px; margin: 0; padding: 3px; border-radius: 10px; background: rgba(24, 24, 27, 0.06); }
 .lib-pbody .lib-ways button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: #52525b; font-size: 12.5px; font-weight: 400; }
 .lib-pbody .lib-ways button b { color: inherit; font-size: 12px; font-weight: 600; }
@@ -519,8 +520,8 @@ body.lib-open .fs-panel > .lib-round[hidden] { display: none; }
 .lib-pbody .lib-bom { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 12px; width: auto; margin-top: 10px; font-size: 12.5px; color: #71717a; }
 .lib-pbody .lib-bom b { color: #18181b; white-space: nowrap; }
 .lib-pbody .lib-bom .q { color: #0151a4; font-weight: 600; white-space: nowrap; }
-/* ①～⑥ 进度：六段，当前这段黑、看过的灰；④ 按装到第几步填一截 */
-body.lib-open .lib-stages { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 0; }
+/* ①～⑤ 进度：五段（11-11 改顺序，见 plan-library.js 的 ORDER），当前这段黑、看过的灰；④ 预设与安装按到了第几步填一截 */
+body.lib-open .lib-stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 0; }
 body.lib-open .lib-stages[hidden] { display: none; }
 body.lib-open .lib-chip { display: block; padding: 0; border: 0; border-radius: 0; background: none; color: #a1a1aa; font: inherit; font-size: 12.5px; text-align: left; white-space: nowrap; cursor: pointer; }
 body.lib-open .lib-chip::before { content: ""; display: block; height: 4px; margin-bottom: 6px; border-radius: 4px; background: linear-gradient(to right, var(--fill, #18181b) var(--p, 0%), #e4e4e7 var(--p, 0%)); }

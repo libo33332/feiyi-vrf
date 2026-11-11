@@ -1,6 +1,6 @@
 // 方案库（2026-11-09 用户：按《产品方案库索引》把「系统级 › 空调 › 水系统」做进 01，先把水冷机组小投资 4 条做全）。
 // 进 A 楼 → 右侧「方案库 · 水系统」：左边目录（照索引的层级，水系统 37 条）；点一条：
-//   做全的 4 条（序号 1～4）：底部换成 6 块 ① 原本状态 ② 预设场景 ③ 推荐产品 ④ 安装过程 ⑤ 节能效益 ⑥ 配套数量，右侧写这一块的内容，三维跟着变；
+//   做全的 4 条（序号 1～4）：底部换成 5 块 ① 原本状态 ② 推荐产品 ③ 节能效益 ④ 预设与安装 ⑤ 配套数量（11-11 改的顺序，见下面 ORDER），三维跟着变；
 //   其余 33 条：右侧文字卡（指标拆解、用什么 + 配套原则、对应园区哪里），三维标「待做」。
 // A 楼进方案库时变回改造前（RETRO 里的群控加装件藏掉），退出时恢复；园区原来的 3 个方案不受影响。
 // 安装过程照 09 / 10 的做法：一步一步翻，每一步把这一步要装的东西摆出来（一路点下一步进来也一样，不靠跳步时的准备）。
@@ -10,8 +10,16 @@ import { PLANS as INDEX, PLAN_PATH } from "./plan-index.js";
 import { LIB, LIB_MODE } from "./lib-a.js";
 import { THREE } from "./kit/exhibit-kit.js";
 
-const STAGES = ["原本状态", "预设场景", "推荐产品", "安装过程", "节能效益", "配套数量"];
-const NUM = ["①", "②", "③", "④", "⑤", "⑥"];
+// 块的先后（2026-11-11 用户：顺序改成 ① 原本状态 ② 推荐产品 ③ 节能效益 ④ 预设与安装 ⑤ 配套数量——原来的 ② 预设场景、④ 安装过程合成一块，
+//   先看预设场景（现场有什么能直接用），再一步一步装；后面各场景的方案库都照这个顺序）。
+//   方案文件里 stages 的编号照旧不动（1 原本状态 2 预设场景 3 推荐产品 4 安装过程 5 节能效益 6 配套数量），S.stage、LIB.stage、首页发来的 setStage(6) 也都还是这套；
+//   这里只管显示第几块、左右按钮先翻到哪一块。
+const STAGES = ["原本状态", "预设场景", "推荐产品", "安装过程", "节能效益", "配套数量"]; // 按方案文件里的编号
+const ORDER = [[1], [3], [5], [2, 4], [6]]; // 显示的第 i 块 → 方案文件里的哪几块
+const SLOT = ["原本状态", "推荐产品", "节能效益", "预设与安装", "配套数量"];
+const NUM = ["①", "②", "③", "④", "⑤"];
+const slotOf = (stage) => ORDER.findIndex((ks) => ks.includes(stage)); // 显示第几块（从 0 起）
+const NEXT = { 1: 3, 3: 5, 5: 2 }, PREV = { 3: 1, 5: 3, 2: 5 }; // 2 → 4 第 1 步、4 最后一步 → 6、6 → 4 最后一步，在 fwd / back / setStep 里
 const pct = (v) => `${+v.toFixed(2)}%`;
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const INVESTS = ["小投资", "中投资", "大投资", "非节能需求", "未标注"];
@@ -133,7 +141,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     detail.querySelectorAll("[data-lib-tour]").forEach((b, k) => b.classList.toggle("on", k === i));
     fly(st.tour[i].cam);
   }
-  // 底部讲解条：第几块、这一块讲什么（④ 是这一步装什么）、装法切换、巡看、⑤ 演示说明、⑥ 填台数出清单；左右按钮、①～⑥ 进度
+  // 底部讲解条：第几块、这一块讲什么（安装过程是这一步装什么）、装法切换、巡看、节能效益演示说明、配套数量填台数出清单；左右按钮、①～⑤ 进度
   function renderPlayer() {
     const p = INDEX.find((x) => x.seq === S.seq);
     const P = p && PLANS[p.seq];
@@ -153,40 +161,60 @@ export function mountLibrary(X, { A, retro, campus }) {
     }
     const st = P.stages?.[S.stage] ?? {};
     const n = P.steps.length;
-    let eye = `${NUM[S.stage - 1]} ${STAGES[S.stage - 1]} · ${S.stage} / 6`;
+    const cur = slotOf(S.stage);
+    let eye = `${NUM[cur]} ${SLOT[cur]} · ${cur + 1} / ${ORDER.length}`;
     let say = st.say ?? "";
     let more = "";
-    if (S.stage === 4) (eye += ` · 第 ${S.step + 1} / ${n} 步`), (say = P.steps[S.step].text);
+    if (S.stage === 2) eye += ` · ${STAGES[1]}`;
+    if (S.stage === 4) (eye += ` · 安装第 ${S.step + 1} / ${n} 步`), (say = P.steps[S.step].text);
     else more += tourHtml(st);
-    const replay = S.stage === 5 && P.fx ? `<button type="button" class="lib-link" data-lib-replay>再放一遍</button>` : ""; // ⑤ 的演示说明和讲解文字基本是同一句，不再单列
+    // 节能效益：演示放着的时候是「跳过演示 ›」（直接到放完的样子，下面的计算卡片出来），放完是「再放一遍」；每帧按 LIB.fxDone 切（见 onFrame）
+    const replay = S.stage === 5 && P.fx ? `<button type="button" class="lib-link" data-lib-skip title="不看演示，直接看节能计算">跳过演示 ›</button><button type="button" class="lib-link" data-lib-replay hidden>再放一遍</button>` : ""; // 演示说明和讲解文字基本是同一句，不再单列
     if (S.stage === 6)
       more += `<div class="lib-calc">${P.calc.map((c) => `<div class="lib-qrow"><span>${esc(c.label)}</span><span class="lib-stepper"><button type="button" data-lib-dec="${c.key}" aria-label="减一">−</button><input type="text" inputmode="numeric" value="${S.qty[p.seq][c.key]}" data-lib-qty="${c.key}" aria-label="${esc(c.label)}"><button type="button" data-lib-inc="${c.key}" aria-label="加一">+</button></span></div>`).join("")}</div>
         <div class="lib-bom">${bomRows(p.seq)}</div>`;
     detail.innerHTML = `<div class="lib-eye"><span>${eye}${replay}</span>${S.stage >= 2 ? wayHtml(P, "lib-ways") : ""}</div><p class="lib-say">${esc(say)}</p>${more}`;
     prevBtn.disabled = S.stage <= 1;
     nextBtn.disabled = S.stage >= 6;
-    prevBtn.title = S.stage === 4 && S.step > 0 ? "上一步（←）" : "上一块（←）";
-    nextBtn.title = S.stage === 4 && S.step + 1 < n ? "下一步（→）" : S.stage < 6 ? `下一块：${STAGES[S.stage]}（→）` : "";
-    stages.innerHTML = STAGES.map((t, i) => {
-      const k = i + 1;
-      const fill = k < S.stage ? 100 : k > S.stage ? 0 : k === 4 ? Math.round(((S.step + 1) / n) * 100) : 100;
-      return `<button type="button" class="lib-chip${S.stage === k ? " on" : k < S.stage ? " done" : ""}" data-lib-stage="${k}" style="--p:${fill}%"><span>${NUM[i]}</span>${t}</button>`;
+    prevBtn.title = S.stage === 4 ? "上一步（←）" : "上一块（←）";
+    nextBtn.title = S.stage === 4 && S.step + 1 < n ? "下一步（→）" : S.stage === 2 ? "下一步：开始安装（→）" : S.stage < 6 ? `下一块：${SLOT[slotOf(NEXT[S.stage] ?? 6)]}（→）` : "";
+    // 进度：预设与安装这一块按「预设场景 + 每一步」算（预设场景算第 1 格）
+    const sub = S.stage === 2 ? 1 : S.stage === 4 ? S.step + 2 : 0;
+    stages.innerHTML = ORDER.map((ks, i) => {
+      const fill = i < cur ? 100 : i > cur ? 0 : ks.length > 1 ? Math.round((sub / (n + 1)) * 100) : 100;
+      return `<button type="button" class="lib-chip${i === cur ? " on" : i < cur ? " done" : ""}" data-lib-stage="${ks[0]}" style="--p:${fill}%"><span>${NUM[i]}</span>${SLOT[i]}</button>`;
     }).join("");
   }
-  // 讲解条左右按钮（键盘 ← →）：平常一块一块翻；④ 里一步一步翻
+  // 节能效益：跳过演示 = 演示时间直接拨到结束（LIB.fxDone，计算卡片出来、各条的读数牌是放完的样子），镜头去巡看的最后一处（2026-11-11 用户）；
+  //   再放一遍 = 时间拨回 0，巡看从第一处重新自己走（不然跳过以后再放，镜头会停在最后一处）
+  function skipFx() {
+    const P = S.seq && PLANS[S.seq];
+    if (!P || S.stage !== 5) return;
+    LIB.fxT = Math.max(LIB.fxT, P.fx?.dur ?? 3.4);
+    const tour = P.stages[5]?.tour;
+    S.tour.auto = false;
+    if (tour) tourGo(tour.length - 1);
+  }
+  function replayFx() {
+    const P = S.seq && PLANS[S.seq];
+    LIB.fxT = 0;
+    const tour = P?.stages?.[5]?.tour;
+    if (tour) (S.tour.auto = true), tourGo(0);
+  }
+  // 讲解条左右按钮（键盘 ← →）：平常一块一块翻（顺序见开头 ORDER）；预设与安装里先预设场景、再一步一步翻
   function back() {
     const P = S.seq && PLANS[S.seq];
     if (!P) return;
     if (S.stage === 4) return setStep(S.step - 1);
-    if (S.stage === 5) return setStep(P.steps.length - 1);
-    setStage(S.stage - 1);
+    if (S.stage === 6) return setStep(P.steps.length - 1);
+    if (PREV[S.stage]) setStage(PREV[S.stage]);
   }
   function fwd() {
     const P = S.seq && PLANS[S.seq];
     if (!P) return;
     if (S.stage === 4) return setStep(S.step + 1);
-    if (S.stage === 3) return setStep(0);
-    setStage(S.stage + 1);
+    if (S.stage === 2) return setStep(0);
+    if (NEXT[S.stage]) setStage(NEXT[S.stage]);
   }
   // 产品卡片角上标数量（⑥ 改了台数跟着变）
   X.onPanel((mode) => {
@@ -410,8 +438,8 @@ export function mountLibrary(X, { A, retro, campus }) {
   }
   function setStep(k) {
     const P = PLANS[S.seq];
-    if (k < 0) return setStage(3);
-    if (k >= P.steps.length) return setStage(5);
+    if (k < 0) return setStage(2); // 第 1 步往回：预设场景
+    if (k >= P.steps.length) return setStage(6); // 最后一步往后：配套数量
     S.stage = 4;
     S.step = k;
     apply();
@@ -487,7 +515,8 @@ export function mountLibrary(X, { A, retro, campus }) {
     if (st && !st.disabled) return setStage(Number(st.dataset.libStage));
     const wy = t.closest("[data-lib-way]");
     if (wy) return setWay(Number(wy.dataset.libWay));
-    if (t.closest("[data-lib-replay]")) return void (LIB.fxT = 0);
+    if (t.closest("[data-lib-skip]")) return skipFx();
+    if (t.closest("[data-lib-replay]")) return replayFx();
     const td = t.closest("[data-lib-tour]");
     if (td) return (S.tour.auto = false), tourGo(Number(td.dataset.libTour));
     if (t.closest("[data-lib-back]")) return back();
@@ -544,6 +573,11 @@ export function mountLibrary(X, { A, retro, campus }) {
   X.onFrame((dt, r, st) => {
     const P = S.seq && PLANS[S.seq];
     banner.classList.toggle("on", !!(LIB.open && P && S.stage === 5 && (P.v2 ? LIB.fxDone : true) && banner.innerHTML));
+    if (LIB.open && S.stage === 5) {
+      const done = !P?.v2 || LIB.fxDone, sk = detail.querySelector("[data-lib-skip]"), rp = detail.querySelector("[data-lib-replay]");
+      if (sk && sk.hidden !== done) sk.hidden = done;
+      if (rp && rp.hidden !== !done) rp.hidden = !done;
+    }
     // 近景时收起楼层牌（会被画面边缘、面板切成碎片）
     const near = LIB.open && X.camera.position.distanceTo(X.controls.target) < 11;
     if (document.body.classList.contains("lib-near") !== near) document.body.classList.toggle("lib-near", near);
