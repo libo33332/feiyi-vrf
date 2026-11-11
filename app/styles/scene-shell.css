@@ -1,5 +1,5 @@
 /* 场景页外壳的统一样式（新框架在加载场景自己的 kit/fullscreen.css 之后再加载这一份，所以这里的写法优先）。
-   只管 17 个场景共用的那几样：左上角「产品 / 场景」切换、方案按钮的选中状态。颜色和首页一致，用飞奕品牌蓝（取自 logo）。
+   只管 17 个场景共用的那几样：左上角「方案库 / AI 找方案 / 产品库 / 场景库」切换（和首页顶栏一样：选中黑底白字）、方案按钮的选中状态（飞奕品牌蓝，取自 logo）。
    只改颜色和圆角，不改大小和位置：场景里别的东西是按这几个元素原来的位置摆的。
    场景自己画的面板、按钮、看板不在这里管，归各场景的 kit/fullscreen.css。 */
 .toptabs {
@@ -15,13 +15,13 @@
   transition: background 0.15s, color 0.15s;
 }
 .toptabs a:hover {
-  background: #e7eff9 !important;
-  color: #0151a4 !important;
+  background: #e4e4e7 !important;
+  color: #18181b !important;
 }
 .toptabs a[aria-current="page"] {
-  background: #0151a4 !important;
-  color: #fff !important;
-  box-shadow: 0 4px 12px -4px rgba(1, 81, 164, 0.55) !important;
+  background: #18181b !important;
+  color: #fafafa !important;
+  box-shadow: 0 4px 12px -4px rgba(24, 24, 27, 0.45) !important;
 }
 .fs-panel .mode[aria-selected="true"] {
   background: #e7eff9;
@@ -30,4 +30,65 @@
 }
 .fs-panel .mode[aria-selected="true"] span {
   color: #0151a4;
+}
+
+/* 嵌在首页方案库中间的 iframe 里（html.embedded，app/pages/ScenePage.tsx 加的）：首页自己有顶栏，这里的 tab 藏掉；
+   左右换场景的箭头也藏掉（中间放的是选中方案对应的场景，换成别的场景就和右边的配置清单对不上了）；
+   右上角那行操作提示也藏掉（框里窄，会压到多联机、分体机、风机这几个场景自己的大标题），「标注」「回到默认视角」按钮留着 */
+.embedded .toptabs,
+.embedded .fs-arrow,
+.embedded .fs-tools > span:first-child {
+  display: none !important;
+}
+
+/* 01 全品类空调群控的 A 楼方案库（body.lib-open）嵌着时，左上角的路径条（‹ 全品类空调群控 / A 楼 · 水机系统 / 方案库）
+   和方案小卡（方案名、点名字换方案、投资档、节能率）也藏掉（2026-11-11 用户：这部分也不需要了）：
+   选哪条方案由首页的方案列表定；在 3D 里换方案，首页右边的配置清单不会跟着变。
+   路径条上的「‹」跟着没了，回方案列表靠下面统一的「← 返回」。
+   01 的文件没动：小卡不占位置以后，01 自己会把模型摆进多出来的那块画面。单独打开 01（不嵌着）不受影响。 */
+.embedded .lib-crumbbar,
+.embedded .lib-tree {
+  display: none !important;
+}
+
+/* 嵌着时的「← 返回」，所有场景一个样（2026-11-11 用户：索引的 3D 场景里返回按钮样式统一，照 01 方案库那个）：
+   外壳原来那个灰字「← 返回」藏掉（各场景位置、大小不一样，多联机、分体机连标题区带它一起藏了），
+   换成 app/pages/ScenePage.tsx 放在页面左上角的独立按钮 .embed-back：白色小按钮，和 01 方案库右上角「标注」「回到默认视角」同一套样子、同高 34。
+   场景标题（场景名）照旧在原来的位置，只是上面少了那行灰字 */
+.embedded .fs-back {
+  display: none !important;
+}
+.embed-back {
+  position: fixed;
+  top: 16px;
+  left: 22px;
+  z-index: 70; /* 01 加载遮罩是 60：加载中也能点回去 */
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.86);
+  color: #3f3f46;
+  font-size: 13px;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 8px 24px -10px rgba(24, 24, 27, 0.25);
+}
+.embed-back:hover {
+  color: #18181b;
+}
+
+/* 首页右边配置清单接管了 01 方案库第 ⑥ 块的台数（html.lib-sync，app/pages/ScenePage.tsx 收到首页发来的数字才加，现在是小投资 4 条，列在 src/home/Cart.jsx 的 SYNC_3D）：
+   第 ⑥ 块自己的台数加减、清单、产品小卡藏掉，说明前面加「在右边「配置清单」里」；①～⑤ 块不变 */
+.lib-sync .lib-calc,
+.lib-sync .lib-bom,
+.lib-sync .fs-panel:has(.lib-calc) [data-kit] {
+  display: none !important;
+}
+.lib-sync .lib-pbody:has(.lib-calc) .lib-say::before {
+  content: "在右边「配置清单」里";
 }

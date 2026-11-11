@@ -515,8 +515,8 @@ function extractParts(scene, linear = false) {
 }
 
 // 生成柜内：安装板、导轨、线槽、各器件、器件到线槽的接线。返回的组先放程序建模部分，模型异步加载完再补进去
-export function buildCabinetInterior(size, key, environmentMap) {
-  const layout = CABINET_LAYOUTS[key];
+export function buildCabinetInterior(size, key, environmentMap = null) {
+  const layout = typeof key === "string" ? CABINET_LAYOUTS[key] : key;
   const group = new THREE.Group();
   group.name = `cabinet-interior-${key}`;
   if (!layout) { group.userData.ready = Promise.resolve(); group.userData.dispose = () => {}; return group; }
@@ -627,7 +627,7 @@ export function buildCabinetInterior(size, key, environmentMap) {
   const itemBoxes = [];
   for (const [itemIndex, item] of layout.items.entries()) {
     const { kind, x, y, w, h } = item;
-    const d = DEPTH[kind];
+    const d = item.d ?? DEPTH[kind];
     const back = ['jci', 'switch', 'ground'].includes(kind) ? plateFront : railFront;
     const front = back + d;
     wireTag = `item:${itemIndex}`;
@@ -653,6 +653,7 @@ export function buildCabinetInterior(size, key, environmentMap) {
           box(cx, y, back, pitch - 0.35 * t, 30 * t, depth + 3 * t, '#8d949a');
           for (const side of [-1, 1]) disc(cx, y + side * 17 * t, back + depth + 0.4 * t, 1.6 * t, t, '#3c4146');
           box(cx, y, back + depth + 3 * t, pitch - 1.2 * t, 9 * t, 0.8 * t, '#f4f5f2');
+          label(String(index+1),cx,y,back+depth+4*t,pitch*.72,5*t,'#30383c');
         }
         label(item.label, x0 - 9 * t, y + 30 * t, back + depth, 14 * t, 8 * t, '#1d1f22');
         const xs = spread(item.n, x0 + pitch / 2, pitch), entry = back + depth - 8 * t;
@@ -879,7 +880,7 @@ export function buildCabinetInterior(size, key, environmentMap) {
       wireTag = `vfd:${index}`;
       const tx = xs[index];
       if (tx === undefined) return;
-      const inner = index < 6 ? index : 11 - index, level = top + span * (0.3 + inner * 0.07);
+      const inner = index % 6, level = top + span * (0.3 + inner * 0.07);
       wire([start.toArray(), [start.x, level, start.z], [tx, level, start.z], [tx, top + 14, z], [tx, top, z]], VFD_COLORS[index % 6], 1.5);
     });
   }
@@ -892,6 +893,8 @@ export function buildCabinetInterior(size, key, environmentMap) {
     for (const item of geometries) item.dispose();
     const mesh = new THREE.Mesh(geometry, material);
     mesh.userData.ownMaterial = true;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.renderOrder = 23;  // 总览（X 光）里管线设备在深度重置之后按透明队列画，柜内材质也走透明队列（不透明度 1），排在柜体之后才不被盖住
     group.add(mesh);
     materials.push(material);

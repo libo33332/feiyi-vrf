@@ -646,3 +646,11 @@ body:not(.panel-open) .fs-panel .modes{padding-right:60px}
 .demo-billcard{box-shadow:0 0 0 2px #2a78d6,0 8px 24px rgba(42,120,214,.2)!important;animation:billIn .6s cubic-bezier(.22,1.2,.36,1)}
 @keyframes billIn{from{opacity:0;transform:translateY(-10px)}}
 .demo-billcard td b{font-size:14px}
+/* 预警动画 · A02SG 接线清单 */
+.dc-steps{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;font-size:12px;color:var(--muted,#8a94a0)}
+.dc-steps li.now{color:#2a7bd6;font-weight:600}
+.dc-steps li.done{color:#1e9e5a}
+/* 网关安装特写：藏掉三维标签 */
+.gw-closeup .tag:not(.tag-keep){visibility:hidden}
+/* 手机没弹出时是透明的，但还盖在画面上会挡住鼠标（101/201/301 点不到、拖不动），收起时不接收鼠标 */
+.phone:not(.in){pointer-events:none;visibility:hidden;transition:transform .8s cubic-bezier(.22,1.1,.36,1),opacity .4s,visibility 0s .8s}

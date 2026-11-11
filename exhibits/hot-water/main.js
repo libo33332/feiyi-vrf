@@ -173,8 +173,9 @@ const cap = (at, axis, color, r = R) => cyl(world, r * 1.2, 0.04, at, mat(color,
 const Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
 // 传感器：温度、压力用产品库的「温度传感器」「压力传感器」造型（11-05 主理人换的模型），水表没有模型，还用 waitanyuan-parts 画的（同 01）。
 // at 为安装点：rot 为空时立在管顶；贴罐壁的传感器 rot 把探头转成水平朝罐里插。返回 { g, exit }，exit 为信号线出线口的世界坐标
-// exit：温度传感器从接线盒侧面的电缆头出线，压力传感器从顶上插头侧面出线（模型毫米坐标，乘缩放倍数）；dip：温度传感器是插入式，探头往下插进管里 100 mm
-const SENSOR = { temperature: { id: "温度传感器", s: 3.0, exit: [29, 93, 0], dip: 100 }, pressure: { id: "压力传感器", s: 2.3, exit: [32, 186, 0], dip: 0 } };
+// exit：温度传感器从接线盒侧面的电缆头出线，压力传感器从顶上插头侧面出线（模型毫米坐标，乘缩放倍数）；dip：温度传感器是插入式，探头往下插进管里 dip 毫米
+// 温度传感器 11-06 换成带接线盒的插入式模型（高 260 mm）：探杆 0～90 mm、接头 90～110 mm、往上是接线盒，电缆头朝 -x 伸出（高约 195 mm）；探杆偏离模型中心 13 mm，挪回管子中心。14 号的信号线都先往 +x 走，所以 rotY 转半圈、电缆头朝 +x（ox、exit 是转过以后的数）。tagY：标签高度（米）
+const SENSOR = { temperature: { id: "温度传感器", s: 1.3, exit: [88, 195, 0], dip: 60, ox: -13, rotY: Math.PI, tagY: 0.45 }, pressure: { id: "压力传感器", s: 2.3, exit: [32, 186, 0], dip: 0 } };
 function sensor(kind, device, at, rot, name) {
   const g = new THREE.Group();
   world.add(g);
@@ -184,7 +185,8 @@ function sensor(kind, device, at, rot, name) {
   let exit;
   if (p) {
     const m = X.product(p.id, p.s);
-    m.position.y = -p.dip * 0.001; // 插入式探头：下端插进管里 / 罐里 dip 毫米
+    m.position.set(-(p.ox ?? 0) * 0.001 * p.s, -p.dip * 0.001, 0); // 插入式探头：下端插进管里 / 罐里 dip 毫米
+    m.rotation.y = p.rotY ?? 0;
     g.add(m);
     exit = p.exit.map((v, k) => v * 0.001 * p.s - (k === 1 ? p.dip * 0.001 : 0));
   } else {
@@ -192,7 +194,7 @@ function sensor(kind, device, at, rot, name) {
     g.add(m.g);
     exit = m.exit;
   }
-  g.userData.tag = tag(g, name, [0, 0.62, 0], "tag tag-near");
+  g.userData.tag = tag(g, name, [0, p?.tagY ?? 0.62, 0], "tag tag-near");
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.4, tag: g.userData.tag });
   g.updateMatrixWorld(true);
   return { g, exit: g.localToWorld(new THREE.Vector3(...exit)).toArray() };
@@ -419,7 +421,8 @@ block(world, [-6.9, RF, TZR - 0.1], [5.6, RF + 0.012, TZR + 0.1], TRAY);
 for (const s of [-1, 1]) block(world, [-6.9, RF, TZR + s * 0.1 - 0.005], [5.6, RF + 0.08, TZR + s * 0.1 + 0.005], TRAY);
 const RW = new THREE.Group(); // 屋面控制柜的信号线（方案 2 没有柜子，一起藏掉）
 world.add(RW);
-const toTrayR = (from, dx = 0.15) => wire([from, [from[0] + dx, from[1], from[2]], [from[0] + dx, YWR, from[2]], [from[0] + dx, YWR, TZR]], RW);
+// 屋面传感器装在管顶、桥架在地面：信号线先往桥架那边（-z）让开管子 R + 5 cm，再往下，免得从管子中间穿过去
+const toTrayR = (from, dx = 0.15) => { const z = from[2] - (R + 0.05); wire([from, [from[0] + dx, from[1], from[2]], [from[0] + dx, from[1], z], [from[0] + dx, YWR, z], [from[0] + dx, YWR, TZR]], RW); };
 const CAB_R = modeCabinet({ at: [5.0, RF + 0.45, -2.45], w: 0.78, h: 1.04, d: 0.33, stand: 0.45, plate: ["热泵机房", "控制柜"], name: "热泵机房控制柜", interior: "HW-2" }, RW);
 const wRoof = borrowed(CAB_R, "W03G", W03G_MODEL, [0, 0], { scale: 1.6, text: `W03G 主机控制器 · 热泵台数 <b data-screen="w03r"></b>`, labelAt: [0, 0.3, 0.15] });
 wRoof.userData.only = [M_FULL, M_LOOP];
