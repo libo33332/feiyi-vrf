@@ -226,7 +226,7 @@ export default function planC7(ctx) {
   site.position.set(VC.x, ROOF + 0.02, VC.z);
   world.add(site);
   item('c7Site', ME, site, dashedBox(world, [VC.x - VC.w / 2, ROOF + 0.02, VC.z - VC.d / 2], [VC.x + VC.w / 2, ROOF + VC.h, VC.z + VC.d / 2]));
-  item(() => has('c7Site') && atCabs(), ME, X.tag(world, '<b>预留</b> · 新变频柜放这里（挨着原有水泵柜，排成一排）', [VC.x - 0.2, ROOF + VC.h + 0.3, VC.z], `${TG} tag-note`));
+  item(() => has('c7Site') && atCabs(), ME, X.tag(world, '<b>预留</b> · 新变频柜放这里<br>挨着原有水泵柜，排成一排', [VC.x - 0.2, ROOF + VC.h + 0.3, VC.z], `${TG} tag-note`)); // 两行：一行太长，右端伸到东边「原有水泵柜」牌底下（11-12 嵌在首页 1100 宽查到）
   item(() => stepIs('vcBox'), ME, X.tag(vc.g, '先放<b>空柜</b>（线槽、导轨、端子排）· 门上贴飞奕标', [0, VC.h + 0.3, 0.3], `${TG} tag-note`));
   // 柜外的线（世界坐标）。电源：水泵柜顶（原有 1# 回路）→ 往上 → 往西到新变频柜顶东头 → 往下进柜
   const pwTop = at(PW_LX, VC.h), FY = ROOF + 2.45;

@@ -21,6 +21,8 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
   const n = () => Math.max(1, Math.round(count() || 1));
   const roofTag = X.tag(world, "", [-4.6, ROOF + 3.1, -1.6], `${TG} tag-rule`); // 屋面那组的西半边上方（东边是第 2、3 组的牌子）
   const more = X.tag(world, "", [6.4, ROOF + 2.9, 1.4], `${TG} tag-warn`);
+  // 填到 3 组时「主机 2」「主机 3」两张牌合成一张，挂在两组中间：两组在屋面上前后排，从 ⑤ 的视角看两张牌上下叠在一起（11-12 嵌在首页 800 宽查到）
+  const pair = X.tag(world, "", [SLOT[0][0] + 0.4, ROOF + 2.75, (SLOT[0][1] + SLOT[1][1]) / 2 - 0.6], `${TG} tag-rule`);
   function build() {
     const box = inBox();
     const sig = `${box}`;
@@ -49,8 +51,8 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
       const t = new THREE.Object3D();
       t.position.copy(tipLocal);
       g.add(t);
-      X.tag(g, `<b>主机 ${k + 2}</b>（一组模块）${box ? "" : " · W01L × 1"}`, [0.4, 2.75, -0.6], `${TG} tag-rule`);
-      return { g, x, z, s: 0, wv: waves(g, tipLocal.toArray(), { size: 0.3 }), ln: link(SIG, t, CLOUDV, { color: BLUE, lift: 0.8, dots: 3, speed: 0.45, opacity: 0.8, near: 0.03, far: 0.12 }) };
+      const tag = X.tag(g, `<b>主机 ${k + 2}</b>（一组模块）${box ? "" : " · W01L × 1"}`, [0.4, 2.75, -0.6], `${TG} tag-rule`);
+      return { g, x, z, s: 0, tag, wv: waves(g, tipLocal.toArray(), { size: 0.3 }), ln: link(SIG, t, CLOUDV, { color: BLUE, lift: 0.8, dots: 3, speed: 0.45, opacity: 0.8, near: 0.03, far: 0.12 }) };
     });
   }
   const cloneVisual = ctx.cloneVisual;
@@ -73,8 +75,15 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
       const h = `另有 <b>${m - GROUP_MAX}</b> 台主机（画面只画 ${GROUP_MAX} 组，清单照填的数）`;
       if (more.element.innerHTML !== h) more.element.innerHTML = h;
     }
+    pair.userData.hidden = !(live && m >= 3);
+    if (live && m >= 3) {
+      const h = `<b>主机 2、3</b>（各一组模块）${box ? "" : " · 各 W01L × 1"}`;
+      if (pair.element.innerHTML !== h) pair.element.innerHTML = h;
+      pair.position.y = M8.g.position.y + 2.75;
+    }
     if (!S.slots) return;
     S.slots.forEach((sl, k) => {
+      sl.tag.userData.hidden = m >= 3;
       const on = live && k + 2 <= m;
       sl.s += ((on ? 1 : 0) - sl.s) * (1 - Math.exp(-dt / 0.18));
       sl.g.visible = sl.s > 0.02;
@@ -123,7 +132,8 @@ export function mountPumpRow(ctx, { modes, pumps, systems }) {
       return { g, s: 0 };
     });
   };
-  const morePumps = X.tag(world, "", [2.2, ROOF + 1.6, PZ + 0.8], `${TG} tag-warn`);
+  // 挂在泵那一排的西前方：原来在 4# 泵上方偏东，台数加多时（⑤ 主机组、水系统、客房同时多画）压在「2F 客房」「水系统 3」牌上（11-12 嵌在首页 800 / 1100 宽查到，挪到这里第 4、5、6 条两种装法都不叠）
+  const morePumps = X.tag(world, "", [-3.0, ROOF + 0.9, PZ + 2.2], `${TG} tag-warn`);
   // 水系统 2、3：屋面东边（模块组那块空地的南边）
   const SYS = Array.from({ length: SYS_DRAW - 1 }, (_, j) => {
     const g = new THREE.Group(), z = 1.5 + j * 1.0, x0 = 4.9, x1 = 7.6;
@@ -146,7 +156,8 @@ export function mountPumpRow(ctx, { modes, pumps, systems }) {
     X.tag(g, `<b>水系统 ${j + 2}</b> · 温度传感器 × 2（供、回各 1 支）`, [x0 + 1.4, ROOF + 1.55, z], `${TG} tag-rule`);
     return g;
   });
-  const moreSys = X.tag(world, "", [6.2, ROOF + 1.9, 3.9], `${TG} tag-warn`);
+  // 挂在水系统那一列的南边、贴近屋面：原来在第 3 个水系统牌的正下方，从 ⑤ 的视角看两张牌叠一条边（11-12 嵌在首页查到，挪到这里第 4、5、6 条 800 / 1100 宽两种装法都不叠）
+  const moreSys = X.tag(world, "", [6.2, ROOF + 0.4, 4.4], `${TG} tag-warn`);
   let live = false, hid2 = false;
   function tick(dt, mode) {
     const on = LIB.open && modes.includes(mode);

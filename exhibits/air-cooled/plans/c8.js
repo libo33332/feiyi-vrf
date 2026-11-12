@@ -366,7 +366,9 @@ export default function planC8(ctx) {
   // 变频器降频的指令牌：挂在这一站看的柜子旁边（11-12 嵌在首页 800 宽查到：原来挂在水泵上方，看柜子那一站被框边切掉）
   const VCMD = 'W01L → 变频器：水量要得少<br>1# 泵 <b>50 → 38 Hz</b>';
   item(() => fxNow() && LIB.fxT > TL.vfd[0] && OLD(), ME, X.tag(SC.g, VCMD, [1.1, 1.75, 0.3], `${TG} tag-cmd`));
-  item(() => fxNow() && LIB.fxT > TL.vfd[0] && !OLD(), ME, X.tag(vc.g, VCMD, [-1.15, 1.6, 0.3], `${TG} tag-cmd`));
+  // 方式二挂在新变频柜左边、比柜里变频器的牌（1.45 m）低：同高时从这一站的视角看两张牌左右挨着叠在一起（11-12 嵌在首页 1100 / 800 宽查到）
+  const VCMD_N = [-1.15, 1.0, 0.3];
+  item(() => fxNow() && LIB.fxT > TL.vfd[0] && !OLD(), ME, X.tag(vc.g, VCMD, VCMD_N, `${TG} tag-cmd`));
   const GO = '<b>调试</b>：W01L 读到 8 台模块，逐台试启停<br>电动阀跟着开关，变频器上下限 30～50 Hz<br>转换开关：手动 → 自动';
   item(() => has('go') && LIB.stage === 4, ME, X.tag(world, GO, [MODS_C[0] + 3.2, ROOF + 3.0, MODS_C[2] + 2.0], `${TG} tag-note`));
 
@@ -389,6 +391,8 @@ export default function planC8(ctx) {
   VIEW.c8valve4 = () => ({ box: union(ptBox(VALVES[3].at, 0.5), ebOf(3, 0.1), ptBox([-2.6, HR + 0.9, -0.9], 0.3)), dir: [0.45, 0.6, 1] });
   VIEW.c8tray = () => ({ box: union(box3([TXL - 0.4, ROOF, zMin - 0.3], [NB.x + 0.4, ROOF + 1.9, TZ + 0.4]), ptBox([TXR - 1.8, ROOF + 0.6, TZ], 0.3)), dir: [0.25, 1.4, 1] });
   VIEW.c8pumps = () => ({ box: union(pumpsBox(), ptBox(pumpTag.position.toArray(), 0.3)), dir: [0.35, 0.5, 1] });
+  // ④ 预设「原有水泵柜」那一站：水泵和原有水泵柜都进画面（11-12：原来借用 ① 看水泵的镜头，柜子在画面外）；方式二再带上柜子西边留给新变频柜的空地
+  VIEW.c8pumpCab = () => ({ box: union(pumpsBox(), cabBox(SC, 0.15), ...(OLD() ? [] : [cabBox(vc, 0.1)])), dir: [0.35, 0.5, 1] });
   VIEW.c8oRow = () => ({ box: union(scbox([-0.45, 0.95, -0.3], [0.42, 1.85, 0.1]), ptBox(V(SC, [1.1, 1.4, 0.3]), 0.28)), dir: [0.25, 0.12, 1], pad: 1.04 });
   VIEW.c8oIn = () => ({ box: union(scbox([-0.47, 0.1, -0.32], [0.47, 2.2, 0.33]), ptBox(V(SC, [1.1, 1.4, 0.3]), 0.4)), dir: [0.3, 0.12, 1], pad: 1.03 });
   VIEW.c8oFx = VIEW.c8oIn;
@@ -396,7 +400,7 @@ export default function planC8(ctx) {
   VIEW.c8nb = () => ({ box: union(cabBox(nb, 0.3), ebOf(7, 0.1), ptBox(V(nb, [0, NB.h + 0.3, 0.15]), 0.3)), dir: [-0.1, 0.7, 1], pad: 1.05 }); // 从南边高处看：东南是原有水泵柜、正南是新变频柜，平着看会被挡住
   VIEW.c8nbIn = () => ({ box: cabBox(nb, 0.45), dir: [0.12, 0.62, 1], pad: 1.04 }); // 从南边高处往下看：正南 2 m 是新变频柜（高 2 m）、东南是原有水泵柜，平着看镜头会落进柜子里
   VIEW.c8vc = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, [-1.15, 1.3, 0.3]), 0.3)), dir: [0.3, 0.12, 1], pad: 1.02 });
-  VIEW.c8vcFx = VIEW.c8vc;
+  VIEW.c8vcFx = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, VCMD_N), 0.35)), dir: [0.3, 0.12, 1], pad: 1.02 }); // 把挪下来的指令牌也框进来
   VIEW.c8feed = () => ({ box: union(cabBox(vc, 0.6), cabBox(SC, 0.6), pumpsBox()), dir: [0.25, 0.8, 1] });
   VIEW.c8v485n = () => ({ box: union(cabBox(nb, 0.1), cabBox(vc, 0.1), ptBox([eN[0] - 1.2, ROOF + 0.8, eN[2] - 0.8], 0.3)), dir: [0.3, 0.9, 1] });
   VIEW.c8up = () => ({ box: union(ebOf(7, 0.7), ptBox(CLOUDV.toArray(), 0.7)), dir: [0.8, 0.35, 1] });
@@ -434,7 +438,7 @@ export default function planC8(ctx) {
         key: 'old',
         name: '原有柜子里加装',
         stages: {
-          2: { say: '8# 主控模块电控箱里的主控板有 485 口，W01L 能直接接；每台模块电控箱里都有自己的控制板，能装 WTEE；进水支管上有地方装电动阀；水泵柜是原有的工频启动柜。', keys: ['c8Mod'], doors: ['ebox'], tour: [{ label: '8# 电控箱 · 主控板 485 口', cam: 'eb', hold: 3.2 }, { label: '各台模块的电控箱', cam: 'c8boxes', hold: 3.2 }, { label: '进水支管 · 电动阀的位置', cam: 'c8valves', hold: 3.0 }, { label: '原有水泵柜', cam: 'c8pumps' }] },
+          2: { say: '8# 主控模块电控箱里的主控板有 485 口，W01L 能直接接；每台模块电控箱里都有自己的控制板，能装 WTEE；进水支管上有地方装电动阀；水泵柜是原有的工频启动柜。', keys: ['c8Mod'], doors: ['ebox'], tour: [{ label: '8# 电控箱 · 主控板 485 口', cam: 'eb', hold: 3.2 }, { label: '各台模块的电控箱', cam: 'c8boxes', hold: 3.2 }, { label: '进水支管 · 电动阀的位置', cam: 'c8valves', hold: 3.0 }, { label: '原有水泵柜', cam: 'c8pumpCab' }] },
           3: { say: 'W01L 装进 8# 主控模块的电控箱，每台模块电控箱里装一个 WTEE，每台模块的进水支管装一个电动阀，原有水泵柜里 1# 泵换上变频器。', keys: ['w8', 'wt', 'w485', 'ev', 'evw', 'oRm', 'oVfd', 'v485', 'ant8', 'c8Rule'], doors: ['ebox'], cam: 'c8mods', tour: [{ label: '8# 电控箱 · W01L', cam: 'ebRec', hold: 3.2 }, { label: '每台模块 · WTEE', cam: 'c8box4', hold: 3.2 }, { label: '电动阀', cam: 'c8valves', hold: 3.0 }, { label: '水泵柜 · 变频器', cam: 'c8oIn' }] },
           5: stage5(['scab8'], 'c8oFx', '水泵柜 · 变频器降频'),
           6: { say: '改系统数、主机台数（每台模块）、常用水泵台数：W01L、WTEE、电动阀、变频器跟着变，清单跟着变。', hide: [] },
@@ -456,7 +460,7 @@ export default function planC8(ctx) {
         key: 'new',
         name: '新加柜子',
         stages: {
-          2: { say: '8# 主控模块旁边有地方挂一个箱子；每台模块电控箱底下能出线；进水支管上有地方装电动阀；水泵柜西边空着，能放新变频柜。', keys: ['c8Mod', 'n8Site'], doors: [], tour: [{ label: '8# 旁边 · 飞奕箱预留位', cam: 'c8nb', hold: 3.2 }, { label: '进水支管 · 电动阀的位置', cam: 'c8valves', hold: 3.0 }, { label: '原有水泵柜', cam: 'c8pumps' }] },
+          2: { say: '8# 主控模块旁边有地方挂一个箱子；每台模块电控箱底下能出线；进水支管上有地方装电动阀；水泵柜西边空着，能放新变频柜。', keys: ['c8Mod', 'n8Site'], doors: [], tour: [{ label: '8# 旁边 · 飞奕箱预留位', cam: 'c8nb', hold: 3.2 }, { label: '进水支管 · 电动阀的位置', cam: 'c8valves', hold: 3.0 }, { label: '原有水泵柜', cam: 'c8pumpCab' }] },
           3: { say: '8# 主控模块旁边新挂一个飞奕箱（W01L + 8 个 WTEE + 开关电源），各台模块的 485 线走成一束拉进来；每台模块装一个电动阀；水泵柜西边新放一台变频柜。', keys: ['nBox', 'nIn', 'nBus', 'ev', 'evw', 'vc', 'vpw', 'v485n', 'nAnt', 'c8Rule'], doors: ['nb8'], cam: 'c8nb', tour: [{ label: '飞奕箱 · W01L + 8 个 WTEE', cam: 'c8nbIn', hold: 3.4 }, { label: '485 线走成一束', cam: 'c8tray', hold: 3.0 }, { label: '电动阀', cam: 'c8valves', hold: 3.0 }, { label: '新变频柜', cam: 'c8vc' }] },
           5: stage5(['vfdc8'], 'c8vcFx', '新变频柜 · 变频器降频'),
           6: { say: '改系统数、主机台数（每台模块）、常用水泵台数：飞奕箱（W01L、WTEE）、电动阀、变频器跟着变，清单跟着变。', hide: [] },
@@ -592,7 +596,7 @@ export default function planC8(ctx) {
       L.ensure();
       L.set(!powered ? '' : done && knobU > 0.95 ? (50 - 12 * kHz).toFixed(2) : '0.00', powered ? 'Hz' : '');
       // 柜名牌（「点击开门」）：只在看水泵那一站出（11-12 嵌在首页里查到：其余站和步骤说明、别的柜名牌叠在一起）
-      SC.tag.userData.pieceVis = camIn('c8pumps');
+      SC.tag.userData.pieceVis = camIn('c8pumps', 'c8pumpCab');
       vc.tag.userData.pieceVis = false;
       nb.tag.userData.pieceVis = false;
       // 读数牌：镜头不在模块组 / 水泵时收起（不然被框边切成半截）

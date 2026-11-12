@@ -95,7 +95,8 @@ export function mountC7Row(ctx, { modes, count, old = () => false }) {
       sens.push({ dz, exit: [0.15, PY + PR + 0.32, dz] });
     }
     const tag = X.tag(g, '', [1.25, 1.15, 0], 'tag tag-main tag-lib tag-rule'); // 放在管子东边
-    const sub = [['供水', -DZ], ['回水', DZ]].map(([n, dz]) => X.tag(g, n, [-0.85, PY + 0.2, dz], 'tag tag-main tag-lib'));
+    // 供水牌在管子上方、回水牌在管子下方：两张都放上方时（两根管只隔 0.44 m）从 ⑤ 的视角看贴在一起（11-12 嵌在首页 1100 宽查到）
+    const sub = [['供水', -DZ, PY + 0.2], ['回水', DZ, PY - 0.3]].map(([n, dz, y]) => X.tag(g, n, [-0.85, y, dz], 'tag tag-main tag-lib'));
     return { g, s, tag, sub, sens };
   });
 
@@ -106,6 +107,9 @@ export function mountC7Row(ctx, { modes, count, old = () => false }) {
     return n;
   };
   const S = { pumps: null, sig: 0, frames: 0, hid: false, key: '' };
+  // 3 台以上：每台一张小牌会横着挤在一起（11-12 嵌在首页 1100 / 800 宽查到），合成整排一张：「1#～3# 泵 · 变频 / 4# 泵 · 备用 定频」（常用泵彩色、备用泵灰色，画面上分得出）
+  const rowTag = X.tag(G, '', [0, ROOF + 1.25, PZ + 0.55], 'tag tag-main tag-lib');
+  const rng = (a, b) => (a === b ? `${a}#` : `${a}#～${b}#`);
   function build() {
     if (!CABS.length) (CABS = makeCabs()), (SYS = makeSys());
     const sig = meshes(PUMPS[0].g) + meshes(PUMPS[1].g);
@@ -173,13 +177,17 @@ export function mountC7Row(ctx, { modes, count, old = () => false }) {
       sl.s += ((on ? 1 : 0) - sl.s) * (1 - Math.exp(-dt / 0.18));
       sl.g.visible = sl.s > 0.02;
       sl.g.position.set(sl.x, ROOF + (1 - sl.s) * 1.4, PZ);
-      sl.tag.userData.hidden = !(on && sl.s > 0.9);
-      sl.tag.position.y = n > 4 ? 1.05 + (k % 2) * 0.22 : 1.25; // 泵多时相邻两台高低错开
+      sl.tag.userData.hidden = !(on && sl.s > 0.9 && n <= 2);
       const sb = k >= nd;
       if (sl.runCl) sl.runCl.visible = !sb;
       if (sl.stbCl) sl.stbCl.visible = sb;
-      html(sl.tag, n > 4 ? `<b>${k + 1}#</b>${sb ? ' 备用' : ''}` : `<b>${k + 1}# 泵</b> · ${sb ? '备用 定频' : '变频'}`);
+      html(sl.tag, `<b>${k + 1}# 泵</b> · ${sb ? '备用 定频' : '变频'}`);
     });
+    rowTag.userData.hidden = n <= 2;
+    if (n > 2) {
+      rowTag.position.x = (xs[0] + xs[n - 1]) / 2;
+      html(rowTag, [nd > 0 && `<b>${rng(1, nd)} 泵</b> · 变频`, nd < n && `<b>${rng(nd + 1, n)} 泵</b> · 备用 定频`].filter(Boolean).join('<br>'));
+    }
     // 柜子：第 c 个柜管泵 4c+1 ～ 4c+4；FQ24 按「每 2 台水泵一个」排在管这几台泵的柜里（总数 = COUNT 的 fq）
     let fqLeft = N.fq;
     CABS.forEach((cb, c) => {
