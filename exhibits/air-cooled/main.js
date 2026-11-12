@@ -16,6 +16,12 @@ import feiyiLogo from "../../src/assets/feiyi-logo.svg?inline"; // 加载遮罩�
 // 先盖一层加载遮罩（飞奕标识 + 一条进度 + 一行小字），模型加载完把镜头直接摆到位再淡出，不先闪一下原来的全景
 const URLQ = new URLSearchParams(location.search);
 const LIB_SEQ = URLQ.has("thumb") ? 0 : Number(URLQ.get("lib")) || 0;
+// 轻量打开（2026-11-12 大脑转用户：01 一打开内存飙升，老电脑带不动；索引的 3D 没必要把整个场景都建出来，03 照 01 的做法）：
+//   带 lib=N：只建方案库第 N 条用得到的东西（楼、客房、风盘、屋面模块、水泵、管子这些它所在的部分 + 这一条的产品、柜子、线，lib-ac.js 按 only 分组建）；
+//     原场景 6 个方案专用的东西不建：demo.js / demo2.js 的演示（群控面板、人、房间空气）、改造后才有的柜子（飞奕阀门控制柜、控制柜、电动阀柜、装着飞奕模块的水泵柜）、
+//     各层回水电动阀和 FQ71A、模块进水电动阀、场景里的 W01G / F18G / 4G 温湿度 / 温度传感器。
+//   不带 lib：原来的场景照旧，方案库一条都不建（只能从网址 lib=N 进）。方案库里换条、退出都整页打开（plan-library.js）
+const LITE = LIB_SEQ > 0;
 const LIB_VEIL = LIB_SEQ > 0 ? document.createElement("div") : null;
 const LOADS = { total: 0, done: 0, last: performance.now() };
 let veilPct = 0;
@@ -141,25 +147,29 @@ FLOORS.forEach((y, i) => {
   tee(world, [RISER_S[0], yp, RISER_S[1]], SUP, R);
   tee(world, [RISER_R[0], yr, RISER_R[1]], RET, R);
   // 回水电动阀（飞奕百宝箱电动蝶阀模型）；FQ71A 阀门控制器挂在执行器旁边
-  VALVES.push(eValve(world, [-0.3, yr, 0], "z", RB));
-  retro(VALVES[VALVES.length - 1].g);
-  const g = piece("FQ71A");
-  g.position.set(-0.3 + 0.16, yr + 0.1, 0);
-  g.rotation.y = Math.PI / 2;
-  g.add(X.product("FQ71A", 1.0));
-  if (i === 1) g.userData.tag = tag(g, "FQ71A 阀门控制器", [0, 0.25, 0]);
-  focusable(g, { dir: [1, 0.5, 0.8], dist: 1.2, tag: g.userData.tag });
+  if (!LITE) {
+    VALVES.push(eValve(world, [-0.3, yr, 0], "z", RB));
+    retro(VALVES[VALVES.length - 1].g);
+    const g = piece("FQ71A");
+    g.position.set(-0.3 + 0.16, yr + 0.1, 0);
+    g.rotation.y = Math.PI / 2;
+    g.add(X.product("FQ71A", 1.0));
+    if (i === 1) g.userData.tag = tag(g, "FQ71A 阀门控制器", [0, 0.25, 0]);
+    focusable(g, { dir: [1, 0.5, 0.8], dist: 1.2, tag: g.userData.tag });
+  }
   pipe(world, [fcu.drain, [fcu.drain[0], y + 2.5, -4.7], [RISER_D[0], y + 2.5, RISER_D[1]]], 0.025, DRAIN);
   block(world, [-2.38, y + 1.35, Z0], [-2.22, y + 1.51, Z0 + 0.01], MAT.panel);
-  const t = piece("F18G");
-  t.position.set(-2.3, y + 1.33, Z0 + 0.01);
-  t.add(X.product("F18G", 1.6));
-  t.userData.label = tag(t, `F18G <b data-screen="room${i}">26 ℃</b>`, [0, 0.32, 0.05]);
-  focusable(t, { dir: [0.15, 0.1, 1], dist: 0.9, tag: t.userData.label });
+  if (!LITE) {
+    const t = piece("F18G");
+    t.position.set(-2.3, y + 1.33, Z0 + 0.01);
+    t.add(X.product("F18G", 1.6));
+    t.userData.label = tag(t, `F18G <b data-screen="room${i}">26 ℃</b>`, [0, 0.32, 0.05]);
+    focusable(t, { dir: [0.15, 0.1, 1], dist: 0.9, tag: t.userData.label });
+  }
 });
 pipe(world, [[RISER_D[0], FLOORS[2] + 2.5, RISER_D[1]], [RISER_D[0], FLOORS[0] - 0.25, RISER_D[1]]], 0.035, DRAIN);
 label(world, "冷凝水立管", [RISER_D[0], FLOORS[0] + 1.6, RISER_D[1]], "tag tag-dim");
-{
+if (!LITE) {
   // 4G 温湿度装在 1F 典型房间的后墙上（方案 3 用它代表整栋楼的室温）
   const g = piece("4G温湿度");
   g.position.set(-5.2, FLOORS[0] + 1.45, -4.92);
@@ -208,6 +218,7 @@ const EBOX = (() => {
   g.add(door);
   block(door, [-t, -bh / 2, 0], [0, bh / 2, bd], MAT.white);
   if (warn) (warn.position.set(0.002, 0.07, bd / 2), door.add(warn));
+  if (LITE) return { door, t: 0, wireUp: () => true, wired: true, w01: null, ey, ez, libOpen: false }; // 轻量打开：场景方案 1 的 W01G 不建
   const w = piece("W01G");
   w.position.set(m.g.position.x + x0 + t + 0.002, m.g.position.y + ey - 0.02, m.g.position.z + ez);
   w.rotation.y = Math.PI / 2;
@@ -287,24 +298,27 @@ MODS.forEach((m, k) => {
   { const t = tee(world, [xs, HS, ROW_S(m)], SUP, R); if (k !== SEL) hide1(t); } // 方案 1 里没挑中的模块，三通跟支管一起藏
   { const t = tee(world, [XO, HR, ROW_R(m)], RET, R); if (k !== SEL) hide1(t); } // 方案 1 里没挑中的模块，三通跟支管一起藏
   // 模块进水（回水支管）电动阀：装在支管横段上，左列在两根总管之间、右列在出水总管和模块之间
-  { const v = eValve(world, [e > 0 ? -3.5 : -1.7, HR, ROW_R(m)], "x", RM); if (k !== SEL) hide1(v.g); retro(v.g); }
+  if (!LITE) { const v = eValve(world, [e > 0 ? -3.5 : -1.7, HR, ROW_R(m)], "x", RM); if (k !== SEL) hide1(v.g); retro(v.g); }
 });
 label(world, "出水管", [RISER_S[0], HS + 0.4, 3.2], "tag tag-dim");
 label(world, "回水管", [RISER_R[0], ROOF + 0.9, 3.8], "tag tag-dim");
-for (const [x, y, z] of [[RISER_S[0], FLOORS[1] + 1.2, RISER_S[1]], [RISER_R[0], FLOORS[1] + 1.2, RISER_R[1]]]) {
-  const g = piece("温度传感器");
-  g.position.set(x, y, z);
-  pipeSensor(g, [0, 0, 0], { dir: [0, 0, 1] });
-  focusable(g, { dir: [1, 0.3, 1], dist: 1.4 });
+if (!LITE) {
+  for (const [x, y, z] of [[RISER_S[0], FLOORS[1] + 1.2, RISER_S[1]], [RISER_R[0], FLOORS[1] + 1.2, RISER_R[1]]]) {
+    const g = piece("温度传感器");
+    g.position.set(x, y, z);
+    pipeSensor(g, [0, 0, 0], { dir: [0, 0, 1] });
+    focusable(g, { dir: [1, 0.3, 1], dist: 1.4 });
+  }
+  X.pieces["温度传感器"][0].userData.tag = tag(X.pieces["温度传感器"][0], "温度传感器", [0, 0.2, 0.3]);
 }
-X.pieces["温度传感器"][0].userData.tag = tag(X.pieces["温度传感器"][0], "温度传感器", [0, 0.2, 0.3]);
 
 // ---------- 屋面右前方四台柜：水泵柜、电动阀柜、控制柜、飞奕阀门控制柜 ----------
 const CZ = 3.5;
 // 四台柜从左到右：1 水泵柜、2 电动阀柜、3 飞奕阀门控制柜（和电动阀柜并排挨着）、4 控制柜；x 为柜中心
 const CAB_X = [3.4, 4.6, 5.27, 6.4];
 {
-  // 水泵柜：同一期配电室 4# 柜（两台变频器 + 端子 + FQ31 / FQ22 模块），门外 2 块电表
+  // 水泵柜：同一期配电室 4# 柜（两台变频器 + 端子 + FQ31 / FQ22 模块），门外 2 块电表。轻量打开时不建（方案库用 lib-ac.js 里客户原有的那台）
+  if (!LITE) {
   const cab = cabinet({ fly: true, at: [3.4, ROOF, CZ], w: 0.95, h: 2.2, d: 0.65, plate: ["风冷机房", "水泵柜"], name: "水泵柜", near: true, interior: "DUTY-4" });
   PUMP_CAB = cab;
   retro(cab.g, cab.tag); // 方案库里换成 lib-ac.js 里那台客户原有的（下排导轨空着、门上不贴飞奕标）
@@ -316,6 +330,7 @@ const CAB_X = [3.4, 4.6, 5.27, 6.4];
   g.add(meterRow(2));
   // 方案 1：FQ24 装进原有水泵柜（端子排右边空位），接变频器
   FQ24_PIECE = din(cab, "FQ24", [0.3, 0.68], { scale: 1.4, text: "FQ24 电机控制器 · 接变频器", labelAt: [0, 0.18, 0.12] });
+  }
   // 水泵柜 → 两台水泵电机：柜底出线，贴屋面走到泵前，再接到电机尾部
   pipe(world, [[3.2, ROOF + 0.03, CZ], [3.2, ROOF + 0.03, 2.0], [PXS[0], ROOF + 0.03, 2.0]], 0.02, CABLE);
   // 每台泵一根：沿屋面到泵座后沿，竖上去，水平接进电机尾部端盖（模型加载后从后往前求交找到电机尾部表面）
@@ -330,7 +345,7 @@ const CAB_X = [3.4, 4.6, 5.27, 6.4];
     if (P !== PUMPS[0]) hide1(c); // 备用泵的电源线
   }));
 }
-{
+if (!LITE) {
   // 电动阀柜（按现场照片）：柜内熔断器、总开关、分路开关、10 只接触器、端子排、阻火包；门上 5 列按钮灯，从上到下：开到位绿灯、关到位红灯、开阀绿按钮、关阀红按钮、手动 / 自动旋钮，右边门锁；
   // 前 3 列对应 1F～3F 的电动阀，开着亮绿灯、关着亮红灯，后 2 列备用。门背面按钮后座引线成束走到铰链边
   const VW = 0.65, VH = 0.7;
@@ -368,14 +383,14 @@ const CAB_X = [3.4, 4.6, 5.27, 6.4];
   block(P, [VW - 0.05, VH * 0.42, 0.02], [VW - 0.03, VH * 0.42 + 0.09, 0.04], BLACK); // 门锁
   cyl(P, 0.008, 0.006, [VW - 0.04, VH * 0.42 + 0.06, 0.043], RIM, { axis: "z", segments: 16 });
 }
-{
+if (!LITE) {
   // 飞奕阀门控制柜：FQ31-TX、FQ22（KZ + 4~20mA 输入 / 输出子模块）、FQ31-TX，另配 2 台模拟量输入模块；柜门同其他控制柜
   const cab = cabinet({ fly: true, at: [CAB_X[2], ROOF + 0.85, CZ], w: 0.65, h: 0.7, d: 0.25, stand: 0.85, plate: ["飞奕", "阀门控制柜"], name: "飞奕阀门控制柜", near: true, tagY: 0.24, interior: "AC-FYV" });
   hide1(cab.g, cab.tag);
   retro(cab.g, cab.tag);
   markProducts(X, cab, "AC-FYV");
 }
-{
+if (!LITE) {
   // 控制柜：同一期 2# 智能模块控制柜，第一排 3 个 FQ31 换成 FQ11 + 2 台 W01G（侧立装）
   const cab = cabinet({ fly: true, at: [CAB_X[3], ROOF + 0.6, CZ], w: 0.845, h: 1.3, d: 0.26, stand: 0.6, plate: ["风冷机房", "控制柜"], name: "控制柜", near: true, interior: "AC-CTRL" });
   hide1(cab.g, cab.tag);
@@ -415,12 +430,13 @@ FCUS.forEach((f, i) => X.running(f.g, (r, st) => (P2(st) ? D2.on[i] : st.rooms[i
 // 主机、水泵的运行外观（运行彩色、停机灰）和方案 1 的「挑出一台、其他淡化」都在 demo.js 里管
 // 4G 上云信号挂在产品本身上：W01G、FQ24 顶上各一个（[产品件, 局部位置]）
 const EB = MODS[SEL].g.position;
-mountDemo2(X, { FCUS, VALVES, MODS, PUMPS, FLOORS, ROOF, SENSOR });
-mountDemo(X, { D2, PUMP_CAB, CZ, UPLINKS: [[EBOX.w01, [0, 0.13, 0.03]], [FQ24_PIECE, [0, 0.13, 0.04]]], SEL, MODS, PUMPS, PIPES_BY: PIPE_CIRCUITS, DEMO, ROOF, PUMP_ON, SCENE_N });
+if (!LITE) mountDemo2(X, { FCUS, VALVES, MODS, PUMPS, FLOORS, ROOF, SENSOR });
+if (!LITE) mountDemo(X, { D2, PUMP_CAB, CZ, UPLINKS: [[EBOX.w01, [0, 0.13, 0.03]], [FQ24_PIECE, [0, 0.13, 0.04]]], SEL, MODS, PUMPS, PIPES_BY: PIPE_CIRCUITS, DEMO, ROOF, PUMP_ON, SCENE_N });
 
 // ---------- 方案库 ----------
-A_LIB = buildLib(X, { world, MODS, PUMPS, FCUS, FLOORS, ROOF, EBOX, CZ, X0, X1, Z0, Z1, HS, HR, XBL, XO, ZOUT, ZM, PZ, PXS, RISER_S, RISER_R, SEL });
-const LIBUI = mountLibrary(X, { A: A_LIB, retro: RETRO });
+// 只在轻量打开（带 lib=N）时建，而且只建第 N 条（buildLib 的 only）；不带 lib 的原场景不建方案库
+if (LITE) A_LIB = buildLib(X, { world, MODS, PUMPS, FCUS, FLOORS, ROOF, EBOX, CZ, X0, X1, Z0, Z1, HS, HR, XBL, XO, ZOUT, ZM, PZ, PXS, RISER_S, RISER_R, SEL }, { only: LIB_SEQ });
+const LIBUI = LITE ? mountLibrary(X, { A: A_LIB, retro: RETRO, lite: true }) : null;
 X.start();
 // 网址带 lib=N：模型都加载完（连续 0.3 秒没有新的开始加载；最多等 10 秒）→ 打开方案库第 N 条、镜头直接到位 → 下一帧淡出遮罩
 if (LIB_VEIL) {
@@ -439,4 +455,4 @@ if (LIB_VEIL) {
   };
   ready();
 }
-window.__libOpen = (n) => LIBUI.open(n); // 调试：控制台打开方案库第 n 条
+window.__libOpen = (n) => (LIBUI && n === LIB_SEQ ? LIBUI.open(n) : location.assign(`${location.pathname}?lib=${n}`)); // 调试：打开方案库第 n 条（别的条整页打开）

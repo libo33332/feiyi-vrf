@@ -23,9 +23,13 @@ const pct = (v) => `${+v.toFixed(2)}%`;
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const INVESTS = ["小投资", "中投资", "大投资", "非节能需求", "未标注"];
 
-export function mountLibrary(X, { A, retro }) {
+export function mountLibrary(X, { A, retro, lite = false }) {
   const { PLANS, CAM } = A;
   const full = (seq) => !!PLANS[seq];
+  // 轻量打开（2026-11-12，照 01）：网址带 lib=N 时只建了第 N 条（main.js 的 LITE、lib-ac.js 的 only）。
+  //   别的有 3D 的条没建，目录里照样标成 3D（has3D），点它整页打开那一条（?lib=M）；退出方案库整页打开原来的场景（不带 lib）
+  const has3D = (seq) => full(seq) || (String(seq) !== "base" && String(seq) in LIB_MODE);
+  const goFull = (q = "") => location.assign(location.pathname + q);
   const S = { seq: null, stage: 1, step: 0, qty: {}, way: {}, tour: { i: 0, t: 0, auto: false } };
   for (const [seq, p] of Object.entries(PLANS)) S.qty[seq] = Object.fromEntries(p.calc.map((c) => [c.key, c.def]));
 
@@ -109,15 +113,15 @@ export function mountLibrary(X, { A, retro }) {
     const g = p && groups.find((x) => x.list.includes(p));
     tree.classList.toggle("open", !!S.menu);
     const chips = p
-      ? `<div class="lib-pick-chips"><span>${esc(p.invest)}</span>${p.c != null ? `<span class="sv">空调用电约省 ${pct(p.c)}</span>` : `<span>不算节能</span>`}${full(p.seq) ? "" : `<span>${p.empty ? "原文待补" : "3D 待做"}</span>`}</div>`
+      ? `<div class="lib-pick-chips"><span>${esc(p.invest)}</span>${p.c != null ? `<span class="sv">空调用电约省 ${pct(p.c)}</span>` : `<span>不算节能</span>`}${has3D(p.seq) ? "" : `<span>${p.empty ? "原文待补" : "3D 待做"}</span>`}</div>`
       : "";
     const menu = !S.menu ? "" : `<div class="lib-menu">
       ${groups.map((gr) => `<div class="lib-group${OPEN.has(gr.key) ? " open" : ""}">
         <button type="button" class="lib-gname" data-group="${esc(gr.key)}"><i>${OPEN.has(gr.key) ? "▾" : "▸"}</i>${esc(gr.key)}<em>${gr.list.length}</em></button>
         ${OPEN.has(gr.key) ? INVESTS.filter((iv) => gr.list.some((x) => x.invest === iv)).map((iv) => `<div class="lib-invest">${iv}</div>
-          ${gr.list.filter((x) => x.invest === iv).map((x) => `<button type="button" class="lib-item${S.seq === x.seq ? " on" : ""}${full(x.seq) ? "" : " text"}" data-seq="${x.seq}">
+          ${gr.list.filter((x) => x.invest === iv).map((x) => `<button type="button" class="lib-item${S.seq === x.seq ? " on" : ""}${has3D(x.seq) ? "" : " text"}" data-seq="${x.seq}">
             <span class="lib-no">${x.seq}</span><span class="lib-name">${esc(x.name)}</span>
-            <span class="lib-rate">${full(x.seq) ? (x.c != null ? pct(x.c) : "—") : x.empty ? "待补" : "文字"}</span></button>`).join("")}`).join("") : ""}
+            <span class="lib-rate">${has3D(x.seq) ? (x.c != null ? pct(x.c) : "—") : x.empty ? "待补" : "文字"}</span></button>`).join("")}`).join("") : ""}
       </div>`).join("")}
       <p class="lib-foot">百分比是空调用电约省多少（这一条自己省 × 占空调用电，推算值）；标「文字」的只有说明，3D 待做。</p></div>`;
     tree.innerHTML = `<div class="lib-pick"><button type="button" class="lib-pick-btn" data-lib-menu aria-expanded="${!!S.menu}" title="${S.menu ? "收起目录" : "换一条方案"}">
@@ -395,6 +399,7 @@ export function mountLibrary(X, { A, retro }) {
     X.refreshPanel();
   }
   function select(seq) {
+    if (!full(seq) && has3D(seq)) return goFull(`?lib=${seq}`); // 这一条没建（只建了网址里那一条）：整页打开它
     S.seq = seq;
     S.menu = false;
     S.stage = 1;
@@ -483,7 +488,7 @@ export function mountLibrary(X, { A, retro }) {
     const t = e.target;
     if (S.menu && !tree.contains(t)) (S.menu = false), renderTree(); // 点目录外面：收起目录
     if (t.closest("[data-lib-home]")) return history.back();
-    if (t.closest("[data-lib-close]")) return close();
+    if (t.closest("[data-lib-close]")) return lite ? goFull() : close(); // 轻量打开时原来的场景没建全：整页打开它
     if (t.closest("[data-lib-menu]")) return (S.menu = !S.menu), renderTree();
     const g = t.closest("[data-group]");
     if (g) return OPEN.has(g.dataset.group) ? OPEN.delete(g.dataset.group) : OPEN.add(g.dataset.group), renderTree();
