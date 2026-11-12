@@ -345,7 +345,8 @@ export default function planP1(ctx) {
   setTag(dtTag, dtText(2.5), true);
   item('p1Dt', ME, dtTag);
   // 预设场景：总管上要装传感器的位置（牌子，不加光环）
-  item('p1Slots', ME, ...SPOTS.map((s, i) => X.tag(world, `<b>这里</b>装温度传感器（${s.short}）`, [s.p[0] + (i ? 0.9 : -0.9), 3.45 + i * 0.25, s.p[2]], `${TG} tag-note`)));
+  // 只在看总管、冷却泵的那几站出（11-12 嵌在首页 1100 宽里查到：看 5# 柜那一站这两张也在，被框边切掉半截）
+  item(() => has('p1Slots') && camIn('p1hdr', 'p1pumps'), ME, ...SPOTS.map((s, i) => X.tag(world, `<b>这里</b>装温度传感器（${s.short}）`, [s.p[0] + (i ? 0.9 : -0.9), 3.45 + i * 0.25, s.p[2]], `${TG} tag-note`)));
   const ruleAt = [SX0 + 1.6, 3.45, Z.CW];
   item('p1RuleSen', ME, X.tag(world, `<b>温度传感器 × ${N0.sens}</b> · 每个水系统一套<br>冷却供水、回水各一支`, ruleAt, `${TG} tag-rule`));
   // 调试那一步
@@ -557,7 +558,7 @@ export default function planP1(ctx) {
       // 柜子「点击开门」牌：镜头在冷却泵、总管或 ⑤ 时收起；5# 柜那块和说明牌挨着，看 5# 柜里的时候也收起
       const away = onPumps() || st === 6;
       vc.tag.userData.pieceVis = !away && !atVc();
-      C5.tag.userData.pieceVis = !away && !has('p1Fix') && !atC5() && !camIn('p1oDoor');
+      C5.tag.userData.pieceVis = !away && !has('p1Fix') && !atC5() && !atVc() && !camIn('p1oDoor', 'p1door', 'p1feed', 'p1km'); // 看新变频柜那几站也收：嵌在首页 800 宽里这块牌落在左上角「← 返回」那一条
       // 柜门转换开关（调试那一步从「手动」转到「自动」）、运行灯（转到自动、变频器带泵跑起来才亮）、变频器屏幕
       knobU = stepIs('vgo') ? Math.min(1, knobU + dt / 1.2) : done ? 1 : 0;
       const powered = old ? has('oVfd') : has('vpw');

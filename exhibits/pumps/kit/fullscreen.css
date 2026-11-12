@@ -567,3 +567,13 @@ body.lib-open .lib-nest .it i { background: #7ea6d6; }
 
 /* 04 自己的：方案库里收起原场景的演示卡片（方案 4、5 的右侧面板、控制流程图） */
 body.lib-open .demo-hud, body.lib-open .cx-card, body.lib-open .demo-caption, body.lib-open .demo-banner { display: none !important; }
+
+/* 04 自己的：嵌在首页里框窄（左栏展开时约 800 宽）时，⑤ 配套数量的台数框会折成两行，讲解条超出 48vh 后最下面一排 ①～⑤ 进度被切掉（2026-11-12 查到）。
+   窄框里清单的说明只占一行（多的省略号）、讲解条放高一点，进度条留在里面 */
+@media (max-width: 900px) {
+  body.lib-open .fs-panel { max-height: 58vh; padding: 12px 16px; row-gap: 8px; }
+  body.lib-open .lib-pbody .lib-say { font-size: 15px; line-height: 1.5; }
+  body.lib-open .lib-pbody .lib-bom { margin-top: 6px; gap: 2px 10px; }
+  body.lib-open .lib-pbody .lib-bom > span:not(.q) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  body.lib-open .lib-pbody .lib-calc { margin-top: 6px; gap: 6px 16px; }
+}
