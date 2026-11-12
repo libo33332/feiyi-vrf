@@ -569,11 +569,17 @@ body.lib-open .lib-nest .it i { background: #7ea6d6; }
 body.lib-open .demo-hud, body.lib-open .cx-card, body.lib-open .demo-caption, body.lib-open .demo-banner { display: none !important; }
 
 /* 04 自己的：嵌在首页里框窄（左栏展开时约 800 宽）时，⑤ 配套数量的台数框会折成两行，讲解条超出 48vh 后最下面一排 ①～⑤ 进度被切掉（2026-11-12 查到）。
-   窄框里清单的说明只占一行（多的省略号）、讲解条放高一点，进度条留在里面 */
+   窄框里清单的说明只占一行（多的省略号）、字和间距收一点；讲解条还是 48vh（11-12 照 01 的 945ce9a 改：原来放到 58vh，三维只剩上面一小块），
+   放不下就在讲解条里滚动，①～⑤ 进度贴在讲解条底边一直看得见（见下面） */
 @media (max-width: 900px) {
-  body.lib-open .fs-panel { max-height: 58vh; padding: 12px 16px; row-gap: 8px; }
+  body.lib-open .fs-panel { max-height: 48vh; padding: 12px 16px; row-gap: 8px; }
   body.lib-open .lib-pbody .lib-say { font-size: 15px; line-height: 1.5; }
   body.lib-open .lib-pbody .lib-bom { margin-top: 6px; gap: 2px 10px; }
   body.lib-open .lib-pbody .lib-bom > span:not(.q) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   body.lib-open .lib-pbody .lib-calc { margin-top: 6px; gap: 6px 16px; }
 }
+/* 任何宽度：讲解条内容超过最大高度就在讲解条里滚动，①～⑤ 进度贴在底边一直看得见（照 01 的 945ce9a）。
+   讲解条底边的留白挪进进度这一行（不然滚上去的清单会从进度下面那条留白里露出来）；进度这一行用实色底，盖住滚到下面的字 */
+body.lib-open .fs-panel { padding-bottom: 0; }
+body.lib-open .fs-panel > .lib-stages { position: sticky; bottom: 0; padding: 8px 0 16px; background: #fafafa; box-shadow: 0 -8px 8px -6px rgba(250, 250, 250, 0.95); z-index: 1; }
+@media (max-width: 900px) { body.lib-open .fs-panel > .lib-stages { padding-bottom: 12px; } }
