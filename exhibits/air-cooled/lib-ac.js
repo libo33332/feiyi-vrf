@@ -14,14 +14,16 @@ import { sprite, drawCloud, drawWeather, cloneVisual } from "./lib-icons.js";
 import c1, { META as M1 } from "./plans/c1.js";
 import c2, { META as M2 } from "./plans/c2.js";
 import c3, { META as M3 } from "./plans/c3.js";
+import c7, { META as M7 } from "./plans/c7.js"; // 01-2 窗口（中投资 129）
 
 // 每条方案一个文件（键是 lib=N）；方案号（mode）接在 main.js 原来 6 个方案后面：lib=1～6 → 7～12，13 是「改造前 / 只看文字」。加新文件时方案号接着往后编、要连号
-const PLAN_FILES = { 1: [c1, M1], 2: [c2, M2], 3: [c3, M3] };
+const PLAN_FILES = { 1: [c1, M1], 2: [c2, M2], 3: [c3, M3], 7: [c7, M7] };
 export const LIB_MODE = { ...Object.fromEntries(Object.entries(PLAN_FILES).map(([seq, [, m]]) => [seq, m.mode])), base: 13 };
 const SEQ_MODES = [7, 8, 9, 10, 11, 12];
 export const LIB_MODES = [
   ...SEQ_MODES.map((id, i) => PLAN_FILES[i + 1]?.[1] ?? { mode: id, name: `方案库 · 第 ${i + 1} 条（待做）`, products: [] }).map((m) => ({ id: m.mode, name: m.name, products: m.products, hidden: true, lib: true })),
   { id: 13, name: "方案库 · 改造前", products: [], hidden: true, lib: true },
+  ...Object.entries(PLAN_FILES).filter(([seq]) => Number(seq) > 6).map(([, [, m]]) => ({ id: m.mode, name: m.name, products: m.products, hidden: true, lib: true })), // 01-2 临时加（第 7、8 条 → 方案号 14、15）；01-1 改 LIB_MODES 自动收 seq > 6 以后以它的为准
 ];
 const ALL_LIB = LIB_MODES.map((m) => m.id);
 // 哪几条用到哪类共用件（方案号）：W01L 装主控模块电控箱 1、2、5、6 条；4G 温湿度 2、5 条；F18G 3、6 条；FQ24 + 温度传感器 4、5、6 条
