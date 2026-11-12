@@ -25,6 +25,8 @@ import Finder from "./Finder.jsx";
 import SchemeList from "./SchemeList.jsx";
 import SceneLibrary from "./SceneLibrary.jsx";
 import RubberSegment from "./RubberSegment.jsx";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
 import { ThemeToggle, useDark } from "./ui.jsx";
 import { ALL, NODE, MAJORS, INVESTS, schemesUnder, investHas, categoryTree } from "./model.js";
 
@@ -152,7 +154,7 @@ function Main() {
     return () => removeEventListener("message", onMsg);
   }, []);
   useEffect(() => {
-    document.body.classList.toggle("overflow-hidden", tab !== "products" && tab !== "scenes" && innerWidth > 900); // 方案库、AI 找方案占满一屏，页面本身不滚：目录、清单各自在框里滚；产品库、场景库整页滚
+    document.body.classList.toggle("overflow-hidden", !["products", "scenes", "admin"].includes(tab) && innerWidth > 900); // 方案库、AI 找方案占满一屏，页面本身不滚：目录、清单各自在框里滚；产品库、场景库、后台整页滚（2026-11-12 后台价格表滚不动，补上 admin）
     scrollTo(0, 0);
   }, [tab]);
   // 网址里的 tab 这个账号看不了（或不是管理员却开了后台）：换到第一个能看的
@@ -211,18 +213,26 @@ function Main() {
         <p className="m-auto rounded-2xl bg-white px-6 py-5 text-sm text-zinc-600 shadow-sm">这个账号还没有分配能看的页面，请联系管理员。</p>
       </div>
     );
-  if (tab === "admin" && me?.status === "user" && me.perms.admin)
+  // 打开 ?tab=admin（刷新、直接输网址）时账号信息还在问接口：问到之前就画后台，不先画方案库再跳成后台
+  //   （2026-11-12 用户：「回方案库」那里闪一下）。问到不是管理员，上面的 effect 换回第一个能看的 tab（接口那边后台本来就只给管理员）
+  if (tab === "admin" && (!me || (me.status === "user" && me.perms.admin)))
     return (
       <div className="flex flex-col">
         {corner}
         <header className="relative z-20 flex h-14 shrink-0 items-center justify-center px-4">
-          <button type="button" title="回方案库" onClick={() => (setTab(tabs[0]?.value ?? "index"), setSel(null))} className="absolute left-5 top-1/2 -translate-y-1/2 cursor-pointer">
-            <img src={logo} alt="飞奕方案库" className="block h-7 w-auto dark:invert" />
-          </button>
+          {/* 左上角：logo | 「回方案库」白色小按钮（和右上角账号按钮同一套：白底、细边、轻阴影；2026-11-12 用户要优化原来的灰字「‹ 回方案库」）。
+              整组高 32，上下居中落在整像素上，字不发虚 */}
+          <div className="absolute left-5 top-1/2 flex h-8 -translate-y-1/2 items-center gap-4">
+            <button type="button" title="回方案库" onClick={() => (setTab(tabs[0]?.value ?? "index"), setSel(null))} className="cursor-pointer">
+              <img src={logo} alt="飞奕方案库" className="block h-7 w-auto dark:invert" />
+            </button>
+            <span aria-hidden="true" className="h-5 w-px bg-zinc-300 max-[700px]:hidden" />
+            <button type="button" onClick={() => (setTab(tabs[0]?.value ?? "index"), setSel(null))} className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-white pe-3 ps-2 text-[13px] font-medium text-zinc-600 shadow-sm ring-1 ring-zinc-200 transition-colors hover:text-zinc-900 hover:ring-zinc-300 max-[700px]:hidden">
+              <HugeiconsIcon icon={ArrowLeft01Icon} size={15} strokeWidth={2} aria-hidden="true" />
+              回方案库
+            </button>
+          </div>
           <b className="text-[15px] text-zinc-900">后台管理</b>
-          <button type="button" onClick={() => setTab(tabs[0]?.value ?? "index")} className="absolute left-44 top-1/2 -translate-y-1/2 cursor-pointer text-[13px] text-zinc-500 hover:text-zinc-900 max-[700px]:hidden">
-            ‹ 回方案库
-          </button>
         </header>
         <main className="mx-auto mb-24 mt-2 w-[min(1180px,100%-32px)]">
           <Admin />
