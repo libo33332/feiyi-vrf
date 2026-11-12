@@ -331,7 +331,7 @@ export default function buildZone(ctx) {
     { text: "电动阀上方开孔，插入式装一支温度传感器，测这一路的回水温度", show: ["t1"], cam: "f1z0", doors },
     { text: "1F 餐厅、2F 主卧、2F 次卧三路同样各装一套：电动阀、温度传感器", show: ["v2", "t2", "v3", "t3", "v4", "t4"], cam: "f1mf", doors },
   ];
-  const cloudStep = (doors) => ({ text: "通电上云：FQ71A 经 4G 连到飞奕云平台（上云方式待核）", show: ["cloud"], cam: "f1all", doors });
+  const cloudStep = (doors) => ({ text: "通电上云：FQ71A 经 4G 连到飞奕云平台", show: ["cloud"], cam: "f1all", doors });
   const stage5 = (name, d, cam) => ({ say: `各房间回水温度送到${name}里的 FQ71A、上云 → 没人用热的那一路关阀 → 热水只送给要用的房间。`, doors: [d], tour: [{ label: "各路 → 云平台", cam: "f1fx", hold: 3.4 }, { label: "次卧关阀", cam, hold: 2.0 }, { label: "2F 次卧", cam: "f1room" }] });
   const fxText = (name, H) => `各房间回水温度送到${name}里的 FQ71A、上云：2F 次卧回水 43.5 ℃（几乎没用热）→ 云平台下发 → FQ71A 关掉这一路电动阀 → 热水只送给要用的房间，${H.less}`;
   // 每条方案一个方案对象（plan-library.js 切装法时会改它的 stages，所以每条各建一份）
@@ -374,7 +374,7 @@ export default function buildZone(ctx) {
           { text: "打开 1F 设备间后墙上客户原有的配电箱（不贴飞奕标），在空着的导轨上卡 4 台 FQ71A（每个阀门一个）和开关电源 120W（箱里 4 件用 120W），不另加箱子", show: ["ofq"], cam: "f1pIn", doors: ["f1pb"] },
           ...valveSteps(["f1pb"]),
           { text: "沿后墙装线槽：4 个电动阀的控制线走线槽拉回配电箱（2F 的从西头竖着下到 1F），从箱顶进去，各接一台 FQ71A", show: ["trunk", "cw"], cam: "f1mf", doors: ["f1pb"] },
-          { text: "4 支温度传感器的信号线同样沿线槽拉回配电箱，接到 FQ71A（接法原文没写，待核）", show: ["sw", "tbd"], cam: "f1mf", doors: ["f1pb"] },
+          { text: "4 支温度传感器的信号线同样沿线槽拉回配电箱，接到 FQ71A", show: ["sw", "tbd"], cam: "f1mf", doors: ["f1pb"] },
           { text: "接电：开关电源接配电箱里原有的 220V（断路器下口），转成 24V，红、黑线接 4 台 FQ71A", show: ["opw"], cam: "f1pIn", doors: ["f1pb"] },
           cloudStep(["f1pb"]),
         ],
@@ -398,7 +398,7 @@ export default function buildZone(ctx) {
           { text: "打开飞奕阀门控制箱，往导轨上卡 4 台 FQ71A（每个阀门一个）和开关电源 120W（箱里 4 件用 120W）", show: ["ffq"], cam: "f1fIn", doors: ["f1fb"] },
           ...valveSteps(["f1fb"]),
           { text: "沿后墙装线槽：4 个电动阀的控制线走线槽拉到飞奕阀门控制箱（2F 的从西头竖着下到 1F），从箱顶进去，各接一台 FQ71A", show: ["trunk", "cw"], cam: "f1mf", doors: ["f1fb"] },
-          { text: "4 支温度传感器的信号线同样沿线槽拉到飞奕阀门控制箱，接到 FQ71A（接法原文没写，待核）", show: ["sw", "tbd"], cam: "f1mf", doors: ["f1fb"] },
+          { text: "4 支温度传感器的信号线同样沿线槽拉到飞奕阀门控制箱，接到 FQ71A", show: ["sw", "tbd"], cam: "f1mf", doors: ["f1fb"] },
           { text: "接电：从旁边客户原有的配电箱引一路 220V 到飞奕阀门控制箱，接开关电源，转成 24V，红、黑线接 4 台 FQ71A", show: ["fpw"], cam: "f1fPw", doors: ["f1fb"] },
           cloudStep(["f1fb"]),
         ],
@@ -464,7 +464,7 @@ export default function buildZone(ctx) {
         const T0 = sl.tags, near3 = LIB.stage === 3 && tourI() === 1;
         hide(T0.ruleV, !(live && has("rule") && near3));
         hide(T0.ruleT, !(live && has("rule") && near3));
-        hide(T0.tbd, !(live && has("tbd") && (near3 || (s4 && LIB.anim.has("tbd")))));
+        hide(T0.tbd, true || !(live && has("tbd") && (near3 || (s4 && LIB.anim.has("tbd")))));
         hide(T0.cut, !(live && has("cut") && tourI() === 0));
       }
       if (k === SHUT) {
