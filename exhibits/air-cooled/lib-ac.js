@@ -8,21 +8,24 @@
 //   场景里改造后才有的东西（飞奕阀门控制柜、控制柜、电动阀柜、各层回水电动阀、模块进水电动阀、原来那台装着飞奕模块的水泵柜）方案库里藏掉（main.js 的 RETRO）。
 // 数字（出水 7 → 8 ℃、机组功率 120 → 114 kW、50 → 40 Hz、温差 2.5 → 4.5 ℃、客房 24.5 ℃）都是教学示意，不是实测。
 import { THREE } from "./kit/exhibit-kit.js";
-import { pipe, block, cyl, label, mat, M as MAT } from "./kit/equipment.js";
+import { pipe, block, cyl, label, mat, M as MAT, SUP as SUP_C, RET as RET_C } from "./kit/equipment.js";
 import { waves, link, pulse, BLUE } from "./signals.js";
 import { sprite, drawCloud, drawWeather, cloneVisual } from "./lib-icons.js";
 import c1, { META as M1 } from "./plans/c1.js";
 import c2, { META as M2 } from "./plans/c2.js";
 import c3, { META as M3 } from "./plans/c3.js";
+import c4, { META as M4 } from "./plans/c4.js";
 
 // 每条方案一个文件（键是 lib=N）；方案号（mode）接在 main.js 原来 6 个方案后面：lib=1～6 → 7～12，13 是「改造前 / 只看文字」。加新文件时方案号接着往后编、要连号
-const PLAN_FILES = { 1: [c1, M1], 2: [c2, M2], 3: [c3, M3] };
+const PLAN_FILES = { 1: [c1, M1], 2: [c2, M2], 3: [c3, M3], 4: [c4, M4] };
 export const LIB_MODE = { ...Object.fromEntries(Object.entries(PLAN_FILES).map(([seq, [, m]]) => [seq, m.mode])), base: 13 };
+// 方案号：lib=1～6 → 7～12（没文件的先占个空方案），13 是「改造前」；lib=7 以后的条接着往后编（lib=7 → 14、lib=8 → 15……），META.mode 写这个号，方案号要连号
 const SEQ_MODES = [7, 8, 9, 10, 11, 12];
 export const LIB_MODES = [
-  ...SEQ_MODES.map((id, i) => PLAN_FILES[i + 1]?.[1] ?? { mode: id, name: `方案库 · 第 ${i + 1} 条（待做）`, products: [] }).map((m) => ({ id: m.mode, name: m.name, products: m.products, hidden: true, lib: true })),
-  { id: 13, name: "方案库 · 改造前", products: [], hidden: true, lib: true },
-];
+  ...SEQ_MODES.map((id, i) => PLAN_FILES[i + 1]?.[1] ?? { mode: id, name: `方案库 · 第 ${i + 1} 条（待做）`, products: [] }),
+  { mode: 13, name: "方案库 · 改造前", products: [] },
+  ...Object.entries(PLAN_FILES).filter(([seq]) => Number(seq) > SEQ_MODES.length).map(([, [, m]]) => m),
+].map((m) => ({ id: m.mode, name: m.name, products: m.products, hidden: true, lib: true })).sort((a, b) => a.id - b.id);
 const ALL_LIB = LIB_MODES.map((m) => m.id);
 // 哪几条用到哪类共用件（方案号）：W01L 装主控模块电控箱 1、2、5、6 条；4G 温湿度 2、5 条；F18G 3、6 条；FQ24 + 温度传感器 4、5、6 条
 export const W_S = [7, 8, 11, 12], ROOM_S = [8, 11], STAT_S = [9, 12], PUMP_S = [10, 11, 12];
@@ -433,7 +436,8 @@ export function buildLib(X, ctx0) {
   const O485 = [[0.2, OX.rail + 0.053, ZI], [0.2, 1.22, ZI], [0.2, 1.22, VFD_Z - LPC.inside.position.z + 0.01], [0.155, 1.22, VFD_Z - LPC.inside.position.z + 0.01], [0.155, 1.33, VFD_Z - LPC.inside.position.z + 0.01], [-0.155, 1.33, VFD_Z - LPC.inside.position.z + 0.01]];
   item("o485", PUMP_S, pipe(LPC.inside, O485, 0.004, GREEN));
   const o485Dot = pulse(LPC.inside, path(O485), { color: DOT, r: 0.012 });
-  item("opw", PUMP_S, pipe(LPC.inside, [[OX.psu - 0.008, OX.rail + 0.075, ZI], [OX.psu - 0.008, 0.905, ZI]], 0.004, "#2b2f33"), X.tag(LPC.inside, "220V：取自柜里原有的 X1 端子排", [-0.25, 0.82, 0.12], `${TG} tag-note`));
+  item("opw", PUMP_S, pipe(LPC.inside, [[OX.psu - 0.008, OX.rail + 0.075, ZI], [OX.psu - 0.008, 0.905, ZI]], 0.004, "#2b2f33"));
+  item(() => has("opw") && (LIB.stage === 3 || LIB.anim.has("opw")), PUMP_S, X.tag(LPC.inside, "220V：取自柜里原有的 X1 端子排", [-0.25, 0.82, 0.12], `${TG} tag-note`)); // 只在 ② 推荐产品、接线那一步出
   // 温度传感器的线（方式一）：屋面 → 水泵柜底下 → 沿柜里右边上来接 FQ24 底下
   const inLPC = (dz) => [[2.75, RY, 1.9 + dz], [2.75, RY, CZ + LPC.inside.position.z + ZI + dz], [3.4 + 0.4 + dz, RY, CZ + LPC.inside.position.z + ZI + dz]].concat([[0.4 + dz, 0.02, ZI + dz], [0.4 + dz, OX.rail - 0.08, ZI + dz], [OX.fq + 0.012 + dz * 0.5, OX.rail - 0.08, ZI + dz], [OX.fq + 0.012 + dz * 0.5, OX.rail - 0.05, ZI + dz]].map((p) => V(LPC.inside, p)));
   const otwPts = { S: [...sOut(S_AT, 0), ...inLPC(0).slice(1)], R: [...rOut(R_AT, 0.012), ...inLPC(0.012).slice(1)] };
@@ -489,7 +493,8 @@ export function buildLib(X, ctx0) {
   item("n485", PUMP_S, pipe(world, N485, 0.005, GREEN));
   const n485Dot = pulse(SIG, path(N485), { color: DOT, r: 0.02 });
   // 220V：水泵柜东侧板 → 飞奕箱西侧板（两个柜子挨着，一小段穿线管），接开关电源顶上
-  item("npw", PUMP_S, pipe(world, [lp([0.3, 1.0, ZI]), [3.875, ROOF + 1.0, CZ + LPC.inside.position.z + ZI], [3.875, ROOF + 1.0, nb([0, 0, 0.06])[2]], nb([-NB_W / 2, 0.1, 0.06]), nb([-0.17 - 0.004, 0.1, 0.06]), nb([-0.17 - 0.004, NR1 + 0.075, 0.06])], 0.004, "#2b2f33"), X.tag(world, "220V · 从旁边原有水泵柜引来", [3.9, ROOF + 1.15, CZ + 0.5], "tag tag-dim tag-lib"));
+  item("npw", PUMP_S, pipe(world, [lp([0.3, 1.0, ZI]), [3.875, ROOF + 1.0, CZ + LPC.inside.position.z + ZI], [3.875, ROOF + 1.0, nb([0, 0, 0.06])[2]], nb([-NB_W / 2, 0.1, 0.06]), nb([-0.17 - 0.004, 0.1, 0.06]), nb([-0.17 - 0.004, NR1 + 0.075, 0.06])], 0.004, "#2b2f33"));
+  item(() => has("npw") && (LIB.stage === 3 || LIB.anim.has("npw")), PUMP_S, X.tag(world, "220V · 从旁边原有水泵柜引来", [3.9, ROOF + 1.15, CZ + 0.5], "tag tag-dim tag-lib"));
   // 温度传感器的线（方式二）：屋面 → 往东到飞奕箱底下 → 顺支架上去进箱 → 接 FQ24
   const inNB = (dz) => [[2.75, RY, 1.9 + dz], [NB_AT[0] + 0.1 + dz, RY, 1.9 + dz], [NB_AT[0] + 0.1 + dz, RY, nb([0, 0, 0.05])[2]], [NB_AT[0] + 0.1 + dz, NB_AT[1] + 0.01, nb([0, 0, 0.05])[2]], nb([0.1 + dz, NR2 - 0.07, 0.05]), nb([-0.06 + 0.012 + dz * 0.4, NR2 - 0.07, 0.05]), nb([-0.06 + 0.012 + dz * 0.4, NR2 - 0.046, 0.04])];
   const ntwPts = { S: [...sOut(S_AT, 0), ...inNB(0).slice(1)], R: [...rOut(R_AT, 0.012).slice(0, 4), [NB_AT[0] + 0.112, RY, 4.25 + 0.012], ...inNB(0.012).slice(2)] };
@@ -546,7 +551,7 @@ export function buildLib(X, ctx0) {
   const box = (x0, y0, z0, x1, y1, z1) => [[x0, y0, z0], [x1, y1, z1]];
   const R = {
     mods: [box(-7.3, ROOF, -4.4, 1.65, ROOF + 2.6, 1.2)], // 8 台风冷模块（含主控模块电控箱）
-    pipes: [box(-7.0, ROOF + 0.2, -4.6, 1.2, ROOF + 1.7, 4.7)], // 屋面供、回水管
+    pipes: [[...box(-7.0, ROOF + 0.2, -4.6, 1.2, ROOF + 1.7, 4.7), [SUP_C, RET_C]]], // 屋面供、回水管（只留管子，模块不算）
     pumps: [box(-4.4, ROOF, 2.2, -1.4, ROOF + 1.7, 4.3)], // 两台冷冻水泵
     pcab: [box(2.8, ROOF, 2.6, 4.6, ROOF + 2.4, 4.3)], // 原有水泵柜 + 东边飞奕箱的位置
     rooms: FLOORS.map((y) => box(-7.8, y - 0.25, -5.25, -1.0, y + 3.0, -2.8)), // 三间客房（床、床头、后墙）
@@ -600,6 +605,17 @@ export function buildLib(X, ctx0) {
         else if (o.visible !== on) o.visible = on;
       }
     }
+    // 开关电源 50W / 120W、多出来的 FQ24：按柜 / 箱里的件数（方案的 tick 写 LIB.fqN = FQ24 个数、LIB.nbW = 飞奕箱里 W01L 个数，默认 1、0）
+    { const f = Math.max(1, LIB.fqN ?? 1), w = LIB.nbW ?? 0;
+      for (const [p50, p120, n] of [[oPsu50, oPsu120, f], [nPsu50, nPsu120, f + w]]) {
+        const on = p50.g.visible, big = n >= 3;
+        p50.g.visible = on && !big;
+        p120.g.visible = on && big;
+        if (p50.tag) p50.tag.userData.hidden = !(on && !big);
+        if (p120.tag) p120.tag.userData.hidden = !(on && big);
+      }
+      oFqMore.forEach((g, i) => (g.visible = LIB.open && has("o24") && PUMP_S.includes(mode) && i + 2 <= f));
+      nFqMore.forEach((g, i) => (g.visible = LIB.open && has("n24") && PUMP_S.includes(mode) && i + 2 <= f)); }
     // 原有水泵柜、客房补的后墙地面：只在方案库里有（方案库外是场景原来那台）
     LPC.g.visible = LIB.open;
     for (const m of PATCH) m.visible = LIB.open;

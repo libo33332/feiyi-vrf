@@ -230,7 +230,7 @@ export function mountLibrary(X, { A, retro }) {
   let ghostKey = null;
   const bb = new THREE.Box3(), cc = new THREE.Vector3();
   const inBox = (v, [a, b]) => v.x >= a[0] && v.x <= b[0] && v.y >= a[1] && v.y <= b[1] && v.z >= a[2] && v.z <= b[2];
-  const inside = (v, regs) => regs.some((r) => inBox(v, r)) && !A.DROP.some((r) => inBox(v, r));
+  const inside = (v, regs) => regs.some((r) => !r[2] && inBox(v, r)) && !A.DROP.some((r) => inBox(v, r)); // 带颜色表的区域只管管子（03 屋面那块管子区域把模块也框进去了）
   // 管子：沿管子取一些点，有一段真在区域里才留着（只看包围盒的话，拐弯的长管子会被整根留下）；区域带颜色表的只留这些颜色的管子
   const pv = new THREE.Vector3();
   const pipeIn = (o, regs) => {

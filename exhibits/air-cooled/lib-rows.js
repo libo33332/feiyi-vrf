@@ -88,3 +88,93 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
   const cloud = [1.6, ROOF + 4.4, -1.4];
   return { tick, box, cloud, view: () => ({ box: union(box(), ptBox(cloud, 0.6)), dir: [0.35, 0.75, 1] }) };
 }
+
+// mountPumpRow：水泵台数、水系统数（第 4、5、6 条）。这一块写 pumpRow: true 才出。
+//   水泵：屋面原来两台（1# 用、2# 备，都接原有水泵柜的变频器）；填 1 台时 2# 收起，填 3、4 台时在 2# 东边再复制两台，多的写「另有」。
+//   FQ24 个数 = 水泵台数 ÷ 2 向上取整：写进 LIB.fqN，lib-ac.js 按它在水泵柜 / 飞奕箱导轨上多画几个 FQ24、开关电源换 120W。
+//   水系统：第 1 个就是屋面原来的供、回水总管（两支温度传感器）；填 2、3 个时在屋面东边各画一段供、回水管和两支温度传感器，多的写「另有」。
+//   用法：const pr = mountPumpRow(ctx, { modes: [M], pumps: () => LIB.qty?.pumps ?? 2, systems: () => LIB.qty?.systems ?? 1 })；每帧 pr.tick(dt, mode)；镜头框 pr.box()。
+export const PUMP_DRAW = 4, SYS_DRAW = 3;
+export function mountPumpRow(ctx, { modes, pumps, systems }) {
+  const { X, world, LIB, PUMPS, ROOF, PZ, PXS, TG, box3, union, cabBox, LPC, NB } = ctx;
+  const G = new THREE.Group();
+  G.userData.lib = ctx.ALL_LIB;
+  G.visible = false;
+  world.add(G);
+  const XS = [-0.36, 1.35]; // 3#、4# 的位置（2# 东边）
+  let clones = null;
+  const build = () => {
+    if (clones) return;
+    const src = PUMPS[0].g;
+    src.updateMatrixWorld(true);
+    clones = XS.map((x, k) => {
+      const g = new THREE.Group();
+      const cl = ctx.cloneVisual(src, new Map());
+      cl.position.set(0, 0, 0);
+      cl.quaternion.copy(src.quaternion);
+      cl.visible = true;
+      g.add(cl);
+      g.position.set(x, ROOF, PZ);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 1.7), new THREE.MeshStandardMaterial({ color: "#c9c6bf", roughness: 0.95 }));
+      base.position.set(0, 0.06, 0);
+      g.add(base);
+      X.tag(g, `冷冻水泵 ${k + 3}#（变频）`, [0, 1.3, 0.4], "tag tag-dim tag-lib");
+      G.add(g);
+      return { g, s: 0 };
+    });
+  };
+  const morePumps = X.tag(world, "", [2.2, ROOF + 1.6, PZ + 0.8], `${TG} tag-warn`);
+  // 水系统 2、3：屋面东边（模块组那块空地的南边）
+  const SYS = Array.from({ length: SYS_DRAW - 1 }, (_, j) => {
+    const g = new THREE.Group(), z = 1.5 + j * 1.0, x0 = 4.9, x1 = 7.6;
+    g.visible = false;
+    G.add(g);
+    for (const [dy, color] of [[0.95, "#2f7fe0"], [0.6, "#f29a2e"]]) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, x1 - x0, 16), new THREE.MeshStandardMaterial({ color, roughness: 0.4 }));
+      m.rotation.z = Math.PI / 2;
+      m.position.set((x0 + x1) / 2, ROOF + dy, z);
+      g.add(m);
+      const s = X.product("温度传感器", 1.4);
+      s.position.set(x0 + 0.9, ROOF + dy + 0.07, z);
+      g.add(s);
+    }
+    for (const x of [x0 + 0.3, x1 - 0.3]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.95, 0.05), new THREE.MeshStandardMaterial({ color: "#9aa3a9", roughness: 0.5 }));
+      leg.position.set(x, ROOF + 0.475, z);
+      g.add(leg);
+    }
+    X.tag(g, `<b>水系统 ${j + 2}</b> · 温度传感器 × 2（供、回各 1 支）`, [x0 + 1.4, ROOF + 1.55, z], `${TG} tag-rule`);
+    return g;
+  });
+  const moreSys = X.tag(world, "", [6.2, ROOF + 1.9, 3.9], `${TG} tag-warn`);
+  let live = false, hid2 = false;
+  function tick(dt, mode) {
+    const on = LIB.open && modes.includes(mode);
+    live = on && !!LIB.plan?.stages?.[LIB.stage]?.pumpRow;
+    if (live) build();
+    G.visible = live;
+    const n = Math.max(1, Math.round(pumps() || 1)), ns = Math.max(1, Math.round(systems() || 1));
+    if (on) LIB.fqN = live ? Math.ceil(n / 2) : 1;
+    // 2#：填 1 台时收起（只在自己藏过时还原）
+    const hide2 = live && n < 2;
+    if (hide2 || hid2) {
+      PUMPS[1].g.visible = !hide2;
+      if (PUMPS[1].tagObj) PUMPS[1].tagObj.userData.hidden = hide2;
+      hid2 = hide2;
+    }
+    clones?.forEach((c, k) => {
+      const want = live && k + 3 <= n;
+      c.s += ((want ? 1 : 0) - c.s) * (1 - Math.exp(-dt / 0.18));
+      c.g.visible = c.s > 0.02;
+      c.g.position.y = ROOF + (1 - c.s) * 1.2;
+    });
+    const xp = live && n > PUMP_DRAW, xs = live && ns > SYS_DRAW;
+    morePumps.userData.hidden = !xp;
+    if (xp) { const h = `另有 <b>${n - PUMP_DRAW}</b> 台水泵（画面只画 ${PUMP_DRAW} 台，清单照填的数）`; if (morePumps.element.innerHTML !== h) morePumps.element.innerHTML = h; }
+    moreSys.userData.hidden = !xs;
+    if (xs) { const h = `另有 <b>${ns - SYS_DRAW}</b> 个水系统（画面只画 ${SYS_DRAW} 个，清单照填的数）`; if (moreSys.element.innerHTML !== h) moreSys.element.innerHTML = h; }
+    SYS.forEach((g, j) => (g.visible = live && j + 2 <= ns));
+  }
+  const box = () => union(box3([PXS[0] - 0.6, ROOF, PZ - 1.0], [XS[1] + 0.6, ROOF + 1.7, PZ + 1.3]), cabBox(LPC, 0.2), cabBox(NB, 0.2), box3([4.8, ROOF, 1.3], [7.7, ROOF + 1.8, 3.7]), box3(ctx.S_AT, ctx.S_AT));
+  return { tick, box, live: () => live };
+}
