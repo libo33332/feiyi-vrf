@@ -12,9 +12,10 @@ import { pipe, block, cyl, label, mat, M as MAT } from "./kit/equipment.js";
 import { waves, link, pulse, BLUE } from "./signals.js";
 import { sprite, drawCloud, drawWeather, cloneVisual } from "./lib-icons.js";
 import c1, { META as M1 } from "./plans/c1.js";
+import c2, { META as M2 } from "./plans/c2.js";
 
 // 每条方案一个文件（键是 lib=N）；方案号（mode）接在 main.js 原来 6 个方案后面：lib=1～6 → 7～12，13 是「改造前 / 只看文字」。加新文件时方案号接着往后编、要连号
-const PLAN_FILES = { 1: [c1, M1] };
+const PLAN_FILES = { 1: [c1, M1], 2: [c2, M2] };
 export const LIB_MODE = { ...Object.fromEntries(Object.entries(PLAN_FILES).map(([seq, [, m]]) => [seq, m.mode])), base: 13 };
 const SEQ_MODES = [7, 8, 9, 10, 11, 12];
 export const LIB_MODES = [
@@ -224,10 +225,16 @@ export function buildLib(X, ctx0) {
 
   // =====================================================================================================
   // 客房 4G 温湿度（第 2、5 条）：1F～3F 客房后墙离地 1.5 m 各一台，下面 220V 插座插电源适配器（转 24V），线顺墙接到温湿度出线口（照 01 a2-rooms.js）
-  //   步骤键：r1 / r1p（1F）、r2 / r2p（2F）、r3 / r3p（3F）；rsock ② 已有插座牌；rrule / rrec ③ 配套牌 / 说明牌
+  //   步骤键：r1 / r1p（1F）、r2 / r2p（2F）、r3 / r3p（3F）；rsock1～3 ② 已有插座牌；rrule / rrec ③ 配套牌（装了温湿度的房间才出）/ 说明牌
   //   roomOn(i)：⑤ 配套数量里只亮前 n 间（LIB.qty.rooms）
   // =====================================================================================================
   const SX = -5.3, WZ = Z0; // 后墙内表面 z = -5
+  // 三间客房各补一块后墙、地面（只在方案库里出现）：场景的后墙、楼板是整栋楼一整块，中心不在客房范围里，虚化时会整块虚掉，温湿度、温控器就像贴在半空。
+  //   这几块是普通场景件：这一条留着客房（region 有 rooms）就照常显示，别的条跟着虚化
+  const PATCH = [];
+  for (const y of FLOORS) {
+    PATCH.push(block(world, [-7.6, y, WZ], [-0.9, y + 2.95, WZ + 0.004], MAT.wall), block(world, [-7.6, y, WZ], [-0.9, y + 0.004, -2.4], MAT.slab));
+  }
   const roomRow = () => !!LIB.plan?.stages?.[LIB.stage]?.roomRow;
   const roomOn = (i) => !roomRow() || i < Math.round(LIB.qty?.rooms ?? 1);
   const SOCKET = mat("#f4f4f1", { rough: 0.4 }), ADAPTER = mat("#2b2e31", { rough: 0.5 }), HOLE = mat("#3a3f45", { rough: 0.6 }), FRAME = mat("#7f8790", { rough: 0.6 }), CORD = mat("#1e2124", { rough: 0.6 });
@@ -255,8 +262,8 @@ export function buildLib(X, ctx0) {
     kit.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new V3(...p))), 20, 0.0055, 6), CORD));
     X.tag(kit, "220V 插座 · 适配器转 24V", [SX + 0.36, y + 1.04, WZ + 0.08], "tag tag-dim");
     item(() => has(`${key}p`) && roomOn(i), ROOM_S, kit);
-    item("rsock", ROOM_S, X.tag(world, `<b>${i + 1}F 客房 · 床头已有 220V 插座</b><br>插适配器（转 24V）就能用，不用布线`, [SX - 0.65, y + 1.05, WZ + 0.15], `${TG} tag-note`));
-    item(() => has("rrule") && roomOn(i), ROOM_S, X.tag(world, "<b>4G 温湿度 × 1</b> · 每个典型房间一个", [SX, y + 2.1, WZ + 0.1], `${TG} tag-rule`));
+    item(`rsock${i + 1}`, ROOM_S, X.tag(world, `<b>${i + 1}F 客房 · 床头已有 220V 插座</b><br>插适配器（转 24V）就能用，不用布线`, [SX - 0.65, y + 1.05, WZ + 0.15], `${TG} tag-note`));
+    item(() => has("rrule") && has(key) && roomOn(i), ROOM_S, X.tag(world, "<b>4G 温湿度 × 1</b> · 每个典型房间一个", [SX, y + 2.1, WZ + 0.1], `${TG} tag-rule`));
     const tip = new THREE.Object3D();
     tip.position.set(SX, y + 1.62, WZ + 0.1);
     world.add(tip);
@@ -455,7 +462,7 @@ export function buildLib(X, ctx0) {
     return new THREE.Box3().setFromPoints([[1.1, EBOX.ey - 0.3, -0.07], [1.47, EBOX.ey + 0.3 + pad, 0.43]].map((p) => M8.g.localToWorld(new V3(...p))));
   };
   const modsBox = () => box3([-7.3, ROOF, -4.3], [1.6, ROOF + 2.4, 1.1]);
-  const roomBox = (i) => box3([SX - 0.45, FLOORS[i] + 0.9, WZ], [SX + 0.45, FLOORS[i] + 1.95, WZ + 0.5]);
+  const roomBox = (i) => box3([SX - 0.5, FLOORS[i] + 0.6, WZ], [SX + 1.5, FLOORS[i] + 2.1, WZ + 0.6]); // 温湿度 + 插座 + 床头，认得出是在客房里
   const VIEW = {
     eb: () => ({ box: ebBox(0.05), dir: [1, 0.3, 0.55], pad: 1.7 }), // 电控箱拉近，但留出半台模块，认得出是装在模块身上
     ebTop: () => ({ box: ebBox(0.3), dir: [1, 0.55, 0.45], pad: 1.5 }),
@@ -538,8 +545,9 @@ export function buildLib(X, ctx0) {
         else if (o.visible !== on) o.visible = on;
       }
     }
-    // 原有水泵柜：只在方案库里有（方案库外是场景原来那台）
+    // 原有水泵柜、客房补的后墙地面：只在方案库里有（方案库外是场景原来那台）
     LPC.g.visible = LIB.open;
+    for (const m of PATCH) m.visible = LIB.open;
     LPC.tag.userData.pieceVis = LIB.open && PUMP_S.includes(mode) && !st?.quiet;
     NB.tag.userData.pieceVis = LIB.open && PUMP_S.includes(mode) && !st?.quiet && (has("nBox") || has("n24"));
     for (const fn of updates) fn(dt, X.camera, mode);
