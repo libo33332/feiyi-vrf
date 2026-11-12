@@ -39,7 +39,7 @@ function look(group, { on = null, off = "#555b61" } = {}) {
   };
 }
 
-export function mountDemo(X, { D2, SEL, MODS, PUMPS, PIPES_BY, DEMO, ROOF, UPLINKS = [], PUMP_CAB, CZ }) {
+export function mountDemo(X, { D2, SEL, MODS, PUMPS, PIPES_BY, DEMO, ROOF, UPLINKS = [], PUMP_CAB, CZ, SCENE_N = 6 }) {
   const { world, tag } = X;
   const st = X.state;
   const D1 = () => st.mode === 2; // 面板第 1 项是总览，方案 1 是第 2 项
@@ -256,13 +256,13 @@ export function mountDemo(X, { D2, SEL, MODS, PUMPS, PIPES_BY, DEMO, ROOF, UPLIN
     }
     dim = ease(dim, d1 ? 1 : 0, dt, 0.35);
     MODS.forEach((m, k) => {
-      const goal = d1 ? (k !== SEL ? 0 : DEMO.mod) : st.mode >= 3 ? (k < D2.mods ? 1 : 0) : k < r.modules ? 1 : 0;
+      const goal = d1 ? (k !== SEL ? 0 : DEMO.mod) : st.mode >= 3 && st.mode <= SCENE_N ? (k < D2.mods ? 1 : 0) : k < r.modules ? 1 : 0; // 方案库（方案号 > SCENE_N）按总览的常规运行
       runs.mod[k] = d1 ? goal : ease(runs.mod[k], goal, dt, 0.35);
       modLooks[k](runs.mod[k], k !== SEL ? dim : 0, k !== SEL ? 0 : dim);
       m.tagObj.element.style.opacity = k !== SEL ? String(1 - 0.8 * dim) : "";
     });
     PUMPS.forEach((p, i) => {
-      const goal = d1 ? (i ? 0 : DEMO.pump) : st.mode >= 3 ? (!i && D2.hz > 0 ? 1 : 0) : r.hz > 0 && !i ? 1 : 0; // 方案 2 也是 1# 泵运行、2# 备用
+      const goal = d1 ? (i ? 0 : DEMO.pump) : st.mode >= 3 && st.mode <= SCENE_N ? (!i && D2.hz > 0 ? 1 : 0) : r.hz > 0 && !i ? 1 : 0; // 方案 2 也是 1# 泵运行、2# 备用
       runs.pump[i] = d1 ? goal : ease(runs.pump[i], goal, dt, 0.35);
       pumpLooks[i](runs.pump[i], i ? dim : 0);
       p.tagObj.element.style.opacity = i ? String(1 - 0.8 * dim) : "";
