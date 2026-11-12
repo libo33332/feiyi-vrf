@@ -63,6 +63,10 @@ const hideInLib = (...objs) => (RETRO.push(...objs.filter(Boolean)), objs[0]);
 const ROUTES = [];
 const LIBFLOW = { shut: [false, false, false, false] };
 const libHero = (o) => (o.userData.lib = LIB_IDS, o); // 方案库聚焦时不虚化
+// B1 热源（方案库按方案的 heat 只显示一种，lib-f.js 的 heatTick；不在方案库里只显示 boiler，就是场景原来的锅炉）：
+//   boiler 燃气锅炉（场景原有），city 市政热力进户 + 板式换热器（方案库第 2 条才有），ground 水地源热泵机组（第 3 条才有）
+const HEATSRC = { boiler: [], city: [], ground: [] };
+const heatSrc = (kind, ...objs) => (HEATSRC[kind].push(...objs.filter(Boolean)), objs[0]);
 
 // ---------- 方案、颜色 ----------
 const MODES = [...modesOf("地暖系统"), ...LIB_MODES]; // 方案库的方案不出按钮（hidden），方案号接在后面
@@ -415,7 +419,7 @@ pipe(world, [F_OUT, [F_OUT[0], F_OUT[1], 0.9], [F_OUT[0], FPP.inlet[1], 0.9], FP
 // 锅炉：和 14 / 15 号同款卧式燃气锅炉，自己一圈接水箱西侧（和热泵并联）；平时不点火、锅炉循环泵也停，寒潮时点火给水箱补热
 const BX = -5.0, BZ = TZ;
 const BOILER = group();
-block(world, [BX - 1.5, 0, BZ - 0.75], [BX + 1.45, 0.15, BZ + 0.75], MAT.conc);
+heatSrc("boiler", BOILER, block(world, [BX - 1.5, 0, BZ - 0.75], [BX + 1.45, 0.15, BZ + 0.75], MAT.conc));
 {
   const shell = mat("#e6e3dc", { rough: 0.5, metal: 0.15 });
   for (const dx of [-0.8, 0.8]) block(BOILER, [BX + dx - 0.12, 0.15, BZ - 0.5], [BX + dx + 0.12, 0.6, BZ + 0.5], MAT.steel);
@@ -427,14 +431,14 @@ block(world, [BX - 1.5, 0, BZ - 0.75], [BX + 1.45, 0.15, BZ + 0.75], MAT.conc);
   block(BOILER, [BX - 1.0, 1.8, BZ + 0.2], [BX - 0.4, 2.12, BZ + 0.5], MAT.dark); // 控制面板
   block(BOILER, [BX - 0.92, 1.9, BZ + 0.5], [BX - 0.48, 2.04, BZ + 0.505], mat("#3ce9ff", { emissive: "#3ce9ff", emissiveIntensity: 0.8 }));
   block(BOILER, [BX + 0.35, 1.05, BZ + 0.6], [BX + 0.75, 1.55, BZ + 0.78], MAT.white); // 电控箱（方案 3 的 W03G 贴在这）
-  pipe(world, [[BX - 1.48, 0.5, Z0], [BX - 1.48, 0.5, BZ], [BX - 1.48, 0.9, BZ]], 0.025, GAS); // 燃气管（黄）从后墙进来，从下面插进燃烧器
-  label(world, "燃气", [BX - 1.48, 0.8, -2.75], "tag tag-dim");
+  heatSrc("boiler", pipe(world, [[BX - 1.48, 0.5, Z0], [BX - 1.48, 0.5, BZ], [BX - 1.48, 0.9, BZ]], 0.025, GAS)); // 燃气管（黄）从后墙进来，从下面插进燃烧器
+  heatSrc("boiler", label(world, "燃气", [BX - 1.48, 0.8, -2.75], "tag tag-dim"));
   // 烟道：炉顶东头上去，往后穿出后墙
   const FX = BX + 0.95, FY = 2.5, FZ = BZ - 0.38; // 烟道在炉顶后半边，让出锅炉出水去水箱的那根管
   cyl(BOILER, 0.18, FY - 1.7, [FX, (1.7 + FY) / 2, FZ], MAT.steel, { segments: 24 });
   cyl(BOILER, 0.18, FZ - Z0 + 0.2, [FX, FY, (FZ + Z0 - 0.2) / 2], MAT.steel, { axis: "z", segments: 24 });
   tee(BOILER, [FX, FY, FZ], "#aeb4b8", 0.14);
-  label(world, "烟道", [FX, FY + 0.3, BZ - 0.6], "tag tag-dim");
+  heatSrc("boiler", label(world, "烟道", [FX, FY + 0.3, BZ - 0.6], "tag tag-dim"));
 }
 const boilerTag = hideInLib(tag(world, `燃气锅炉 · 寒潮辅助 <b data-screen="boiler"></b>`, [BX - 0.3, 2.7, BZ + 0.75], "tag tag-main")); // 方案库里换成 plans/f1.js 自己的牌子
 focusable(BOILER, { dir: [0.4, 0.35, 1], dist: 5, tag: boilerTag });
@@ -452,6 +456,58 @@ cyl(BOILER, 0.12, 0.02, [BX - 1.29, 1.1, BZ], FLAME, { axis: "x", segments: 24 }
 const BOILER_LIGHT = new THREE.PointLight("#ff9a4a", 0, 5, 1.6);
 BOILER_LIGHT.position.set(BX, 1.4, BZ + 1.2);
 world.add(BOILER_LIGHT);
+heatSrc("boiler", BOILER_LIGHT);
+
+// ---------- 方案库第 2 条（供暖 › 市政）的热源：市政热力进户 + 板式换热器（客户原有，不是飞奕产品，只标名字），放在锅炉的位置 ----------
+//   板片沿 x 叠（x BX + 0.35 ～ BX + 1.3），二次侧出水从顶上接原来锅炉出水那根管、回水接锅炉循环泵过来那根管（这一圈管子、泵照用）；
+//   一次侧（市政管网的供 / 回水）从后墙进来，从背面接进换热器。平时不显示（HEATSRC.city）
+{
+  const HX = group(), x0 = BX + 0.35, x1 = BX + 1.3, z0 = BZ - 0.32, z1 = BZ + 0.32, yb = 0.15, yt = 1.98;
+  const FRAME = mat("#3d5a80", { rough: 0.45, metal: 0.3 }), PLATE = mat("#c3c9cd", { rough: 0.35, metal: 0.6 }), PLATE2 = mat("#9aa3a8", { rough: 0.4, metal: 0.55 });
+  block(HX, [x0 - 0.1, 0, z0 - 0.06], [x1 + 0.1, yb, z1 + 0.06], MAT.conc); // 基础
+  block(HX, [x0 - 0.08, yb, z0 - 0.04], [x0, yt, z1 + 0.04], FRAME); // 固定压紧板（西）
+  block(HX, [x1, yb, z0 - 0.04], [x1 + 0.08, yt, z1 + 0.04], FRAME); // 活动压紧板（东）
+  const n = 24;
+  for (let i = 0; i < n; i++) { // 板片
+    const a = x0 + ((x1 - x0) * i) / n, b = a + ((x1 - x0) / n) * 0.82;
+    block(HX, [a, yb + 0.1, z0 + 0.02], [b, yt - 0.1, z1 - 0.02], i % 2 ? PLATE : PLATE2);
+  }
+  for (const y of [yb + 0.04, yt - 0.04]) block(HX, [x0 - 0.08, y - 0.035, -0.035 + BZ], [x1 + 0.08, y + 0.035, 0.035 + BZ], FRAME); // 上下导杆
+  for (const y of [yb + 0.25, yt - 0.25]) for (const z of [z0 - 0.07, z1 + 0.07]) cyl(HX, 0.018, x1 - x0 + 0.3, [(x0 + x1) / 2, y, z], MAT.steel, { axis: "x", segments: 10 }); // 夹紧螺栓
+  // 一次侧（市政管网）：后墙进来 → 换热器背面。深红供、深橙回
+  const P_S = "#a8322a", P_R = "#b9702c";
+  const ps = pipe(world, [[BX + 0.6, 1.55, Z0], [BX + 0.6, 1.55, z0]], R, P_S, { circuit: "city" });
+  const pr = pipe(world, [[BX + 1.05, 0.55, z0], [BX + 1.05, 0.55, Z0]], R, P_R, { circuit: "city" });
+  X.flowing("city", (r) => r.on);
+  const tHx = tag(world, "板式换热器 · 市政热力换热（客户原有）", [BX + 0.8, yt + 0.35, BZ + 0.3], "tag tag-near");
+  heatSrc("city", HX, ps, pr, tHx,
+    label(world, "市政一次网 · 供水 → 换热器", [BX + 0.1, 1.85, -2.65], "tag tag-dim"),
+    label(world, "市政一次网 · 回水 → 管网", [BX + 0.6, 0.25, -2.65], "tag tag-dim"));
+}
+// ---------- 方案库第 3 条（供暖 › 水地源热泵）的热源：水地源热泵机组（客户原有，只标名字），放在锅炉的位置 ----------
+//   柜式机组（x BX - 0.6 ～ BX + 1.25）：用户侧出水从顶上接原来锅炉出水那根管、回水从东面接锅炉循环泵过来那根管；
+//   水源 / 地源侧两根管从背面出去、穿后墙去室外地埋管（绿色）。平时不显示（HEATSRC.ground）
+{
+  const U = group(), x0 = BX - 0.6, x1 = BX + 1.25, z0 = BZ - 0.45, z1 = BZ + 0.45, yb = 0.15, yt = 1.85;
+  const CASE = mat("#e4e8ea", { rough: 0.5, metal: 0.15 }), DARK = mat("#5c6670", { rough: 0.5 }), TRIM = mat("#2f7fb0", { rough: 0.45 });
+  block(U, [x0 - 0.1, 0, z0 - 0.08], [x1 + 0.1, yb, z1 + 0.08], MAT.conc); // 基础
+  block(U, [x0, yb, z0], [x1, yt, z1], CASE); // 机组外壳
+  block(U, [x0, yt - 0.08, z0], [x1, yt, z1], TRIM); // 顶上一圈色带
+  for (let i = 0; i < 9; i++) block(U, [x0 + 0.15, yb + 0.12 + i * 0.07, z1], [x0 + 0.95, yb + 0.15 + i * 0.07, z1 + 0.012], DARK); // 正面百叶（压缩机仓）
+  block(U, [x1 - 0.5, yb + 1.0, z1], [x1 - 0.12, yb + 1.45, z1 + 0.015], DARK); // 控制面板
+  block(U, [x1 - 0.46, yb + 1.18, z1 + 0.015], [x1 - 0.16, yb + 1.4, z1 + 0.02], mat("#3ce9ff", { emissive: "#3ce9ff", emissiveIntensity: 0.8 }));
+  // 水源 / 地源侧：背面 → 穿后墙去室外地埋管
+  const G_S = "#2e9e78", G_R = "#7cc8a8";
+  const gs = pipe(world, [[BX + 0.15, 1.35, z0], [BX + 0.15, 1.35, Z0]], R, G_S, { circuit: "ground" });
+  const gr = pipe(world, [[BX + 0.75, 0.6, Z0], [BX + 0.75, 0.6, z0]], R, G_R, { circuit: "ground" });
+  X.flowing("ground", (r) => r.on);
+  const tU = tag(world, "水地源热泵机组（客户原有）", [BX + 0.3, yt + 0.35, BZ + 0.3], "tag tag-near");
+  heatSrc("ground", U, gs, gr, tU,
+    label(world, "地源侧 · 去室外地埋管", [BX - 0.2, 1.65, -2.65], "tag tag-dim"),
+    label(world, "地源侧 · 从地埋管回来", [BX + 0.5, 0.3, -2.65], "tag tag-dim"));
+}
+// 方案库才有的热源：一开始先藏起来（之后由 lib-f 的 heatTick 按方案切换）
+for (const kind of ["city", "ground"]) for (const o of HEATSRC[kind]) o.isCSS2DObject ? (o.userData.hidden = true) : (o.visible = false);
 
 const BOILER_VALVES = [];
 // 锅炉这一圈：锅炉出水 → 一根直管进水箱西侧上部；水箱西侧下部 → 锅炉循环泵（垫高，进口和水箱接口一样高）→ 锅炉回水口
@@ -464,8 +520,11 @@ const BOILER_VALVES = [];
   pipe(world, [BP.outlet, [BP.outlet[0], 0.75, BP.outlet[2]], [BX + 1.2, 0.75, BP.outlet[2]]], R, H_R, { circuit: "boil" });
   X.flowing("boil", (r) => r.boilerOn);
   X.running(BP.g, (r) => r.boilerOn, { on: "#2f6fd8" });
-  label(world, "锅炉供水 → 水箱", [-1.2, B_IN[1] + 0.3, BZ], "tag tag-dim");
+  heatSrc("boiler", label(world, "锅炉供水 → 水箱", [-1.2, B_IN[1] + 0.3, BZ], "tag tag-dim"), BP.t);
   IDX.bp = BP.g;
+  // 方案库第 2 条（市政）：这一圈是板式换热器二次侧 → 水箱，泵是二次侧循环泵
+  heatSrc("city", label(world, "换热器二次侧供水 → 水箱", [-1.2, B_IN[1] + 0.3, BZ], "tag tag-dim"), label(world, "二次侧循环泵", [-1.6, PY + 1.1, BZ + 0.2], "tag tag-near"));
+  heatSrc("ground", label(world, "热泵供水 → 水箱", [-1.2, B_IN[1] + 0.3, BZ], "tag tag-dim"), label(world, "用户侧循环泵", [-1.6, PY + 1.1, BZ + 0.2], "tag tag-near"));
   // 锅炉进 / 出水电动阀（技术支持意见）：平时关着，把不点火的锅炉和水箱隔开；寒潮锅炉点火时自动打开。我们控制（蓝框、蓝环）
   BOILER_VALVES.push(valve([-0.6, B_IN[1], BZ], "x", `锅炉出水电动阀 <b data-screen="bv"></b>`, { ctrl: true }));
   BOILER_VALVES.push(valve([-0.6, B_OUT[1], BZ], "x", `锅炉回水电动阀 <b data-screen="bv"></b>`, { ctrl: true }));
@@ -756,12 +815,17 @@ onFrame((dt0, r, st) => {
 }
 
 // ---------- 方案库：楼体、设备都摆好以后再建（plans/f1.js 要用每一路的位置），界面是 plan-library.js ----------
-const A_LIB = buildLibF(X, { world, FLOORS, Z0, ROUTES, LIBFLOW, BOILER_AT: [BX, 0, BZ], valveBody: (kind, axis, pipeR, indicator, size) => valveBody(kind, axis, pipeR, indicator, size), setValve });
+const A_LIB = buildLibF(X, { world, FLOORS, Z0, ROUTES, LIBFLOW, HEATSRC, BOILER_AT: [BX, 0, BZ], valveBody: (kind, axis, pipeR, indicator, size) => valveBody(kind, axis, pipeR, indicator, size), setValve });
 {
-  // 方案库（锅炉）里 B1 的楼层牌
-  const t = tag(world, "B1 · 设备间 · 燃气锅炉 + 缓冲水箱", [X0 - 0.2, 0.35, Z1 + 0.1], "tag tag-floor");
+  // 方案库里 B1 的楼层牌：按这条方案的热源换文字
+  const B1_TEXT = { boiler: "B1 · 设备间 · 燃气锅炉 + 缓冲水箱", city: "B1 · 设备间 · 市政热力进户 + 板式换热器 + 缓冲水箱", ground: "B1 · 设备间 · 水地源热泵机组 + 缓冲水箱" };
+  const t = tag(world, B1_TEXT.boiler, [X0 - 0.2, 0.35, Z1 + 0.1], "tag tag-floor");
   t.userData.hidden = true;
-  onFrame(() => t.userData.hidden !== !LIB.open && (t.userData.hidden = !LIB.open));
+  onFrame(() => {
+    if (t.userData.hidden !== !LIB.open) t.userData.hidden = !LIB.open;
+    const txt = B1_TEXT[LIB.plan?.heat] ?? B1_TEXT.boiler;
+    if (LIB.open && t.element.textContent !== txt) t.element.textContent = txt;
+  });
 }
 const LIBUI = mountLibrary(X, { A: A_LIB, retro: RETRO, title: "地暖系统" });
 X.start();
