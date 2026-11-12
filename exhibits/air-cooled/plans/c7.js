@@ -134,7 +134,7 @@ export default function planC7(ctx) {
     g.position.z = 0;
     tagLib(g, 'oFq', ME);
     item(() => has('oFq') && atSc() && openS(), ME, X.tag(SC.inside, FQ_NAME, [F0 - 0.12, 0.6, 0.14], TG));
-    const ps = ctx.psu(SC.inside, [PSX, RAIL, 0], { watt: 50, key: 'oFq', schemes: ME, to: [[F0, RAIL - 0.048, 0.03]], labelAt: [0.07, -0.16, 0.08] });
+    const ps = ctx.psu(SC.inside, [PSX, RAIL, 0], { watt: 50, key: 'oFq', schemes: ME, to: [[F0, RAIL - 0.048, 0.03]], labelAt: [0.02, 0.13, 0.08] }); // 牌在电源上方：放下面会和左边的 FQ24 牌叠（11-12 嵌在首页 1100 宽查到）
     if (ps?.tag) psuTags.push([ps.tag, SC]);
     item('oFq', ME, WS([[PSX - 0.008, RAIL + 0.075, 0.045], [PSX - 0.008, 1.0, 0.045]])); // 220V：电源顶上 → 上面的线槽（柜里原有的电源）
     item(() => stepIs('oFq') && openS(), ME, X.tag(SC.g, '开关电源的 220V：取自水泵柜里原有的电源', [1.0, 0.95, 0.3], `${TG} tag-note`));
@@ -210,7 +210,7 @@ export default function planC7(ctx) {
     const g = hideDin(X.din(vc, 'FQ24', [G0, 0.4], { scale: 0.9, text: ' ', labelAt: [0, 0.14, 0.12] }));
     tagLib(g, 'vfq', ME);
     item(() => has('vfq') && atVc() && vc.t > 0.85, ME, X.tag(vc.inside, FQ_NAME, [G0 - 0.08, 0.3, 0.14], TG));
-    const ps = ctx.psu(vc.inside, [0.22, 0.44, 0], { watt: 50, key: 'vfq', schemes: ME, to: [[G0 + 0.01, 0.4, 0.02]], labelAt: [0, -0.075, 0.08] });
+    const ps = ctx.psu(vc.inside, [0.22, 0.44, 0], { watt: 50, key: 'vfq', schemes: ME, to: [[G0 + 0.01, 0.4, 0.02]], labelAt: [0, 0.11, 0.08] }); // 牌在电源上方，不和 FQ24 牌叠
     if (ps?.tag) psuTags.push([ps.tag, vc]);
     item('vfq', ME, pipe(vc.inside, [[0.22 - 0.008, 0.52, 0.045], [0.22 - 0.008, 0.56, 0.045], [0.34, 0.56, 0.045]], 0.004, DARK)); // 220V：电源 → 东边线槽
   }
@@ -308,9 +308,11 @@ export default function planC7(ctx) {
   const dtTag = X.tag(world, '', DT_AT, TG);
   setTag(dtTag, dtText(2.5), true);
   item('c7Dt', ME, dtTag);
-  item('c7Slots', ME, ...SENS.map((s) => X.tag(world, `<b>这里</b>装温度传感器（${s.short}）`, [s.p[0], s.p[1] + 0.5, s.p[2]], `${TG} tag-note`)));
+  // 「这里装」「配套原则」两种牌只在看总管、水泵的那几站出（11-12 嵌在首页里查到：看柜子那几站它们也在，被框边切掉、压在柜子的牌上）
+  const atHdr = () => camIn('c7hdr', 'c7pumps');
+  item(() => has('c7Slots') && atHdr(), ME, ...SENS.map((s) => X.tag(world, `<b>这里</b>装温度传感器（${s.short}）`, [s.p[0], s.p[1] + 0.5, s.p[2]], `${TG} tag-note`)));
   const ruleAt = [R_AT[0] + 1.6, R_AT[1] + 0.9, R_AT[2]];
-  item('c7RuleSen', ME, X.tag(world, `<b>温度传感器 × ${N0.sens}</b> · 每个水系统一套<br>供水、回水总管各一支`, ruleAt, `${TG} tag-rule`));
+  item(() => has('c7RuleSen') && camIn('c7hdr'), ME, X.tag(world, `<b>温度传感器 × ${N0.sens}</b> · 每个水系统一套<br>供水、回水总管各一支`, ruleAt, `${TG} tag-rule`));
   const GO = '<b>调试</b>：上下限 30～50 Hz<br>转换开关：手动 → 自动，FQ24 接管<br>FQ24 在本地按温差调频';
   item(() => has('vgo') && LIB.stage === 4 && !OLD(), ME, X.tag(vc.g, GO, [-1.15, 1.45, 0.3], `${TG} tag-note`));
   item(() => has('vgo') && LIB.stage === 4 && OLD(), ME, X.tag(SC.g, GO, [1.1, 1.45, 0.4], `${TG} tag-note`));
@@ -330,7 +332,7 @@ export default function planC7(ctx) {
   VIEW.c7pumps = () => ({ box: union(bx([PXS[0] - 0.6, ROOF, PZ - 1.0], [PXS[1] + 0.6, ROOF + 1.8, PZ + 1.2]), ptBox(S_AT, 0.45), ptBox(R_AT, 0.45), ptBox(DT_AT, 0.3)), dir: [0.35, 0.5, 1] });
   VIEW.c7fix = () => ({ box: union(cabBox(SC, 0.5), ptBox(V(SC, [0.3, SCAB.h + 0.35, 0.2]), 0.3)), dir: [0.35, 0.3, 1] });
   VIEW.c7site = () => ({ box: union(bx([VC.x - 0.5, ROOF, VC.z - 0.4], [VC.x + 0.5, ROOF + VC.h + 0.4, VC.z + 0.4]), cabBox(SC, 0.1)), dir: [0.2, 0.4, 1] });
-  VIEW.c7hdr = () => ({ box: union(ptBox(S_AT, 0.6), ptBox(R_AT, 0.6), ptBox(ruleAt, 0.35)), dir: [0.3, 0.65, 1], pad: 1.15 });
+  VIEW.c7hdr = () => ({ box: union(ptBox(S_AT, 0.6), ptBox(R_AT, 0.6), ptBox(ruleAt, 0.6), ...SENS.map((s) => ptBox([s.p[0], s.p[1] + 0.5, s.p[2]], 0.9))), dir: [0.3, 0.65, 1], pad: 1.2 }); // 牌子横着有一米来宽，框进来，不然 800 宽时被切
   VIEW.c7cab = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, [-1.15, 1.1, 0.3]), 0.3)), dir: [0.3, 0.12, 1], pad: 1.02 });
   const cbox = (a, b) => new THREE.Box3().setFromPoints([new V3(...V(vc, a)), new V3(...V(vc, b))]);
   VIEW.c7cabFx = () => ({ box: union(cbox([-0.38, 0.25, -0.2], [0.38, 1.7, 0.25]), ptBox(V(vc, [-1.15, 1.35, 0.3]), 0.25)), dir: [0.25, 0.15, 1], pad: 1.02 });
@@ -502,7 +504,9 @@ export default function planC7(ctx) {
       // 柜子「点击开门」牌：镜头不在柜子这边、或在 ⑤ 时收起
       const away = !atCabs() || st === 6;
       vc.tag.userData.pieceVis = !away && !atVc();
-      SC.tag.userData.pieceVis = !away && !has('c7Fix') && !atSc() && !camIn('c7oDoor');
+      SC.tag.userData.pieceVis = !away && !has('c7Fix') && !atSc() && !atVc() && !camIn('c7oDoor', 'c7feed'); // 看新变频柜时收：800 宽时这块牌压在右上角按钮上
+      // 温度传感器自己的名字牌（产品件的牌子）：镜头在柜子那边时它在画面边上被切成半截，收起
+      for (const sn of SENS) if (sn.g.userData.tag) sn.g.userData.tag.userData.hidden = atCabs();
       // 转换开关（调试那一步从「手动」转到「自动」）、运行灯、变频器屏幕
       knobU = stepIs('vgo') ? Math.min(1, knobU + dt / 1.2) : done ? 1 : 0;
       const powered = old ? has('oVfd') : has('vpw');
