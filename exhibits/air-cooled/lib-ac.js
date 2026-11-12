@@ -15,9 +15,10 @@ import c1, { META as M1 } from "./plans/c1.js";
 import c2, { META as M2 } from "./plans/c2.js";
 import c3, { META as M3 } from "./plans/c3.js";
 import c7, { META as M7 } from "./plans/c7.js"; // 01-2 窗口（中投资 129）
+import c8, { META as M8 } from "./plans/c8.js"; // 01-2 窗口（中投资 137）
 
 // 每条方案一个文件（键是 lib=N）；方案号（mode）接在 main.js 原来 6 个方案后面：lib=1～6 → 7～12，13 是「改造前 / 只看文字」。加新文件时方案号接着往后编、要连号
-const PLAN_FILES = { 1: [c1, M1], 2: [c2, M2], 3: [c3, M3], 7: [c7, M7] };
+const PLAN_FILES = { 1: [c1, M1], 2: [c2, M2], 3: [c3, M3], 7: [c7, M7], 8: [c8, M8] };
 export const LIB_MODE = { ...Object.fromEntries(Object.entries(PLAN_FILES).map(([seq, [, m]]) => [seq, m.mode])), base: 13 };
 const SEQ_MODES = [7, 8, 9, 10, 11, 12];
 export const LIB_MODES = [
