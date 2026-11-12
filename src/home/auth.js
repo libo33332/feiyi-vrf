@@ -50,9 +50,13 @@ export function useMe() {
 
 // 价格只有一份：服务器价格表（后台「价格」改的就是它），键是产品库型号，产品库里没有的设备用方案原文设备名（cart.js 的 key）。
 //   配置清单（方案库索引）、产品库卡片、产品详情页都从这里拿，同一个型号到处一个价（2026-11-12 用户：后台改了，产品库和索引里都要一致）。
+// 价格总开关（2026-11-12 用户紧急要求：线上所有价格全部关闭、不显示）。true：网页不向接口要价格，谁登录都一样（管理员也是），
+//   配置清单的单价、合计、「登录后显示价格」，产品库卡片、产品详情页的单价都不出现，后台也不放「价格」页（要拿管理员账号给客户演示，价格不准）。
+//   要重新显示：改成 false 重新打包上线，再到后台把要看价的角色打开「能看价格」（同一天各角色的看价也在后台关了）。
+export const PRICES_OFF = true;
 let priceP = null;
 const subs = new Set();
-const loadPrices = () => (priceP ??= loadMe().then((me) => (me.status === "user" && me.perms.showPrice ? api("prices").then((j) => j.prices) : null)).catch(() => null));
+const loadPrices = () => (priceP ??= PRICES_OFF ? Promise.resolve(null) : loadMe().then((me) => (me.status === "user" && me.perms.showPrice ? api("prices").then((j) => j.prices) : null)).catch(() => null));
 // undefined：还在要；null：这个人看不到价格；对象：型号 → 单价（已按折扣算好）
 export function usePrices() {
   const [p, setP] = useState(undefined);

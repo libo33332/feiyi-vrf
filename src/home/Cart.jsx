@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cartOf, selfRateOf, UNIT, yuan, scaleOf, autoQty, priceOf, totalOf, loadCart, saveCart } from "./cart.js";
 import { Btn, Counter, RateTag } from "./ui.jsx";
-import { api, loginHref, useMe, usePrices } from "./auth.js";
+import { api, loginHref, useMe, usePrices, PRICES_OFF } from "./auth.js";
 import { siteUrl } from "../../app/base.ts";
 import { Modal } from "./Account.jsx";
 import { NODE, SCENE_OF, sceneHref } from "./model.js";
@@ -179,7 +179,7 @@ export default function Cart({ l, onFold, share }) {
             合计 <b className="text-2xl text-brand">{yuan(total)}</b>
           </span>
         ) : (
-          !share && me?.status === "anon" && <a href={loginHref()} className="text-[13px] text-brand no-underline hover:underline">登录后显示价格 ›</a>
+          !share && !PRICES_OFF && me?.status === "anon" && <a href={loginHref()} className="text-[13px] text-brand no-underline hover:underline">登录后显示价格 ›</a>
         )}
         {/* 节能率报这一项自己省多少（原文「5%*50%」的 5%），不是乘了占比以后的系统省（2026-11-11 用户） */}
         {selfRateOf(l) && <RateTag rate={selfRateOf(l)} />}
