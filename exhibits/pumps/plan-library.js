@@ -21,7 +21,8 @@ const pct = (v) => `${+v.toFixed(2)}%`;
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const INVESTS = ["小投资", "中投资", "大投资", "非节能需求", "未标注"];
 
-export function mountLibrary(X, { A, retro = [], home }) {
+// lite（2026-11-12）：轻量打开（main.js 只建了这一条，原场景专用的东西没建）：退出方案库、换到别的条都整页跳转，不在同一页里切
+export function mountLibrary(X, { A, retro = [], home, lite = false }) {
   const { PLANS, CAM } = A;
   const full = (seq) => !!PLANS[seq];
   const S = { seq: null, stage: 1, step: 0, qty: {}, way: {}, tour: { i: 0, t: 0, auto: false } };
@@ -394,6 +395,7 @@ export function mountLibrary(X, { A, retro = [], home }) {
     X.refreshPanel();
   }
   function select(seq) {
+    if (lite && LIB.open && S.seq != null && seq !== S.seq) return void location.assign(`${location.pathname}?lib=${seq}`); // 换条：整页打开那一条
     S.seq = seq;
     S.menu = false;
     S.stage = 1;
@@ -450,6 +452,7 @@ export function mountLibrary(X, { A, retro = [], home }) {
   }
   function close() {
     if (!LIB.open) return;
+    if (lite) return void location.assign(location.pathname); // 退出：整页打开原场景（轻量打开时原场景的东西没建）
     LIB.open = false;
     LIB.installed = new Set();
     LIB.fx = false;

@@ -27,8 +27,16 @@ const ORANGE = "#ffa62b"; // 云平台下发：橙色飞线，和上云的蓝色
 // anim 这一步正在装的步骤键（按时间「长出来 / 滑到位」，别的直接摆好）；fx 在看效果，fxT 效果放到第几秒，fxDone 放完了；handOn 安装时 485 光点来回跑；qty ⑤ 填的数
 export const LIB = { open: false, installed: new Set(), fx: false, plan: null, anim: new Set(), preview: false, fxT: 0, fxDone: false, stage: 1, rowN: 2, handOn: false };
 
+// 轻量打开（2026-11-12）：ctx0.only = N 时只建第 N 条（加上它借用的那几条，NEEDS）；04 现在只有一条，没有借用
+const NEEDS = {};
+const needsOf = (seq, out = new Set([String(seq)])) => {
+  for (const q of NEEDS[seq] ?? []) if (!out.has(String(q))) out.add(String(q)), needsOf(q, out);
+  return out;
+};
+
 export function buildLibA(X, ctx0) {
-  const { world } = ctx0;
+  const { world, only = 0 } = ctx0;
+  const want = only > 0 ? needsOf(only) : null;
   const ITEMS = []; // { objs, schemes, key }
   // key：步骤键（装到这一步才出现），或一个返回 true / false 的函数（按演示时间、镜头出现）
   const item = (key, schemes, ...objs) => (ITEMS.push({ key, schemes, objs }), objs[0]);
@@ -140,6 +148,7 @@ export function buildLibA(X, ctx0) {
   const ctx = { ...ctx0, X, THREE, LIB, R, box, door, DOORS, item, anim, cable, psu, WIRE_R, libPiece, tagLib, updates, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, sprite, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   for (const [seq, [make]] of Object.entries(PLAN_FILES)) {
+    if (want && !want.has(seq)) continue; // 轻量打开：别的条不建
     try {
       const r = make(ctx);
       if (!r?.plan) continue; // 还没做的条：照旧只有文字卡
