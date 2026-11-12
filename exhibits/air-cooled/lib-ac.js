@@ -15,9 +15,10 @@ import c1, { META as M1 } from "./plans/c1.js";
 import c2, { META as M2 } from "./plans/c2.js";
 import c3, { META as M3 } from "./plans/c3.js";
 import c4, { META as M4 } from "./plans/c4.js";
+import c5, { META as M5 } from "./plans/c5.js";
 
 // 每条方案一个文件（键是 lib=N）；方案号（mode）接在 main.js 原来 6 个方案后面：lib=1～6 → 7～12，13 是「改造前 / 只看文字」。加新文件时方案号接着往后编、要连号
-const PLAN_FILES = { 1: [c1, M1], 2: [c2, M2], 3: [c3, M3], 4: [c4, M4] };
+const PLAN_FILES = { 1: [c1, M1], 2: [c2, M2], 3: [c3, M3], 4: [c4, M4], 5: [c5, M5] };
 export const LIB_MODE = { ...Object.fromEntries(Object.entries(PLAN_FILES).map(([seq, [, m]]) => [seq, m.mode])), base: 13 };
 // 方案号：lib=1～6 → 7～12（没文件的先占个空方案），13 是「改造前」；lib=7 以后的条接着往后编（lib=7 → 14、lib=8 → 15……），META.mode 写这个号，方案号要连号
 const SEQ_MODES = [7, 8, 9, 10, 11, 12];
@@ -189,7 +190,8 @@ export function buildLib(X, ctx0) {
   const CLOUDV = new THREE.Vector3(...CLOUD0);
   const CLOUD_ICON = sprite(drawCloud, 0.9, 0.54);
   SIG.add(CLOUD_ICON);
-  item(() => has("cloud") && !LIB.plan?.stages?.[LIB.stage]?.hideCloud && !(LIB.fx && LIB.plan?.cloudTour0 && (LIB.tourI ?? 0) > 0), ALL_LIB, CLOUD_ICON); // cloudTour0：③ 巡看走到近景以后收起
+  // cloudTour0：③ 巡看走到近景以后收起；cloudTours：③ 只在这几站出（例如 [0, 1]）
+  item(() => has("cloud") && !LIB.plan?.stages?.[LIB.stage]?.hideCloud && !(LIB.fx && LIB.plan?.cloudTour0 && (LIB.tourI ?? 0) > 0) && !(LIB.fx && LIB.plan?.cloudTours && !LIB.plan.cloudTours.includes(LIB.tourI ?? 0)), ALL_LIB, CLOUD_ICON);
 
   // =====================================================================================================
   // 主控模块（8#）电控箱：客户原有的主控板（带 485 口）；W01L、导轨、开关电源、485 线、柜顶 4G 吸盘天线（第 1、2、5、6 条方式一）
@@ -268,8 +270,8 @@ export function buildLib(X, ctx0) {
   item("wrec", W_S, X.tag(EB, "<b>W01L 水机控制器</b><br>接主控模块主控板 485 口<br>读整组 8 台模块运行数据<br>远程改出水温度 · 自带 4G 上云", REC_AT, `${TG} tag-note tag-rec`));
   // 机组读数牌：出水温度、功率（读数 libOut / libKw）
   const MODS_C = [-2.9, ROOF + 2.9, -1.6];
-  item("out7", W_S, X.tag(world, "风冷模块机组出水 <b data-screen=\"libOut\"></b>", [MODS_C[0] + 1.2, MODS_C[1], MODS_C[2] + 2.6], `${TG} tag-warn`));
-  item("kw", W_S, X.tag(world, "机组功率 <b data-screen=\"libKw\"></b>", [MODS_C[0] + 1.2, MODS_C[1] - 0.45, MODS_C[2] + 2.6], TG));
+  const out7Tag = item("out7", W_S, X.tag(world, "风冷模块机组出水 <b data-screen=\"libOut\"></b>", [MODS_C[0] + 1.2, MODS_C[1], MODS_C[2] + 2.6], `${TG} tag-warn`));
+  const kwTag = item("kw", W_S, X.tag(world, "机组功率 <b data-screen=\"libKw\"></b>", [MODS_C[0] + 1.2, MODS_C[1] - 0.45, MODS_C[2] + 2.6], TG));
   // W01L → 云平台
   {
     const wv = waves(EB, antTip.position.toArray(), { size: 0.32 });
@@ -295,6 +297,12 @@ export function buildLib(X, ctx0) {
   }
   const roomRow = () => !!LIB.plan?.stages?.[LIB.stage]?.roomRow;
   const roomOn = (i) => !roomRow() || i < Math.round(LIB.qty?.rooms ?? 1);
+  // ② 推荐产品巡看到别处时，客房的配套牌、说明牌收起（会露在画面边上）
+  const roomCam = () => {
+    if (LIB.stage !== 3) return true;
+    const st = LIB.plan?.stages?.[3], c = st?.tour?.[LIB.tourI ?? 0]?.cam ?? st?.cam ?? "";
+    return /room|rec1/.test(c);
+  };
   const SOCKET = mat("#f4f4f1", { rough: 0.4 }), ADAPTER = mat("#2b2e31", { rough: 0.5 }), HOLE = mat("#3a3f45", { rough: 0.6 }), FRAME = mat("#7f8790", { rough: 0.6 }), CORD = mat("#1e2124", { rough: 0.6 });
   const ADAPTER_LED = new THREE.MeshBasicMaterial({ color: "#52f07a", toneMapped: false });
   const ROOMS = FLOORS.map((y, i) => {
@@ -321,13 +329,13 @@ export function buildLib(X, ctx0) {
     X.tag(kit, "220V 插座 · 适配器转 24V", [SX + 0.36, y + 1.04, WZ + 0.08], "tag tag-dim");
     item(() => has(`${key}p`) && roomOn(i), ROOM_S, kit);
     item(`rsock${i + 1}`, ROOM_S, X.tag(world, `<b>${i + 1}F 客房 · 床头已有 220V 插座</b><br>插适配器（转 24V）就能用，不用布线`, [SX - 0.65, y + 1.05, WZ + 0.15], `${TG} tag-note`));
-    item(() => has("rrule") && has(key) && roomOn(i), ROOM_S, X.tag(world, "<b>4G 温湿度 × 1</b> · 每个典型房间一个", [SX, y + 2.1, WZ + 0.1], `${TG} tag-rule`));
+    item(() => has("rrule") && has(key) && roomOn(i) && roomCam(), ROOM_S, X.tag(world, "<b>4G 温湿度 × 1</b> · 每个典型房间一个", [SX, y + 2.1, WZ + 0.1], `${TG} tag-rule`));
     const tip = new THREE.Object3D();
     tip.position.set(SX, y + 1.62, WZ + 0.1);
     world.add(tip);
     return { g, kit, tip, at: [SX, y + 1.5, WZ + 0.05] };
   });
-  item("rrec", ROOM_S, X.tag(world, "<b>4G 温湿度传感器</b><br>测房间实际温度、湿度<br>自带 4G 直接上云<br>插 220V 插座（适配器转 24V）", [SX + 0.9, FLOORS[0] + 1.5, WZ + 0.15], `${TG} tag-note tag-rec`));
+  item(() => has("rrec") && roomCam(), ROOM_S, X.tag(world, "<b>4G 温湿度传感器</b><br>测房间实际温度、湿度<br>自带 4G 直接上云<br>插 220V 插座（适配器转 24V）", [SX + 0.9, FLOORS[0] + 1.5, WZ + 0.15], `${TG} tag-note tag-rec`));
   for (const [i, r] of ROOMS.entries()) {
     const wv = waves(SIG, r.tip.position.toArray(), { size: 0.35 });
     const l = link(SIG, r.tip, CLOUDV, { color: BLUE, lift: 1.0, dots: 4, speed: 0.45, opacity: 0.85, near: 0.04, far: 0.14 });
@@ -501,6 +509,45 @@ export function buildLib(X, ctx0) {
   item("ntw", PUMP_S, pipe(world, ntwPts.S, WIRE_R, GREEN), pipe(world, ntwPts.R, WIRE_R, GREEN));
   const ntwDots = [ntwPts.S, ntwPts.R].map((p) => pulse(SIG, path(p), { color: DOT, r: 0.04 }));
   item("nRule", PUMP_S, X.tag(NB.g, "<b>FQ24 × 1</b> · 每 2 台水泵一个<br><b>开关电源 50W × 1</b> · 新加的飞奕箱一个", [0.55, 0.3, 0.12], `${TG} tag-rule`));
+  // ---------- 飞奕箱里的 W01L（第 5、6 条方式二：W01L 也装进新加的飞奕箱，主控模块电控箱只改线）----------
+  //   步骤键：nW W01L 卡上导轨（开关电源 24V 也接上）；nWw 主控模块主控板的 485 线改拉到飞奕箱接 W01L；nAnt 箱顶 4G 吸盘天线；nWrule 配套牌
+  const NBW_S = [11, 12], NBW_X = -0.04, NBW_Y = NR1 - 0.06; // W01L 在上排导轨、开关电源右边（din 原点在产品底边）
+  const nW = X.din(NB, "W01L", [NBW_X, NBW_Y], { scale: 1, text: "W01L · 主机", labelAt: [0.13, 0.17, 0.1] });
+  tagLib(nW, "nW", NBW_S);
+  nW.userData.lift = 0.1;
+  const nWMore = [0.0, 0.04, 0.08, 0.12].map((x) => {
+    const g = new THREE.Group();
+    g.position.set(x, NBW_Y, 0.012);
+    g.add(X.product("W01L", 1));
+    g.visible = false;
+    NB.inside.add(g);
+    return g;
+  });
+  item("nW", NBW_S, ...[["#d8322b", 0], ["#1d1f22", 0.004]].map(([col, dz]) => pipe(NB.inside, [[-0.15, NR1 - 0.03 - dz * 2, 0.045 + dz], [NBW_X - 0.006 - dz, NR1 - 0.03 - dz * 2, 0.045 + dz], [NBW_X - 0.006 - dz, NBW_Y + 0.004, 0.045 + dz], [NBW_X - 0.006 - dz, NBW_Y + 0.004, 0.03]], 0.0018, col))); // 24V：开关电源 → W01L 底下的端子
+  // 485 改线：主控板 485 口 → 电控箱底出来 → 顺着模块端头落到屋面 → 沿屋面走到飞奕箱（从水泵柜、飞奕箱后面绕，不压柜门）→ 顺支架进箱底 → 接 W01L 底下
+  const ebOut = V(EB, [PORT_AT[0], -0.33, 0.04]);
+  const NWW = [V(EB, [PORT_AT[0], 0.03, 0.022]), V(EB, [PORT_AT[0], 0.03, 0.04]), V(EB, [PORT_AT[0], -0.29, 0.04]), ebOut, [ebOut[0], RY + 0.006, ebOut[2]], [ebOut[0], RY + 0.006, 2.7], [NB_AT[0] - 0.12, RY + 0.006, 2.7], [NB_AT[0] - 0.12, RY + 0.006, nb([0, 0, 0.03])[2]], [NB_AT[0] - 0.12, NB_AT[1] + 0.01, nb([0, 0, 0.03])[2]], nb([-0.12, 0.02, 0.03]), nb([NBW_X + 0.006, 0.02, 0.03]), nb([NBW_X + 0.006, NBW_Y + 0.004, 0.03])];
+  item("nWw", NBW_S, pipe(world, NWW, 0.005, GREEN));
+  const nWwDot = pulse(SIG, path(NWW.slice().reverse()), { color: DOT, r: 0.025 }); // 光点：飞奕箱 W01L → 主控板
+  item(() => has("nWw") && (LIB.stage === 3 || LIB.anim.has("nWw")), NBW_S, X.tag(world, "主控板 485 线改拉到飞奕箱 · 接 W01L", [ebOut[0] + 0.2, RY + 0.25, 2.7], "tag tag-dim tag-lib"));
+  // 箱顶 4G 吸盘天线（W01L 的）
+  const nAntTip = new THREE.Object3D();
+  { const b = nb([NBW_X, NB_H, -0.06]);
+    nAntTip.position.set(b[0], b[1] + 0.22, b[2]);
+    world.add(nAntTip);
+    const ant = new THREE.Group();
+    world.add(ant);
+    cyl(ant, 0.018, 0.012, [b[0], b[1] + 0.03, b[2]], MAT.dark, { segments: 16 });
+    cyl(ant, 0.006, 0.2, [b[0], b[1] + 0.13, b[2]], MAT.dark, { segments: 8 });
+    item("nAnt", NBW_S, ant, pipe(NB.inside, [[NBW_X, NBW_Y + 0.135, 0.03], [NBW_X, NB_H - 0.01, 0.03]], 0.0016, "#1d1f22"));
+    const wv = waves(SIG, nAntTip.position.toArray(), { size: 0.32 });
+    const l = link(SIG, nAntTip, CLOUDV, { color: BLUE, lift: 0.9, dots: 4, speed: 0.45, opacity: 0.85, near: 0.03, far: 0.12 });
+    updates.push((dt, camera, mode) => {
+      const on = LIB.open && NBW_S.includes(mode) && has("cloud") && has("nAnt") && !LIB.plan?.stages?.[LIB.stage]?.hideUplink ? 1 : 0;
+      wv(dt, on, camera);
+      l(dt, on, camera);
+    }); }
+  item("nWrule", NBW_S, X.tag(NB.g, "<b>W01L × 1</b> · 每台主机一个（一组模块算 1 台）", [0.55, 0.52, 0.12], `${TG} tag-rule`));
   item(() => LIB.stage === 3 && LIB.way === "new" && PUMP_S.includes(X.state.mode), PUMP_S, X.tag(NB.g, "新加<b>飞奕水泵控制箱</b> · 产品单独装在里面<br>门上贴飞奕标 · 挨着原有水泵柜", [0, NB_H + 0.42, 0.1], `${TG} tag-note`));
 
   // =====================================================================================================
@@ -562,7 +609,7 @@ export function buildLib(X, ctx0) {
   // ---------- 读进各条方案 ----------
   const ctx = { ...ctx0, X, THREE, LIB, R, box, box3, door, DOORS, item, anim, cable, psu, libPiece, tagLib, updates, has, path, V, cabBox, ptBox, union, ebBox, modsBox, roomBox, roomRow, roomOn,
     SIG, CLOUDV, CLOUD0, CAM, VIEW, sprite, drawWeather, drawCloud, cloneVisual, link, waves, pulse, BLUE, GREEN, ORANGE, DOT, TG, WIRE_R, ALL_LIB, W_S, ROOM_S, STAT_S, PUMP_S,
-    W01, EB, M8, MODS_C, ROOMS, OLDT, OLD_SET, TX, TY, WZ, SX, LPC, VFD_Z, vfdTag, pumpTag, dtTag, S_AT, R_AT, sS, sR, NB, NB_AT, OX, oFq, oPsu50, oPsu120, oFqMore, o485Dot, otwDots, nFq, nPsu50, nPsu120, nFqMore, n485Dot, ntwDots, RING, RISER_R };
+    W01, EB, M8, MODS_C, out7Tag, kwTag, ROOMS, OLDT, OLD_SET, TX, TY, WZ, SX, LPC, VFD_Z, vfdTag, pumpTag, dtTag, S_AT, R_AT, sS, sR, NB, NB_AT, OX, oFq, oPsu50, oPsu120, oFqMore, o485Dot, otwDots, nFq, nPsu50, nPsu120, nFqMore, n485Dot, ntwDots, RING, RISER_R, nW, nWwDot, nAntTip, NBW_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   for (const [seq, [make]] of Object.entries(PLAN_FILES)) {
     try {
@@ -597,6 +644,7 @@ export function buildLib(X, ctx0) {
   const sharedTick = (dt, mode) => {
     const P = LIB.plan, st = P?.stages?.[LIB.stage];
     T += dt;
+    LIB.screens = {}; // 方案的 tick 每帧再写（换了一条方案不会留着上一条的读数）
     for (const it of ITEMS) {
       const on = LIB.open && it.schemes.includes(mode) && (typeof it.key === "function" ? !!it.key() : LIB.installed.has(it.key));
       for (const o of it.objs) {
@@ -607,6 +655,8 @@ export function buildLib(X, ctx0) {
     }
     // 开关电源 50W / 120W、多出来的 FQ24：按柜 / 箱里的件数（方案的 tick 写 LIB.fqN = FQ24 个数、LIB.nbW = 飞奕箱里 W01L 个数，默认 1、0）
     { const f = Math.max(1, LIB.fqN ?? 1), w = LIB.nbW ?? 0;
+      LIB.fqN = 1, LIB.nbW = 0; // 读完复位：每条方案的 tick 每帧再写（换了一条方案不会留着上一条的数）
+      nWMore.forEach((g, i) => (g.visible = LIB.open && has("nW") && NBW_S.includes(mode) && i + 2 <= w));
       for (const [p50, p120, n] of [[oPsu50, oPsu120, f], [nPsu50, nPsu120, f + w]]) {
         const on = p50.g.visible, big = n >= 3;
         p50.g.visible = on && !big;
@@ -642,6 +692,7 @@ export function buildLib(X, ctx0) {
     hand(null); // 485 光点：方案的 tick 要用就再设
     o485Dot(null), n485Dot(null);
     for (const d of [...otwDots, ...ntwDots]) d(null);
+    nWwDot(null);
     // quiet：收起模块名、水泵名这几块牌子，免得和这一条的牌子叠在一起
     { const quiet = LIB.open && !!st?.quiet;
       for (const t of [...MODS.map((m) => m.tagObj), ...PUMPS.map((p) => p.tagObj)]) {
