@@ -6,7 +6,7 @@ import { markProducts } from "./cabinet-products.js";
 import { eValve } from "./valve-glb.js";
 import { meterRow } from "./waitanyuan-parts.js";
 import * as M from "./model.mjs";
-import { mountDemo } from "./demo.js";
+import { mountDemo, mountRunLook } from "./demo.js";
 import { mountDemo2, D2 } from "./demo2.js";
 import { buildLib, LIB_MODES, LIB } from "./lib-ac.js";
 import { mountLibrary } from "./plan-library.js";
@@ -432,6 +432,7 @@ FCUS.forEach((f, i) => X.running(f.g, (r, st) => (P2(st) ? D2.on[i] : st.rooms[i
 const EB = MODS[SEL].g.position;
 if (!LITE) mountDemo2(X, { FCUS, VALVES, MODS, PUMPS, FLOORS, ROOF, SENSOR });
 if (!LITE) mountDemo(X, { D2, PUMP_CAB, CZ, UPLINKS: [[EBOX.w01, [0, 0.13, 0.03]], [FQ24_PIECE, [0, 0.13, 0.04]]], SEL, MODS, PUMPS, PIPES_BY: PIPE_CIRCUITS, DEMO, ROOF, PUMP_ON, SCENE_N });
+else mountRunLook(X, { MODS, PUMPS, PIPES_BY: PIPE_CIRCUITS }); // 轻量打开：方案 1 的演示不建，主机、水泵的运行颜色照样上（demo.js）
 
 // ---------- 方案库 ----------
 // 只在轻量打开（带 lib=N）时建，而且只建第 N 条（buildLib 的 only）；不带 lib 的原场景不建方案库

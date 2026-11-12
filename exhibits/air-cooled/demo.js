@@ -39,6 +39,26 @@ function look(group, { on = null, off = "#555b61" } = {}) {
   };
 }
 
+// 轻量打开（带 lib=N，main.js 的 LITE）不建 mountDemo（方案 1 的演示），但方案库一直靠它给主机、水泵上「运行彩色、停机灰」：
+// 1# 泵运行是蓝色、2# 备用是停机灰，⑤ 复制的一排泵也按这两台的颜色（11-12 合并 wip/03-3 后查到：7c66fdc 轻量打开以后两台泵都成了模型本色）。
+// 这里只留 mountDemo 每帧里方案库走的那一支（方案号 > SCENE_N：不淡化、按 solve 的 modules / hz），注册位置和 mountDemo 一样（在方案库之前）
+export function mountRunLook(X, { MODS, PUMPS, PIPES_BY }) {
+  const modLooks = MODS.map((m) => look(m.g));
+  const pumpLooks = PUMPS.map((p) => look(p.g, { on: "#2f6fd8" }));
+  const runs = { mod: MODS.map(() => 1), pump: PUMPS.map(() => 1) };
+  X.onFrame((dt, r) => {
+    MODS.forEach((m, k) => {
+      runs.mod[k] = ease(runs.mod[k], k < r.modules ? 1 : 0, dt, 0.35);
+      modLooks[k](runs.mod[k], 0, 0);
+    });
+    PUMPS.forEach((p, i) => {
+      runs.pump[i] = ease(runs.pump[i], r.hz > 0 && !i ? 1 : 0, dt, 0.35);
+      pumpLooks[i](runs.pump[i], 0);
+    });
+    for (const list of Object.values(PIPES_BY)) for (const mesh of list) mesh.visible = true; // 同 mountDemo：不淡化时模块、泵的支管都显示
+  });
+}
+
 export function mountDemo(X, { D2, SEL, MODS, PUMPS, PIPES_BY, DEMO, ROOF, UPLINKS = [], PUMP_CAB, CZ, SCENE_N = 6 }) {
   const { world, tag } = X;
   const st = X.state;
