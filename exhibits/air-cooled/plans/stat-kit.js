@@ -16,8 +16,9 @@ const DX = 0.3, HALF = 0.069, BW = 0.15, BD = 0.05; // 明装盒在原 86 盒西
 const WIRES = [["#8b4a1c", -0.022, 0.012], ["#2a5bd7", 0, 0.012], ["#d73a2a", 0.022, 0.012], ["#e0b21a", -0.022, -0.012], ["#2f9e44", 0, -0.012], ["#e9e9e9", 0.022, -0.012]]; // L、N、高、中、低、水阀
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
-// stTour(巡看第几站)：③ 里每间房的状态牌在哪几站出（默认都出；第 6 条只在看客房那一站出）
-export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey = "stats", stTour = () => true }) {
+// stTour(巡看第几站, 第几间)：③ 里每间房的状态牌在哪几站出（默认：第 0 站两间都出，第 1 站 1F、第 2 站 2F——镜头凑近哪间出哪间，免得压在节能横条下；第 6 条只在第 0 站出）
+// feelTour(巡看第几站)：① 里「客人拧到 16 ℃」这几块在哪几站出（默认都出）
+export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey = "stats", stTour = (ti, j) => ti === 0 || ti === j + 1, feelTour = () => true }) {
   const { X, THREE: T3 = THREE, LIB, world, item, anim, FLOORS, OLDT, TX, TY, WZ, SIG, CLOUDV, link, waves, BLUE, ORANGE, TG } = ctx;
   const V3 = T3.Vector3;
   const has = (k) => LIB.installed.has(k);
@@ -188,7 +189,7 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey 
     const at = (dx, dy) => [TX + dx, y + TY + dy, WZ + 0.1];
     const NOTE = `${TG} tag-note`;
     if (use) {
-      item("feel", [M], X.tag(world, j ? `2F 今天没人住 · 风盘还 <b>24 ℃ · 中速</b> 开着` : `客人把普通温控器拧到 <b>16 ℃ · 高速</b>`, at(0, 0.18), `${TG} tag-warn`));
+      item(() => has("feel") && feelTour(LIB.tourI ?? 0), [M], X.tag(world, j ? `2F 今天没人住 · 风盘还 <b>24 ℃ · 中速</b> 开着` : `客人把普通温控器拧到 <b>16 ℃ · 高速</b>`, at(0, 0.18), `${TG} tag-warn`));
       item(() => has(`sr${k}`) && !has(NEW() ? `sb${k}` : `sw${k}`) && r.uRm > 0.9, [M], X.tag(world, "86 盒里原来的线：电源 L / N · 风机高 / 中 / 低 · 水阀", at(0, -0.14), TG));
       item(() => has(`sw${k}`) && !has(`sf${k}`), [M], X.tag(world, "原来的线接到 F18G 对应的端子", at(NEW() ? -DX : 0, -0.14), TG));
       item(() => NEW() && LIB.stage === 4 && has(`sb${k}`) && !has(`st${k}`), [M], X.tag(world, "<b>飞奕明装盒</b> · 先装空盒（辅材）· 侧面贴飞奕标", at(-DX, 0.15), NOTE));
@@ -197,9 +198,9 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey 
       item(() => has("f18rule") && NEW(), [M], X.tag(world, "<b>F18G × 1</b> · 每个原温控器一个", at(-DX, 0.13), `${TG} tag-rule`));
     }
     if (j === floors[0]) {
-      item(() => has("has86") && !NEW(), [M], X.tag(world, "<b>已有：旧温控器后面的 86 盒 + 原来的线</b><br>电源 L / N · 风机高 / 中 / 低 · 水阀<br>F18G 直接换上去，不用另外布线", at(0.42, -0.02), NOTE));
-      item(() => has("has86") && NEW(), [M], X.tag(world, "<b>已有：旧温控器后面的 86 盒 + 原来的线</b><br>电源 L / N · 风机高 / 中 / 低 · 水阀<br>86 盒不动，线引到旁边新装的明装盒", at(0.42, -0.02), NOTE));
-      item(() => has("nSpot86"), [M], X.tag(world, "<b>预留</b> · 飞奕明装盒装这里", at(-DX, 0.15), NOTE));
+      item(() => has("has86") && !NEW() && ctx.onCam(/has|th\d|nSpot/), [M], X.tag(world, "<b>已有：旧温控器后面的 86 盒 + 原来的线</b><br>电源 L / N · 风机高 / 中 / 低 · 水阀<br>F18G 直接换上去，不用另外布线", at(0.42, -0.02), NOTE));
+      item(() => has("has86") && NEW() && ctx.onCam(/has|th\d|nSpot/), [M], X.tag(world, "<b>已有：旧温控器后面的 86 盒 + 原来的线</b><br>电源 L / N · 风机高 / 中 / 低 · 水阀<br>86 盒不动，线引到旁边新装的明装盒", at(0.42, -0.02), NOTE));
+      item(() => has("nSpot86") && ctx.onCam(/nSpot|nBox/), [M], X.tag(world, "<b>预留</b> · 飞奕明装盒装这里", at(-DX, 0.15), NOTE));
       const recOn = () => has("f18rec") && !(LIB.stage === 3 && (LIB.tourI ?? 0) > 0);
       item(() => recOn() && !NEW(), [M], X.tag(world, "<b>F18G 4G 温控器</b><br>控风盘高 / 中 / 低速和水阀<br>装在原来的 86 盒里 · 自带 4G 上云", at(0.45, -0.02), `${NOTE} tag-rec`));
       item(() => recOn() && NEW(), [M], X.tag(world, "<b>F18G 4G 温控器</b><br>控风盘高 / 中 / 低速和水阀<br>装在新加的飞奕明装盒上 · 自带 4G 上云<br>原 86 盒盖盲板 · 线走明装线槽", at(0.45, -0.02), `${NOTE} tag-rec`));
@@ -209,8 +210,8 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey 
     item(() => rowStage() && j < nRow(), [M], rowTag);
     // ③ 状态牌（文字随时间变）：两种装法各一块
     r.st = [X.tag(world, "", at(0, 0.17), TG), X.tag(world, "", at(-DX, 0.13), TG)];
-    item(() => use && LIB.fx && !NEW() && stTour(LIB.tourI ?? 0), [M], r.st[0]);
-    item(() => use && LIB.fx && NEW() && stTour(LIB.tourI ?? 0), [M], r.st[1]);
+    item(() => use && LIB.fx && !NEW() && stTour(LIB.tourI ?? 0, j), [M], r.st[0]);
+    item(() => use && LIB.fx && NEW() && stTour(LIB.tourI ?? 0, j), [M], r.st[1]);
     // 上云：F18G 正面上方 → 云平台；下发：云平台 → F18G
     const mkSig = (tip) => ({ wv: waves(SIG, tip.toArray(), { size: 0.11 }), up: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.8, dots: 3, speed: 0.45, opacity: 0.85, near: 0.008, far: 0.12 }), dn: link(SIG, CLOUDV, tip, { color: ORANGE, lift: 0.5, dots: 3, speed: 0.6, opacity: 0.95, near: 0.01, far: 0.13 }) });
     r.sigs = [mkSig(r.tip), mkSig(r.tipN)];

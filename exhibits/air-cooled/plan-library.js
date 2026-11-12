@@ -129,7 +129,7 @@ export function mountLibrary(X, { A, retro }) {
   function bomOf(seq) {
     return PLANS[seq].bom(S.qty[seq], wayKey(seq));
   }
-  const bomRows = (seq) => bomOf(seq).map(([n, q, rule]) => `<b>${esc(n)}</b><span class="q">× ${q}</span><span>${esc(rule)}</span>`).join("");
+  const bomRows = (seq) => bomOf(seq).map(([n, q, rule]) => `<b>${esc(n)}</b><span class="q">× ${q}</span><span title="${esc(rule)}">${esc(rule)}</span>`).join("");
   // 巡看：一块里要看好几处（例如 ③ 产品装在三个地方），镜头每隔 hold 秒自己走到下一处；点圆点直接去那一处
   const tourHtml = (st) => (st.tour ? `<div class="lib-tour">${st.tour.map((t, i) => `<button type="button" class="${i === S.tour.i ? "on" : ""}" data-lib-tour="${i}"><i></i>${esc(t.label)}</button>`).join("")}</div>` : "");
   function tourGo(i) {
@@ -564,7 +564,8 @@ export function mountLibrary(X, { A, retro }) {
       const W = innerWidth, H = innerHeight;
       const boxes = [crumb, tree, banner, panel].filter((el) => el !== banner || el.classList.contains("on")).map((el) => el.getBoundingClientRect());
       const hit = (r, b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
-      for (const el of document.querySelectorAll(".tag-floor, .tag-dim")) {
+      // 03 另加 .tag-lib（方案库自己的牌子，11-12 01-2 走查）：被左上角小卡、节能横条、底部讲解条压住或切在画面边上的，也收起，不露半截
+      for (const el of document.querySelectorAll(".tag-floor, .tag-dim, .tag-lib")) {
         el.classList.remove("lib-cut");
         if (el.style.display === "none") continue;
         const r = el.getBoundingClientRect();

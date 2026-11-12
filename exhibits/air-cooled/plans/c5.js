@@ -26,8 +26,8 @@ export default function planC5(ctx) {
   const SEG = [0, 2.6, 5.0, 7.4], T_UP = [0.2, 2.4], T_DN = [2.8, 3.8], T_CMD = 3.6, T_OUT = 4.0, T_DOT = [5.1, 6.3], T_VFD = [6.2, 7.0], T_HZ = 6.6, T_P = 7.6, T_DT = 8.0, DUR = 9.4;
   const S5 = () => LIB.stage === 5 && LIB.fx;
   // ① 牌子
-  for (const i of ROOM2) item("rfeel", [M], X.tag(world, `${i + 1}F 客房其实已经 <b>24.5 ℃</b> · 够凉了`, [SX + 1.3, FLOORS[i] + 1.6, WZ + 0.3], `${TG} tag-warn`));
-  item("nosee", [M], X.tag(world, "<b>？</b> 机组出水常年 7 ℃、水泵一直 50 Hz：没人知道房间已经够凉", [MC[0], MC[1] + 0.55, MC[2]], `${TG} tag-warn`));
+  for (const i of ROOM2) item(() => has("rfeel") && (LIB.tourI ?? 0) === 0, [M], X.tag(world, `${i + 1}F 客房其实已经 <b>24.5 ℃</b> · 够凉了`, [SX + 1.3, FLOORS[i] + 1.6, WZ + 0.3], `${TG} tag-warn`));
+  item(() => has("nosee") && (LIB.tourI ?? 0) === 0, [M], X.tag(world, "<b>？</b> 机组出水常年 7 ℃、水泵一直 50 Hz：没人知道房间已经够凉", [MC[0], ROOF - 0.55, 5.1], `${TG} tag-warn`)); // 屋面楼板前沿下面
   // ③ 牌子
   const fxIn = (a, b = 99) => () => S5() && LIB.fxT > a && LIB.fxT < b;
   for (const i of ROOM2) item(fxIn(0.15, SEG[1]), [M], X.tag(world, `${i + 1}F 实测 <b data-screen="libRoom"></b>`, [SX + 0.9, FLOORS[i] + 1.2, WZ + 0.2], TG));

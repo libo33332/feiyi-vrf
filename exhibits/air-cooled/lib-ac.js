@@ -102,6 +102,16 @@ export function buildLib(X, ctx0) {
   const ITEMS = []; // { objs, schemes, key }
   const item = (key, schemes, ...objs) => (ITEMS.push({ key, schemes, objs }), objs[0]);
   const has = (k) => LIB.installed.has(k);
+  // 现在镜头在哪一站（镜头名）：④ 安装是这一步的 cam，别的块是巡看这一站的 cam（没有巡看就是这一块的 cam）
+  const camNow = () => {
+    const P = LIB.plan;
+    if (!P) return "";
+    if (LIB.stage === 4) return P.steps?.[window.__lib?.S?.step ?? 0]?.cam ?? "";
+    const st = P.stages?.[LIB.stage];
+    return st?.tour?.[LIB.tourI ?? 0]?.cam ?? st?.cam ?? "";
+  };
+  // onCam(正则, 块)：在 ②（方案文件编号 3）、④ 预设（2）这几块里，只在镜头名对得上的那一站出（11-12 01-2 走查：牌子在别的站会露在画面边上、压别的牌）；别的块不管
+  const onCam = (re, stages = [2, 3]) => !stages.includes(LIB.stage) || re.test(camNow());
   const libPiece = (name, key, schemes, parent = world) => {
     const g = X.piece(name, parent);
     Object.assign(g.userData, { lib: schemes, libOnly: true, when: () => LIB.installed.has(key) });
@@ -273,8 +283,9 @@ export function buildLib(X, ctx0) {
   item("wrec", W_S, X.tag(EB, "<b>W01L 水机控制器</b><br>接主控模块主控板 485 口<br>读整组 8 台模块运行数据<br>远程改出水温度 · 自带 4G 上云", REC_AT, `${TG} tag-note tag-rec`));
   // 机组读数牌：出水温度、功率（读数 libOut / libKw）
   const MODS_C = [-2.9, ROOF + 2.9, -1.6];
-  const out7Tag = item("out7", W_S, X.tag(world, "风冷模块机组出水 <b data-screen=\"libOut\"></b>", [MODS_C[0] + 1.2, MODS_C[1], MODS_C[2] + 2.6], `${TG} tag-warn`));
-  const kwTag = item("kw", W_S, X.tag(world, "机组功率 <b data-screen=\"libKw\"></b>", [MODS_C[0] + 1.2, MODS_C[1] - 0.45, MODS_C[2] + 2.6], TG));
+  // 出水、功率合成一块（11-12 01-2 走查：分两块时拉远了上下压在一起）；步骤键 out7 或 kw 都让它出现。kwTag 留着给方案文件收起用，不再单独显示
+  const out7Tag = item(() => has("out7") || has("kw"), W_S, X.tag(world, "风冷模块机组出水 <b data-screen=\"libOut\"></b><br>机组功率 <b data-screen=\"libKw\"></b>", [MODS_C[0] + 1.2, MODS_C[1], MODS_C[2] + 2.6], `${TG} tag-warn`));
+  const kwTag = item(() => false, W_S, X.tag(world, "", [MODS_C[0] + 1.2, MODS_C[1] - 0.45, MODS_C[2] + 2.6], TG));
   // W01L → 云平台
   {
     const wv = waves(EB, antTip.position.toArray(), { size: 0.32 });
@@ -300,12 +311,8 @@ export function buildLib(X, ctx0) {
   }
   const roomRow = () => !!LIB.plan?.stages?.[LIB.stage]?.roomRow;
   const roomOn = (i) => !roomRow() || i < Math.round(LIB.qty?.rooms ?? 1);
-  // ② 推荐产品巡看到别处时，客房的配套牌、说明牌收起（会露在画面边上）
-  const roomCam = () => {
-    if (LIB.stage !== 3) return true;
-    const st = LIB.plan?.stages?.[3], c = st?.tour?.[LIB.tourI ?? 0]?.cam ?? st?.cam ?? "";
-    return /room|rec1/.test(c);
-  };
+  // ②、④ 预设巡看到别处时，客房的插座牌、配套牌、说明牌收起（会露在画面边上）
+  const roomCam = () => onCam(/room|rec1/);
   const SOCKET = mat("#f4f4f1", { rough: 0.4 }), ADAPTER = mat("#2b2e31", { rough: 0.5 }), HOLE = mat("#3a3f45", { rough: 0.6 }), FRAME = mat("#7f8790", { rough: 0.6 }), CORD = mat("#1e2124", { rough: 0.6 });
   const ADAPTER_LED = new THREE.MeshBasicMaterial({ color: "#52f07a", toneMapped: false });
   const ROOMS = FLOORS.map((y, i) => {
@@ -331,7 +338,7 @@ export function buildLib(X, ctx0) {
     kit.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new V3(...p))), 20, 0.0055, 6), CORD));
     X.tag(kit, "220V 插座 · 适配器转 24V", [SX + 0.36, y + 1.04, WZ + 0.08], "tag tag-dim");
     item(() => has(`${key}p`) && roomOn(i), ROOM_S, kit);
-    item(`rsock${i + 1}`, ROOM_S, X.tag(world, `<b>${i + 1}F 客房 · 床头已有 220V 插座</b><br>插适配器（转 24V）就能用，不用布线`, [SX - 0.65, y + 1.05, WZ + 0.15], `${TG} tag-note`));
+    item(() => has(`rsock${i + 1}`) && roomCam(), ROOM_S, X.tag(world, `<b>${i + 1}F 客房 · 床头已有 220V 插座</b><br>插适配器（转 24V）就能用，不用布线`, [SX - 0.65, y + 1.05, WZ + 0.15], `${TG} tag-note`));
     item(() => has("rrule") && has(key) && roomOn(i) && roomCam(), ROOM_S, X.tag(world, "<b>4G 温湿度 × 1</b> · 每个典型房间一个", [SX, y + 2.1, WZ + 0.1], `${TG} tag-rule`));
     const tip = new THREE.Object3D();
     tip.position.set(SX, y + 1.62, WZ + 0.1);
@@ -384,7 +391,8 @@ export function buildLib(X, ctx0) {
     LPC.g.add(m);
     return m;
   });
-  item("vfd485", PUMP_S, ...vfdPorts, X.tag(LPC.g, "两台变频器各自带 <b>485</b> 口", [0, 1.2, VFD_Z + 0.12], `${TG} tag-note`));
+  item("vfd485", PUMP_S, ...vfdPorts);
+  item(() => has("vfd485") && onCam(/vfd|pcab/), PUMP_S, X.tag(LPC.g, "两台变频器各自带 <b>485</b> 口", [0, 1.2, VFD_Z + 0.12], `${TG} tag-note`));
 
   // ---------- 冷冻水供、回水总管上的温度传感器（进回水温度 + 变送器 · 每个水系统一套 = 进、回各 1 支）：步骤键 tS / tR ----------
   const { HS, ZOUT, ZM, RISER_R } = ctx0;
@@ -408,8 +416,9 @@ export function buildLib(X, ctx0) {
     world.add(m);
     return m;
   });
-  item("slots", PUMP_S, ...rings, X.tag(world, "<b>这里</b>装温度传感器（供水）", [S_AT[0], S_AT[1] + 0.45, S_AT[2]], `${TG} tag-note`), X.tag(world, "<b>这里</b>装温度传感器（回水）", [R_AT[0], R_AT[1] + 0.45, R_AT[2]], `${TG} tag-note`));
-  item("tRule", PUMP_S, X.tag(world, "<b>温度传感器 × 2</b> · 每个水系统一套（进、回各 1 支）", [R_AT[0] + 1.6, R_AT[1] + 0.9, R_AT[2]], `${TG} tag-rule`));
+  item("slots", PUMP_S, ...rings);
+  item(() => has("slots") && onCam(/sens|wires/), PUMP_S, X.tag(world, "<b>这里</b>装温度传感器（供水）", [S_AT[0], S_AT[1] + 0.45, S_AT[2]], `${TG} tag-note`), X.tag(world, "<b>这里</b>装温度传感器（回水）", [R_AT[0], R_AT[1] + 0.45, R_AT[2]], `${TG} tag-note`));
+  item(() => has("tRule") && onCam(/sens|wires/), PUMP_S, X.tag(world, "<b>温度传感器 × 2</b> · 每个水系统一套（进、回各 1 支）", [R_AT[0] + 1.6, R_AT[1] + 0.9, R_AT[2]], `${TG} tag-rule`));
   // 传感器的线：从传感器接线盒 → 落到屋面 → 沿屋面走到水泵柜（方式一）或新加的飞奕箱（方式二），从箱底进去
   const RY = ROOF + 0.045;
   const sOut = (at, dz) => [[at[0], at[1] + 0.32, at[2]], [at[0], at[1] + 0.32, at[2] + 0.18], [at[0], RY, at[2] + 0.18], [at[0], RY, 1.9 + dz], [2.75, RY, 1.9 + dz]];
@@ -427,7 +436,8 @@ export function buildLib(X, ctx0) {
     spot.position.set(0.19, OX.rail, 0.036);
     spot.add(new THREE.LineSegments(new THREE.EdgesGeometry(spot.geometry), new THREE.LineBasicMaterial({ color: "#1f9a50", toneMapped: false })));
     LPC.inside.add(spot);
-    item("oSpot", PUMP_S, spot, X.tag(LPC.inside, "<b>已有：</b>下排导轨有空位", [0.19, 0.53, 0.12], `${TG} tag-note`));
+    item("oSpot", PUMP_S, spot);
+    item(() => has("oSpot") && onCam(/vfd|pcab/), PUMP_S, X.tag(LPC.inside, "<b>已有：</b>下排导轨有空位", [0.19, 0.53, 0.12], `${TG} tag-note`));
     updates.push(() => (SPOT.opacity = 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(T * 5))));
   }
   const oFq = X.din(LPC, "FQ24", [OX.fq, OX.rail - 0.051], { scale: 1, text: "FQ24 · 冷冻水泵 1#、2#", labelAt: [0, 0.16, 0.1] });
@@ -448,7 +458,7 @@ export function buildLib(X, ctx0) {
   item("o485", PUMP_S, pipe(LPC.inside, O485, 0.004, GREEN));
   const o485Dot = pulse(LPC.inside, path(O485), { color: DOT, r: 0.012 });
   item("opw", PUMP_S, pipe(LPC.inside, [[OX.psu - 0.008, OX.rail + 0.075, ZI], [OX.psu - 0.008, 0.905, ZI]], 0.004, "#2b2f33"));
-  item(() => has("opw") && (LIB.stage === 3 || LIB.anim.has("opw")), PUMP_S, X.tag(LPC.inside, "220V：取自柜里原有的 X1 端子排", [-0.25, 0.82, 0.12], `${TG} tag-note`)); // 只在 ② 推荐产品、接线那一步出
+  item(() => has("opw") && ((LIB.stage === 3 && onCam(/pcab|rec|vfd/)) || LIB.anim.has("opw")), PUMP_S, X.tag(LPC.inside, "220V：取自柜里原有的 X1 端子排", [-0.25, 0.82, 0.12], `${TG} tag-note`)); // 只在 ② 推荐产品、接线那一步出
   // 温度传感器的线（方式一）：屋面 → 水泵柜底下 → 沿柜里右边上来接 FQ24 底下
   const inLPC = (dz) => [[2.75, RY, 1.9 + dz], [2.75, RY, CZ + LPC.inside.position.z + ZI + dz], [3.4 + 0.4 + dz, RY, CZ + LPC.inside.position.z + ZI + dz]].concat([[0.4 + dz, 0.02, ZI + dz], [0.4 + dz, OX.rail - 0.08, ZI + dz], [OX.fq + 0.012 + dz * 0.5, OX.rail - 0.08, ZI + dz], [OX.fq + 0.012 + dz * 0.5, OX.rail - 0.05, ZI + dz]].map((p) => V(LPC.inside, p)));
   const otwPts = { S: [...sOut(S_AT, 0), ...inLPC(0).slice(1)], R: [...rOut(R_AT, 0.012), ...inLPC(0.012).slice(1)] };
@@ -494,7 +504,8 @@ export function buildLib(X, ctx0) {
       }
     }
     world.add(g);
-    item(() => has("nSpot") && !has("nBox") && !has("n24"), PUMP_S, g, X.tag(world, "<b>预留</b> · 新加的飞奕箱放这里<br>挨着原有水泵柜 · 柜里有 220V", [NB_AT[0], NB_AT[1] + NB_H + 0.25, NB_AT[2]], `${TG} tag-note`));
+    item(() => has("nSpot") && !has("nBox") && !has("n24"), PUMP_S, g);
+    item(() => has("nSpot") && !has("nBox") && !has("n24") && onCam(/nspot|nbox/), PUMP_S, X.tag(world, "<b>预留</b> · 新加的飞奕箱放这里<br>挨着原有水泵柜 · 柜里有 220V", [NB_AT[0], NB_AT[1] + NB_H + 0.25, NB_AT[2]], `${TG} tag-note`));
   }
   // FQ24 的 485 线：FQ24 底下 → 箱底 → 顺支架下到屋面 → 往西进水泵柜底下 → 沿柜里左边上去 → 手拉手接两台变频器的 485 口
   const nb = (p) => V(NB.inside, p);
@@ -505,7 +516,7 @@ export function buildLib(X, ctx0) {
   const n485Dot = pulse(SIG, path(N485), { color: DOT, r: 0.02 });
   // 220V：水泵柜东侧板 → 飞奕箱西侧板（两个柜子挨着，一小段穿线管），接开关电源顶上
   item("npw", PUMP_S, pipe(world, [lp([0.3, 1.0, ZI]), [3.875, ROOF + 1.0, CZ + LPC.inside.position.z + ZI], [3.875, ROOF + 1.0, nb([0, 0, 0.06])[2]], nb([-NB_W / 2, 0.1, 0.06]), nb([-0.17 - 0.004, 0.1, 0.06]), nb([-0.17 - 0.004, NR1 + 0.075, 0.06])], 0.004, "#2b2f33"));
-  item(() => has("npw") && (LIB.stage === 3 || LIB.anim.has("npw")), PUMP_S, X.tag(world, "220V · 从旁边原有水泵柜引来", [3.9, ROOF + 1.15, CZ + 0.5], "tag tag-dim tag-lib"));
+  item(() => has("npw") && ((LIB.stage === 3 && onCam(/nbox|rec|pow/)) || LIB.anim.has("npw")), PUMP_S, X.tag(world, "220V · 从旁边原有水泵柜引来", [3.9, ROOF + 1.15, CZ + 0.5], "tag tag-dim tag-lib"));
   // 温度传感器的线（方式二）：屋面 → 往东到飞奕箱底下 → 顺支架上去进箱 → 接 FQ24
   const inNB = (dz) => [[2.75, RY, 1.9 + dz], [NB_AT[0] + 0.1 + dz, RY, 1.9 + dz], [NB_AT[0] + 0.1 + dz, RY, nb([0, 0, 0.05])[2]], [NB_AT[0] + 0.1 + dz, NB_AT[1] + 0.01, nb([0, 0, 0.05])[2]], nb([0.1 + dz, NR2 - 0.07, 0.05]), nb([-0.06 + 0.012 + dz * 0.4, NR2 - 0.07, 0.05]), nb([-0.06 + 0.012 + dz * 0.4, NR2 - 0.046, 0.04])];
   const ntwPts = { S: [...sOut(S_AT, 0), ...inNB(0).slice(1)], R: [...rOut(R_AT, 0.012).slice(0, 4), [NB_AT[0] + 0.112, RY, 4.25 + 0.012], ...inNB(0.012).slice(2)] };
@@ -572,7 +583,7 @@ export function buildLib(X, ctx0) {
     return new THREE.Box3().setFromPoints([[1.1, EBOX.ey - 0.3, -0.07], [1.47, EBOX.ey + 0.3 + pad, 0.43]].map((p) => M8.g.localToWorld(new V3(...p))));
   };
   const modsBox = () => box3([-7.3, ROOF, -4.3], [1.6, ROOF + 2.4, 1.1]);
-  const roomBox = (i) => box3([SX - 0.5, FLOORS[i] + 0.6, WZ], [SX + 1.5, FLOORS[i] + 2.1, WZ + 0.6]); // 温湿度 + 插座 + 床头，认得出是在客房里
+  const roomBox = (i) => box3([SX - 0.32, FLOORS[i] + 0.95, WZ], [SX + 0.4, FLOORS[i] + 1.8, WZ + 0.3]); // 温湿度 + 插座 + 一截床头（11-12 01-2 走查：框到床时温湿度只有 40 px）
   const VIEW = {
     eb: () => ({ box: ebBox(0.05), dir: [1, 0.3, 0.55], pad: 1.7 }), // 电控箱拉近，但留出半台模块，认得出是装在模块身上
     ebTop: () => ({ box: ebBox(0.3), dir: [1, 0.55, 0.45], pad: 1.5 }),
@@ -610,7 +621,7 @@ export function buildLib(X, ctx0) {
   const DROP = [];
 
   // ---------- 读进各条方案 ----------
-  const ctx = { ...ctx0, X, THREE, LIB, R, box, box3, door, DOORS, item, anim, cable, psu, libPiece, tagLib, updates, has, path, V, cabBox, ptBox, union, ebBox, modsBox, roomBox, roomRow, roomOn,
+  const ctx = { ...ctx0, X, THREE, LIB, R, box, box3, door, DOORS, item, anim, cable, psu, libPiece, tagLib, updates, has, camNow, onCam, path, V, cabBox, ptBox, union, ebBox, modsBox, roomBox, roomRow, roomOn,
     SIG, CLOUDV, CLOUD0, CAM, VIEW, sprite, drawWeather, drawCloud, cloneVisual, link, waves, pulse, BLUE, GREEN, ORANGE, DOT, TG, WIRE_R, ALL_LIB, W_S, ROOM_S, STAT_S, PUMP_S,
     W01, EB, M8, MODS_C, out7Tag, kwTag, ROOMS, OLDT, OLD_SET, TX, TY, WZ, SX, LPC, VFD_Z, vfdTag, pumpTag, dtTag, S_AT, R_AT, sS, sR, NB, NB_AT, OX, oFq, oPsu50, oPsu120, oFqMore, o485Dot, otwDots, nFq, nPsu50, nPsu120, nFqMore, n485Dot, ntwDots, RING, RISER_R, nW, nWwDot, nAntTip, NBW_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];

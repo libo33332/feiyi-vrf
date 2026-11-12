@@ -16,12 +16,12 @@ export default function planC2(ctx) {
   const MC = [MODS_C[0] + 1.2, MODS_C[1], MODS_C[2] + 2.6]; // 机组读数牌那一列（lib-ac.js 的 out7 / kw）
   const ROOM2 = [0, 1]; // 选作典型房间的两间：1F、2F
   // ① 客房其实已经够凉；屋面机房看不到房间温度
-  for (const i of ROOM2) item("rfeel", [M], X.tag(world, `${i + 1}F 客房其实已经 <b>24.5 ℃</b> · 够凉了`, [SX + 1.3, FLOORS[i] + 1.6, WZ + 0.3], `${TG} tag-warn`));
-  item("nosee", [M], X.tag(world, "<b>？</b> 屋面机房看不到房间多冷，只能一直按最热天供冷", [MC[0], MC[1] + 0.55, MC[2]], `${TG} tag-warn`));
+  for (const i of ROOM2) item(() => LIB.installed.has("rfeel") && (LIB.tourI ?? 0) === 0, [M], X.tag(world, `${i + 1}F 客房其实已经 <b>24.5 ℃</b> · 够凉了`, [SX + 1.3, FLOORS[i] + 1.6, WZ + 0.3], `${TG} tag-warn`));
+  item("nosee", [M], X.tag(world, "<b>？</b> 屋面机房看不到房间多冷，只能一直按最热天供冷", [MC[0], ROOF - 0.55, 5.1], `${TG} tag-warn`)); // 放在屋面楼板前沿下面（客房和屋面中间），不和机组读数牌挤在一起
   // ③ 时间线（LIB.fxT 秒）：0.15 两间客房实测读数弹出、蓝线上云 → 1.0 云平台判断 → 2.6 巡看把镜头从客房带到屋面 →
   //   3.2～4.5 橙色飞线 云平台 → W01L → 4.0 指令牌，4.0～4.8 485 光点 W01L → 主控板 → 4.8 放完（出水 9 ℃、功率牌变、节能横条）
   const fxAt = (t) => () => LIB.fx && LIB.fxT > t;
-  for (const i of ROOM2) item(fxAt(0.15), [M], X.tag(world, `${i + 1}F 实测 <b data-screen="libRoom"></b>`, [SX + 0.9, FLOORS[i] + 1.2, WZ + 0.2], TG));
+  for (const i of ROOM2) item(() => fxAt(0.15)() && (LIB.tourI ?? 0) === 0, [M], X.tag(world, `${i + 1}F 实测 <b data-screen="libRoom"></b>`, [SX + 0.9, FLOORS[i] + 1.2, WZ + 0.2], TG));
   item(() => fxAt(1.0)() && (LIB.tourI ?? 0) < 2, [M], X.tag(SIG, "两间客房都够凉 → 出水温度可以调高", [CLOUD2[0], CLOUD2[1] + 0.85, CLOUD2[2]], `${TG} tag-cmd`));
   item(fxAt(4.0), [M], X.tag(EB, "W01L → 主控板：出水设定 <b>7 → 9 ℃</b>", [0, 0.75, 0.2], `${TG} tag-cmd`));
   const down = link(SIG, CLOUDV, W01.antTip, { color: ORANGE, lift: 0.8, dots: 3, speed: 0.6, opacity: 0.95, near: 0.035, far: 0.13 });

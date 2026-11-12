@@ -364,7 +364,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .lib-tree .lib-head { position: sticky; top: -12px; z-index: 2; margin: -12px -14px 6px; padding: 12px 14px 8px; background: #fff; }
 /* 方案库里不出园区的楼名牌（「A 楼 · 水机系统 ← 返回园区」），近景时收起楼层牌 */
 body.lib-near .tag-floor { display: none !important; }
-.tag-floor.lib-cut, .tag-dim.lib-cut { visibility: hidden !important; }
+.tag-floor.lib-cut, .tag-dim.lib-cut, .tag-lib.lib-cut { visibility: hidden !important; }
 /* 园区面板放不下时可以滚动：底边淡出，不是硬切半行 */
 
 /* ---------- 方案库「播放条」（2026-11-10 用户从三种样稿里选的 B）：顶部一行路径、左上角一张小卡换方案、底部一条讲解条 ----------
@@ -505,3 +505,17 @@ body.lib-open .lib-nest .it i { background: #7ea6d6; }
 @keyframes lib-veil-creep { to { transform: translateX(-70%); } }
 @media (prefers-reduced-motion: reduce) { .lib-veil-box { animation: none; } .lib-veil-bar .creep { animation: none; transform: translateX(-70%); } .lib-veil-bar .real { transition: none; } }
 
+/* 嵌在首页里框窄（左栏展开时约 800 宽）：⑤ 配套数量的台数框折成两行、清单 5～7 行，讲解条超过 48vh，最下面的清单和 ①～⑤ 进度被切掉（2026-11-12 01-2 在 03 第 7、8 条查到；照 01 scene/01 945ce9a 的改法）。
+   窄框里讲解条放高到 58vh、字和间距收一点、清单说明只占一行（多的省略号，鼠标停上去看全文）；还放不下就在讲解条里滚动，①～⑤ 进度贴在讲解条底边一直看得见 */
+@media (max-width: 900px) {
+  body.lib-open .fs-panel { max-height: 58vh; padding: 12px 16px; row-gap: 8px; }
+  body.lib-open .lib-pbody .lib-say { font-size: 15px; line-height: 1.5; }
+  body.lib-open .lib-pbody .lib-calc { margin-top: 6px; gap: 6px 16px; }
+  body.lib-open .lib-pbody .lib-bom { margin-top: 6px; gap: 2px 10px; }
+  body.lib-open .lib-pbody .lib-bom > span:not(.q) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+/* 任何宽度：讲解条内容超过最大高度就在讲解条里滚动，①～⑤ 进度贴在底边一直看得见。
+   讲解条底边的留白挪进进度这一行（不然滚上去的清单会从进度下面那条留白里露出来）；进度这一行用实色底，盖住滚到下面的字 */
+body.lib-open .fs-panel { padding-bottom: 0; }
+body.lib-open .fs-panel > .lib-stages { position: sticky; bottom: 0; padding: 8px 0 16px; background: #fafafa; box-shadow: 0 -8px 8px -6px rgba(250, 250, 250, 0.95); z-index: 1; }
+@media (max-width: 900px) { body.lib-open .fs-panel > .lib-stages { padding-bottom: 12px; } }

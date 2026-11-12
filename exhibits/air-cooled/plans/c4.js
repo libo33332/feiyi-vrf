@@ -33,7 +33,6 @@ export default function planC4(ctx) {
   item(() => S5() && LIB.fxT > T_VFD[0] && (LIB.tourI ?? 0) === 1, [M], cmd);
   const runTag = X.tag(world, "<b>通电：</b>FQ24 先读出两台变频器原来的参数存好，再按温差接管调频<br>没有 4G：在现场自己调（本地闭环）", [0, 0, 0], `${TG} tag-note`);
   item(() => has("run") && LIB.stage === 4, [M], runTag);
-  item(() => S5() && (LIB.tourI ?? 0) === 0 && LIB.fxT > 0.2, [M], X.tag(world, "温度读数 → FQ24（485 / 模拟量）", [S_AT[0] + 1.6, S_AT[1] + 1.15, S_AT[2]], TG));
 
   // ---------- 镜头 ----------
   VIEW.c4pumps = () => ({ box: union(box3([PXS[0] - 0.6, ROOF, PZ - 1.0], [PXS[1] + 0.6, ROOF + 1.7, PZ + 1.2]), ptBox(S_AT, 0.6), ptBox([S_AT[0] + 1.6, S_AT[1] + 0.75, S_AT[2]], 0.3)), dir: [0.35, 0.5, 1] }); // ① 水泵 + 供水总管上的温差牌
@@ -145,12 +144,16 @@ export default function planC4(ctx) {
     const hzV = Math.round(50 - 10 * kV), hzP = Math.round(50 - 10 * kP), dT = 2.5 + 2 * kD;
     plan.fxFlow = 1 - 0.2 * kP;
     html(pumpTag, `冷冻水泵 1# · <b>${hzP} Hz</b>${hzP >= 50 ? " 满转" : " ↓"}${LIB.installed.has("pPow") ? ` · <b>${kP > 0.5 ? "9.9 kW ↓ 约 10%" : "11 kW"}</b>（示意）` : ""}<br>2# 备用 · 停`, { "tag-warn": hzP >= 49, "tag-cmd": hzP < 49 });
-    html(dtTag, `供水 7 ℃ → 回水 ${(7 + dT).toFixed(1)} ℃<br>供回水温差 <b>${dT.toFixed(1)} ℃</b> · ${dT < 3 ? "偏小，水量过大" : "合适，水量够用"}`, { "tag-warn": dT < 3, "tag-cmd": dT >= 3 });
+    const ti = LIB.tourI ?? 0;
+    // ③ 第 1 站：读数往 FQ24 送，写进温差牌（11-12 01-2 走查：单独一块牌压在温差牌上）
+    const sending = fx && ti === 0 && t > 0.2 && t < T_SEG[1];
+    html(dtTag, `供水 7 ℃ → 回水 ${(7 + dT).toFixed(1)} ℃<br>供回水温差 <b>${dT.toFixed(1)} ℃</b> · ${dT < 3 ? "偏小，水量过大" : "合适，水量够用"}${sending ? "<br>读数 → FQ24（485 / 模拟量）" : ""}`, { "tag-warn": dT < 3, "tag-cmd": dT >= 3 });
     html(vfdTag, `冷冻水泵变频器 × 2 <b>${hzV} Hz</b>${hzV >= 50 ? " 满转" : " ↓"}`, { "tag-warn": hzV >= 50, "tag-cmd": hzV < 50 });
     cmd.position.set(...cmdAt());
-    // 变频器读数牌：① 只在看变频器那一站、③ 只在「FQ24 → 变频器」那一站出（别的站会切在画面边上）
-    const ti = LIB.tourI ?? 0;
+    // 变频器读数牌：① 只在看变频器那一站、③ 只在「FQ24 → 变频器」那一站出；水泵、温差牌：① 只在第 1 站、③ 不在「FQ24 → 变频器」那一站出（别的站会切在画面边上、被左上角小卡挡住）
     if ((LIB.stage === 1 && ti !== 1) || (LIB.stage === 5 && ti !== 1)) vfdTag.userData.hidden = true;
+    if ((LIB.stage === 1 && ti !== 0) || (LIB.stage === 5 && ti === 1)) pumpTag.userData.hidden = dtTag.userData.hidden = true;
+    if (LIB.stage === 5 && ti === 0) pumpTag.userData.hidden = true;
     runTag.position.set(...(old ? V(LPC.g, [0, 2.5, 0.35]) : V(NB.g, [0, NB.h + 0.45, 0.1])));
     // 光点：③ 温度读数 → FQ24、FQ24 → 变频器；④ 接 485 那一步 FQ24 → 变频器来回跑
     const kS = fx && t > T_DOT[0] && t < T_DOT[1] ? (t - T_DOT[0]) / (T_DOT[1] - T_DOT[0]) : null;

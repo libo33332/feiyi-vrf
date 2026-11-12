@@ -20,7 +20,7 @@ export default function planC6(ctx) {
     if (t.element.innerHTML !== h) t.element.innerHTML = h;
     if (cls) for (const [c, v] of Object.entries(cls)) t.element.classList.toggle(c, v);
   };
-  const S = mountStats(ctx, { M, floors: [0, 1], way: () => LIB.way, rowKey: "stats", stTour: (ti) => ti === 0 });
+  const S = mountStats(ctx, { M, floors: [0, 1], way: () => LIB.way, rowKey: "stats", stTour: (ti) => ti === 0, feelTour: (ti) => ti <= 1 });
   S.views("s6");
   const MC = [MODS_C[0] + 1.2, MODS_C[1], MODS_C[2] + 2.6];
   const CLOUD6 = [0.8, 12.6, 3.2]; // 云平台：楼前、3F 高度的半空（客房、屋面、飞奕箱都在附近）
@@ -29,7 +29,7 @@ export default function planC6(ctx) {
   const SEG = [0, 3.0, 5.4, 7.8], T_DN = [3.2, 4.2], T_CMD = 4.0, T_OUT = 4.4, T_DOT = [5.5, 6.7], T_VFD = [6.6, 7.4], T_HZ = 7.0, T_P = 8.0, T_DT = 8.4, DUR = 9.8;
   const S5 = () => LIB.stage === 5 && LIB.fx;
   // 牌子
-  item("nosee2", [M], X.tag(world, "<b>？</b> 机组出水常年 7 ℃、水泵一直 50 Hz：不管房间开了几间", [MC[0], MC[1] + 0.55, MC[2]], `${TG} tag-warn`));
+  item(() => has("nosee2") && (LIB.tourI ?? 0) === 0, [M], X.tag(world, "<b>？</b> 机组出水常年 7 ℃、水泵一直 50 Hz：不管房间开了几间", [MC[0], ROOF - 0.55, 5.1], `${TG} tag-warn`)); // 屋面楼板前沿下面
   const fxIn = (a, b = 99) => () => S5() && LIB.fxT > a && LIB.fxT < b;
   item(fxIn(0.5, SEG[1]), [M], X.tag(SIG, "平台上看到每间房：开没开、设了多少度", [CLOUD6[0], CLOUD6[1] + 1.0, CLOUD6[2]], TG));
   item(fxIn(1.3, SEG[1]), [M], X.tag(SIG, "远程下发：1F 设定改 <b>26 ℃ · 风速自动</b>；2F 空房 <b>关风盘</b>", [CLOUD6[0], CLOUD6[1] + 0.6, CLOUD6[2]], `${TG} tag-cmd`));
