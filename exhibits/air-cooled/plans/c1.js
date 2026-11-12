@@ -11,7 +11,7 @@ export const META = { mode: 7, name: "风冷热泵 · 单控主机 + 天气预�
 export default function planC1(ctx) {
   const { X, LIB, item, world, ROOF, SIG, CLOUDV, W01, EB, V, VIEW, ptBox, union, ebBox, modsBox, sprite, drawWeather, link, ORANGE, TG, has } = ctx;
   const M = META.mode;
-  const CLOUD1 = [2.9, ROOF + 3.4, 1.6]; // 本条的云：主控模块电控箱东边上方
+  const CLOUD1 = [3.4, ROOF + 4.1, 1.9]; // 本条的云：主控模块电控箱东边上方（高出模块顶，不压模块）
   // 天气卡片：① 今天（原本状态），③ 明天（云平台拿到的天气预报）
   const WX = [2.0, 0.7]; // 天气卡片宽、高（米）
   const wxToday = sprite(drawWeather("今天 · 室外", "26 ℃", "多云 · 不算热"), ...WX);

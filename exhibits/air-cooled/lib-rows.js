@@ -19,7 +19,7 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
   const SLOT = [[4.55, -3.0], [4.55, -0.3]];
   const S = { slots: null, frames: 0, sig: "" };
   const n = () => Math.max(1, Math.round(count() || 1));
-  const roofTag = X.tag(world, "", [-2.9, ROOF + 3.3, -1.6], `${TG} tag-rule`);
+  const roofTag = X.tag(world, "", [-4.6, ROOF + 3.1, -1.6], `${TG} tag-rule`); // 屋面那组的西半边上方（东边是第 2、3 组的牌子）
   const more = X.tag(world, "", [6.4, ROOF + 2.9, 1.4], `${TG} tag-warn`);
   function build() {
     const box = inBox();
