@@ -628,7 +628,7 @@ export default function planC8(ctx) {
     // ⑤ 牌子
     if (on && st === 6) {
       const ns = qty('systems', 1), nm = qty('chillers', 8), nd = qty('duty', 1);
-      setTag(rowTag, `<b>主机 ${nm} 台</b>（每台模块）· WTEE × ${nm} · 电动阀 × ${nm}${nm > 8 ? `<br>画面只画 8 台，另有 ${nm - 8} 台照清单` : ''}<br><b>W01P × ${ns}</b> · 每个系统一个${ns > 1 ? `（另有 ${ns - 1} 个系统没画）` : ''}<br><b>变频器 × ${nd}</b> · 常用水泵一个`);
+      setTag(rowTag, `<b>主机 ${nm} 台</b>（每台模块）· WTEE × ${nm} · 电动阀 × ${nm}${nm > 8 ? `<br>画面只画 8 台，另有 ${nm - 8} 台照清单` : ''}<br><b>W01P + 30W开关电源 × ${ns}</b> · 每个系统一套${ns > 1 ? `（另有 ${ns - 1} 个系统没画）` : ''}<br><b>变频器 × ${nd}</b> · 常用水泵一个`);
     }
     rowTag.userData.hidden = !(on && st === 6);
   }
