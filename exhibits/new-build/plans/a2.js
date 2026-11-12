@@ -40,12 +40,16 @@ export default function planA2(ctx) {
   for (const fi of [2, 3]) item(fxAt(0.15), [M], X.tag(world, `${fi + 1}F 实测 <b data-screen='libRoom'></b>`, [SX, FLOORS[fi] + 2.25, -2.9], 'tag tag-main tag-lib'));
   item(fxAt(1.0), [M], X.tag(world, '两间客房都够凉 → 出水温度可以调高', [CLOUD2[0], CLOUD2[1] + 0.8, CLOUD2[2]], 'tag tag-main tag-lib'));
   item(fxAt(4.0), [M], X.tag(c1.g, 'W01L → 主控板：出水设定 <b>7 → 9 ℃</b>', [0, c1.h + 0.5, c1.d / 2 + 0.05], 'tag tag-main tag-lib tag-cmd'));
+  // 1# 主机功率牌：本条自己登记一块（和 lib-a.js 的 kw 同位置、同读数），按巡看的站收起（2026-11-12 首页嵌着框窄：① 第 1 站客房和机房一屏、③ 第 2 站「云平台 → 主机」
+  //   镜头远，功率牌和「主机出水 7 ℃」「W01L → 主控板」叠成一团）。这两站不出，① 第 2 站「主机」、③ 第 3 站「出水 7 → 9 ℃」近景照常出
+  item(() => LIB.installed.has('b2kw') && !(LIB.stage === 1 && LIB.tourI === 0) && !(LIB.stage === 5 && LIB.tourI === 1), [M], X.tag(world, '1# 主机功率 <b data-screen="libKw"></b>', KW_AT, 'tag tag-main tag-lib'));
   const down = link(ctx.SIG, ctx.CLOUDV, W01[0].ctl.antennaTip, { color: ORANGE, lift: 0.6, dots: 3, speed: 0.6, opacity: 0.95, near: 0.035, far: 0.13 });
   // ⑤ 客房 → 云平台的蓝色上云线：⑤ 里 hideUplink 把共用的上云线（主机天线、客房）都收了，这里只画客房这两路（3F、4F 温湿度 → 云平台）
   const roomUp = ROOMS.map((r) => link(ctx.SIG, new V3(...r.at), ctx.CLOUDV, { color: ctx.BLUE, lift: 1.0, dots: 4, speed: 0.45, opacity: 0.85, near: 0.04, far: 0.14 }));
   // ⑥ 配套数量：主机一排（lib-row.js）+ 客房一排（a2-rooms.js），房间数是 ⑥ 里填的数（LIB.qty.rooms）
   const row = mountRow(ctx, { modes: [M] });
-  const rooms = mountRooms(ctx, { modes: [M], count: () => LIB.qty?.rooms ?? 2 });
+  // tagY：⑥ 全景（b2row，主机一排和客房一排一屏）里同一层相邻两间的牌子挤在一起（房间 1 和房间 3），中间那一列（第 3、4 间）的牌子放低错开
+  const rooms = mountRooms(ctx, { modes: [M], count: () => LIB.qty?.rooms ?? 2, tagY: (k) => (Math.floor(k / 2) === 1 ? 0.6 : 2.2) });
 
   // ---------- 镜头（自动取景：box 要框住的东西，dir 从哪个方向看） ----------
   const roomsBox = () => box3([-11.4, FLOORS[2] + 0.3, -3.0], [-7.2, FLOORS[3] + 2.3, -0.9]); // 两间客房：床、床头柜、后墙上的温湿度和插座
@@ -66,23 +70,26 @@ export default function planA2(ctx) {
   VIEW.b2fxchl = () => ({ box: union(cabBox(c1, 0.6), ptBox(KW_AT, 0.25)), dir: [1, 0.28, 0.42] }); // ⑤ 最后：主机出水 7 → 9 ℃ 的特写
   VIEW.b2fxdn = () => ({ box: union(chlBox(0), cabBox(c1, 0.6), ptBox(CLOUD2, 0.9)), dir: S_DIR }); // ⑤ 中间：云平台 → 主机的橙色飞线（云和主机一起框进来）
   VIEW.b2row = () => ({ box: union(row.view().box, rooms.box(), ptBox(CLOUD6, 0.6)), dir: [0.2, 0.24, 1] });
+  VIEW.b2rooms6 = () => ({ box: union(rooms.box(), ptBox(CLOUD6, 0.6)), dir: [0.15, 0.2, 1] }); // 改房间数：只框客房一排（照第 4 条的 rooms6），牌子不挤
+  VIEW.b2chl6 = row.view; // 改主机台数：只框主机一排（照第 5 条的 a5chl6；全景里 3 台主机的牌子就挤在一起）
 
   const W01L_KEYS = ['rail1', 'w1', 'w1w', 'ant1', 'rail2', 'w2', 'w2w', 'ant2'];
   const plan = {
     v2: true,
+    tidy: true, // 首页嵌着框窄：次要牌子碰到框边、讲解条、按钮或压着主牌就收起（plan-library.js 的 tidy）
     mode: M,
     item: '主机',
     cloudAt: CLOUD2,
     roles: { W01L: '接主机控制板 485 口，读运行数据、按房间温度远程改出水温度；自带 4G 上云', '4G温湿度': '装在典型房间，测实际温湿度，4G 直接上云（插 220V 插座，适配器转 24V）' },
     stages: {
-      1: { say: '客房其实已经够凉，主机出水还是常年 7 ℃：机房看不到房间温度，只能按最热天供冷。', keys: ['out7', 'kw', 'rfeel', 'nosee'], doors: [], cam: 'b2sec', quiet: true,
+      1: { say: '客房其实已经够凉，主机出水还是常年 7 ℃：机房看不到房间温度，只能按最热天供冷。', keys: ['out7', 'b2kw', 'rfeel', 'nosee'], doors: [], cam: 'b2sec', quiet: true,
         tour: [{ label: '客房和机房', cam: 'b2sec', hold: 3.2 }, { label: '主机', cam: 'b2chl1' }] },
       2: { say: '主机控制板自带 485 口，W01L 直接接；客房床头有 220V 插座，4G 温湿度插上适配器（转 24V）就能用，不用布线。', keys: ['has485', 'rsock'], doors: ['c1'], cam: 'in1', quiet: true,
         tour: [{ label: '主机 · 485 口', cam: 'in1', hold: 3.4 }, { label: '客房 · 床头插座', cam: 'b2sock3', hold: 3.2 }, { label: '两间客房', cam: 'b2sock' }] },
       3: { say: '每台主机一个 W01L（装在主机控制柜里，配一个开关电源），每个典型房间一个 4G 温湿度。', keys: [...W01L_KEYS, 'rule', 'b2rec', 'r1', 'r1p', 'r2', 'r2p', 'rrule', 'rrec'], doors: ['c1', 'c2'], cam: 'b2rec1', quiet: true,
         tour: [{ label: '主机控制柜 · W01L', cam: 'b2rec1', hold: 3.6 }, { label: '客房 · 4G 温湿度', cam: 'b2rec3' }] },
       4: { say: '跟着中上方「下一步」一步步装：先装主机，再装客房，最后上云。', cloudScale: 3.2 },
-      5: { say: '客房实测温度 → 云平台 → W01L 调高出水温度 → 主机少出力。', keys: ['kw', 'cloud'], doors: [], cam: 'b2fxup', fx: true, quiet: true, hideUplink: true, cloudScale: 2.0,
+      5: { say: '客房实测温度 → 云平台 → W01L 调高出水温度 → 主机少出力。', keys: ['b2kw', 'cloud'], doors: [], cam: 'b2fxup', fx: true, quiet: true, hideUplink: true, cloudScale: 2.0,
         tour: [{ label: '客房 → 云平台', cam: 'b2fxup', hold: 2.6 }, { label: '云平台 → 主机', cam: 'b2fxdn', hold: 1.9 }, { label: '出水 7 → 9 ℃', cam: 'b2fxchl' }] },
       6: { say: '改主机台数、典型房间数，机房里的主机、楼上的客房跟着加减，清单跟着变。', keys: ['cloud'], doors: ['c1', 'c2'], cam: 'b2row', row: true, roomRow: true, quiet: true, hideUplink: true, cloudAt: CLOUD6, cloudScale: 2.4 },
     },
@@ -98,8 +105,8 @@ export default function planA2(ctx) {
     ],
     fx: { text: '客房实测 24.5 ℃，已经够凉 → 云平台 → W01L 经 485 把 1# 主机出水温度从 7 ℃ 调到 9 ℃；房间热了再调回来', room: '24.5 ℃ · 58%', kw: ['168 kW', '151 kW ↓ 约 10%'], dur: 4.8, screen: { out: '9.0 ℃', load: '54 %', hi: true } },
     calc: [
-      { key: 'chillers', label: '主机台数', def: 2, min: 1, max: 8, cam: 'b2row' },
-      { key: 'rooms', label: '典型房间数', def: 2, min: 1, max: 20, cam: 'b2row' },
+      { key: 'chillers', label: '主机台数', def: 2, min: 1, max: 8, cam: 'b2chl6' },
+      { key: 'rooms', label: '典型房间数', def: 2, min: 1, max: 20, cam: 'b2rooms6' },
     ],
     bom: (v) => [['W01L', v.chillers, '每台主机一个'], ['4G温湿度', v.rooms, '每个典型房间装一个'], ['开关电源 50W', v.chillers, PSU_NOTE]],
   };

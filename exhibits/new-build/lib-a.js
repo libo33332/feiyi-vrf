@@ -306,7 +306,7 @@ export function buildLibA(X, ctx0) {
   const VIEW = track({
     in1: () => ({ box: cabBox(c1), dir: [1, 0.32, -0.28] }),
     in2: () => ({ box: cabBox(c2), dir: [1, 0.32, -0.28] }),
-    rec1: () => ({ box: cabBox(c1, 0.12).union(ptBox(V(c1, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3]), 0.3)), dir: [1, 0.26, -0.34], pad: 1.02 }), // 柜子 + 门外侧的说明牌
+    rec1: () => ({ box: cabBox(c1, 0.62).union(ptBox(V(c1, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3]), 0.3)), dir: [1, 0.26, -0.34], pad: 1.02 }), // 柜子 + 门外侧的说明牌 + 头上的配套牌（rule 在柜顶上 0.42 m；11-12 从 0.12 加到 0.62，原来配套牌在框外看不到）
     top1: () => ({ box: cabBox(c1, 0.3), dir: [1, 0.75, -0.2] }),
   });
 

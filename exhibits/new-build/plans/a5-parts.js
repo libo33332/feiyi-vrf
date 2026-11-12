@@ -21,8 +21,9 @@ export function pumpRow5(ctx, { modes, old, sysZ, fq11N = () => 1, toCab = null,
   const { X, world, LIB, CHWP, SIG, CLOUDV, union } = ctx;
   const V3 = THREE.Vector3;
   const WR = ctx.WIRE_R ?? 0.007;
-  const PZ = CHWP[0].g.position.z, X0 = CHWP[0].gx, GAP = 1.6;
-  const SZ = sysZ, SGAP = 2.8, PY = 0.95, PR = 0.09, DZ = 0.5;
+  // 间距 11-12 拉开（首页嵌着框窄：⑥ 画面被高度卡住，原来 1.6 m 的泵间距上「n# 变频」牌挤在一起）：泵 1.6 → 2.2 m，水系统 2.8 → 3.6 m；8 台泵一排 15.4 m，到配电室西墙为止
+  const PZ = CHWP[0].g.position.z, X0 = CHWP[0].gx, GAP = 2.2;
+  const SZ = sysZ, SGAP = 3.6, PY = 0.95, PR = 0.09, DZ = 0.5;
   const num = (v, d, a, b) => Math.max(a, Math.min(b, Math.round(Number(v ?? d)) || d));
   const nP = () => num(LIB.qty?.pumps, 2, 1, PUMP_MAX);
   const nS = () => num(LIB.qty?.systems, 1, 1, SYS_MAX);

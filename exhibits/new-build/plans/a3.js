@@ -340,6 +340,7 @@ export default function planA3(ctx) {
   const knobStep = (cab) => ({ text: `${cab}两个转换开关从「手动」（本地）切到「自动」（飞奕）：FQ24 先存好两台变频器原有的参数，再接管调频（切回「手动」恢复原来的柜门控制；做法照 FQ24 说明书草稿，待核）`, show: ['knobOn'], cam: 'p3door', doors: [] });
   plan = {
     v2: true,
+    tidy: true, // 首页嵌着框窄：次要牌子碰到框边、讲解条、按钮或压着主牌就收起（plan-library.js 的 tidy）
     mode: M,
     item: '水泵',
     fxFlow: 1, // 看效果时水流跟着变慢：tick 里按降频进度改这个数

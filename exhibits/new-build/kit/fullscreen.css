@@ -560,9 +560,10 @@ body.lib-open .lib-nest .it i { background: #7ea6d6; }
 @media (prefers-reduced-motion: reduce) { .lib-veil-box { animation: none; } .lib-veil-bar .creep { animation: none; transform: translateX(-70%); } .lib-veil-bar .real { transition: none; } }
 
 /* 嵌在首页里框窄（左栏展开时约 800 宽）：⑤ 配套数量的台数框折成两行、清单 6～7 行，讲解条超过 48vh，最下面的清单和 ①～⑤ 进度被切掉（2026-11-12 01-2 在 04 查到，01 第 4、5、7 条同样）。
-   窄框里讲解条放高到 58vh、字和间距收一点、清单说明只占一行（多的省略号，鼠标停上去看全文）；还放不下就在讲解条里滚动，①～⑤ 进度贴在讲解条底边一直看得见（照 04 的改法，另加进度贴底） */
+   窄框里讲解条还是 48vh（11-12 改回：58vh 时 ⑤ 三维只剩上面约 200 px，主机一排的牌子顶到框顶；①～⑤ 进度贴底、内容多了在讲解条里滚，不用再加高），
+   字和间距收一点、清单说明只占一行（多的省略号，鼠标停上去看全文）；放不下就在讲解条里滚动，①～⑤ 进度贴在讲解条底边一直看得见 */
 @media (max-width: 900px) {
-  body.lib-open .fs-panel { max-height: 58vh; padding: 12px 16px; row-gap: 8px; }
+  body.lib-open .fs-panel { max-height: 48vh; padding: 12px 16px; row-gap: 8px; }
   body.lib-open .lib-pbody .lib-say { font-size: 15px; line-height: 1.5; }
   body.lib-open .lib-pbody .lib-calc { margin-top: 6px; gap: 6px 16px; }
   body.lib-open .lib-pbody .lib-bom { margin-top: 6px; gap: 2px 10px; }

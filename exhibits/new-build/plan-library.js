@@ -587,6 +587,39 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     setQty(key, S.qty[S.seq][key] + (b.dataset.libInc ? step : -step), detail.querySelector(`[data-lib-qty="${key}"]`));
   });
 
+  // 牌子让路（2026-11-12 首页嵌着框窄：框约 1100 宽、左栏展开约 800 宽，01-2 走查第 1～5、7、13 条查到柜门「点击开门」、开关电源这类次要牌
+  //   压在主牌、讲解条、节能横条、左上角「← 返回」、右上按钮上，或被框边切成半截）。方案写 tidy: true 才做，没写的条（第 6、8、9、10 条）照旧。
+  //   每 0.25 秒看一遍画面里的牌子：
+  //   - 被框边切到、在左上角「← 返回」那条（16～50 px）或右上按钮上的，收起；
+  //   - 压在讲解条 / 节能横条上的：次要牌（tag-dim 浅色说明、tag-cabinet 柜门提示、tag-floor 楼层）碰到就收，主牌被盖住四分之一以上才收（盖住了本来也看不全）；
+  //   - 次要牌和留下来的主牌叠在一起，收次要牌。
+  //   主牌之间叠、主牌被切，各条方案自己挪位置 / 改镜头（这里收起只是兜底）。收起用行内 visibility（kit 用 display / opacity 开关牌子，互不影响），每次先全部放开再看
+  const minorTag = (el) => el.classList.contains("tag-dim") || el.classList.contains("tag-cabinet") || el.classList.contains("tag-floor");
+  function tidy(on, W, H) {
+    for (const el of document.querySelectorAll(".tag[data-lib-tidy]")) (el.style.visibility = ""), el.removeAttribute("data-lib-tidy");
+    if (!on) return;
+    const rect = (el) => el?.getBoundingClientRect();
+    const ui = [panel, banner.classList.contains("on") && banner].filter(Boolean).map(rect);
+    const top = [X.$(".embed-back"), X.$(".fs-tools"), crumb].map(rect).filter((r) => r?.width);
+    if (document.documentElement.classList.contains("embedded")) top.push({ left: 0, right: 160, top: 14, bottom: 52 }); // 左上角「← 返回」那一条
+    const area = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    const hide = (el) => ((el.style.visibility = "hidden"), el.setAttribute("data-lib-tidy", ""));
+    const keep = [];
+    for (const el of document.querySelectorAll(".tag")) {
+      if (el.style.display === "none" || el.style.opacity === "0" || el.classList.contains("lib-cut")) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || r.right <= 0 || r.left >= W || r.bottom <= 0 || r.top >= H) continue;
+      const minor = minorTag(el), s = r.width * r.height;
+      if (r.left < 0 || r.top < 0 || r.right > W || r.bottom > H || top.some((b) => area(r, b) > 0) || ui.some((b) => area(r, b) > (minor ? 0 : 0.25 * s))) hide(el);
+      else keep.push([el, r, minor, s]);
+    }
+    // 次要牌蹭到主牌（40 平方像素以上）就收；次要牌之间叠，留先排到的那块
+    const kept = [];
+    for (const [el, r, minor] of keep) {
+      if (minor && (keep.some(([e2, r2, m2]) => !m2 && e2 !== el && area(r, r2) > 40) || kept.some((r2) => area(r, r2) > 40))) hide(el);
+      else if (minor) kept.push(r);
+    }
+  }
   // 每帧开关方案库的件；出错只提醒一次，不让整个场景停下（帧循环里抛错会停掉后面所有刷新）
   let warned = false, floorT = 0;
   X.onFrame((dt, r, st) => {
@@ -615,6 +648,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
         const topBar = LIB.open ? 64 : (document.querySelector(".campus-bar")?.getBoundingClientRect().bottom ?? 240) + 6; // 场景按钮那一排以上是标题区（方案库里是顶部一行路径）
         if (r.left < 4 || r.right > W - 4 || r.top < topBar || r.bottom > H - 4 || boxes.some((b) => hit(r, b))) el.classList.add("lib-cut");
       }
+      tidy(LIB.open && !!P?.tidy, W, H);
     }
     const tour = LIB.open && P?.v2 && S.stage !== 4 && P.stages[S.stage]?.tour;
     if (tour && S.tour.auto && S.tour.i < tour.length - 1 && (S.tour.t += dt) > (tour[S.tour.i].hold ?? 3.2)) tourGo(S.tour.i + 1);

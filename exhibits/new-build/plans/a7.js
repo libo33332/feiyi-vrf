@@ -130,7 +130,7 @@ export default function planA7(ctx) {
     const g = hideDin(X.din(C5, '变频器', [SX[i], VY], { scale: 1.8, text: ' ', labelAt: [0, 0.5, 0.16] })); // 1.8 倍：宽约 0.2 m、深约 0.31 m，两台之间留得出走线的缝
     tagLib(g, 'oVfd', ME);
     g.userData.libOnly = true;
-    g.userData.label = X.tag(C5.inside, '', [SX[i] + (i ? 0.08 : -0.1), 1.05 - i * 0.1, 0.34], TG); // 牌子放在变频器下面那根线槽前面，两块左右让开、上下错开
+    g.userData.label = X.tag(C5.inside, '', [SX[i] + (i ? 0.08 : -0.1), 1.07 - i * 0.14, 0.34], TG); // 牌子放在变频器下面那根线槽前面，两块左右让开、上下错开（11-12 错开 0.1 → 0.14 m：原来两块贴在一起）
     setTag(g.userData.label, vfdNew(i));
     return g;
   });
@@ -174,7 +174,7 @@ export default function planA7(ctx) {
   item(() => stepIs('oSw'), ME, X.tag(C5.g, '柜门每台变频器加一个<b>转换开关</b><br>手动 = 柜门本地控制 · 自动 = FQ24 调频', [1.0, 0.75, 0.4], `${TG} tag-note`));
   // ③ 说明牌、配套原则牌（原文照抄）
   item(() => LIB.stage === 3 && OLD() && camIn('p7oIn') && open5(), ME, X.tag(C5.g, '装进客户原有的 <b>5# 柜</b> · 不另加柜子', [1.2, 1.75, 0.3], `${TG} tag-note`));
-  item(() => has('p7RuleO') && camIn('p7oIn') && open5(), ME, X.tag(C5.g, '<b>变频器 × 2</b> · 常用水泵对应一个<br><b>FQ24 × 1</b> · 每 2 台水泵一个<br><b>开关电源 50W × 1</b> · 每个装 FQ24 的柜子一个（装在 5# 柜里）', [1.45, 1.1, 0.3], `${TG} tag-rule`));
+  item(() => has('p7RuleO') && camIn('p7oIn') && open5(), ME, X.tag(C5.g, '<b>变频器 × 2</b> · 常用水泵对应一个<br><b>FQ24 × 1</b> · 每 2 台水泵一个<br><b>开关电源 50W × 1</b> · 每个装 FQ24 的柜子一个（装在 5# 柜里）', [1.75, 1.1, 0.3], `${TG} tag-rule`)); // 11-12 从 1.45 往北挪：首页嵌着框窄时盖住「2# 泵变频器（新加）」
 
   // =====================================================================================================
   // 方式二「新加变频柜」：配电室里，靠西墙、紧挨 4# 柜南边（和原有 5#、4# 柜一排），门朝东。柜子局部坐标：x → 往北（-z）、y 往上、z → 往东（+x）
@@ -362,7 +362,7 @@ export default function planA7(ctx) {
   const senDotsO = SENS.map((s, i) => [0, 1, 2].map(() => pulse(SIG, path([...senOut5(s, i), ...senIn5(i).map(I5)]), { color: '#b8ffcf', r: 0.045 })));
   const cmdDots = V485.map((pts) => pulse(vc.g, path(pts.map(([x, y, z]) => [x, y, z + 0.01])), { color: '#b8ffcf', r: 0.014 }));
   const cmdDotsO = O485.map((pts) => pulse(C5.inside, path(pts.map(([x, y, z]) => [x, y, z + 0.01])), { color: '#b8ffcf', r: 0.012 }));
-  const row = mountPumpRow(ctx, { modes: ME, fq31: () => false, vfd: () => true, inCab: () => OLD(), sysZ: PZ - 2.5 });
+  const row = mountPumpRow(ctx, { modes: ME, fq31: () => false, vfd: () => true, inCab: () => OLD(), sysZ: PZ - 3.4 }); // 11-12 从 PZ - 2.5 往后挪：和第 3 条一样拉开前后两排（a3-pumps.js 开头）
 
   // ---------- 镜头（自动取景） ----------
   VIEW.p7pumps = () => ({ box: union(bx(-8.8, 0, PZ - 1.1, -3.9, 3.7, PZ + 1.0), ptBox(sp('CS'), 0.5)), dir: [0.45, 0.5, 1] });
@@ -377,7 +377,7 @@ export default function planA7(ctx) {
   VIEW.p7motor = () => ({ box: union(cabBox(vc, 0.2), bx(VC.x - 0.4, 0, VC.z - 0.8, VC.x + 0.5, 2.4, VC.z + 0.8), bx(-8.4, 0, PZ - 0.9, -4.0, 3.5, 4.2)), dir: [0.12, 0.7, 1], pad: 1.12 }); // 柜子背贴西墙，西边只留一点
   VIEW.p7wires = () => ({ box: union(cabBox(vc, 0.2), ptBox(sp('CS'), 0.4), ptBox(sp('EV'), 0.4), bx(VC.x, 1.4, 0.3, -4.6, 4.0, 3.4)), dir: [0.12, 0.45, 1] });
   // 方式一：5# 柜（柜门朝东、合页在南：往柜里看时从东、略偏北看，开着的门不挡）
-  VIEW.p7oIn = () => ({ box: union(c5box([-0.47, 0.1, -0.32], [0.47, 2.2, 0.33]), ptBox(V(C5, [1.45, 1.1, 0.3]), 0.5)), dir: [1, 0.12, -0.28], pad: 1.03 }); // 整个柜内 + 北边的说明牌
+  VIEW.p7oIn = () => ({ box: union(c5box([-0.47, 0.1, -0.32], [0.47, 2.2, 0.33]), ptBox(V(C5, [1.75, 1.1, 0.3]), 0.5)), dir: [1, 0.12, -0.28], pad: 1.03 }); // 整个柜内 + 北边的说明牌
   VIEW.p7oRow = () => ({ box: union(c5box([-0.45, 0.95, -0.3], [0.42, 1.85, 0.1]), ptBox(V(C5, [1.0, 1.35, 0.3]), 0.28)), dir: [1, 0.12, -0.25], pad: 1.04 }); // 启动器 / 变频器那一排
   VIEW.p7oLow = () => ({ box: union(c5box([-0.45, 0.5, -0.3], [0.42, 1.55, 0.1]), ptBox(V(C5, [1.0, 0.95, 0.3]), 0.28)), dir: [1, 0.12, -0.25], pad: 1.04 }); // 下排导轨（FQ24、开关电源）到变频器底下
   VIEW.p7oDoor = () => ({ box: union(cabBox(C5, 0.15), ptBox(V(C5, [1.0, 1.45, 0.4]), 0.35), ptBox(V(C5, [1.0, 0.75, 0.4]), 0.3)), dir: [1, 0.12, -0.18], pad: 1.04 }); // 柜门正面（门关着）：两个转换开关
@@ -392,6 +392,7 @@ export default function planA7(ctx) {
   const PSU_NOTE = '柜里 1～2 件产品用 50W，按实际供电核定';
   plan = {
     v2: true,
+    tidy: true, // 首页嵌着框窄：次要牌子碰到框边、讲解条、按钮或压着主牌就收起（plan-library.js 的 tidy）
     mode: M,
     item: '水泵',
     fxFlow: 1, // 看效果时水流跟着变慢：tick 里按降频进度改

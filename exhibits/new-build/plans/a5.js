@@ -217,7 +217,7 @@ export default function planA5(ctx) {
   // 「FQ11 统一算」：从装 FQ11 的柜子头上出
   const calcTxt = 'FQ11 统一算：房间够凉、温差偏小<br>→ <b>出水调高 + 水泵降频</b>';
   const inCalc = () => S5() && tourI() === 0 && LIB.fxT >= T5.calc[0] && LIB.fxT < T5.calc[1];
-  item(() => inCalc() && isOld(), [M], X.tag(DUTY4.g, `4# 柜里的 ${calcTxt}`, [0, 2.6, 0.3], `${TG} tag-cmd`));
+  item(() => inCalc() && isOld(), [M], X.tag(DUTY4.g, `4# 柜里的 ${calcTxt}`, [0, 1.95, 0.3], `${TG} tag-cmd`)); // 11-12 从 2.6 放低到柜子上半截：首页嵌着框窄时和「机房总功率」牌叠
   item(() => inCalc() && isNew(), [M], X.tag(gcab.g, `群控柜里的 ${calcTxt}`, [0, CH5 + 0.55, 0.1], `${TG} tag-cmd`));
   item(() => S5() && tourI() === 0 && LIB.fxT >= T5.cmd[0] && LIB.fxT < T5.s1, [M], X.tag(c1.g, 'W01L → 主控板：出水设定 <b>7 → 9 ℃</b>', [0, c1.h + 0.5, c1.d / 2 + 0.05], `${TG} tag-cmd`));
   // 4# 柜两台变频器的读数（⑤ 第 2 段）；方式一另有柜里的指令牌，方式二在后墙那根 485 线上
@@ -228,7 +228,7 @@ export default function planA5(ctx) {
   // ③ 配套原则牌、说明牌（tourTags 按站开关）
   item('o5rule', [M], X.tag(DUTY4.g, '<b>FQ11 × <span data-g5n>1</span></b> · 每个项目每 800 个点一个<br><b>FQ24 × 1</b> · 每 2 台水泵一个（冷冻泵 1#、2#）<br><b>开关电源 120W × 1</b> · 柜里有 FQ11 用 120W', [0.14, 0.36, 0.3], `${TG} tag-rule`));
   item('o5rec', [M], X.tag(DUTY4.g, '<b>装进配电室 4# 柜</b>（客户原有，不贴飞奕标）<br>FQ11 + FQ24 + 开关电源 · 卡在下排导轨空位<br>不挂群控柜、不另加箱子', [0.17, 1.1, 0.2], `${TG} tag-note tag-rec`));
-  item('g5rule', [M], X.tag(gcab.g, '<b>FQ11 × <span data-g5n>1</span></b> · 每个项目每 800 个点一个　<b>W01L × 2</b> · 每台主机一个<br><b>FQ24 × 1</b> · 每 2 台水泵一个　<b>开关电源 120W × 1</b> · 柜里有 FQ11', [0, CH5 + 0.24, 0.1], `${TG} tag-rule`));
+  item('g5rule', [M], X.tag(gcab.g, '<b>FQ11 × <span data-g5n>1</span></b> · 每个项目每 800 个点一个　<b>W01L × 2</b> · 每台主机一个<br><b>FQ24 × 1</b> · 每 2 台水泵一个　<b>开关电源 120W × 1</b> · 柜里有 FQ11', [0, 0.0, 0.25], `${TG} tag-rule`)); // 11-12 从柜顶上方（CH5 + 0.24）挪到柜子底边（下面导轨 FQ11 名字牌的下方）：原来贴着框顶，窄框里进了左上角「← 返回」那条；镜头往后拉又会离柜子超过 4.5 m，柜里的产品名字牌不显示
   item('g5rec', [M], X.tag(gcab.g, '<b>新加的机房群控柜</b> · 门上贴飞奕标<br>FQ11、FQ24、W01L × 2、开关电源全装在里面<br>主机控制柜、4# 柜不装东西，只拉线', [0.78, 0.55, 0.2], `${TG} tag-note tag-rec`));
   item(() => LIB.stage === 3 && isNew() && tourI() === 1, [M], X.tag(c1.g, '<b>原有主机控制柜 · 不装东西</b><br>主控板 485 线拉到机房群控柜接 W01L', [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3], `${TG} tag-note tag-rec`));
   const csAt = () => (HDR?.CS?.g ? HDR.CS.g.getWorldPosition(new V3()).toArray() : [-5.0, 3.0, 0.55]);
@@ -244,7 +244,7 @@ export default function planA5(ctx) {
   item(() => has('n5w485') && stepIs('n5w485'), [M], X.tag(world, '主机主控板的 <b>485 线</b> → 群控柜 W01L', [-11.5, 3.42, -2.9], TG));
   item(() => has('o5w') && stepIs('o5w'), [M], X.tag(D4I, '220V：取自 4# 柜里原有的电源', [-0.27, 0.8, 0.1], `${TG} tag-note`));
   // ⑥ 群控柜头上（方式二）
-  const t6 = X.tag(gcab.g, '', [0.15, -0.8, 0.55], `${TG} tag-rule`); // 柜子前下方（柜顶上方、东边都会和 ⑥ 主机一排的 1# 主机牌叠）
+  const t6 = X.tag(gcab.g, '', [0.15, -1.25, 0.55], `${TG} tag-rule`); // 柜子前下方（柜顶上方、东边都会和 ⑥ 主机一排的 1# 主机牌叠）；11-12 从 -0.8 再往下：首页嵌着框窄时还蹭着 1# 主机牌
   const g5n = () => document.querySelectorAll('[data-g5n]');
 
   // =====================================================================================================
@@ -274,7 +274,7 @@ export default function planA5(ctx) {
   VIEW.a5all = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.35), bx([-8.4, 0, 2.2], [-4.2, 1.6, 4.0])), dir: [0.55, 0.55, 1] });
   VIEW.a5pumps = () => ({ box: CHWP.map((P) => new THREE.Box3().setFromObject(P.g)).reduce((a, b) => a.union(b)).union(ptBox(hzAt, 0.3)).union(bx([-8.4, 2.6, 0.4], [-4.2, 3.2, 2.2])), dir: [0.3, 0.42, 1], pad: 1.15 });
   VIEW.a5in1 = () => ({ box: cabBox(c1), dir: [1, 0.32, -0.28], pad: 1.35 });
-  VIEW.a5rec1 = () => ({ ...VIEW.rec1(), pad: 1.06 }); // 照第 4 条 ③ 的 rec1：柜子 + 门外侧的说明牌（框大了镜头会退到管子后面）
+  VIEW.a5rec1 = () => ({ ...VIEW.rec1(), pad: 1.0 }); // 照第 4 条 ③ 的 rec1：柜子 + 门外侧的说明牌 + 头上的配套牌（框大了镜头会退到管子后面；11-12 rec1 把配套牌框进来以后，余量从 1.06 收到 1.0）
   VIEW.a5vfd = () => ({ box: union(d4([-0.2, 1.51, 0], 0.36), d4([0.2, 1.51, 0], 0.36), d4([0, 1.17, 0.15], 0.2)), dir: [1, 0.15, -0.25] }); // ② 两台变频器近景，看得清 485 口
   VIEW.a5oSpot = () => ({ box: union(VIEW.a5vfd().box, d4([0.19, 0.62, -0.25], 0.24)), dir: [1, 0.15, 0.06] }); // 方式一 ②：485 口 + 下排导轨的空位
   VIEW.a5oIn = () => ({ box: union(d4([0.19, 0.68, -0.22], 0.2), d4([0.19, 0.84, -0.1], 0.06)), dir: [1, 0.2, 0.1], pad: 1.05 }); // 方式一 ④：下排导轨上的三件（框小一点，镜头在 4.5 m 以内产品名字牌才显示）
@@ -326,6 +326,7 @@ export default function planA5(ctx) {
   const fxTour = (o) => [{ label: o ? '数据汇到 4# 柜 FQ11 → 调主机' : '数据汇到群控柜 FQ11 → 调主机', cam: o ? 'a5oUp' : 'a5nUp', hold: 99 }, { label: o ? '4# 柜 FQ24 → 变频器' : '群控柜 FQ24 → 4# 柜变频器', cam: o ? 'a5oVfd5' : 'a5nVfd5', hold: 99 }, { label: '水泵降频', cam: 'a5pumps5' }];
   plan = {
     v2: true,
+    tidy: true, // 首页嵌着框窄：次要牌子碰到框边、讲解条、按钮或压着主牌就收起（plan-library.js 的 tidy）
     mode: M,
     item: '整个机房',
     fxFlow: 0.8,

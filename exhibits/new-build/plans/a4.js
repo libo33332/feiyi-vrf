@@ -277,7 +277,7 @@ export default function planA4(ctx) {
   const csAt = () => (HDR?.CS?.g ? HDR.CS.g.getWorldPosition(new V3()) : new V3(-5.0, 3.0, 0.55));
   const evAt = () => (HDR?.EV?.g ? HDR.EV.g.getWorldPosition(new V3()) : new V3(-8.0, 3.0, 3.1));
   { const c = csAt();
-    item(seg3(3), [M], X.tag(world, '<b>温度传感器 × 2</b> · 每个水系统一套（进、回各 1 支）', [c.x, c.y + 0.85, c.z], `${TG} tag-rule`));
+    item(seg3(3), [M], X.tag(world, '<b>温度传感器 × 2</b> · 每个水系统一套（进、回各 1 支）', [c.x, c.y + 0.95, c.z], `${TG} tag-rule`)); // 11-12 从 0.85 抬高：窄框里贴着下面的说明牌
     item(seg3o(3), [M], X.tag(world, '<b>温度传感器</b>（进回水温度 + 变送器）<br>插在冷冻水供、回水总管上<br>线拉到配电室 4# 柜接 FQ24（接法待核）', [c.x + 1.3, c.y + 0.45, c.z], `${TG} tag-note tag-rec`));
     item(seg3n(3), [M], X.tag(world, '<b>温度传感器</b>（进回水温度 + 变送器）<br>插在冷冻水供、回水总管上<br>线拉到飞奕集控箱接 FQ24（接法待核）', [c.x + 1.3, c.y + 0.45, c.z], `${TG} tag-note tag-rec`)); }
   // 方式二 ③：第 1 站飞奕集控箱（配套牌 + 说明牌），第 2 站主机控制柜（不装东西，只改线）
@@ -300,20 +300,22 @@ export default function planA4(ctx) {
   item(() => S5() && isOld() && LIB.fxT >= T_VFD && tourI() === 2, [M], X.tag(world, '4# 柜里 FQ24 → 变频器：<b>50 → 40 Hz</b>', [AX0 + 1.3, 1.9, 1.09], `${TG} tag-cmd`));
   item(() => S5() && isNew() && LIB.fxT >= T_VFD && tourI() === 2, [M], X.tag(FB.g, 'FQ24 → 485 → 4# 柜变频器：<b>50 → 40 Hz</b>', [0, FB.h + 0.3, 0.1], `${TG} tag-cmd`));
   // ⑥
-  const t46 = X.tag(DUTY4.g, '', [0, DUTY4.h + 0.3, 0], `${TG} tag-rule`); // 方式一 ⑥：4# 柜头上
-  const tFb6 = X.tag(FB.g, '', [0, FB.h + 0.3, 0.1], `${TG} tag-rule`);
+  // 11-12 首页嵌着框窄：两块牌子改成两行（原来一行太长，压着主机一排西头那台的牌子）、抬高到主机一排的牌子上面
+  const t46 = X.tag(DUTY4.g, '', [0, DUTY4.h + 0.9, 0], `${TG} tag-rule`); // 方式一 ⑥：4# 柜头上
+  const tFb6 = X.tag(FB.g, '', [0, FB.h + 0.9, 0.1], `${TG} tag-rule`);
 
   // ---------- 下发、通讯光点 ----------
   const down = W01.map((w) => link(SIG, CLOUDV, w.ctl.antennaTip, { color: ORANGE, lift: 0.6, dots: 3, speed: 0.6, opacity: 0.95, near: 0.035, far: 0.13 }));
 
   // ---------- ⑥：主机一排、典型房间一排、水泵一排、水系统 ----------
   const rooms = mountRooms(ctx, { modes: [M], count: () => LIB.qty?.rooms ?? 2 });
-  const row = mountRow(ctx, { modes: [M], inCab: isOld }); // 方式二：复制的主机柜里不放 W01L（W01L 在飞奕集控箱里）
+  // span：3、4 台时西头收到 -14.8（原来 -16.4，11-12 首页嵌着框窄：西头那台的牌子和配电室 4# 柜 / 飞奕集控箱的牌子挨在一起）；5 台以上照原来的范围（再收主机就挤在一起了）
+  const row = mountRow(ctx, { modes: [M], inCab: isOld, span: () => ((LIB.qty?.chillers ?? 2) <= 4 ? [-5.2, -14.8] : [-5.2, -16.4]) }); // 方式二：复制的主机柜里不放 W01L（W01L 在飞奕集控箱里）
   const prow = pumpRow(ctx, { modes: [M] });
   const nSys = () => Math.max(1, Math.min(SYS_MAX, Math.round(Number(LIB.qty?.systems ?? 1))));
   const nFq = () => Math.ceil(prow.n() / 2);
   // 水系统 2～4：在水泵前面（z 6.4）各画一段供、回水管，各装一支温度传感器，线拉回原有集控箱。水系统 1 就是原来的冷冻水总管
-  const SZ = 6.4, SX = (s) => CHWP[0].gx - 0.4 - 2.8 * (s - 1);
+  const SZ = 6.4, SX = (s) => CHWP[0].gx - 0.4 - 4.0 * (s - 1); // 间距 11-12 从 2.8 拉到 4.0 m（首页嵌着框窄，牌子叠）
   const SYS = Array.from({ length: SYS_MAX - 1 }, (_, j) => {
     const s = j + 2, x = SX(s - 1), g = new THREE.Group();
     g.userData.campusSkip = true;
@@ -330,10 +332,10 @@ export default function planA4(ctx) {
       (g.userData.wOld ??= []).push(wOld);
       (g.userData.wNew ??= []).push(wNew);
     }
-    X.tag(g, `<b>水系统 ${s}</b> · 温度传感器 × 2`, [x, 2.0 + (j % 2) * 0.3, SZ], `${TG} tag-rule`);
+    X.tag(g, `<b>水系统 ${s}</b><br>温度传感器 × 2`, [x, 1.4 + (j % 2) * 0.3, SZ], `${TG} tag-rule`); // 11-12 从 2.0 放低到管子上方（原来压着后面一排的「n# 变频」牌），改两行（窄一半）
     return g;
   });
-  const tSys1 = X.tag(world, '<b>水系统 1</b> · 温度传感器 × 2', [csAt().x, 3.9, csAt().z], `${TG} tag-rule`);
+  const tSys1 = X.tag(world, '<b>水系统 1</b> · 温度传感器 × 2', [csAt().x + 1.6, 4.5, csAt().z], `${TG} tag-rule`); // 11-12 往东、往上挪（原来在总管传感器正上方 3.9 m，主机多了正好落在主机一排东头的牌子中间）
 
   // ---------- 镜头 ----------
   VIEW.a4chl = () => ({ box: union(chlBox(0), chlBox(1), cabBox(CH[0].cc, 0.35), cabBox(CH[1].cc, 0.35)), dir: [1, 0.42, 0.62] });
@@ -356,7 +358,7 @@ export default function planA4(ctx) {
   const sysBox = () => { const n = nSys(); return n < 2 ? null : box3([SX(n - 1) - 1.0, 0, SZ - 0.7], [SX(1) + 1.0, 2.4, SZ + 0.7]); };
   const ctrlBox = (up) => (isOld() ? cabBox(DUTY4, up) : cabBox(FB, up)); // FQ24 在哪个柜子里
   VIEW.a4row6 = () => ({ box: union(row.view().box, prow.box(), ctrlBox(0.4)), dir: [0.2, 0.42, 1] });
-  VIEW.a4pump6 = () => ({ box: union(prow.box(), ctrlBox(0.4), ...(sysBox() ? [sysBox()] : []), ptBox([csAt().x, 3.9, csAt().z], 0.3)), dir: [0.2, 0.55, 1] });
+  VIEW.a4pump6 = () => ({ box: union(prow.box(), ctrlBox(0.4), ...(sysBox() ? [sysBox()] : []), ptBox([csAt().x + 1.6, 4.5, csAt().z], 0.3)), dir: [0.2, 0.55, 1] }); // 最后一个框的是「水系统 1」牌（11-12 挪了位置，跟着改）
   // 方式二的镜头（飞奕集控箱在配电室西墙，门朝东、往南开：从东边、略偏北看）
   VIEW.a4fspot = () => ({ box: union(cabBox(FB, 0.3), cabBox(DDC, 0)), dir: [1, 0.22, -0.2] }); // ② 西墙预留位（箱子还没挂，按它的大小取景），北边是原有集控箱
   VIEW.a4fbox = () => ({ box: union(cabBox(FB, 0.25), cabBox(DDC, 0)), dir: [1, 0.22, -0.2] }); // ④ 挂箱：飞奕集控箱和旁边客户原有的集控箱一起入画
@@ -373,6 +375,7 @@ export default function planA4(ctx) {
   const W01L_KEYS = ['rail1', 'w1', 'ant1', 'rail2', 'w2', 'ant2']; // 不用 w1w / w2w（那根是 W01L 直接接主控板，本条经 WTEE）
   const plan = {
     v2: true,
+    tidy: true, // 首页嵌着框窄：次要牌子碰到框边、讲解条、按钮或压着主牌就收起（plan-library.js 的 tidy）
     mode: M,
     item: '主机 + 水泵',
     fxFlow: 0.8,
@@ -530,7 +533,7 @@ export default function planA4(ctx) {
       if (q120.tag) q120.tag.userData.hidden = !big;
     }
     t46.userData.hidden = !(row6 && isOld());
-    if (row6 && isOld()) html(t46, `<b>配电室 4# 柜</b> · FQ24 × ${f} · 开关电源 ${big ? 120 : 50}W`);
+    if (row6 && isOld()) html(t46, `<b>配电室 4# 柜</b><br>FQ24 × ${f} · 开关电源 ${big ? 120 : 50}W`);
     // 方式二：飞奕集控箱里的 W01L、WTEE 按主机台数，FQ24 按水泵台数；开关电源按箱里件数（W01L + FQ24，3 件以上 120W）
     const nc = row6 ? Math.max(1, Math.min(8, LIB.qty?.chillers ?? 2)) : 2, nf = row6 ? nFq() : 1, fbig = nc + nf >= 3;
     fWMore.forEach((g, j) => (g.visible = on && has('fw') && j + 3 <= nc));
@@ -546,7 +549,7 @@ export default function planA4(ctx) {
     for (const tg of [q50.tag, q120.tag, slotTag]) if (tg && (DUTY4.t ?? 1) < 0.85) tg.userData.hidden = true;
     for (const tg of [f50.tag, f120.tag, fwTag]) if (tg && (FB.t ?? 1) < 0.85) tg.userData.hidden = true;
     tFb6.userData.hidden = !(row6 && isNew());
-    if (row6 && isNew()) html(tFb6, `<b>飞奕集控箱</b> · W01L × ${nc} · FQ24 × ${nf} · 开关电源 ${fbig ? 120 : 50}W`);
+    if (row6 && isNew()) html(tFb6, `<b>飞奕集控箱</b><br>W01L × ${nc} · FQ24 × ${nf} · 开关电源 ${fbig ? 120 : 50}W`);
     // ⑥ 水系统
     const ns = nSys();
     SYS.forEach((g, j) => {

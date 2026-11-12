@@ -43,6 +43,7 @@ export default function planA1(ctx) {
 
   const plan = {
     v2: true,
+    tidy: true, // 首页嵌着框窄：次要牌子碰到框边、讲解条、按钮或压着主牌就收起（plan-library.js 的 tidy）
     mode: M,
     item: "主机",
     cloudAt: CLOUD1,
