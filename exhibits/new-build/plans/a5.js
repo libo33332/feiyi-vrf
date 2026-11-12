@@ -100,9 +100,11 @@ export default function planA5(ctx) {
   const YC1 = R1 + 0.015, YC2 = R2 + 0.015; // 导轨中心
   const HW = 0.135 * SC, HF11 = H11 * SC, HF24 = 0.103 * SC; // W01P、FQ11、FQ24 高（1 倍 0.135 / 0.14 / 0.103 m）
   // 上排导轨（11-12 用户定 W01P 各配一个 30W开关电源）：最左 75W开关电源（给 FQ11、FQ24 供电），往右一套套 30W + W01P（电源在 W01P 左边），一套宽 0.085；
-  //   右头 x 0.3 起是温度传感器的线下来的地方，所以最多画 G_MAX 套，主机再多只进清单（画面上出一块「另有 n 台」）。主机来的 485 线从 75W 和第一套中间下来
-  const G_MAX = 6, G30_DX = (0.0347 + 0.0455) / 2 + 0.0015; // 30W 中心在 W01P 中心左边多少（1.3 倍：W01P 宽 0.035、30W 宽 0.0455）
-  const PSX = -0.3, WX = (k) => -0.16 + k * 0.085, G30X = (k) => WX(k) - G30_DX, F11X = -0.3, FX = (j) => -0.2 + j * 0.1;
+  //   右头 x 0.36 起是温度传感器的线下来的地方，所以最多画 G_MAX 套，主机再多只进清单（画面上出一块「另有 n 台」）。主机来的 485 线从 75W 和第一套中间下来。
+  //   11-12 大脑走查：导轨上原来只隔 1.3 mm（不叠），但 W01P（深 112 mm）比 30W（深 76 mm）厚，斜着看挡住 30W。改成中间空 10 mm、两套之间空 6 mm（柜子不加宽、产品不缩）；
+  //   第一套的 30W 左边留在 x -0.224（和原来一样，左边走主机来的 485 线），第 6 套 W01P 右边到 0.349；温度传感器的线从 x 0.3 挪到 0.36
+  const G_MAX = 6, G30_DX = (0.035 + 0.0455) / 2 + 0.01; // 30W 中心在 W01P 中心左边多少（1.3 倍实测：W01P 宽 35 mm、30W 宽 45.5 mm，中间空 10 mm）
+  const PSX = -0.3, WX = (k) => -0.1513 + k * 0.0965, G30X = (k) => WX(k) - G30_DX, F11X = -0.3, FX = (j) => -0.2 + j * 0.1;
   const WY = YC1 - HW / 2, F11Y = YC2 - HF11 / 2, F24Y = YC2 - HF24 / 2;
   const nPiece = (name, x, y, label, labelAt) => {
     const g = label ? X.din(gcab, name, [x, y], { scale: SC, text: label, labelAt }) : X.piece(name, GI);
@@ -129,7 +131,7 @@ export default function planA5(ctx) {
   const gMore = X.tag(GI, '', [0.12, (YC1 + YC2) / 2 - 0.02, 0.12], 'tag tag-dim tag-lib'); // 主机比柜里画得下的多：「另有 n 台」。次要牌（走近了才出）：⑤ 全景里柜子的牌已经写了台数
   const gFMore = Array.from({ length: 3 }, (_, j) => extra('FQ24', FX(j + 1), F24Y));
   // 柜里的线（GI 坐标，半径 0.004）：FQ11 ↔ FQ24 短网线（顶上走，组网待核）；FQ11 上云的网线从左侧面出来沿左壁上柜顶
-  const ENT = { vfd: -0.39, up: -0.36, c: [-0.245, -0.257], sen: [0.3, 0.312] }; // 柜顶出线口的 x（c：主机来的 485，11-12 挪到 75W 电源和第一套 30W 中间）
+  const ENT = { vfd: -0.39, up: -0.36, c: [-0.245, -0.257], sen: [0.36, 0.372] }; // 柜顶出线口的 x（c：主机来的 485，11-12 挪到 75W 电源和第一套 30W 中间）
   const gNet = [[F11X + 0.012, F11Y + HF11, 0.04], [F11X + 0.012, 0.43, 0.04], [FX(0) - 0.03, 0.43, 0.04], [FX(0) - 0.03, F24Y + HF24, 0.04]];
   item('g5in', [M], pipe(GI, gNet, WI, NET));
   const gUp = [[F11X - 0.023, YC2, 0.05], [ENT.up, YC2, 0.05], [ENT.up, CH5, 0.05]];
@@ -299,10 +301,10 @@ export default function planA5(ctx) {
   VIEW.g5spot = () => ({ box: bx([CAB_AT[0] - 0.75, 0.6, -3.0], [CAB_AT[0] + 0.75, 2.5, -2.6]), dir: [0.18, 0.02, 1], pad: 1.3 });
   VIEW.g5box = () => ({ box: union(gBox(0.4), bx([CAB_AT[0] - 0.9, 0.8, -3.0], [CAB_AT[0] + 0.9, 2.6, -2.6])), dir: [0.18, 0.05, 1] });
   VIEW.g5in = () => ({ box: union(ptBox(toW(GI, [[-0.12, 0.45, 0.05]])[0], 0.36)), dir: [0.12, 0.04, 1], pad: 1.02 });
-  VIEW.g5 = () => ({ box: union(bx([CAB_AT[0] - CW5 / 2, CAB_AT[1], -3.0], [CAB_AT[0] + CW5 / 2, CAB_AT[1] + CH5 + 0.05, -2.72]), ptBox(toW(gcab.g, [[0.78, 0.55, 0.2]])[0], 0.12)), dir: [0.22, 0.04, 1], pad: 1.0 }); // 只框柜身（不含开着的门）：离柜子 4.5 m 以内柜里产品的名字牌才显示
+  VIEW.g5 = () => ({ box: union(bx([CAB_AT[0] - CW5 / 2, CAB_AT[1], -3.0], [CAB_AT[0] + CW5 / 2, CAB_AT[1] + CH5 + 0.05, -2.72]), ptBox(toW(gcab.g, [[0.78, 0.55, 0.2]])[0], 0.12)), dir: [0.12, 0.04, 1], pad: 1.0 }); // 只框柜身（不含开着的门）：离柜子 4.5 m 以内柜里产品的名字牌才显示；11-12 从 0.22 转正（偏 16° 时 W01P 挡住 30W 一条边）
   VIEW.a5n485 = () => ({ box: union(gBox(0.3), cabBox(W01[0].cc, 0.3), cabBox(W01[1].cc, 0.3), bx([-14.8, 3.1, -2.95], [-5.4, 3.4, -0.5])), dir: [0.35, 0.7, 1] });
   VIEW.a5nVfd = () => ({ box: union(gBox(0.3), cabBox(DUTY4, 0.2), bx([-19.9, 3.4, -2.95], [-5.4, 3.7, 1.2])), dir: [0.3, 0.75, 1] });
-  VIEW.a5nWires = () => ({ box: union(gBox(0.3), ...senKeys.map((k) => ptBox(HDR[k].exit, 0.4)), bx([-8.3, 3.2, -2.95], [-5.0, 3.5, 3.0])), dir: [0.55, 0.7, 1] });
+  VIEW.a5nWires = () => ({ box: union(gBox(0.3), ...senKeys.map((k) => ptBox(HDR[k].exit, 0.4)), bx([-8.3, 3.2, -2.95], [-5.0, 3.5, 3.0])), dir: [0.25, 0.7, 1] }); // 11-12 从 0.55 转正：偏 23° 时柜里 W01P 挡住 30W 一成多
   // ⑤
   const CLOUD_O = [-14.4, 4.7, 0.9], CLOUD_N = [-8.6, 5.4, 0.6];
   VIEW.a5oUp = () => ({ box: union(chlBox(0), chlBox(1), cabBox(DUTY4, 0.5), ptBox(CLOUD_O, 0.6), ptBox(kwAt, 0.3)), dir: [0.45, 0.42, 1] });
