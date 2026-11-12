@@ -13,9 +13,10 @@ import { waves, link, pulse, BLUE } from "./signals.js";
 import { sprite, drawCloud, drawWeather, cloneVisual } from "./lib-icons.js";
 import c1, { META as M1 } from "./plans/c1.js";
 import c2, { META as M2 } from "./plans/c2.js";
+import c3, { META as M3 } from "./plans/c3.js";
 
 // 每条方案一个文件（键是 lib=N）；方案号（mode）接在 main.js 原来 6 个方案后面：lib=1～6 → 7～12，13 是「改造前 / 只看文字」。加新文件时方案号接着往后编、要连号
-const PLAN_FILES = { 1: [c1, M1], 2: [c2, M2] };
+const PLAN_FILES = { 1: [c1, M1], 2: [c2, M2], 3: [c3, M3] };
 export const LIB_MODE = { ...Object.fromEntries(Object.entries(PLAN_FILES).map(([seq, [, m]]) => [seq, m.mode])), base: 13 };
 const SEQ_MODES = [7, 8, 9, 10, 11, 12];
 export const LIB_MODES = [
@@ -33,6 +34,60 @@ const DOT = "#b8ffcf";
 // 方案库的运行状态（plan-library.js 写，三维件读），和 01 一样：open 在不在方案库；plan 现在的方案；stage 第几块（方案文件编号 1～6）；installed 装好了哪些步骤键；
 // anim 这一步正在装的步骤键；fx 在看节能效益，fxT 放到第几秒，fxDone 放完了；handOn 安装时 485 光点来回跑；qty ⑤ 配套数量填的数；way 当前装法
 export const LIB = { open: false, installed: new Set(), fx: false, plan: null, anim: new Set(), preview: false, fxT: 0, fxDone: false, stage: 1, rowN: 1, handOn: false, qty: {}, way: null };
+
+// 原来的普通温控器面板（旋钮调温度 + 风速拨杆，不联网；照 01 plans/a6.js 的 oldFace）
+function oldFace(set, fan) {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 256;
+  const c = cv.getContext("2d");
+  c.fillStyle = "#f3efe6";
+  c.fillRect(0, 0, 256, 256);
+  c.strokeStyle = "#c9c2b2";
+  c.lineWidth = 6;
+  c.strokeRect(8, 8, 240, 240);
+  const cx = 128, cy = 112, r = 66, a0 = (-225 * Math.PI) / 180, a1 = (45 * Math.PI) / 180;
+  const ang = (t) => a0 + ((t - 10) / 20) * (a1 - a0);
+  c.strokeStyle = "#8b8574";
+  c.lineWidth = 3;
+  for (let t = 10; t <= 30; t += 2) {
+    const a = ang(t), k = t % 10 ? 0.88 : 0.8;
+    c.beginPath();
+    c.moveTo(cx + Math.cos(a) * r * k, cy + Math.sin(a) * r * k);
+    c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    c.stroke();
+  }
+  c.fillStyle = "#5b5648";
+  c.font = "bold 20px sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  for (const t of [10, 20, 30]) c.fillText(String(t), cx + Math.cos(ang(t)) * r * 0.62, cy + Math.sin(ang(t)) * r * 0.62);
+  c.fillStyle = "#e2dccd";
+  c.beginPath();
+  c.arc(cx, cy, 30, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = "#a59f8e";
+  c.stroke();
+  c.strokeStyle = "#c2410c";
+  c.lineWidth = 6;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(cx, cy);
+  c.lineTo(cx + Math.cos(ang(set)) * 44, cy + Math.sin(ang(set)) * 44);
+  c.stroke();
+  const labels = ["关", "低", "中", "高"], xs = [56, 104, 152, 200];
+  c.fillStyle = "#d8d2c3";
+  c.fillRect(44, 206, 168, 12);
+  labels.forEach((t, i) => {
+    c.fillStyle = "#5b5648";
+    c.font = "18px sans-serif";
+    c.fillText(t, xs[i], 236);
+  });
+  c.fillStyle = "#4b4638";
+  c.fillRect(xs[labels.indexOf(fan)] - 10, 198, 20, 28);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 export function buildLib(X, ctx0) {
   const { world, MODS, PUMPS, FLOORS, ROOF, EBOX, CZ, Z0, PXS, PZ } = ctx0;
@@ -131,7 +186,7 @@ export function buildLib(X, ctx0) {
   const CLOUDV = new THREE.Vector3(...CLOUD0);
   const CLOUD_ICON = sprite(drawCloud, 0.9, 0.54);
   SIG.add(CLOUD_ICON);
-  item(() => has("cloud") && !LIB.plan?.stages?.[LIB.stage]?.hideCloud, ALL_LIB, CLOUD_ICON);
+  item(() => has("cloud") && !LIB.plan?.stages?.[LIB.stage]?.hideCloud && !(LIB.fx && LIB.plan?.cloudTour0 && (LIB.tourI ?? 0) > 0), ALL_LIB, CLOUD_ICON); // cloudTour0：③ 巡看走到近景以后收起
 
   // =====================================================================================================
   // 主控模块（8#）电控箱：客户原有的主控板（带 485 口）；W01L、导轨、开关电源、485 线、柜顶 4G 吸盘天线（第 1、2、5、6 条方式一）
@@ -281,20 +336,20 @@ export function buildLib(X, ctx0) {
   }
 
   // =====================================================================================================
-  // 客房墙上原来的温控器（客户原有：旋钮 + 风速拨杆，不联网）。方案库里一直在，除非这一条把它拆了（步骤键 rm1～rm3，第 3、6 条）
+  // 客房墙上原来的温控器（客户原有：旋钮 + 风速拨杆，不联网）。方案库里一直在，除非这一条把它拆了（步骤键 sr1～sr3，第 3、6 条；拆的动画、⑤ 里亮几间由 plans/stat-kit.js 管）
   //   位置就是场景里 F18G 的位置（main.js：x -2.3、离地 1.33 m、贴后墙的 86 盒）
   // =====================================================================================================
-  const TX = -2.3, TY = 1.43;
+  const TX = -2.3, TY = 1.42;
+  const OLD_SET = [{ set: 16, fan: "高" }, { set: 24, fan: "中" }, { set: 25, fan: "中" }]; // 旋钮、拨杆画在哪（1F 客人拧到 16 ℃ 高速，2F 空房 24 ℃ 中速，3F 照常）
   const OLDT = FLOORS.map((y, i) => {
     const g = new THREE.Group();
     g.position.set(TX, y + TY, WZ + 0.012);
     world.add(g);
-    block(g, [-0.068, -0.068, 0], [0.068, 0.068, 0.014], mat("#f3f2ee", { rough: 0.45 }));
-    block(g, [-0.048, 0.012, 0.014], [0.048, 0.05, 0.016], mat("#9fb7a8", { rough: 0.4 })); // 小液晶（只显示设定温度）
-    cyl(g, 0.026, 0.012, [-0.02, -0.03, 0.02], mat("#d9dbd6", { rough: 0.4 }), { axis: "z", segments: 20 }); // 温度旋钮
-    block(g, [0.022, -0.05, 0.014], [0.05, -0.012, 0.018], mat("#c9ccc6")); // 风速拨杆
-    block(g, [0.03, -0.04, 0.018], [0.042, -0.026, 0.026], MAT.dark);
-    item(() => !has(`rm${i + 1}`), ALL_LIB, g);
+    block(g, [-0.07, -0.07, -0.008], [0.07, 0.07, 0.006], mat("#efe9dc", { rough: 0.55 }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), new THREE.MeshBasicMaterial({ map: oldFace(OLD_SET[i].set, OLD_SET[i].fan), toneMapped: false }));
+    face.position.z = 0.0065;
+    g.add(face);
+    item(() => !has(`sr${i + 1}`), ALL_LIB, g);
     return { g, y };
   });
 
@@ -502,7 +557,7 @@ export function buildLib(X, ctx0) {
   // ---------- 读进各条方案 ----------
   const ctx = { ...ctx0, X, THREE, LIB, R, box, box3, door, DOORS, item, anim, cable, psu, libPiece, tagLib, updates, has, path, V, cabBox, ptBox, union, ebBox, modsBox, roomBox, roomRow, roomOn,
     SIG, CLOUDV, CLOUD0, CAM, VIEW, sprite, drawWeather, drawCloud, cloneVisual, link, waves, pulse, BLUE, GREEN, ORANGE, DOT, TG, WIRE_R, ALL_LIB, W_S, ROOM_S, STAT_S, PUMP_S,
-    W01, EB, M8, MODS_C, ROOMS, OLDT, TX, TY, WZ, SX, LPC, VFD_Z, vfdTag, pumpTag, dtTag, S_AT, R_AT, sS, sR, NB, NB_AT, OX, oFq, oPsu50, oPsu120, oFqMore, o485Dot, otwDots, nFq, nPsu50, nPsu120, nFqMore, n485Dot, ntwDots, RING, RISER_R };
+    W01, EB, M8, MODS_C, ROOMS, OLDT, OLD_SET, TX, TY, WZ, SX, LPC, VFD_Z, vfdTag, pumpTag, dtTag, S_AT, R_AT, sS, sR, NB, NB_AT, OX, oFq, oPsu50, oPsu120, oFqMore, o485Dot, otwDots, nFq, nPsu50, nPsu120, nFqMore, n485Dot, ntwDots, RING, RISER_R };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   for (const [seq, [make]] of Object.entries(PLAN_FILES)) {
     try {
