@@ -15,7 +15,7 @@ const PNG = import.meta.glob("../../assets/products/*.png", { eager: true, query
 const THUMBS = Object.fromEntries(Object.entries(PNG).map(([p, url]) => [p.split("/").pop().replace(/\.png$/, ""), url]));
 export const thumbOf = (id) => THUMBS[id.replace(/\//g, "_")] || "";
 // ---------- 原文设备名 → 产品库（data/products.json）：模糊匹配，对上的用产品库的命名、图和详情页 ----------
-// 型号类（W01L、FQ71、A13、FD01）：同前缀的型号（W01G、FQ71A、A13FG、FD01G）；
+// 型号类（W01P、FQ71、A13、FD01）：同前缀的型号（W01G、FQ71A、A13FG、FD01G）；
 // 配套类（回水温度+变送器、4G室外温湿度计）：去掉「+变送器」等写法后和第三方配套按字比对；少数比对不准的写在 ALIAS 里。对不上的照原文显示、不能点
 const ALIAS = { 回风温度变送器: "风道温度传感器", 公区4G温度传感器: "4G温湿度", 比例调节阀: "电动阀", 变频柜: "变频器" };
 const IDS = PRODUCTS.map((p) => p.id);
