@@ -76,7 +76,7 @@ export function mountP1Row(ctx, { modes, count, old = () => false }) {
     const bus = VX.map((x, i) => pipe(g, i ? [[VX[i - 1], 0.69, zp + 0.04], [x, 0.69, zp + 0.04], [x, 0.75, zp + 0.04]] : [[FX[0], 0.46, zp + 0.04], [FX[0], 0.69, zp + 0.04], [x, 0.69, zp + 0.04], [x, 0.75, zp + 0.04]], 0.005, GREEN));
     let psuTag = null;
     try {
-      const r = ctx.psu(g, [0.3, 0.35, zp], { watt: 50, to: FX.map((x) => [x, 0.3, zp + 0.03]), size: [0.1, 0.16, 0.1], label: false });
+      const r = ctx.psu(g, [0.3, 0.42, zp], { watt: 75, scale: 1.6, to: FX.map((x) => [x, 0.3, zp + 0.03]), label: false }); // 75W开关电源（11-12），和柜里的 FQ24 一样 1.6 倍；中心 0.42：高 0.21，底边在 FQ24 那一排
       psuTag = r?.g ?? null;
     } catch (err) {
       console.warn('方案库 p1 ⑤：柜里的开关电源没画出来', err);
@@ -200,7 +200,7 @@ export function mountP1Row(ctx, { modes, count, old = () => false }) {
       cb.bus.forEach((m, i) => (m.visible = i < v));
       cb.fqs.forEach((p, i) => (p.visible = i < f));
       const pumpsOf = inCab > 1 ? `泵 ${k0 + 1}#～${k1}#` : `泵 ${k0 + 1}#`;
-      html(cb.tag, `<b>${isOld ? '原有启动柜' : '新变频柜'}</b> · ${pumpsOf}<br>变频器 × ${v} · FQ24 × ${f} · 开关电源 50W`);
+      html(cb.tag, `<b>${isOld ? '原有启动柜' : '新变频柜'}</b> · ${pumpsOf}<br>变频器 × ${v} · FQ24 × ${f} · 75W开关电源`);
     });
     SYS.forEach((sl, s) => {
       const on = s < ns;
