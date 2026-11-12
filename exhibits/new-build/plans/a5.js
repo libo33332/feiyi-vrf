@@ -399,7 +399,7 @@ export default function planA5(ctx) {
     ],
     fx: { text: '', dur: T5.dur },
     calc: [
-      { key: 'points', label: '项目点位数（估）', def: 300, min: 100, max: 9900, step: 100, cam: 'a5fq6' },
+      { key: 'points', label: '点位数（估）', def: 300, min: 100, max: 9900, step: 100, cam: 'a5fq6' },
       { key: 'chillers', label: '主机台数', def: 2, min: 1, max: 8, cam: 'a5chl6' },
       { key: 'rooms', label: '典型房间数', def: 2, min: 1, max: 8, cam: 'a5rooms6' },
       { key: 'pumps', label: '带变频器的水泵台数', def: 2, min: 1, max: 8, cam: 'a5pump6' },
