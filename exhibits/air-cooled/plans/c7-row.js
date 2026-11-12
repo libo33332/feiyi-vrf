@@ -212,7 +212,9 @@ export function mountC7Row(ctx, { modes, count, old = () => false }) {
   const view = () => {
     const n = nP(), xs = px(n);
     const x0 = Math.min(...xs) - 1.0, x1 = colX(n) + 2.0;
-    return { box: union(new THREE.Box3(new V3(x0, ROOF, Math.min(CZ - 0.4, sz(nS() - 1) - 0.4)), new V3(x1, ROOF + 2.4, PZ + 1.0)), ptBox([(x0 + x1) / 2, ROOF + 2.1, CZ], 0.3)), dir: [0.1, 0.8, 1] };
+    // 柜子头上的牌（离柜顶 0.45 m）也框进来，留出牌子自己的高度：讲解条高的时候（窄框）它不会顶到左上角「← 返回」那一条
+    const tags = Array.from({ length: rowCabs(n) }, (_, c) => ptBox([cabX(n, c), ROOF + CH + 0.55, CZ], 0.6));
+    return { box: union(new THREE.Box3(new V3(x0, ROOF, Math.min(CZ - 0.4, sz(nS() - 1) - 0.4)), new V3(x1, ROOF + 2.4, PZ + 1.0)), ...tags), dir: [0.1, 0.8, 1] };
   };
   return { tick, view };
 }
