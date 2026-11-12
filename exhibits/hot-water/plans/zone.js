@@ -256,7 +256,7 @@ export default function buildZone(ctx, meta) {
     { text: "电动阀上方开孔，插入式装一支温度传感器，测这一路的回水温度", show: ["t1"], cam: "zZ0", doors },
     { text: "2F 客房、3F 客房两路同样各装一套：电动阀、温度传感器", show: ["v2", "t2", "v3", "t3"], cam: "zZ12", doors },
   ];
-  const cloudStep = (doors) => ({ text: "通电上云：FQ71A 经 4G 连到飞奕云平台（上云方式待核）", show: ["cloud"], cam: "zAll", doors });
+  const cloudStep = (doors) => ({ text: "通电上云：FQ71A 经 4G 连到飞奕云平台", show: ["cloud"], cam: "zAll", doors });
   const stage5 = (name, d, cam) => ({ say: `各分区回水温度送到${name}里的 FQ71A、上云 → 没人用热水的那一路关阀 → 热水只在要用的地方循环。`, doors: [d], tour: [{ label: "各分区 → 云平台", cam: "zFx", hold: 3.4 }, { label: "1F 大堂关阀", cam }] });
   const fxText = (name) => `各分区回水温度送到${name}里的 FQ71A、上云：1F 大堂洗手间回水 53 ℃（几乎没人用）→ 云平台下发 → FQ71A 关掉这一路电动阀 → 管路少散热，锅炉少烧`;
   const plan = {
@@ -288,7 +288,7 @@ export default function buildZone(ctx, meta) {
           { text: "打开锅炉房后墙上客户原有的配电箱（不贴飞奕标），在空着的导轨上卡 3 台 FQ71A（每个阀门一个）和开关电源 120W（箱里 3 件用 120W），不另加箱子", show: ["ofq"], cam: "zPIn", doors: ["z14pb"] },
           ...valveSteps(["z14pb"]),
           { text: "3 个电动阀的控制线沿桥架拉回配电箱，从箱顶进去，各接一台 FQ71A", show: ["cw"], cam: "zPW", doors: ["z14pb"] },
-          { text: "3 支温度传感器的信号线同样沿桥架拉回配电箱，接到 FQ71A（接法原文没写，待核）", show: ["sw", "tbd"], cam: "zPW", doors: ["z14pb"] },
+          { text: "3 支温度传感器的信号线同样沿桥架拉回配电箱，接到 FQ71A", show: ["sw", "tbd"], cam: "zPW", doors: ["z14pb"] },
           { text: "接电：开关电源接配电箱里原有的 220V（断路器下口），转成 24V，红、黑线接 3 台 FQ71A", show: ["opw"], cam: "zPIn", doors: ["z14pb"] },
           cloudStep(["z14pb"]),
         ],
@@ -306,7 +306,7 @@ export default function buildZone(ctx, meta) {
           { text: "打开飞奕阀门控制箱，往导轨上卡 3 台 FQ71A（每个阀门一个）和开关电源 120W（箱里 3 件用 120W）", show: ["ffq"], cam: "zFIn", doors: ["z14fb"] },
           ...valveSteps(["z14fb"]),
           { text: "3 个电动阀的控制线沿桥架拉到飞奕阀门控制箱，从箱顶进去，各接一台 FQ71A", show: ["cw"], cam: "zFW", doors: ["z14fb"] },
-          { text: "3 支温度传感器的信号线同样沿桥架拉到飞奕阀门控制箱，接到 FQ71A（接法原文没写，待核）", show: ["sw", "tbd"], cam: "zFW", doors: ["z14fb"] },
+          { text: "3 支温度传感器的信号线同样沿桥架拉到飞奕阀门控制箱，接到 FQ71A", show: ["sw", "tbd"], cam: "zFW", doors: ["z14fb"] },
           { text: "接电：从旁边客户原有的配电箱引一路 220V 到飞奕阀门控制箱，接开关电源，转成 24V", show: ["fpw"], cam: "zFPw", doors: ["z14fb"] },
           cloudStep(["z14fb"]),
         ],
@@ -354,7 +354,7 @@ export default function buildZone(ctx, meta) {
         if (fx) setH(T0.cmd, `${isOld() ? "原有配电箱" : "飞奕阀门控制箱"}里的 FQ71A → 电动阀：<b>关</b>`);
         hide(T0.ruleV, !(live && has("rule") && near3));
         hide(T0.ruleT, !(live && has("rule") && near3));
-        hide(T0.tbd, !(live && has("tbd") && (near3 || (s4 && LIB.anim.has("tbd")))));
+        hide(T0.tbd, true || !(live && has("tbd") && (near3 || (s4 && LIB.anim.has("tbd")))));
         hide(T0.cut, !(live && has("cut") && tourI() === 0));
       }
     });

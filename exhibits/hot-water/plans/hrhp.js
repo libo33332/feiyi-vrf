@@ -131,7 +131,7 @@ export default function buildHrhp(ctx, meta) {
       { key: "old", name: "接原有配电柜",
         stages: {
           2: { say: "锅炉房里有位置放新机；后墙上客户原有的配电柜还有备用回路、容量够。", keys: ["spot", "cap"], tour: [{ label: "锅炉房 · 预留位", cam: "hU", hold: 3.2 }, { label: "原有配电柜 · 容量够", cam: "hCab" }] },
-          5: { say: "空调要的冷水由新机出，回收的热量加热客房热水 → 冷是「免费」的，锅炉平时不用烧（原文没写节能比例）。", tour: [{ label: "热水、冷水一起出", cam: "hPipe", hold: 2.6 }, { label: "锅炉停下来", cam: "hBoil" }] },
+          5: { say: "空调要的冷水由新机出，回收的热量加热客房热水 → 冷是「免费」的，锅炉平时不用烧。", tour: [{ label: "热水、冷水一起出", cam: "hPipe", hold: 2.6 }, { label: "锅炉停下来", cam: "hBoil" }] },
           6: { say: "点 − / + 改热回收水源热泵台数（按调研的冷、热负荷配），清单跟着变（画面画 1 台）。" },
         },
         steps: [{ text: "把新机运进锅炉房，落在预留的位置上（按调研的冷负荷、热水负荷选型）", show: ["unit"], cam: "hU" }, ...pipes, { text: "接电：新机电源线接到原有配电柜的备用回路（容量够，不另加柜子）", show: ["pw"], cam: "hCab" }, ...tail],
@@ -139,7 +139,7 @@ export default function buildHrhp(ctx, meta) {
       { key: "new", name: "新加配电柜",
         stages: {
           2: { say: "锅炉房里有位置放新机；原有配电柜容量不够，旁边后墙上有位置立一个新的配电柜，电源从配电室引。", keys: ["spot", "cap"], tour: [{ label: "锅炉房 · 预留位", cam: "hU", hold: 3.2 }, { label: "原有配电柜 · 旁边有位置", cam: "hCab" }] },
-          5: { say: "空调要的冷水由新机出，回收的热量加热客房热水 → 冷是「免费」的，锅炉平时不用烧（原文没写节能比例）。", tour: [{ label: "热水、冷水一起出", cam: "hPipe", hold: 2.6 }, { label: "锅炉停下来", cam: "hBoil" }] },
+          5: { say: "空调要的冷水由新机出，回收的热量加热客房热水 → 冷是「免费」的，锅炉平时不用烧。", tour: [{ label: "热水、冷水一起出", cam: "hPipe", hold: 2.6 }, { label: "锅炉停下来", cam: "hBoil" }] },
           6: { say: "点 − / + 改热回收水源热泵台数（按调研的冷、热负荷配），清单跟着变（画面画 1 台）；新加的配电柜不是飞奕产品，按项目配。" },
         },
         steps: [{ text: "原有配电柜旁边立一个新的配电柜（不是飞奕产品，不贴飞奕标，按项目配）", show: ["nb"], cam: "hCab" }, { text: "从配电室沿桥架引一路电源到新配电柜", show: ["feed"], cam: "hCab" },

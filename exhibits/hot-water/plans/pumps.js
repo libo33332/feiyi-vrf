@@ -17,7 +17,7 @@ import { INSTALL_EASE } from "../lib-f.js";
 
 // 热源的文字：src ① 热源牌，fq31 机房群控里 FQ31 接哪，less 节能结尾，item 节能卡片「X 自己省」（valve 的 item 另写）
 export const HEATS = {
-  boiler: { name: "燃气热水锅炉", fq31: "锅炉控制面板", less: "锅炉少烧" }, // 14 号：锅炉房烧客房热水
+  boiler: { name: "燃气锅炉", fq31: "锅炉控制面板", less: "锅炉少烧" },
   city: { name: "市政热力入口 · 板式换热器", fq31: "热力入口（热量表）", less: "少用市政热量" },
   ground: { name: "地源热泵主机", fq31: "热泵主机控制屏", less: "热泵主机少出力" },
 };
@@ -195,8 +195,44 @@ export default function buildPumps(ctx, METAS) {
   const tw = {};
   for (const [way, top, cond] of [["old", ccTop, isOld], ["new", nbTop, isNew]]) tw[way] = SEN.map((s, i) => wireItem(viaTray(s.exit, top(0.22 - i * 0.03), i), "tw", cond));
   // FQ24 → 变频器（485，绿）：方式一 在 CC 里一段短线手拉手；方式二 NB 顶 → 桥架 → CC 顶（fixed 方式二变频器在 NB 里，NB 里一段短线）
-  const in485 = pipe(I, [[CC_SLOTS[1], 0.2, 0.05], [CC_SLOTS[1], 0.36, 0.05], [VFD_X[0] + 0.05, 0.36, 0.05], [VFD_X[0] + 0.05, VFD_Y + 0.02, 0.05], [VFD_X[0] + 0.05, 0.36, 0.05], [VFD_X[1] + 0.05, 0.36, 0.05], [VFD_X[1] + 0.05, VFD_Y + 0.02, 0.05]], 0.004, GREEN);
-  item(() => (stage6() || has("w485")) && isOld() && kindIs("vfd", "fixed", "plant"), modesOfKind("vfd", "fixed", "plant"), in485);
+  // 方式一柜里那段 485 线（FQ24 → 变频器，手拉手）：按模型实际的外框画（11-13 用户：原来按写死的位置画，线歪了、没接到 FQ24 上）。
+  //   模型是陆续加载的，等 FQ24、变频器的外框都有了再画（tick 里 build485）；每种方案一根（FQ24 在下排的位置不一样，fixed 只接新装的 1# 变频器）
+  const IN485 = {}; // kind → { mesh, pts（inside 坐标）}
+  const ZW485 = 0.075; // 线贴在产品正面前面一点
+  const _b = new THREE.Box3(), _m = new THREE.Matrix4();
+  const boxIn = (o) => { o.updateWorldMatrix(true, true); _b.setFromObject(o); return _b.isEmpty() ? null : _b.clone().applyMatrix4(_m.copy(I.matrixWorld).invert()); };
+  // 产品件（piece）落到位以后的外框（inside 坐标）：装的时候件会缩放、上下滑，按它最后的位置算，不用等动画放完
+  const finalBox = (g) => {
+    const m = g.children.find((c) => !c.isCSS2DObject);
+    if (!m) return null;
+    m.updateWorldMatrix(true, true);
+    _b.setFromObject(m);
+    if (_b.isEmpty()) return null; // 模型还没加载完
+    const loc = _b.clone().applyMatrix4(_m.copy(g.matrixWorld).invert()); // 件自己的坐标里
+    return loc.translate(new V3(g.position.x, g.userData.home ?? g.position.y, g.position.z));
+  };
+  const build485 = () => {
+    for (const k of ["vfd", "plant", "fixed"]) {
+      if (IN485[k]) continue;
+      const fq = fits[k].old.items[KINDS[k].inBox.indexOf("FQ24")];
+      const vfds = k === "fixed" ? [fits.fixed.old.vfd] : vfdG.children;
+      const fb = fq && finalBox(fq), vbs = vfds.map((v) => (v?.userData?.home != null || v?.userData?.lib ? finalBox(v) : boxIn(v)));
+      if (!fb || vbs.some((b) => !b)) continue;
+      const yb = (fb.max.y + Math.min(...vbs.map((b) => b.min.y))) / 2; // 两排中间横着走
+      const fx = (fb.min.x + fb.max.x) / 2;
+      const pts = [[fx, fb.max.y - 0.01, ZW485], [fx, yb, ZW485]];
+      vbs.forEach((b, i) => {
+        const vx = b.min.x + (b.max.x - b.min.x) * 0.3; // 变频器底部 485 端子（偏左）
+        if (i) pts.push([pts[pts.length - 1][0], yb, ZW485]);
+        pts.push([vx, yb, ZW485], [vx, b.min.y + 0.01, ZW485]);
+      });
+      const mesh = pipe(I, dedupe(pts), 0.004, GREEN);
+      mesh.visible = false;
+      IN485[k] = { mesh, pts: dedupe(pts) };
+      cmdOldDots[k] = mkDots(pts.map((p) => I.localToWorld(new V3(...p)).toArray()), 0.012);
+    }
+  };
+  const cmdOldDots = {};
   const n485Pts = wireItem(viaTray(nbTop(0.05), ccTop(0.0), 3), "w485", () => isNew() && kindIs("vfd", "plant"));
   const nb485 = {};
   { const P = NBS.fixed.inside; nb485.fixed = pipe(P, [[NB_SLOTS[0], 0.24, 0.05], [NB_SLOTS[0], 0.33, 0.05], [-0.04, 0.33, 0.05], [-0.04, 0.38, 0.05]], 0.004, GREEN);
@@ -294,8 +330,6 @@ export default function buildPumps(ctx, METAS) {
     hs: Object.fromEntries(Object.entries(hsPts).map(([k, p]) => [k, mkDots(p)])),
     vc: Object.fromEntries(Object.entries(vcPts).map(([k, p]) => [k, mkDots(p)])),
   };
-  const ZI = -CCD.d / 2 + 0.03 + 0.05; // 柜里那段 485 线（inside 的 z 0.05）在柜子局部的 z
-  const cmdOld = mkDots([V(CC, [CC_SLOTS[1], 0.2, ZI]), V(CC, [CC_SLOTS[1], 0.36, ZI]), V(CC, [VFD_X[0] + 0.05, 0.36, ZI]), V(CC, [VFD_X[1] + 0.05, 0.36, ZI])], 0.014);
 
   // ---------- 镜头 ----------
   const bxCC = (up = 0) => union(box3([S.cc.x - CCD.w / 2 - 0.05, S.cc.y - 0.05, WZ], [S.cc.x + CCD.w / 2 + 0.05, S.cc.y + CCD.h + up, WZ + CCD.d + 0.05]));
@@ -331,7 +365,7 @@ export default function buildPumps(ctx, METAS) {
         { text: `下排空着的导轨上卡 ${KINDS[k].inBox.join("、")} 和开关电源（${KINDS[k].inBox.length >= 3 ? "120W" : "50W"}），不另加箱子、不贴飞奕标`, show: ["fq"], cam: "pcc", doors: ["pcc"] }]
       : [{ text: `原有配电柜旁边的预留位挂一个新的${NB_PLATE[k][1]}（门上贴飞奕标），先挂空箱子`, show: ["box"], cam: "pboth", doors: [] },
         { text: `打开新箱子，往里装 ${[...(k === "fixed" ? ["变频器（1# 泵）"] : []), ...KINDS[k].inBox].join("、")} 和开关电源（${KINDS[k].inBox.length >= 3 ? "120W" : "50W"}）`, show: ["fq"], cam: "pnb", doors: ["pnb"] }];
-    const sig = { text: `两支温度传感器的信号线沿桥架拉到${box}，接到 ${k === "valve" ? "FQ71A" : "FQ24"}（接法原文没写，待核）`, show: ["tw"], cam: "pwire", doors: d };
+    const sig = { text: `两支温度传感器的信号线沿桥架拉到${box}，接到 ${k === "valve" ? "FQ71A" : "FQ24"}`, show: ["tw"], cam: "pwire", doors: d };
     const w485 = k === "valve" ? null : old
       ? { text: k === "fixed" ? "接 485 线：FQ24 → 新装的变频器（柜里一段短线）" : "接 485 线：FQ24 在柜里手拉手接两台原有变频器的 485 口", show: ["w485"], cam: "pcc", doors: ["pcc"] }
       : k === "fixed"
@@ -343,7 +377,7 @@ export default function buildPumps(ctx, METAS) {
       : k === "valve" ? [{ text: "FQ71A 的控制线沿桥架拉到热力入口的调节阀执行器（客户原有的阀，不换）", show: ["vc"], cam: "pvalve", doors: d }] : [];
     const pw = { text: old ? "接电：开关电源接柜里原有的 220V（断路器下口），转 24V 给我们的产品" : "接电：从旁边原有配电柜引一路 220V 到新箱子，接开关电源、转 24V", show: ["pw"], cam: old ? "pcc" : "pboth", doors: d };
     const last = k === "plant" || k === "valve"
-      ? { text: k === "plant" ? "通电上云：FQ31、4G 温湿度经 4G 连到飞奕云平台，FQ11 经网络（组网待核），FQ11 统一调度热源和水泵" : "通电上云：FQ71A 经 4G 连到飞奕云平台（上云方式待核）", show: ["cloud"], cam: k === "plant" ? "pfxR" : "pfxP", doors: d }
+      ? { text: k === "plant" ? "通电上云：FQ31、4G 温湿度经 4G 连到飞奕云平台 和 FQ11 都连到飞奕云平台，FQ11 统一调度热源和水泵" : "通电上云：FQ71A 经 4G 连到飞奕云平台", show: ["cloud"], cam: k === "plant" ? "pfxR" : "pfxP", doors: d }
       : { text: "调试：FQ24 读进、回水温差，在本地调变频器频率（单控，不用上云）", show: ["go"], cam: "ppump", doors: d };
     return [...S1, ...sensorSteps(d), sig, ...(w485 ? [w485] : []), ...extra, pw, last];
   };
@@ -388,7 +422,7 @@ export default function buildPumps(ctx, METAS) {
   const BOM = {
     vfd: (v, way) => { const n = Math.ceil(v.pumps / 2); return [["FQ24", n, `每 2 台水泵一个（${way === "new" ? "装进新加的飞奕水泵控制箱" : "装进客户原有的水泵配电柜"}）`], ["温度传感器", v.systems * 2, "进回水温度 + 变送器：每个水系统一套（进、回各 1 支）"], [`开关电源 ${watt(n)}W`, 1, PSU_NOTE]]; },
     fixed: (v, way) => { const duty = Math.min(v.duty, v.pumps), n = Math.ceil(duty / 2); return [["FQ24", n, "每 2 台水泵一个"], ["变频器", duty, way === "new" ? "常用水泵对应一个（装进新加的飞奕变频控制柜）" : "常用水泵对应一个（换掉原有配电柜里的工频启动器）"], ["温度传感器", v.systems * 2, "进回水温度 + 变送器：每个水系统一套（进、回各 1 支）"], [`开关电源 ${watt(n)}W`, 1, PSU_NOTE]]; },
-    plant: (v, way) => { const fq11 = Math.ceil(v.points / 800), fq24 = Math.ceil(v.pumps / 2); return [["FQ11", fq11, "每个项目每 800 个点一个"], ["FQ31", v.boilers, "每台锅炉一个（市政 / 地源按每台热源，待核）"], ["4G温湿度", v.rooms, "每个典型房间装一个"], ["FQ24", fq24, "每 2 台水泵一个"], ["温度传感器", v.systems * 2, "进回水温度 + 变送器：每个水系统一套（进、回各 1 支）"], [`开关电源 ${watt(fq11 + v.boilers + fq24)}W`, 1, PSU_NOTE]]; },
+    plant: (v, way) => { const fq11 = Math.ceil(v.points / 800), fq24 = Math.ceil(v.pumps / 2); return [["FQ11", fq11, "每个项目每 800 个点一个"], ["FQ31", v.boilers, "每台锅炉一个"], ["4G温湿度", v.rooms, "每个典型房间装一个"], ["FQ24", fq24, "每 2 台水泵一个"], ["温度传感器", v.systems * 2, "进回水温度 + 变送器：每个水系统一套（进、回各 1 支）"], [`开关电源 ${watt(fq11 + v.boilers + fq24)}W`, 1, PSU_NOTE]]; },
     valve: (v, way) => [["FQ71A", v.valves, `每 1 台阀门一个（${way === "new" ? "装进新加的飞奕阀门控制箱" : "装进客户原有的配电柜"}）`], ["温度传感器", v.systems * 2, "进回水温度 + 变送器：每个水系统一套（进、回各 1 支）"], [`开关电源 ${watt(v.valves)}W`, 1, PSU_NOTE]],
   };
   const ROLES = {
@@ -500,7 +534,7 @@ export default function buildPumps(ctx, METAS) {
     hide(heatTag, !hShow);
     if (hShow) setH(heatTag, k === "valve" ? `热量调节阀开度 <b>${fx && t > tl.open[0] ? Math.round(80 - 18 * ease((t - tl.open[0]) / (tl.open[1] - tl.open[0]))) : 80} %</b>${st === 1 ? " · 常年不动" : ""}` : `${h.name} · 出水 <b>${sup} ℃</b>${st === 1 ? " · 常年不调" : ""}`);
     hide(noteTag, !(on && fx && t > (tl.kw ?? 99)));
-    if (on && fx) setH(noteTag, k === "plant" ? `热源、水泵一起少出力 → 机房约省 <b>20%</b>（${h.less}）` : k === "valve" ? `楼里不过热 → <b>少用市政热量</b>（按流量计费的少交热费）` : `水泵自己省约 <b>10%</b>（水泵这一项约占 30%）`);
+    if (on && fx) setH(noteTag, k === "plant" ? `热源、水泵一起少出力 → 机房约省 <b>20%</b>（${h.less}）` : k === "valve" ? `楼里不过热 → <b>少用市政热量</b>（按流量计费的少交热费）` : `水泵自己省约 <b>10%</b>（水泵占供暖用电约 30%）`);
     // ② ③ 的牌
     hide(presetTag, !(on && st === 2 && tourI() === 0));
     if (on && st === 2) setH(presetTag, isOld() ? `<b>客户原有的水泵配电柜</b> · 不贴飞奕标` : `<b>客户原有的水泵配电柜</b> · 旁边有位置挂新箱子`);
@@ -511,8 +545,8 @@ export default function buildPumps(ctx, METAS) {
     if (on && st === 3) setH(ruleTag, rule);
     hide(sixTag, !(on && stage6()));
     if (on && stage6()) setH(sixTag, (LIB.plan.bom(LIB.qty, LIB.way) || []).map(([n, q]) => `<b>${n}</b> × ${q}`).join(" · ") + "　（画面里画 2 台泵、1 个箱子）");
-    hide(fqNetTag, !(on && k === "plant" && (st === 3 ? tourI() === 1 : s4 && LIB.anim.has("cloud"))));
-    hide(tbdTag, !(on && (st === 3 && tourI() === 0 || (s4 && LIB.anim.has("tw")))));
+    hide(fqNetTag, true || !(on && k === "plant" && (st === 3 ? tourI() === 1 : s4 && LIB.anim.has("cloud"))));
+    hide(tbdTag, true || !(on && (st === 3 && tourI() === 0 || (s4 && LIB.anim.has("tw")))));
     if (on) setH(tbdTag, `温度信号线画成接 ${k === "valve" ? "FQ71A" : "FQ24"} · <b>接法待核</b>`);
     // 房间牌（plant）
     ROOMS.forEach((r) => {
@@ -539,7 +573,9 @@ export default function buildPumps(ctx, METAS) {
     const uS = on ? span(tl.sig) ?? (s4 && LIB.anim.has("tw") && loop <= 1 ? loop : null) : null;
     for (const wk of ["old", "new"]) dots.sig[wk].forEach((ds) => ds.forEach((f, i) => f(uS !== null && (wk === "new" ? isNew() : isOld()) ? uS - i * 0.06 : null)));
     const uC = on && k !== "valve" ? span(tl.cmd) ?? (s4 && LIB.anim.has("w485") && loop <= 1 ? loop : null) : null;
-    cmdOld.forEach((f, i) => f(uC !== null && isOld() ? uC - i * 0.06 : null));
+    build485();
+    for (const [kk, w] of Object.entries(IN485)) w.mesh.visible = on && kk === k && isOld() && (stage6() || has("w485"));
+    for (const [kk, ds] of Object.entries(cmdOldDots)) ds.forEach((f, i) => f(uC !== null && isOld() && kk === k ? uC - i * 0.06 : null));
     dots.cmdNew.forEach((f, i) => f(uC !== null && isNew() && kindIs("vfd", "plant") ? uC - i * 0.06 : null));
     const uH = on && k === "plant" ? span(tl.hs) ?? (s4 && LIB.anim.has("hs") && loop <= 1 ? loop : null) : null;
     for (const [kk, ds] of Object.entries(dots.hs)) ds.forEach((f, i) => f(uH !== null && kk === `${m?.heat}${isNew() ? "new" : "old"}` ? uH - i * 0.06 : null));
