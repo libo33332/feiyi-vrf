@@ -48,18 +48,31 @@ export function useMe() {
   return me;
 }
 
+// 价格只有一份：服务器价格表（后台「价格」改的就是它），键是产品库型号，产品库里没有的设备用方案原文设备名（cart.js 的 key）。
+//   配置清单（方案库索引）、产品库卡片、产品详情页都从这里拿，同一个型号到处一个价（2026-11-12 用户：后台改了，产品库和索引里都要一致）。
 let priceP = null;
+const subs = new Set();
 const loadPrices = () => (priceP ??= loadMe().then((me) => (me.status === "user" && me.perms.showPrice ? api("prices").then((j) => j.prices) : null)).catch(() => null));
 // undefined：还在要；null：这个人看不到价格；对象：型号 → 单价（已按折扣算好）
 export function usePrices() {
   const [p, setP] = useState(undefined);
   useEffect(() => {
     let on = true;
-    loadPrices().then((x) => on && setP(x));
-    return () => void (on = false);
+    const get = () => loadPrices().then((x) => on && setP(x));
+    get();
+    subs.add(get);
+    return () => void ((on = false), subs.delete(get));
   }, []);
   return p;
 }
+// 重新向接口要一遍价格，页面上正在显示价格的地方跟着换：后台保存价格后马上调（同一页面切回方案库、产品库就是新价）；
+// 从别的标签页切回来时也调（另一个标签页里改了价格，或别的管理员改了）。只在已经要过价格的页面上要
+export function refreshPrices() {
+  if (!priceP) return;
+  priceP = null;
+  subs.forEach((get) => get());
+}
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && subs.size && refreshPrices());
 
 // 登录页：登录完回到现在这一页（#next= 放在网址的 # 后面，免得网址里的 & 被当成登录页自己的参数；线上 nginx 跳登录页也是这样带的）
 export const loginHref = () => siteUrl("login/") + "#next=" + location.pathname + location.search;

@@ -37,7 +37,21 @@ export function cartOf(l) {
 // 项目规模默认值：点位数默认 800，其余默认 1
 export const scaleOf = (scale, b) => scale[b] ?? (/点/.test(b) ? 800 : 1);
 export const autoQty = (x, scale) => (x.base ? Math.ceil(scaleOf(scale, x.base) / x.per) : 1) * (x.mult || 1);
+// 价格键 key：对上产品库的用产品库型号（和产品库卡片、产品详情页同一个价），对不上的用原文设备名；后台「价格」按同一套键列
 export const priceOf = (x, prices) => prices?.[x.key];
+// 方案库配置清单里每个价格键：显示的名字、图、方案原文的写法、用在哪几条方案（后台价格表用，第一次用到才算）
+let uses = null;
+export function priceUses() {
+  if (uses) return uses;
+  uses = {};
+  for (const l of Object.keys(SCHEMES))
+    for (const x of cartOf(l).items) {
+      const u = (uses[x.key] ??= { name: x.name, img: x.img, raws: new Set(), schemes: new Set() });
+      u.raws.add((x.raw || x.name).replace(/[（(].*$/, "").trim());
+      u.schemes.add(l);
+    }
+  return uses;
+}
 export const totalOf = (items, qty, prices) => items.reduce((a, x) => a + qty(x) * (priceOf(x, prices) || 0), 0);
 
 // 填过的项目规模、手动改过的数量，按方案记在本次浏览里（sessionStorage）：去看了 3D 再回来、换个方案再回来，数还在；关掉浏览器就清掉

@@ -44,6 +44,8 @@ function productOf(raw) {
   return score >= 0.5 ? best : "";
 }
 const PRODUCT = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
+// 原文设备名 → 产品库型号（对不上给 ""）。后台价格表用：服务器上按旧写法存的价（例如「比例调节阀」），前台其实按哪个型号的价显示
+export const productIdOf = productOf;
 function deviceOf(raw, use) {
   const id = productOf(raw), p = PRODUCT[id];
   if (!p) return { raw, name: raw.replace(/[（(].*$/, "").trim(), use, img: "", id: "" };
