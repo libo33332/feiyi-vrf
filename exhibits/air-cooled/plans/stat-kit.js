@@ -16,7 +16,8 @@ const DX = 0.3, HALF = 0.069, BW = 0.15, BD = 0.05; // 明装盒在原 86 盒西
 const WIRES = [["#8b4a1c", -0.022, 0.012], ["#2a5bd7", 0, 0.012], ["#d73a2a", 0.022, 0.012], ["#e0b21a", -0.022, -0.012], ["#2f9e44", 0, -0.012], ["#e9e9e9", 0.022, -0.012]]; // L、N、高、中、低、水阀
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
-export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", cloud = null, rowKey = "stats" }) {
+// stTour(巡看第几站)：③ 里每间房的状态牌在哪几站出（默认都出；第 6 条只在看客房那一站出）
+export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey = "stats", stTour = () => true }) {
   const { X, THREE: T3 = THREE, LIB, world, item, anim, FLOORS, OLDT, TX, TY, WZ, SIG, CLOUDV, link, waves, BLUE, ORANGE, TG } = ctx;
   const V3 = T3.Vector3;
   const has = (k) => LIB.installed.has(k);
@@ -137,7 +138,9 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", cloud =
     anim(`sr${k}`, [M], (u) => (r.uRm = u), 1.0);
     anim(`sf${k}`, [M], (u) => (r.uF = u), 0.9);
     anim(`sb${k}`, [M], (u) => (r.uNb = u), 0.9);
-    r.ntDur = 1.4;
+    // 线槽 + 盲板：自己占一步时 1.4 秒；和「装空明装盒」同一步时先等盒子装好（0.9 秒）再走线槽（照 01 第 6 条 4F）
+    r.ntDur = 2.3;
+    r.ntDelay = 0.9;
     anim(`st${k}`, [M], (u) => (r.uNt = u), r.ntDur);
     // 86 盒 + 露在外面往下垂的线头；接到 F18G 背面的线
     r.box = grp(), r.tails = grp(), r.wires = grp();
@@ -206,8 +209,8 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", cloud =
     item(() => rowStage() && j < nRow(), [M], rowTag);
     // ③ 状态牌（文字随时间变）：两种装法各一块
     r.st = [X.tag(world, "", at(0, 0.17), TG), X.tag(world, "", at(-DX, 0.13), TG)];
-    item(() => use && LIB.fx && !NEW(), [M], r.st[0]);
-    item(() => use && LIB.fx && NEW(), [M], r.st[1]);
+    item(() => use && LIB.fx && !NEW() && stTour(LIB.tourI ?? 0), [M], r.st[0]);
+    item(() => use && LIB.fx && NEW() && stTour(LIB.tourI ?? 0), [M], r.st[1]);
     // 上云：F18G 正面上方 → 云平台；下发：云平台 → F18G
     const mkSig = (tip) => ({ wv: waves(SIG, tip.toArray(), { size: 0.11 }), up: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.8, dots: 3, speed: 0.45, opacity: 0.85, near: 0.008, far: 0.12 }), dn: link(SIG, CLOUDV, tip, { color: ORANGE, lift: 0.5, dots: 3, speed: 0.6, opacity: 0.95, near: 0.01, far: 0.13 }) });
     r.sigs = [mkSig(r.tip), mkSig(r.tipN)];
@@ -235,7 +238,8 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", cloud =
       r.box.visible = on && rm && uRm > 0.5 && (neu || !w);
       r.tails.visible = on && rm && uRm > 0.5 && !(neu ? nt : w);
       r.wires.visible = on && !neu && w && !f;
-      const kNt = clamp01(uNt);
+      const together = LIB.stage === 4 && LIB.anim.has(`sb${k}`) && LIB.anim.has(`st${k}`); // 同一步装盒子和走线槽：线槽等盒子
+      const kNt = done !== null || !LIB.anim.has(`st${k}`) ? clamp01(uNt) : together ? clamp01((uNt * r.ntDur - r.ntDelay) / (r.ntDur - r.ntDelay)) : clamp01((uNt * r.ntDur) / 1.4);
       const { blank, trunk, box: nbox } = r.kit;
       nbox.visible = on && neu && uNb > 0.001;
       nbox.position.z = WZ + (1 - uNb) * 0.14;
@@ -272,5 +276,31 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", cloud =
       }
     }
   }
-  return { R, tick, DX, XB, HALF, BW, BD };
+  // 温控器近景镜头（名字带前缀，第 3、6 条各登记一套）。近景都从西边（画面左边）略斜着看：东边是风盘，送风流线正好横在温控器前面
+  const { VIEW, box3 } = ctx;
+  function views(p) {
+    const near = (fi, { l = 0.22, r = 0.22, up = 0.22, dn = 0.18 } = {}) => ({ box: box3([TX - l, FLOORS[fi] + TY - dn, WZ], [TX + r, FLOORS[fi] + TY + up, WZ + 0.15]), dir: [-0.25, 0.1, 1] });
+    const wireView = (fi) => ({ box: box3([TX - 0.12, FLOORS[fi] + TY - 0.12, WZ], [TX + 0.12, FLOORS[fi] + TY + 0.2, WZ + 0.2]), dir: [0.85, 0.18, 0.62] });
+    const nearN = (fi, { l = 0.2, r = 0.22, up = 0.22, dn = 0.2 } = {}) => ({ box: box3([XB - l, FLOORS[fi] + TY - dn, WZ], [TX + r, FLOORS[fi] + TY + up, WZ + 0.15]), dir: [-0.25, 0.1, 1] });
+    const sideN = (fi, front = 0.08) => ({ box: box3([XB - 0.11, FLOORS[fi] + TY - 0.14, WZ], [TX + 0.09, FLOORS[fi] + TY + 0.19, WZ + front]), dir: [0.85, 0.18, 0.62] });
+    Object.assign(VIEW, {
+      [`${p}th1`]: () => near(0),
+      [`${p}th2`]: () => near(1),
+      [`${p}has`]: () => near(0, { r: 0.85 }), // ② 1F 温控器 + 右边的说明牌
+      [`${p}rec`]: () => near(0, { r: 0.85, up: 0.26 }), // ③ 1F F18G + 右边的说明牌、头上的配套牌
+      [`${p}wire1`]: () => wireView(0),
+      [`${p}wire2`]: () => wireView(1),
+      [`${p}fx2`]: () => ({ box: box3([-4.9, FLOORS[1] + 0.3, WZ], [-0.95, FLOORS[1] + 2.95, -3.2]), dir: [-0.15, 0.15, 1] }), // 2F：整间空房 + 温控器 + 头顶的风盘
+      [`${p}nSpot`]: () => nearN(0, { l: 0.3, r: 0.85, up: 0.24, dn: 0.22 }),
+      [`${p}nRec`]: () => nearN(0, { l: 0.3, r: 0.85, up: 0.26, dn: 0.24 }),
+      [`${p}nTh1`]: () => nearN(0),
+      [`${p}nTh2`]: () => nearN(1),
+      [`${p}nBox1`]: () => sideN(0),
+      [`${p}nBox2`]: () => sideN(1),
+      [`${p}nWire1`]: () => sideN(0, 0.24),
+      [`${p}nWire2`]: () => sideN(1, 0.24),
+    });
+    VIEW[`${p}nFx2`] = VIEW[`${p}fx2`];
+  }
+  return { R, tick, views, DX, XB, HALF, BW, BD };
 }

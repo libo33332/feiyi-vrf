@@ -11,11 +11,10 @@ import { mountStats } from "./stat-kit.js";
 export const META = { mode: 9, name: "风冷热泵 · 本地风盘温控器更换4G", products: ["F18G"] };
 
 export default function planC3(ctx) {
-  const { X, LIB, item, world, FLOORS, SIG, VIEW, ptBox, union, box3, TX, TY, WZ, TG } = ctx;
+  const { X, LIB, item, world, FLOORS, SIG, VIEW, ptBox, union, box3, WZ, TG } = ctx;
   const M = META.mode;
   let plan = null;
   const S = mountStats(ctx, { M, floors: [0, 1], way: () => LIB.way, rowKey: "stats" });
-  const { XB } = S;
   const CLOUD3 = [0.4, FLOORS[1] + 2.0, 2.6]; // 云平台：2F 客房前面、靠近天花的半空
   const tour0 = () => !(LIB.fx && (LIB.tourI ?? 0) > 0); // ③ 巡看走到近景以后，云平台的牌子收起
   item(() => LIB.fx && LIB.fxT > 0.5 && tour0(), [M], X.tag(SIG, "平台上看到每间房：开没开、设了多少度", [CLOUD3[0], CLOUD3[1] + 1.0, CLOUD3[2]], TG));
@@ -27,28 +26,9 @@ export default function planC3(ctx) {
   const S_DIR = [0.25, 0.18, 1];
   const roomsBox = (n = 2) => box3([-5.0, FLOORS[0] + 0.3, WZ], [-0.8, FLOORS[n - 1] + 2.95, -2.6]); // 客房：床、温控器、风盘
   // 近景都从西边（画面左边）略斜着看：东边是风盘，送风流线正好横在温控器前面
-  const near = (fi, { l = 0.22, r = 0.22, up = 0.22, dn = 0.18 } = {}) => ({ box: box3([TX - l, FLOORS[fi] + TY - dn, WZ], [TX + r, FLOORS[fi] + TY + up, WZ + 0.15]), dir: [-0.25, 0.1, 1] });
-  const wireView = (fi) => ({ box: box3([TX - 0.12, FLOORS[fi] + TY - 0.12, WZ], [TX + 0.12, FLOORS[fi] + TY + 0.2, WZ + 0.2]), dir: [0.85, 0.18, 0.62] });
-  const nearN = (fi, { l = 0.2, r = 0.22, up = 0.22, dn = 0.2 } = {}) => ({ box: box3([XB - l, FLOORS[fi] + TY - dn, WZ], [TX + r, FLOORS[fi] + TY + up, WZ + 0.15]), dir: [-0.25, 0.1, 1] });
-  const sideN = (fi, front = 0.08) => ({ box: box3([XB - 0.11, FLOORS[fi] + TY - 0.14, WZ], [TX + 0.09, FLOORS[fi] + TY + 0.19, WZ + front]), dir: [0.85, 0.18, 0.62] });
+  S.views("s3"); // 温控器近景：s3th1 / s3th2 / s3has / s3rec / s3wire1 / s3wire2 / s3fx2 / s3nSpot / s3nRec / s3nTh1 / s3nTh2 / s3nBox1 / s3nBox2 / s3nWire1 / s3nWire2 / s3nFx2（plans/stat-kit.js）
   VIEW.s3rooms = () => ({ box: roomsBox(2), dir: S_DIR });
-  VIEW.s3th1 = () => near(0);
-  VIEW.s3th2 = () => near(1);
-  VIEW.s3has = () => near(0, { r: 0.85 }); // ② 1F 温控器 + 右边的说明牌
-  VIEW.s3rec = () => near(0, { r: 0.85, up: 0.26 }); // ③ 1F F18G + 右边的说明牌、头上的配套牌
-  VIEW.s3wire1 = () => wireView(0);
-  VIEW.s3wire2 = () => wireView(1);
   VIEW.s3up = () => ({ box: union(roomsBox(2), ptBox(CLOUD3, 0.7)), dir: S_DIR });
-  VIEW.s3fx2 = () => ({ box: box3([-4.9, FLOORS[1] + 0.3, WZ], [-0.95, FLOORS[1] + 2.95, -3.2]), dir: [-0.15, 0.15, 1] }); // ③ 2F：整间空房 + 温控器 + 头顶的风盘（风盘停了，送风没了）
-  VIEW.s3nSpot = () => nearN(0, { l: 0.3, r: 0.85, up: 0.24, dn: 0.22 });
-  VIEW.s3nRec = () => nearN(0, { l: 0.3, r: 0.85, up: 0.26, dn: 0.24 });
-  VIEW.s3nTh1 = () => nearN(0);
-  VIEW.s3nTh2 = () => nearN(1);
-  VIEW.s3nBox1 = () => sideN(0);
-  VIEW.s3nBox2 = () => sideN(1);
-  VIEW.s3nWire1 = () => sideN(0, 0.24);
-  VIEW.s3nWire2 = () => sideN(1, 0.24);
-  VIEW.s3nFx2 = VIEW.s3fx2;
   const CLOUD6 = [1.0, FLOORS[2] + 2.6, 2.4]; // ⑤：3F 前面、靠近屋面的半空
   VIEW.s3row = () => ({ box: union(roomsBox(3), ptBox(CLOUD6, 0.6)), dir: [0.3, 0.2, 1] });
 
