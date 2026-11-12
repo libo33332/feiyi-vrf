@@ -84,8 +84,9 @@ export const SCENE_OF = {};
 })(TREE, []);
 
 // 场景页网址（首页在网站根目录，用相对网址，部署在子目录也对）：exhibits/<文件夹>/?mode=N（再加 extra，例如 01 的 lib=N）。场景页不认方案，不带方案号
-export function sceneHref({ slug, mode, extra } = {}) {
-  const q = [mode ? `mode=${mode}` : "", extra || ""].filter(Boolean).join("&");
+// more：再加的参数，例如客户分享页的 s=<分享码>（线上 nginx 凭它放行这一个场景页，见 server/auth.mjs 的 gate）
+export function sceneHref({ slug, mode, extra } = {}, more = "") {
+  const q = [mode ? `mode=${mode}` : "", extra || "", more].filter(Boolean).join("&");
   return `exhibits/${slug}/${q ? "?" + q : ""}`;
 }
 // 场景清单（src/scenes.js）里的名字、编号

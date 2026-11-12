@@ -10,3 +10,6 @@ launch.json
 
 # 组件库授权（shadcn 拉 ReactBits 用），不进仓库
 .env.local
+
+# 本机登录服务的数据（账号、价格、登录状态），不进仓库
+server/.data/

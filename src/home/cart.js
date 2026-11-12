@@ -1,7 +1,8 @@
 // 配置清单的计算（和界面无关），首页方案详情右栏的配置清单（Cart.jsx）用。
-// 数量按原文的配套规则算（「每2台水泵一个」= 水泵台数 ÷ 2 向上取整），也可以手动改；单价只读，来自 data/prices.json（现在是模拟价）。
+// 数量按原文的配套规则算（「每2台水泵一个」= 水泵台数 ÷ 2 向上取整），也可以手动改。
+// 单价不在网页里（2026-11-11 起，免得谁都能在网页文件里看到全部价格）：登录后由接口按账号折扣算好给过来（auth.js 的 usePrices），这里只拿来乘。
+//   data/prices.json 是模拟价，只在接口第一次启动时导入服务器的数据库，网页不再引它。
 import { SCHEMES, rateOf, selfRateOf } from "./model.js";
-import PRICES from "../../data/prices.json"; // 模拟单价，见文件里的说明
 
 export { rateOf, selfRateOf };
 
@@ -36,8 +37,8 @@ export function cartOf(l) {
 // 项目规模默认值：点位数默认 800，其余默认 1
 export const scaleOf = (scale, b) => scale[b] ?? (/点/.test(b) ? 800 : 1);
 export const autoQty = (x, scale) => (x.base ? Math.ceil(scaleOf(scale, x.base) / x.per) : 1) * (x.mult || 1);
-export const priceOf = (x) => PRICES[x.key];
-export const totalOf = (items, qty) => items.reduce((a, x) => a + qty(x) * (priceOf(x) || 0), 0);
+export const priceOf = (x, prices) => prices?.[x.key];
+export const totalOf = (items, qty, prices) => items.reduce((a, x) => a + qty(x) * (priceOf(x, prices) || 0), 0);
 
 // 填过的项目规模、手动改过的数量，按方案记在本次浏览里（sessionStorage）：去看了 3D 再回来、换个方案再回来，数还在；关掉浏览器就清掉
 // 键名带 v2（11-11）：之前记下的手动数量可能和项目规模对不上（改数量后再改规模不会重算的旧写法），换个键名一次清掉
