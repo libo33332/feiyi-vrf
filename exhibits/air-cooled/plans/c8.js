@@ -173,8 +173,9 @@ export default function planC8(ctx) {
   //   每台模块：电控箱底下出线 → 落到屋面 → 进桥架。方式一总线从 8# 电控箱（W01L）出发；方式二各台的线都拉到飞奕箱
   // =====================================================================================================
   const TXL = MODS[0].g.position.x + 1.6, TXR = MODS[4].g.position.x + 1.6, TZ = 1.3;
-  const NB = { w: 0.5, h: 0.6, d: 0.22, stand: 0.9 };
-  NB.x = TXR + 0.45; NB.z = 1.15; // 8# 主控模块东南边：挨着主控模块
+  // 飞奕箱（11-12 大脑：产品不缩小，箱子按实际宽度加大）：下排 8 个 WTEE（54 mm 宽、间距 60 mm，共约 0.48 m），上排 W01L（97 mm）+ 开关电源 120W（65 mm），两边留线槽 → 箱宽 0.66 m
+  const NB = { w: 0.66, h: 0.6, d: 0.22, stand: 0.9 };
+  NB.x = TXR + 0.12 + NB.w / 2; NB.z = 1.15; // 8# 主控模块东南边：西沿离东边那路走线槽 12 cm，挨着主控模块
   const TRAY = mat('#9ea5aa', { rough: 0.45, metal: 0.4 });
   const trayRun = (a, b) => { // 贴屋面的走线槽（底板 + 两边挡板）
     const g = new THREE.Group();
@@ -207,19 +208,19 @@ export default function planC8(ctx) {
   // =====================================================================================================
   // 方式二：飞奕箱（新加，挂在支架上、门朝南、贴飞奕标）：上排导轨 W01L + 开关电源 120W，下排导轨 8 个 WTEE
   // =====================================================================================================
-  const nb = X.cabinet({ fly: true, at: [NB.x, ROOF + NB.stand, NB.z], w: NB.w, h: NB.h, d: NB.d, stand: NB.stand, plate: ['飞奕', '集控箱'], name: '飞奕集控箱（新加）', near: true, rails: [0.4, 0.17] });
+  const nb = X.cabinet({ fly: true, at: [NB.x, ROOF + NB.stand, NB.z], w: NB.w, h: NB.h, d: NB.d, stand: NB.stand, plate: ['飞奕', '集控箱'], name: '飞奕集控箱（新加）', near: true, rails: [0.42, 0.2] });
   door('nb8', nb);
   item(() => (has('nBox') || has('nIn')) && LIB.stage !== 6, ME, nb.g);
   const nW = libPiece('W01L', 'nIn', ME, nb.inside);
-  nW.position.set(0.08, 0.4 - W_H / 2 + 0.015, 0.012);
+  nW.position.set(0.12, 0.42 - W_H / 2 + 0.015, 0.012);
   nW.add(X.product('W01L', 1));
   nW.userData.lift = 0.06;
-  const nPsu = ctx.psu(nb.inside, [-0.13, 0.42, 0], { watt: 120, key: 'nIn', schemes: ME, to: [[0.074, 0.4 - W_H / 2 + 0.01, 0.03]], labelAt: [0, 0.1, 0.1] });
-  const wtN = Array.from({ length: 8 }, (_, i) => wtee(nb.inside, [-0.2 + i * 0.057, 0.13, 0.012], 0.95, `${i + 1}#`));
+  const nPsu = ctx.psu(nb.inside, [-0.14, 0.44, 0], { watt: 120, key: 'nIn', schemes: ME, to: [[0.114, 0.42 - W_H / 2 + 0.01, 0.03]], labelAt: [0, 0.1, 0.1] });
+  const wtN = Array.from({ length: 8 }, (_, i) => wtee(nb.inside, [-0.21 + i * 0.06, 0.215, 0.012], 1, `${i + 1}#`)); // 1 倍（54 × 82 × 32 mm），中心对准下排导轨
   item('nIn', ME, ...wtN.map((w) => w.g));
-  item(() => has('nIn') && nb.t > 0.85 && camIn('c8nbIn', 'c8nb'), ME, X.tag(nb.inside, '<b>WTEE × 8</b> · 每台模块一个', [0, 0.02, 0.12], TG), X.tag(nb.inside, '<b>W01L</b> · 每个系统一个', [0.08, 0.5, 0.12], TG));
-  item(() => stepIs('nIn'), ME, X.tag(nb.g, 'W01L + 8 个 WTEE + 开关电源装进飞奕箱<br><span style="color:#8a5a00">WTEE 用 12V，取电按现场核</span>', [0.75, 0.5, 0.15], `${TG} tag-note`));
-  item(() => stepIs('nBox'), ME, X.tag(nb.g, '8# 主控模块旁边挂一个<b>空的飞奕箱</b>（门上贴飞奕标）', [0.75, 0.5, 0.15], `${TG} tag-note`));
+  item(() => has('nIn') && nb.t > 0.85 && camIn('c8nbIn', 'c8nb'), ME, X.tag(nb.inside, '<b>WTEE × 8</b> · 每台模块一个', [0, 0.11, 0.12], TG), X.tag(nb.inside, '<b>W01L</b> · 每个系统一个', [0.12, 0.53, 0.12], TG));
+  item(() => stepIs('nIn'), ME, X.tag(nb.g, 'W01L + 8 个 WTEE + 开关电源装进飞奕箱<br><span style="color:#8a5a00">WTEE 用 12V，取电按现场核</span>', [0, NB.h + 0.3, 0.15], `${TG} tag-note`));
+  item(() => stepIs('nBox'), ME, X.tag(nb.g, '8# 主控模块旁边挂一个<b>空的飞奕箱</b>（门上贴飞奕标）', [0, NB.h + 0.3, 0.15], `${TG} tag-note`));
   const nAnt = new THREE.Group();
   nb.g.add(nAnt);
   cyl(nAnt, 0.008, 0.2, [0.18, NB.h + 0.1, -0.04], MAT.dark, { segments: 8 });
@@ -356,8 +357,9 @@ export default function planC8(ctx) {
   item('c8Hz', ME, pumpTag);
   const RULE = `<b>W01L × ${N0.w01}</b> · 每个系统一个<br><b>WTEE × ${N0.wtee}</b> · 每台模块一个<br><b>电动阀 × ${N0.valve}</b> · 每台模块一个<br><b>变频器 × ${N0.vfd}</b> · 常用水泵一个`;
   item('c8Rule', ME, X.tag(world, RULE, [MODS_C[0] - 2.2, ROOF + 3.3, MODS_C[2]], `${TG} tag-rule`));
-  const stopTags = STOP.map((k) => X.tag(MODS[k].g, `<b>${k + 1}# 停机</b> · 电动阀关`, [0, 2.45, 0], `${TG} tag-cmd`));
-  item(() => fxNow() && LIB.fxT > TL.stop, ME, ...stopTags);
+  // ③ 停机的三台合成一张牌（11-12 大脑：每台一张、每个阀一张会叠成一团），放在两列模块中间、停的那几个电动阀上方；只在第二站（看电动阀）出：第一站模块牌上已经写了「3#、4#、7# 停」，两张挨着会叠；第三站看柜子、水泵，收起
+  const STOP_AT = [-2.6, HR + 1.15, -0.2];
+  item(() => fxNow() && LIB.fxT > TL.stop && tourI() === 1, ME, X.tag(world, '<b>3#、4#、7# 停机</b> · 这三台的电动阀关<br>不再从停着的模块里走水', STOP_AT, `${TG} tag-cmd`));
   item(() => fxNow() && LIB.fxT > TL.down[0] && LIB.fxT < TL.s[0], ME, X.tag(SIG, '平台：负荷低，8 台只要开 5 台<br>→ W01L 经 WTEE 停 3#、4#、7#', [CLOUDV.x - 1.2, CLOUDV.y + 1.4, CLOUDV.z], `${TG} tag-cmd`));
   item(() => fxNow() && LIB.fxT > TL.vfd[0], ME, X.tag(world, 'W01L → 变频器：水量要得少<br>1# 泵 <b>50 → 38 Hz</b>', [(PXS[0] + PXS[1]) / 2 + 2.2, ROOF + 2.2, PZ - 0.6], `${TG} tag-cmd`));
   const GO = '<b>调试</b>：W01L 读到 8 台模块，逐台试启停<br>电动阀跟着开关，变频器上下限 30～50 Hz<br>转换开关：手动 → 自动';
@@ -378,7 +380,7 @@ export default function planC8(ctx) {
   VIEW.c8fx = () => ({ box: union(modsBox(), ptBox(CLOUDV.toArray(), 0.8)), dir: [0.45, 0.6, 1] });
   VIEW.c8boxes = () => ({ box: union(...MODS.map((_, k) => ebOf(k, 0.2))), dir: [0.75, 1.0, 0.8] });
   VIEW.c8box4 = () => ({ box: union(ebOf(3, 0.6), ptBox(boxW(3, [-0.3, 0.55, 0.25]), 0.25)), dir: [1, 0.35, 0.55], pad: 1.4 });
-  VIEW.c8valves = () => ({ box: union(valvesBox(), ptBox([-2.6, HR + 0.9, -0.9], 0.3)), dir: [0.3, 0.9, 1] });
+  VIEW.c8valves = () => ({ box: union(valvesBox(), ptBox([-2.6, HR + 0.9, -0.9], 0.3), ptBox(STOP_AT, 0.3)), dir: [0.3, 0.9, 1] });
   VIEW.c8valve4 = () => ({ box: union(ptBox(VALVES[3].at, 0.5), ebOf(3, 0.1), ptBox([-2.6, HR + 0.9, -0.9], 0.3)), dir: [0.45, 0.6, 1] });
   VIEW.c8tray = () => ({ box: union(box3([TXL - 0.4, ROOF, zMin - 0.3], [NB.x + 0.4, ROOF + 1.9, TZ + 0.4]), ptBox([TXR - 1.8, ROOF + 0.6, TZ], 0.3)), dir: [0.25, 1.4, 1] });
   VIEW.c8pumps = () => ({ box: union(pumpsBox(), ptBox(pumpTag.position.toArray(), 0.3), ptBox([(PXS[0] + PXS[1]) / 2 + 2.2, ROOF + 2.2, PZ - 0.6], 0.4)), dir: [0.35, 0.5, 1] });
@@ -386,8 +388,8 @@ export default function planC8(ctx) {
   VIEW.c8oIn = () => ({ box: union(scbox([-0.47, 0.1, -0.32], [0.47, 2.2, 0.33]), ptBox(V(SC, [1.1, 1.4, 0.3]), 0.4)), dir: [0.3, 0.12, 1], pad: 1.03 });
   VIEW.c8oFx = VIEW.c8oIn;
   VIEW.c8v485 = () => ({ box: union(ebOf(7, 0.1), cabBox(SC, 0.1), ptBox([eS[0] - 1.2, ROOF + 0.8, eS[2] - 0.6], 0.3)), dir: [0.3, 0.9, 1] });
-  VIEW.c8nb = () => ({ box: union(cabBox(nb, 0.3), ebOf(7, 0.1), ptBox(V(nb, [0.75, 0.5, 0.15]), 0.3)), dir: [0.4, 0.3, 1], pad: 1.05 });
-  VIEW.c8nbIn = () => ({ box: union(cabBox(nb, 0.05), ptBox(V(nb, [0.75, 0.5, 0.15]), 0.3)), dir: [0.15, 0.12, 1], pad: 1.02 });
+  VIEW.c8nb = () => ({ box: union(cabBox(nb, 0.3), ebOf(7, 0.1), ptBox(V(nb, [0, NB.h + 0.3, 0.15]), 0.3)), dir: [-0.1, 0.7, 1], pad: 1.05 }); // 从南边高处看：东南是原有水泵柜、正南是新变频柜，平着看会被挡住
+  VIEW.c8nbIn = () => ({ box: cabBox(nb, 0.45), dir: [0.12, 0.62, 1], pad: 1.04 }); // 从南边高处往下看：正南 2 m 是新变频柜（高 2 m）、东南是原有水泵柜，平着看镜头会落进柜子里
   VIEW.c8vc = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, [-1.15, 1.3, 0.3]), 0.3)), dir: [0.3, 0.12, 1], pad: 1.02 });
   VIEW.c8vcFx = VIEW.c8vc;
   VIEW.c8feed = () => ({ box: union(cabBox(vc, 0.6), cabBox(SC, 0.6), pumpsBox()), dir: [0.25, 0.8, 1] });
@@ -568,7 +570,7 @@ export default function planC8(ctx) {
         if (vOpen < 0.99) circuit(`mod${k}`).value = flowK[k];
       }
       setTag(VALVES[k].tag, vOpen < 0.5 ? `${k + 1}# 电动阀 · <b>关</b>` : `${k + 1}# 电动阀 · 开`);
-      VALVES[k].tag.userData.hidden = !(on && has('ev') && ((fx && stop) || (camIn('c8valve4') && k === 3))); // 只给停的那三台（③）和近景那一台出牌，8 块一起出会糊成一片
+      VALVES[k].tag.userData.hidden = !(on && has('ev') && camIn('c8valve4') && k === 3); // 只在接线那一步的近景给 4# 出一张；③ 停机的三台合成一张牌（上面 STOP_AT）
     });
     if (on) {
       const hz = Math.round(50 - 12 * kHz), done = st >= 5 || has('go');
@@ -586,7 +588,7 @@ export default function planC8(ctx) {
       L.set(!powered ? '' : done && knobU > 0.95 ? (50 - 12 * kHz).toFixed(2) : '0.00', powered ? 'Hz' : '');
       SC.tag.userData.pieceVis = !camIn('c8oRow', 'c8oIn', 'c8oFx');
       if (!camIn('c8pumps', 'c8mods', 'c8fx', 'c8oFx', 'c8vcFx') && st !== 1) pumpTag.userData.hidden = true;
-      if (st === 6) modTag.userData.hidden = true;
+      if (st === 6 || (fx && tourI() === 1)) modTag.userData.hidden = true;
       // W01L 指示灯：接上天线（通电）后亮、上云后 4G 灯快闪
       const pw = old ? has('ant8') : false;
       leds[0](pw ? 1 : 0), leds[1](pw ? (Math.sin(T * 3) > 0 ? 1 : 0.2) : 0), leds[2](pw && has('cloud') ? (Math.sin(T * 9) > 0 ? 1 : 0.2) : 0);
