@@ -10,10 +10,9 @@
 import { mountRow } from '../lib-row.js';
 import { roomExtras, mountRooms } from './a2-rooms.js';
 
-// ⑥ 清单：每个装飞奕产品的柜子配 1 个开关电源（11-10 用户定的口径）。本条只有主机控制柜装 W01P（柜里 1 件）→ 每台主机 1 个 50W
-const PSU_NOTE = '每个装飞奕产品的柜子 1 个：柜里 1～2 件用 50W，3 件以上或有 FQ11 用 120W（按柜内实际供电核定）';
+// ⑥ 清单：每台主机一个 W01P + 一个 30W开关电源（11-12 用户定，原来每台主机控制柜 1 个 50W 开关电源不要了）；客房 4G 温湿度插适配器，不配电源
 
-export const META = { mode: 5, name: '水冷机组 · 主机 + 室内温度计', products: ['W01P', '4G温湿度'] };
+export const META = { mode: 5, name: '水冷机组 · 主机 + 室内温度计', products: ['W01P', '30W开关电源', '4G温湿度'] };
 
 export default function planA2(ctx) {
   const { X, THREE, LIB, item, world, c1, W01, ROOMS, CHLS, CHL_Z, FLOORS, V, box, cabBox, ptBox, union, chlBox, link, ORANGE, VIEW, KW_AT } = ctx;
@@ -30,7 +29,7 @@ export default function planA2(ctx) {
   ROOMS.forEach((r) => r.g.userData.tag?.position.set(0, 0.3, 0.05)); // 读数牌抬高一点，不盖住温湿度的屏幕（lib-a.js 原来在 0.22）
   // ③ W01P 说明牌：放在打开的柜门外侧（门板是一块空的灰板），不盖柜顶天线和柜里的 W01P（lib-a.js 自带那块 rec 牌压在柜顶，本条用这块代替）
   const REC_AT = [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3];
-  item('b2rec', [M, 7], X.tag(c1.g, '<b>W01P 水机控制器</b><br>接主控板 485 口 · 读运行数据<br>远程改出水温度 · 自带 4G 上云', REC_AT, 'tag tag-main tag-lib tag-note tag-rec'));
+  item('b2rec', [M, 7], X.tag(c1.g, '<b>W01P 水机控制器</b><br>接主控板 485 口 · 读运行数据<br>远程改出水温度 · 自带 4G 上云<br>30W开关电源供 24V', REC_AT, 'tag tag-main tag-lib tag-note tag-rec'));
   // ① 原本状态：客房其实已经够凉；机房看不到房间温度
   for (const fi of [2, 3]) item('rfeel', [M], X.tag(world, `${fi + 1}F 客房其实已经 <b>24.5 ℃</b> · 够凉了`, [-10.4, FLOORS[fi] + 1.75, -1.4], 'tag tag-main tag-lib'));
   item('nosee', [M], X.tag(world, '<b>？</b> 机房看不到房间多冷，只能一直按最热天供冷', NOSEE, 'tag tag-main tag-lib tag-warn'));
@@ -80,13 +79,13 @@ export default function planA2(ctx) {
     mode: M,
     item: '主机',
     cloudAt: CLOUD2,
-    roles: { W01P: '接主机控制板 485 口，读运行数据、按房间温度远程改出水温度；自带 4G 上云', '4G温湿度': '装在典型房间，测实际温湿度，4G 直接上云（插 220V 插座，适配器转 24V）' },
+    roles: { W01P: '接主机控制板 485 口，读运行数据、按房间温度远程改出水温度；自带 4G 上云', '30W开关电源': '导轨电源，220V 转 24V，给 W01P 供电；每台主机一个，装在主机控制柜里原来那个开关电源的位置', '4G温湿度': '装在典型房间，测实际温湿度，4G 直接上云（插 220V 插座，适配器转 24V）' },
     stages: {
       1: { say: '客房其实已经够凉，主机出水还是常年 7 ℃：机房看不到房间温度，只能按最热天供冷。', keys: ['out7', 'b2kw', 'rfeel', 'nosee'], doors: [], cam: 'b2sec', quiet: true,
         tour: [{ label: '客房和机房', cam: 'b2sec', hold: 3.2 }, { label: '主机', cam: 'b2chl1' }] },
       2: { say: '主机控制板自带 485 口，W01P 直接接；客房床头有 220V 插座，4G 温湿度插上适配器（转 24V）就能用，不用布线。', keys: ['has485', 'rsock'], doors: ['c1'], cam: 'in1', quiet: true,
         tour: [{ label: '主机 · 485 口', cam: 'in1', hold: 3.4 }, { label: '客房 · 床头插座', cam: 'b2sock3', hold: 3.2 }, { label: '两间客房', cam: 'b2sock' }] },
-      3: { say: '每台主机一个 W01P（装在主机控制柜里，配一个开关电源），每个典型房间一个 4G 温湿度。', keys: [...W01P_KEYS, 'rule', 'b2rec', 'r1', 'r1p', 'r2', 'r2p', 'rrule', 'rrec'], doors: ['c1', 'c2'], cam: 'b2rec1', quiet: true,
+      3: { say: '每台主机一套 W01P + 30W开关电源（装在主机控制柜里），每个典型房间一个 4G 温湿度。', keys: [...W01P_KEYS, 'rule', 'b2rec', 'r1', 'r1p', 'r2', 'r2p', 'rrule', 'rrec'], doors: ['c1', 'c2'], cam: 'b2rec1', quiet: true,
         tour: [{ label: '主机控制柜 · W01P', cam: 'b2rec1', hold: 3.6 }, { label: '客房 · 4G 温湿度', cam: 'b2rec3' }] },
       4: { say: '跟着中上方「下一步」一步步装：先装主机，再装客房，最后上云。', cloudScale: 3.2 },
       5: { say: '客房实测温度 → 云平台 → W01P 调高出水温度 → 主机少出力。', keys: ['b2kw', 'cloud'], doors: [], cam: 'b2fxup', fx: true, quiet: true, hideUplink: true, cloudScale: 2.0,
@@ -94,10 +93,10 @@ export default function planA2(ctx) {
       6: { say: '改主机台数、典型房间数，机房里的主机、楼上的客房跟着加减，清单跟着变。', keys: ['cloud'], doors: ['c1', 'c2'], cam: 'b2row', row: true, roomRow: true, quiet: true, hideUplink: true, cloudAt: CLOUD6, cloudScale: 2.4 },
     },
     steps: [
-      { text: '打开 1# 主机控制柜，主控板右边装一段导轨，卡上 W01P（每台主机一个）和一个开关电源（220V 转 24V，50W）', show: ['rail1', 'w1'], cam: 'in1', doors: ['c1'] },
+      { text: '打开 1# 主机控制柜，主控板右边装一段导轨卡上 W01P；柜里原来那个开关电源的位置换成 30W开关电源（每台主机一套）', show: ['rail1', 'w1'], cam: 'in1', doors: ['c1'] },
       { text: '接 485 通讯线：W01P 的 RTU 口 → 主控板 485 口', show: ['w1w'], cam: 'in1', doors: ['c1'], hand: true },
-      { text: '柜顶装 4G 吸盘天线，天线线接到 W01P；开关电源给 W01P 接上 24V，指示灯亮', show: ['ant1'], cam: 'top1', doors: ['c1'] },
-      { text: '2# 主机同样装一套：导轨、W01P、开关电源、485 线、4G 天线', show: ['rail2', 'w2', 'w2w', 'ant2'], cam: 'in2', doors: ['c1', 'c2'] },
+      { text: '柜顶装 4G 吸盘天线，天线线接到 W01P；30W开关电源给 W01P 接上 24V，指示灯亮', show: ['ant1'], cam: 'top1', doors: ['c1'] },
+      { text: '2# 主机同样装一套：导轨、W01P + 30W开关电源、485 线、4G 天线', show: ['rail2', 'w2', 'w2w', 'ant2'], cam: 'in2', doors: ['c1', 'c2'] },
       { text: '3F 客房：后墙离地 1.5 m、插座正上方装一台 4G 温湿度（每个典型房间一个）', show: ['r1'], cam: 'b2rm3', doors: ['c1', 'c2'] },
       { text: '插 220V 插座（适配器转 24V），线顺墙接到温湿度出线口，通电', show: ['r1p'], cam: 'b2rm3', doors: ['c1', 'c2'] },
       { text: '4F 客房同样装一台，插 220V 插座（适配器转 24V）', show: ['r2', 'r2p'], cam: 'b2rm4', doors: ['c1', 'c2'] },
@@ -108,7 +107,7 @@ export default function planA2(ctx) {
       { key: 'chillers', label: '主机台数', def: 2, min: 1, max: 8, cam: 'b2chl6' },
       { key: 'rooms', label: '典型房间数', def: 2, min: 1, max: 20, cam: 'b2rooms6' },
     ],
-    bom: (v) => [['W01P', v.chillers, '每台主机一个'], ['4G温湿度', v.rooms, '每个典型房间装一个'], ['开关电源 50W', v.chillers, PSU_NOTE]],
+    bom: (v) => [['W01P', v.chillers, '每台主机一个'], ['30W开关电源', v.chillers, '每台主机一个（给 W01P 供电）'], ['4G温湿度', v.rooms, '每个典型房间装一个']],
   };
 
   // ---------- 每帧（每帧都会调，不管现在是不是本条；不是本条时把自己的动画收掉） ----------

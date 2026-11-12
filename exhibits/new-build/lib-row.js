@@ -59,9 +59,13 @@ export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -
         // 控制柜：门开着、W01P 和导轨 / 天线 / 485 线都摆到位
         const pv = map.get(C.cc.pivot);
         if (pv) pv.rotation.y = -1.95;
-        for (const pg of X.pieces["W01P"] ?? []) {
+        for (const pg of [...(X.pieces["W01P"] ?? []), ...(X.pieces["30W开关电源"] ?? [])]) { // 30W开关电源：W01P 左边的导轨电源（11-12 用户定每台主机一个）
           const m = map.get(pg);
           if (m) (m.visible = ROW.cab), m.scale.setScalar(1), (m.position.y = pg.userData.home ?? pg.position.y);
+        }
+        for (const o of ctx.W01?.[0]?.p30 ?? []) { // 30W 电源那一段导轨、24V 线（lib-a.js）
+          const m = map.get(o);
+          if (m) m.visible = ROW.cab;
         }
         for (const it of C.ctl.kit.items) {
           const m = map.get(it.kind === "part" ? it.g : it.mesh);

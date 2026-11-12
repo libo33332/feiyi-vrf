@@ -9,7 +9,7 @@
 // 11-10 下午用户（截图圈了切换继电器）：「切换继电器删除，一种方案是飞奕的产品不要[装在]原有集控箱，装在配电室柜子中，另一种方案是全都放在单独的飞奕箱子里」：
 //   两种装法都不要切换继电器 K；原有集控箱（DDC）照旧是客户原有的系统，挂在配电室西墙，我们不往里装东西，它去主机、去 4# 柜的线都不动。
 // 方式一画面里装的：
-//   主机控制柜（客户原有）：W01P + 开关电源 50W（共用件 w1 / w2 自带）+ WTEE 三通转换器（主控板 485 经它同时接原有集控和 W01P；原文没写，待核，不进清单）。
+//   主机控制柜（客户原有）：W01P + 30W开关电源（共用件 w1 / w2 自带，11-12 换掉原来的开关电源 50W）+ WTEE 三通转换器（主控板 485 经它同时接原有集控和 W01P；原文没写，待核，不进清单）。
 //   配电室 4# 柜（客户原有，冷冻泵 1#、2# 两台变频器）：下排导轨（方案库里整条空着，见 kit/cabinet-interior.js DUTY-4-OLD）开关电源 x 0.06、FQ24 x 0.19，
 //     和第 3 条方式一同一个位置（01-2 定的）；220V 取自柜里 X1 端子排，FQ24 的 485 线在柜里手拉手接两台变频器。
 //   客房 4G 温湿度（插 220V 插座，适配器转 24V）；冷冻水供、回水总管各一支温度传感器，线拉到 4# 柜接 FQ24（接法待核）。
@@ -27,12 +27,11 @@ import { wtee, doorScreen, pumpRow } from './a4-parts.js';
 import { tempSensor } from './a7-parts.js';
 import { pipe, block, cyl, M as MAT, SUP, RET } from '../kit/equipment.js';
 
-export const META = { mode: 7, name: '水冷机组 · 主机 + 已有变频器 + 室内温度计', products: ['W01P', '4G温湿度', 'FQ24', '温度传感器'] };
-const PSU_NOTE = '每个装飞奕产品的柜子 1 个：柜里 1～2 件用 50W，3 件以上或有 FQ11 用 120W（按柜内实际供电核定）';
+export const META = { mode: 7, name: '水冷机组 · 主机 + 已有变频器 + 室内温度计', products: ['W01P', '30W开关电源', '4G温湿度', 'FQ24', '温度传感器'] }; // 30W开关电源：每台主机一个，给 W01P 供电（11-12 用户定）
 const SYS_MAX = 4;
 
 export default function planA4(ctx) {
-  const { X, THREE, LIB, world, item, c1, CLOUDV, SIG, W01, cabBox, ptBox, union, chlBox, link, pulse, waves, ORANGE, GREEN, BLUE, VIEW, KW_AT, ROOMS, HDR, AX0, CHWP, DUTY4, FLOORS, V, door, psu, duty4Sw, WIRE_R, tagLib, box: rbox } = ctx;
+  const { X, THREE, LIB, world, item, c1, CLOUDV, SIG, W01, cabBox, ptBox, union, chlBox, link, pulse, waves, ORANGE, GREEN, BLUE, VIEW, KW_AT, ROOMS, HDR, AX0, CHWP, DUTY4, FLOORS, V, door, psu, psu30, P30, duty4Sw, WIRE_R, tagLib, box: rbox } = ctx;
   const M = META.mode;
   const TG = 'tag tag-main tag-lib';
   const V3 = THREE.Vector3;
@@ -79,9 +78,9 @@ export default function planA4(ctx) {
   tagLib(q4, 'q4', [M]);
   q4.userData.libOnly = true;
   const Q_TO = [[Q.fq, Q.rail - 0.048, 0.03]];
-  const q50 = psu(D4I, [Q.psu, Q.rail, 0], { watt: 50, key: 'q4', schemes: [M], to: Q_TO });
-  const q120 = psu(D4I, [Q.psu, Q.rail, 0], { watt: 120, key: 'q4', schemes: [M], to: Q_TO });
-  for (const p of [q50, q120]) if (p.tag) p.tag.position.set(0, -0.12, 0.08); // 牌子放电源下面（上面是 FQ24 的牌）
+  // 75W开关电源（11-12 只用产品库 30W / 75W 两款：给 FQ24 供电的柜子一个 75W，不再分 50W / 120W），和 FQ24 一样 1 倍
+  const q75 = psu(D4I, [Q.psu, Q.rail, 0], { watt: 75, scale: 1, key: 'q4', schemes: [M], to: Q_TO });
+  if (q75.tag) q75.tag.position.set(0, -q75.h / 2 - 0.055, 0.08); // 牌子放电源下面（上面是 FQ24 的牌）
   // ⑥ 水泵多了，FQ24 跟着多：下排导轨左段再画 3 个（每 2 台泵一个，最多 4 个 = 8 台泵）
   const q4More = [-0.08, -0.16, -0.24].map((x) => {
     const g = new THREE.Group();
@@ -123,8 +122,8 @@ export default function planA4(ctx) {
   });
   item(() => (LIB.stage === 3 && isOld() && tourI() === 0) || (LIB.stage === 4 && LIB.anim.has('wt1')), [M], X.tag(c1.g, '<b>WTEE 三通转换器</b>（待核）<br>主控板 485 同时接原有集控和 W01P', [0.1, -0.1, c1.d / 2 + 0.06], `${TG} tag-note`)); // 柜子下方（放柜里右上角会被右侧面板切掉）
   // ③ W01P 配套牌、说明牌只在看主机柜那一段出（lib-a 的 rule / rec 整块都在，看别处时露在画面边上）
-  for (const c of CH) item(() => LIB.stage === 3 && isOld() && tourI() === 0, [M], X.tag(c.cc.g, '<b>W01P × 1</b> · 每台主机一个', [0, c.cc.h + 0.42, 0], `${TG} tag-rule`));
-  item(() => LIB.stage === 3 && isOld() && tourI() === 0, [M], X.tag(c1.g, '<b>W01P 水机控制器</b><br>装进原有主机控制柜 · 读运行数据<br>远程改出水温度 · 自带 4G 上云', [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3], `${TG} tag-note tag-rec`));
+  for (const c of CH) item(() => LIB.stage === 3 && isOld() && tourI() === 0, [M], X.tag(c.cc.g, '<b>W01P × 1</b> + <b>30W开关电源 × 1</b> · 每台主机一套', [0, c.cc.h + 0.42, 0], `${TG} tag-rule`));
+  item(() => LIB.stage === 3 && isOld() && tourI() === 0, [M], X.tag(c1.g, '<b>W01P 水机控制器</b><br>装进原有主机控制柜 · 读运行数据<br>远程改出水温度 · 自带 4G 上云<br>30W开关电源供 24V', [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3], `${TG} tag-note tag-rec`));
 
   // ---------- 柜外的线（不归楼的组；世界坐标） ----------
   const G = new THREE.Group();
@@ -152,7 +151,9 @@ export default function planA4(ctx) {
   // ---------- 方式二「新加飞奕箱」：配电室西墙、原有集控箱南边新挂飞奕集控箱（门朝东，门上贴飞奕标），产品全装在里面；客户原有的柜子只改线 ----------
   // 箱子坐标：局部 x → 往北（朝原有集控箱、4# 柜那边），z → 往东
   // 11-10 15:29 用户截图：「紧凑一些放置」——箱子从 0.7 × 0.9 缩到 0.5 × 0.64，产品挨着排：
-  //   上排导轨南头（画面左边）开关电源 + W01P（每台主机一个，1# 在左）；中排 WTEE 正对着各自的 W01P；下排 FQ24（每 2 台泵一个）在开关电源正下方，24V 线短；⑥ 多出来的往北（右）排。
+  //   上排导轨南头（画面左边）开关电源（给 FQ24 供电），再往北一套套 30W开关电源 + W01P（每台主机一套，电源在 W01P 左边，1# 在左；11-12 用户定）；
+  //   中排 WTEE 正对着各自的 W01P；下排 FQ24（每 2 台泵一个）在开关电源正下方，24V 线短；⑥ 多出来的往北（右）排。
+  //   上排右头（x 0.215 起）是主机来的 485 线下来的地方，一套 30W + W01P 宽 0.072，所以箱里最多画 4 套，主机再多只进清单（画面上出一块「另有 n 台」的牌子）
   //   箱子局部 x → 往北（+x 是挨着原有集控箱、4# 柜那一头，门铰链在南头）；产品（din）底边在导轨上、往上长：W01P 高约 0.15、宽 0.03，FQ24 高约 0.09、宽 0.064（11-10 量过）。
   //   箱顶出线口（南 → 北）：FQ24 去 4# 柜的 485、去原有集控箱的 485、220V、两支温度传感器、两根天线、两台主机来的 485。牌子都放在右边（北头）空着的地方。
   const FB_W = 0.5, FB_H = 0.64, R1 = 0.42, R2 = 0.245, R3 = 0.08;
@@ -162,7 +163,8 @@ export default function planA4(ctx) {
   item('fbox', [M], FB.g);
   const FI = FB.inside; // 安装板坐标：x -0.25～0.25（+x 往北）、y 离箱底、z 离安装板
   const ftop = (lx) => new V3(...V(FB, [lx, FB.h + 0.02, -0.04])); // 箱顶出线口（世界坐标）
-  const FW_X = (k) => -0.1 + k * 0.04, FT_X = FW_X, FQ_X = (j) => -0.17 + j * 0.072, PS_X = -0.19, PS_Y = R1 + 0.07;
+  const FB_MAX = 4, F30_DX = 0.0354; // 箱里最多画几套 W01P + 30W；30W开关电源中心在 W01P 中心左边多少（W01P 宽 0.029、30W 宽 0.0385，都是 1.1 倍，中间留 1.5 mm）
+  const FW_X = (k) => -0.07 + k * 0.072, FT_X = FW_X, F30_X = (k) => FW_X(k) - F30_DX, FQ_X = (j) => -0.17 + j * 0.072, PS_X = -0.19, PS_Y = R1 + 0.07;
   const WT_Y = R2 + 0.015, WT_S = 0.7, WT_H = 0.082 * WT_S; // WTEE 中心高、高度
   const fwPiece = (k) => {
     const g = k === 0 ? X.din(FB, 'W01P', [FW_X(0), R1], { scale: 1.1, text: 'W01P × 2 · 1#、2# 主机', labelAt: [0.18, 0.09, 0.1] }) : X.piece('W01P', FI);
@@ -172,20 +174,28 @@ export default function planA4(ctx) {
     return g;
   };
   [0, 1].forEach(fwPiece);
+  // 30W开关电源：每台 W01P 左边一个（跟着 W01P 那一步出现），红黑 24V 线接 W01P 顶上
+  const W_TOP = R1 + 0.135 * 1.1;
+  [0, 1].forEach((k) => psu30(FB, [F30_X(k), R1], { scale: 1.1, key: 'fw', schemes: [M], to: [FW_X(k), W_TOP], label: k === 0 ? '30W开关电源 × 2 · 每台 W01P 一个' : false }));
   const fT = [0, 1].map((k) => wtee(FI, [FT_X(k), WT_Y, 0.012], WT_S, `${k + 1}#`));
   const fwTag = X.tag(FI, 'WTEE 三通转换器 × 2（待核）', [FT_X(1) + 0.15, WT_Y, 0.09], 'tag tag-dim tag-lib');
   item('fw', [M], ...fT.map((t) => t.g), fwTag);
   const ffq = X.din(FB, 'FQ24', [FQ_X(0), R3], { scale: 0.9, text: 'FQ24 · 冷冻泵 1#、2#', labelAt: [0.16, 0.045, 0.1] });
   tagLib(ffq, 'ff', [M]);
   Object.assign(ffq.userData, { libOnly: true, lift: 0.12 });
-  const FPS_TO = [[FW_X(0), R1 - 0.004, 0.03], [FW_X(1), R1 - 0.004, 0.03], [FQ_X(0), R3 + 0.088, 0.03]]; // 24V 接两台 W01P（底下端子）、FQ24（顶上端子）
-  const f50 = psu(FI, [PS_X, PS_Y, 0], { watt: 50, key: 'ff', schemes: [M], to: FPS_TO });
-  const f120 = psu(FI, [PS_X, PS_Y, 0], { watt: 120, key: 'ff', schemes: [M], to: FPS_TO });
-  for (const p of [f50, f120]) if (p.tag) p.tag.position.set(0.04, 0.12, 0.12); // 牌子放在电源头顶、箱顶下沿
+  const FPS_TO = [[FQ_X(0), R3 + 0.088, 0.03]]; // 24V 只接 FQ24（顶上端子）；W01P 各有自己的 30W开关电源（11-12）
+  const f75 = psu(FI, [PS_X, PS_Y, 0], { watt: 75, scale: 1.1, key: 'ff', schemes: [M], to: FPS_TO }); // 75W开关电源：给 FQ24 供电（和 W01P 一样 1.1 倍）
+  if (f75.tag) f75.tag.position.set(0.04, f75.h / 2 + 0.03, 0.12); // 牌子放在电源头顶、箱顶下沿
   // ⑥ 多出来的：W01P、WTEE 按主机台数（第 3～8 个，往北排），FQ24 按水泵台数（第 2～4 个）
   const extra = (model, x, y, sc) => { const g = new THREE.Group(); g.position.set(x, y, 0.012); g.add(X.product(model, sc)); g.visible = false; FI.add(g); return g; };
-  const fWMore = Array.from({ length: 6 }, (_, j) => extra('W01P', FW_X(j + 2), R1, 1.1));
-  const fTMore = Array.from({ length: 6 }, (_, j) => { const t = wtee(FI, [FT_X(j + 2), WT_Y, 0.012], WT_S, `${j + 3}#`); t.g.visible = false; return t.g; });
+  const fWMore = Array.from({ length: FB_MAX - 2 }, (_, j) => extra('W01P', FW_X(j + 2), R1, 1.1));
+  const fTMore = Array.from({ length: FB_MAX - 2 }, (_, j) => { const t = wtee(FI, [FT_X(j + 2), WT_Y, 0.012], WT_S, `${j + 3}#`); t.g.visible = false; return t.g; });
+  const f30More = Array.from({ length: FB_MAX - 2 }, (_, j) => { // 多出来的 W01P 各配一个 30W开关电源 + 24V 线
+    const k = j + 2, x = F30_X(k), top = R1 + P30.h * 1.1, up = W_TOP + 0.012, g = extra('30W开关电源', x, R1, 1.1);
+    for (const [col, dx, dz] of [['#d8322b', -0.005, 0.04], ['#1d1f22', 0.005, 0.046]]) g.add(pipe(g, [[dx, top - R1, dz - 0.012], [dx, up - R1 + (dx > 0 ? 0.004 : 0), dz - 0.012], [FW_X(k) - x + dx * 0.8, up - R1 + (dx > 0 ? 0.004 : 0), dz - 0.012], [FW_X(k) - x + dx * 0.8, W_TOP - R1, dz - 0.012]], 0.0018, col));
+    return g;
+  });
+  const fMore = X.tag(FI, '', [0.12, R2 - 0.075, 0.1], 'tag tag-dim tag-lib'); // 主机比箱里画得下的多：「另有 n 台」。次要牌（走近了才出）：⑤ 全景里箱子头上的牌已经写了台数
   const fFqMore = Array.from({ length: 3 }, (_, j) => extra('FQ24', FQ_X(j + 1), R3, 0.9));
   // 220V：从旁边 4# 柜（配电柜）柜顶引出，沿墙上方走到飞奕集控箱顶，正对开关电源进箱
   const p4 = new V3(...V(DUTY4, [-0.4, DUTY4.h + 0.02, -0.2])), fp = ftop(PS_X);
@@ -277,13 +287,13 @@ export default function planA4(ctx) {
   const csAt = () => (HDR?.CS?.g ? HDR.CS.g.getWorldPosition(new V3()) : new V3(-5.0, 3.0, 0.55));
   const evAt = () => (HDR?.EV?.g ? HDR.EV.g.getWorldPosition(new V3()) : new V3(-8.0, 3.0, 3.1));
   { const c = csAt();
-    item(seg3(3), [M], X.tag(world, '<b>温度传感器 × 2</b> · 每个水系统一套（进、回各 1 支）', [c.x, c.y + 0.95, c.z], `${TG} tag-rule`)); // 11-12 从 0.85 抬高：窄框里贴着下面的说明牌
+    item(seg3(3), [M], X.tag(world, '<b>温度传感器 × 2</b> · 每个水系统一套（进、回各 1 支）', [c.x, c.y + 1.05, c.z], `${TG} tag-rule`)); // 11-12 从 0.85 抬高：窄框里贴着下面的说明牌
     item(seg3o(3), [M], X.tag(world, '<b>温度传感器</b>（进回水温度 + 变送器）<br>插在冷冻水供、回水总管上<br>线拉到配电室 4# 柜接 FQ24（接法待核）', [c.x + 1.3, c.y + 0.45, c.z], `${TG} tag-note tag-rec`));
     item(seg3n(3), [M], X.tag(world, '<b>温度传感器</b>（进回水温度 + 变送器）<br>插在冷冻水供、回水总管上<br>线拉到飞奕集控箱接 FQ24（接法待核）', [c.x + 1.3, c.y + 0.45, c.z], `${TG} tag-note tag-rec`)); }
   // 方式二 ③：第 1 站飞奕集控箱（配套牌 + 说明牌），第 2 站主机控制柜（不装东西，只改线）
   const REC_FB = [-0.8, 0.45, 0.35]; // 箱子南边（门往南开，牌子再往南让开门）
-  item(seg3n(0), [M], X.tag(FB.g, '<b>W01P × 2</b> · 每台主机一个　<b>FQ24 × 1</b> · 每 2 台水泵一个', [0, FB.h + 0.32, 0.1], `${TG} tag-rule`));
-  item(seg3n(0), [M], X.tag(FB.g, '<b>新加的飞奕集控箱</b> · 门上贴飞奕标<br>W01P、FQ24、开关电源单独装在里面<br>客户原有的柜子不装东西，只改线', REC_FB, `${TG} tag-note tag-rec`));
+  item(seg3n(0), [M], X.tag(FB.g, '<b>W01P + 30W开关电源 × 2</b> · 每台主机一套　<b>FQ24 × 1</b> · 每 2 台水泵一个', [0, FB.h + 0.32, 0.1], `${TG} tag-rule`));
+  item(seg3n(0), [M], X.tag(FB.g, '<b>新加的飞奕集控箱</b> · 门上贴飞奕标<br>W01P + 30W开关电源、FQ24、75W开关电源装在里面<br>客户原有的柜子不装东西，只改线', REC_FB, `${TG} tag-note tag-rec`));
   item(seg3n(1), [M], X.tag(c1.g, '<b>原有主机控制柜 · 不装东西</b><br>主控板 485 线改拉到飞奕集控箱', [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3], `${TG} tag-note tag-rec`));
   // ⑤
   const tSw = X.tag(world, '', swAt, TG);
@@ -381,6 +391,7 @@ export default function planA4(ctx) {
     fxFlow: 0.8,
     roles: {
       W01P: '装进客户原有的主机控制柜，485 经 WTEE 三通和原有集控一起接主控板，按房间温度远程调出水温度；自带 4G 上云',
+      '30W开关电源': '导轨电源，220V 转 24V，给 W01P 供电；每台主机一个：方式一装在主机控制柜里原来那个开关电源的位置，方式二在飞奕集控箱里每台 W01P 左边',
       '4G温湿度': '装在典型房间，测实际温湿度，4G 直接上云（插 220V 插座，适配器转 24V）',
       FQ24: '装进配电室 4# 柜（变频器柜）或新加的飞奕集控箱，经 485 接冷冻泵 1#、2# 的变频器，按供回水温差调水泵频率；每 2 台水泵一个',
       '温度传感器': '冷冻水供水、回水总管各一支，测温差（进回水温度 + 变送器），线拉回原有集控箱',
@@ -396,17 +407,17 @@ export default function planA4(ctx) {
       4: { say: '跟着中上方「下一步」一步步装：先主机控制柜，再配电室 4# 柜、总管，最后客房、上云。', quiet: true, cloudScale: 2.0 },
       5: { say: '并存：转换开关打到远程 → 飞奕接管（原有集控保留做备用；打到本地，现场按钮优先）→ W01P 调高出水温度、FQ24 让水泵降频。', keys: ['cloud'], doors: [], cam: 'a4sw', fx: true, quiet: true, hideUplink: true, cloudAt: CLOUD5, cloudScale: 1.8,
         tour: [{ label: '4# 柜门 · 转换开关', cam: 'a4sw', hold: 99 }, { label: '主机 · 出水 7 → 9 ℃', cam: 'a4dn', hold: 99 }, { label: '温度 → 4# 柜 FQ24 → 变频器', cam: 'a4fx4', hold: 99 }, { label: '水泵 · 50 → 40 Hz', cam: 'a4pump5' }] },
-      6: { say: '点 − / + 改台数：机房里的主机、水泵、水系统、客房跟着加减，配电室 4# 柜里的 FQ24、开关电源跟着变，清单跟着变。', keys: ['cloud'], roomRow: true, doors: ['duty4'], cam: 'a4row6', row: true, quiet: true, hideUplink: true, cloudAt: row.cloud, cloudScale: 1.6 },
+      6: { say: '点 − / + 改台数：机房里的主机、水泵、水系统、客房跟着加减，配电室 4# 柜里的 FQ24 跟着变（75W开关电源一直 1 个），清单跟着变。', keys: ['cloud'], roomRow: true, doors: ['duty4'], cam: 'a4row6', row: true, quiet: true, hideUplink: true, cloudAt: row.cloud, cloudScale: 1.6 },
     },
     // 两种装法（plan-library.js 的 ways）：方式一的步骤就是原来 01-1 做的那 11 步；方式二另写，②③④⑤⑥ 按装法覆盖 stages 里的几项
     ways: [
       { key: 'old', name: '原有柜子里加装', steps: [
-        { text: '打开 1# 主机控制柜（客户原有），主控板右边装一段导轨，卡上 W01P（每台主机一个）和开关电源（220V 转 24V，50W）', show: ['rail1', 'w1'], cam: 'in1', doors: ['c1'] },
+        { text: '打开 1# 主机控制柜（客户原有），主控板右边装一段导轨卡上 W01P；柜里原来那个开关电源的位置换成 30W开关电源（每台主机一套）', show: ['rail1', 'w1'], cam: 'in1', doors: ['c1'] },
         { text: '装 WTEE 三通转换器（待核）：主控板 485 口接 WTEE，原来去原有集控箱的 485 线改接到 WTEE，另一路接 W01P', show: ['wt1'], cam: 'a4wt', doors: ['c1'], hand: true },
-        { text: '柜顶装 4G 吸盘天线，天线线接到 W01P；开关电源给 W01P 接上 24V，指示灯亮', show: ['ant1'], cam: 'top1', doors: ['c1'] },
-        { text: '2# 主机同样装一套：导轨、W01P、开关电源、WTEE、4G 天线', show: ['rail2', 'w2', 'wt2', 'ant2'], cam: 'in2', doors: ['c1', 'c2'] },
-        { text: '打开配电室 4# 柜（客户原有，装着冷冻泵 1#、2# 的变频器），下排导轨空位卡上 FQ24 × 1（两台泵共用）和开关电源 50W；原有集控箱不动，不另加箱子', show: ['q4'], cam: 'a4q4', doors: ['duty4'] },
-        { text: '接线：开关电源取柜里原有的 220V，出 24V 给 FQ24；FQ24 的 485 线在柜里手拉手接两台变频器的 485 口', show: ['q4w'], cam: 'a4q4w', doors: ['duty4'] },
+        { text: '柜顶装 4G 吸盘天线，天线线接到 W01P；30W开关电源给 W01P 接上 24V，指示灯亮', show: ['ant1'], cam: 'top1', doors: ['c1'] },
+        { text: '2# 主机同样装一套：导轨、W01P + 30W开关电源、WTEE、4G 天线', show: ['rail2', 'w2', 'wt2', 'ant2'], cam: 'in2', doors: ['c1', 'c2'] },
+        { text: '打开配电室 4# 柜（客户原有，装着冷冻泵 1#、2# 的变频器），下排导轨空位卡上 FQ24 × 1（两台泵共用）和 75W开关电源；原有集控箱不动，不另加箱子', show: ['q4'], cam: 'a4q4', doors: ['duty4'] },
+        { text: '接线：75W开关电源取柜里原有的 220V，出 24V 给 FQ24；FQ24 的 485 线在柜里手拉手接两台变频器的 485 口', show: ['q4w'], cam: 'a4q4w', doors: ['duty4'] },
         { text: '冷冻水供水总管装一支温度传感器，线拉到配电室 4# 柜，接 FQ24（接法待核）', show: ['tCS', 'q4cs'], cam: 'a4cs', doors: [] },
         { text: '冷冻水回水总管同样装一支（进、回各一支 = 一套）', show: ['tEV', 'q4ev'], cam: 'a4ev', doors: [] },
         { text: '3F 客房后墙 1.5 m 装一台 4G 温湿度，插 220V 插座（适配器转 24V），线顺墙接到温湿度出线口', show: ['r1', 'r1p'], cam: 'b2rm3', doors: [] },
@@ -415,9 +426,9 @@ export default function planA4(ctx) {
       ] },
       { key: 'new', name: '新加飞奕箱', steps: [
         { text: '配电室西墙、原有集控箱南边挂一个新的飞奕集控箱（门上贴飞奕标）。客户原有的主机控制柜、原有集控箱都不装东西，只改线', show: ['fbox'], cam: 'a4fbox', doors: [] },
-        { text: '打开飞奕集控箱，上面导轨卡上 W01P × 2（每台主机一个），中间导轨卡上 WTEE 三通转换器 × 2（待核）', show: ['fw'], cam: 'a4fboxIn', doors: ['fbox'] },
-        { text: '下面导轨卡上 FQ24 × 1（冷冻泵 1#、2# 共用），上面导轨左边（W01P 旁边）卡上开关电源 120W（箱里 3 件产品以上用 120W）', show: ['ff'], cam: 'a4fboxIn', doors: ['fbox'] },
-        { text: '接电：220V 从旁边 4# 柜引过来，接开关电源；开关电源出 24V，接 W01P 和 FQ24', show: ['fpow'], cam: 'a4fpow', doors: ['fbox'] },
+        { text: '打开飞奕集控箱，上面导轨卡上 W01P + 30W开关电源 × 2 套（每台主机一套，电源在 W01P 左边），中间导轨卡上 WTEE 三通转换器 × 2（待核）', show: ['fw'], cam: 'a4fboxIn', doors: ['fbox'] },
+        { text: '下面导轨卡上 FQ24 × 1（冷冻泵 1#、2# 共用），上面导轨最左边卡上 75W开关电源（给 FQ24 供电）', show: ['ff'], cam: 'a4fboxIn', doors: ['fbox'] },
+        { text: '接电：220V 从旁边 4# 柜引过来，接 75W开关电源和两个 30W开关电源；75W 出 24V 接 FQ24，30W 各给一台 W01P', show: ['fpow'], cam: 'a4fpow', doors: ['fbox'] },
         { text: '改 485 线：两台主机控制柜里主控板的 485 线（原来接原有集控箱）改拉到飞奕集控箱，接 WTEE；WTEE 一路接 W01P，另一路接回原有集控箱', show: ['f485'], cam: 'a4f485', doors: ['fbox'], hand: true },
         { text: 'FQ24 的 485 线从飞奕集控箱拉到配电室 4# 柜，进柜手拉手接冷冻泵 1#、2# 两台变频器的 485 口（原有集控箱的线不动）', show: ['fvfd'], cam: 'a4fvfd', doors: ['fbox', 'duty4'] },
         { text: '冷冻水供水总管装一支温度传感器，线拉到飞奕集控箱，接 FQ24（接法待核）', show: ['tCS', 'fcs'], cam: 'a4cs', doors: [] },
@@ -428,13 +439,13 @@ export default function planA4(ctx) {
       ], stages: {
         2: { say: '这些能直接用：主机主控板 485 口（已经接到原有集控）、4# 柜门每台变频器一个转换开关、客房 220V 插座；原有集控箱南边的墙上有位置挂一个新箱子，旁边 4# 柜有 220V。', keys: ['has485', 'pre485', 'presw', 'fspot', 'rsock'], doors: ['c1'],
           tour: [{ label: '主机 485 口', cam: 'in1', hold: 3.2 }, { label: '4# 柜门转换开关', cam: 'a4sw', hold: 3.2 }, { label: '原有集控箱旁边 · 新箱子的位置', cam: 'a4fspot', hold: 3.2 }, { label: '客房插座', cam: 'a4sock' }] },
-        3: { say: '我们的产品全装进一个新加的飞奕集控箱（门上贴飞奕标）：W01P × 2、FQ24、开关电源；客户原有的主机控制柜、原有集控箱不装东西，只改线。客房 4G 温湿度、总管温度传感器照装。',
+        3: { say: '我们的产品全装进一个新加的飞奕集控箱（门上贴飞奕标）：W01P + 30W开关电源 × 2 套、FQ24、75W开关电源；客户原有的主机控制柜、原有集控箱不装东西，只改线。客房 4G 温湿度、总管温度传感器照装。',
           keys: ['fbox', 'fw', 'ff', 'fpow', 'f485', 'fvfd', 'tCS', 'tEV', 'fcs', 'fev', 'fant', 'r1', 'r1p', 'r2', 'r2p', 'rrule', 'rrec'], doors: ['fbox'], cam: 'a4fboxRec',
           tour: [{ label: '飞奕集控箱（新加）', cam: 'a4fboxRec', hold: 3.4 }, { label: '原有主机控制柜 · 只改线', cam: 'rec1', hold: 3.0 }, { label: '4G 温湿度 · 客房', cam: 'a4rm3', hold: 3.0 }, { label: '温度传感器 · 总管', cam: 'a4hdr3' }] },
         4: { say: '跟着中上方「下一步」一步步装：先挂飞奕集控箱、往箱里装产品、接电，再改 485 线和控制线，装总管温度传感器，最后客房、上云。' },
         5: { say: '并存：转换开关打到远程 → 飞奕接管（原有集控保留做备用）→ 飞奕集控箱里的 W01P 调高出水温度、FQ24 让水泵降频。', doors: ['fbox'], cloudAt: CLOUD5B,
           tour: [{ label: '4# 柜门 · 转换开关', cam: 'a4sw', hold: 99 }, { label: '主机 · 出水 7 → 9 ℃', cam: 'a4dn2', hold: 99 }, { label: '温度 → 飞奕集控箱 → 变频器', cam: 'a4fx4b', hold: 99 }, { label: '水泵 · 50 → 40 Hz', cam: 'a4pump5' }] },
-        6: { say: '点 − / + 改台数：机房里的主机、水泵、水系统、客房跟着加减，飞奕集控箱里的 W01P、FQ24、开关电源跟着变，清单跟着变。', doors: ['fbox'] },
+        6: { say: '点 − / + 改台数：机房里的主机、水泵、水系统、客房跟着加减，飞奕集控箱里的 W01P + 30W开关电源、FQ24 跟着变（75W开关电源一直 1 个），清单跟着变。', doors: ['fbox'] },
       } },
     ],
     fx: { text: '并存：转换开关打到远程 → 飞奕接管（原有集控保留做备用；打到本地，现场按钮优先）→ W01P 把出水从 7 调到 9 ℃，FQ24 把冷冻泵从 50 降到 40 Hz', dur: DUR, screen: { out: '9.0 ℃', load: '52 %', hi: true } },
@@ -445,24 +456,24 @@ export default function planA4(ctx) {
       { key: 'systems', label: '水系统个数', def: 1, min: 1, max: 4, cam: 'a4pump6' },
     ],
     bom: (v, way) => {
-      const f = Math.ceil(v.pumps / 2), big = f >= 3; // 方式一：4# 柜里 FQ24 3 个以上用 120W
-      if (way === 'new') { // 方式二：全装在一个飞奕集控箱里，箱里 W01P + FQ24 共 n 件，1～2 件 50W、3 件以上 120W
-        const n = v.chillers + f, w = n >= 3 ? 120 : 50;
+      const f = Math.ceil(v.pumps / 2);
+      if (way === 'new') { // 方式二：全装在一个飞奕集控箱里；W01P 各配一个 30W开关电源，箱子一个 75W开关电源给 FQ24 供电（11-12 只用这两款）
         return [
           ['W01P', v.chillers, '每台主机一个（装在新加的飞奕集控箱里）'],
+          ['30W开关电源', v.chillers, '每台主机一个（给 W01P 供电）'],
           ['4G温湿度', v.rooms, '每个典型房间装一个'],
           ['FQ24', f, '每 2 台水泵一个（装在飞奕集控箱里）'],
           ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）'],
-          [`开关电源 ${w}W`, 1, `飞奕集控箱 1 个：箱里 W01P × ${v.chillers} + FQ24 × ${f} 共 ${n} 件（1～2 件用 50W，3 件以上用 120W，按柜内实际供电核定）`],
+          ['75W开关电源', 1, '每个装了 FQ24 的柜子一个（飞奕集控箱 1 个）'],
         ];
       }
       return [
         ['W01P', v.chillers, '每台主机一个（装进原有主机控制柜）'],
+        ['30W开关电源', v.chillers, '每台主机一个（给 W01P 供电）'],
         ['4G温湿度', v.rooms, '每个典型房间装一个'],
         ['FQ24', f, '每 2 台水泵一个（装进配电室 4# 柜）'],
         ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）'],
-        ['开关电源 50W', v.chillers + (big ? 0 : 1), `${PSU_NOTE}。主机控制柜每台 1 个${big ? '' : '，配电室 4# 柜 1 个'}`],
-        ...(big ? [['开关电源 120W', 1, `配电室 4# 柜 1 个：柜里 FQ24 × ${f}（3 件以上用 120W，按柜内实际供电核定）`]] : []),
+        ['75W开关电源', 1, '每个装了 FQ24 的柜子一个（配电室 4# 柜 1 个）'], // 主机控制柜里不配（W01P 用自己的 30W开关电源，11-12）
       ];
     },
   };
@@ -523,33 +534,25 @@ export default function planA4(ctx) {
     const kv = fx && t > T_VFD && t < T_PUMP ? (t - T_VFD) / (T_PUMP - T_VFD) : null;
     q485(isOld() ? kv : null);
     fToVfd(isNew() ? kv : null);
-    // 原有集控箱里的 FQ24、开关电源：⑥ 按水泵台数（每 2 台一个；3 个以上用 120W）
-    const f = row6 ? nFq() : 1, big = f >= 3;
+    // 4# 柜里的 FQ24：⑥ 按水泵台数（每 2 台一个）；75W开关电源一直是 1 个
+    const f = row6 ? nFq() : 1;
     q4More.forEach((g, j) => (g.visible = on && has('q4') && j + 1 < f));
-    if (on && has('q4')) {
-      q50.g.visible = !big;
-      q120.g.visible = big;
-      if (q50.tag) q50.tag.userData.hidden = big;
-      if (q120.tag) q120.tag.userData.hidden = !big;
-    }
     t46.userData.hidden = !(row6 && isOld());
-    if (row6 && isOld()) html(t46, `<b>配电室 4# 柜</b><br>FQ24 × ${f} · 开关电源 ${big ? 120 : 50}W`);
-    // 方式二：飞奕集控箱里的 W01P、WTEE 按主机台数，FQ24 按水泵台数；开关电源按箱里件数（W01P + FQ24，3 件以上 120W）
-    const nc = row6 ? Math.max(1, Math.min(8, LIB.qty?.chillers ?? 2)) : 2, nf = row6 ? nFq() : 1, fbig = nc + nf >= 3;
+    if (row6 && isOld()) html(t46, `<b>配电室 4# 柜</b><br>FQ24 × ${f} · 75W开关电源 × 1`);
+    // 方式二：飞奕集控箱里的 W01P、30W开关电源、WTEE 按主机台数（最多画 FB_MAX 套），FQ24 按水泵台数；箱子的 75W开关电源一直 1 个，给 FQ24 供电
+    const nc = row6 ? Math.max(1, Math.min(8, LIB.qty?.chillers ?? 2)) : 2, nf = row6 ? nFq() : 1;
     fWMore.forEach((g, j) => (g.visible = on && has('fw') && j + 3 <= nc));
     fTMore.forEach((g, j) => (g.visible = on && has('fw') && j + 3 <= nc));
+    f30More.forEach((g, j) => (g.visible = on && has('fw') && j + 3 <= nc));
+    const moreN = row6 && isNew() && has('fw') && (FB.t ?? 1) > 0.85 ? nc - FB_MAX : 0;
+    fMore.userData.hidden = moreN <= 0;
+    if (moreN > 0) html(fMore, `另有 <b>${moreN}</b> 台主机的 W01P + 30W开关电源<br>（箱里只画 ${FB_MAX} 套，清单照填的数）`);
     fFqMore.forEach((g, j) => (g.visible = on && has('ff') && j + 2 <= nf));
-    if (on && has('ff')) {
-      f50.g.visible = !fbig;
-      f120.g.visible = fbig;
-      if (f50.tag) f50.tag.userData.hidden = fbig;
-      if (f120.tag) f120.tag.userData.hidden = !fbig;
-    }
     // 柜门关着时，柜里的次要牌（开关电源、WTEE、空位）别透过门显示出来（照 kit 产品名字牌的做法：门开到 0.85 以上才出）
-    for (const tg of [q50.tag, q120.tag, slotTag]) if (tg && (DUTY4.t ?? 1) < 0.85) tg.userData.hidden = true;
-    for (const tg of [f50.tag, f120.tag, fwTag]) if (tg && (FB.t ?? 1) < 0.85) tg.userData.hidden = true;
+    for (const tg of [q75.tag, slotTag]) if (tg && (DUTY4.t ?? 1) < 0.85) tg.userData.hidden = true;
+    for (const tg of [f75.tag, fwTag]) if (tg && (FB.t ?? 1) < 0.85) tg.userData.hidden = true;
     tFb6.userData.hidden = !(row6 && isNew());
-    if (row6 && isNew()) html(tFb6, `<b>飞奕集控箱</b><br>W01P × ${nc} · FQ24 × ${nf} · 开关电源 ${fbig ? 120 : 50}W`);
+    if (row6 && isNew()) html(tFb6, `<b>飞奕集控箱</b><br>W01P + 30W开关电源 × ${nc}<br>FQ24 × ${nf} · 75W开关电源 × 1`); // 三行（一行太长，盖住主机一排西头那台的牌）
     // ⑥ 水系统
     const ns = nSys();
     SYS.forEach((g, j) => {

@@ -68,12 +68,11 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
   };
   const BOX = mat('#d3d6d8', { rough: 0.5, metal: 0.1 });
   const WR = ctx.WIRE_R ?? 0.007; // 箱外 485 线半径
-  const PSU_BIG = [0.1, 0.16, 0.1];
-  // 开关电源（共用部分的 ctx.psu 画；还没有就先空着位置）：放在小箱底部，红黑线接到箱里的产品
-  const psuAt = (parent, at, to, watt = 50) => {
+  // 75W开关电源（共用部分的 ctx.psu 画产品库模型；11-12 只用 30W / 75W 两款，这一排没有 W01P，都是 75W）：放在小箱 / 柜子底部，红黑线接到箱里的产品
+  const psuAt = (parent, at, to) => {
     if (typeof ctx.psu !== 'function') return null;
     try {
-      return ctx.psu(parent, at, { watt, to, size: PSU_BIG }); // 小箱里的产品都放大了 2.2 倍，电源也放大一点（约 1.8 倍），不然缩成一小块
+      return ctx.psu(parent, at, { watt: 75, to, scale: 1.8 }); // 和原有变频柜里的产品一样 1.8 倍（小箱里的产品 2.2 倍，电源放在底部放不下 2.2 倍）
     } catch (err) {
       console.warn('方案库水泵一排：开关电源没画出来', err);
       return null;
@@ -124,7 +123,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
     vfdW.push(pipe(g, [[-0.13, 0.8, zw], [-0.13, 0.9, zw]], 0.005, GREEN));
     // 开关电源：按柜里几件产品各备一个（n31 = 0～4），tick 里只开对的那个；3 件以上 120W
     const psus = F31X.concat([null]).map((_, n31) => {
-      const r = psuAt(g, [0.19, 0.16, CZ - 0.002], [[-0.19, CY, CZ + 0.03], ...F31X.slice(0, n31).map((x) => [x, CY, CZ + 0.03])], 1 + n31 >= 3 ? 120 : 50);
+      const r = psuAt(g, [0.19, 0.16, CZ - 0.002], [[-0.19, CY, CZ + 0.03], ...F31X.slice(0, n31).map((x) => [x, CY, CZ + 0.03])]);
       if (r?.g) r.g.visible = false;
       return r?.g ?? null;
     });
@@ -147,7 +146,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
       for (const x of [-0.6, 0.6]) block(g, [x - 0.025, 0, dz - 0.05], [x + 0.025, PY - PR, dz + 0.05], MAT.steel); // 管架
     }
     const own = stand(g, [BX, 0, 0], 'FQ31');
-    psuAt(own, [0.075, 0.1, -0.085], [[0, 0.58, -0.06]]);
+    psuAt(own, [0.075, 0.17, -0.085], [[0, 0.58, -0.06]]); // 中心 0.17：1.8 倍高 0.23，底边在箱底座上面
     const fqBox = [own, cyl(g, 0.008, 0.2, [BX + 0.08, BH + 0.1, -0.04], MAT.dark, { segments: 8 })]; // 自己的 FQ31 箱（FQ24 箱不够时才出）+ 4G 天线
     const tag = X.tag(g, '', [0, 2.35, 0], 'tag tag-main tag-lib tag-rule');
     const sub = [['供水', -DZ], ['回水', DZ]].map(([n, dz]) => X.tag(g, n, [0.95, PY + 0.3, dz], 'tag tag-main tag-lib'));
@@ -224,7 +223,7 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
         tip.position.set(0.08, BH + 0.2, -0.04);
         fq.add(tip);
         f31 = { objs: [p31, ant], wv: waves(fq, tip.position.toArray(), { size: 0.35 }), ln: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.9, dots: 5, speed: 0.5, opacity: 1, near: 0.05, far: 0.2 }) };
-        psuAt(fq, [0.075, 0.1, -0.085], [[-0.06, 0.68, -0.06], [0, 0.3, -0.06]]); // 接 FQ24 的线走 FQ31 左边，不从它正面穿过
+        psuAt(fq, [0.075, 0.17, -0.085], [[-0.06, 0.68, -0.06], [0, 0.3, -0.06]]); // 接 FQ24 的线走 FQ31 左边，不从它正面穿过
         oc = oldCab(g);
       }
       return { g, x: X0 - GAP * Math.min(k, 2), s: 0, tag, wire, mot, fq, fqTag, f31, oc, runCl, stbCl, vfdG };
@@ -303,8 +302,8 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
         sl.oc.tag.userData.hidden = !(on && sl.s > 0.9 && sl.oc.g.visible);
         const pumpsOf = single ? `泵 ${k + 1}#` : `泵 ${k + 1}#、${k + 2}#`;
         const sysOf = n31 === 1 ? `水系统 ${j + 1}` : `水系统 ${Array.from({ length: n31 }, (_, i) => j + 1 + i).join('、')}`;
-        if (vcab) html(sl.oc.tag, `<b>原有启动柜</b> · ${pumpsOf}<br><b>变频器 × ${single ? 1 : 2}</b> + <b>FQ24 × 1</b><br>开关电源 50W`);
-        else if (cabs) html(sl.oc.tag, `<b>原有变频柜</b> · ${pumpsOf}<br><b>FQ24 × 1</b>${n31 ? ` + <b>FQ31 × ${n31}</b>（${sysOf}）` : ''}<br>开关电源 ${1 + n31 >= 3 ? 120 : 50}W`);
+        if (vcab) html(sl.oc.tag, `<b>原有启动柜</b> · ${pumpsOf}<br><b>变频器 × ${single ? 1 : 2}</b> + <b>FQ24 × 1</b><br>75W开关电源`);
+        else if (cabs) html(sl.oc.tag, `<b>原有变频柜</b> · ${pumpsOf}<br><b>FQ24 × 1</b>${n31 ? ` + <b>FQ31 × ${n31}</b>（${sysOf}）` : ''}<br>75W开关电源`);
         else html(sl.fqTag, cmp ? (m31 ? '<b>FQ24 + FQ31</b>' : '<b>FQ24 × 1</b>') : `<b>FQ24 × 1</b> · ${pumpsOf}${m31 ? `<br><b>FQ31 × 1</b> · 水系统 ${j + 1}（4G 上云）` : `<br>485 接${withVfd ? '变频器' : '各自变频器'}`}`);
         sl.fqTag.position.y = cmp ? BH + 0.35 + ((k / 2) % 2) * 0.25 : BH + 1.2; // 短牌时相邻的 FQ24 牌高低错开；长牌抬高到泵名牌上面（11-12，原来 BH + 0.5 压着泵名牌）
       }

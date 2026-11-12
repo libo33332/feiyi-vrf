@@ -72,7 +72,7 @@ export function pumpRow5(ctx, { modes, old, sysZ, fq11N = () => 1, toCab = null,
     }
     if (typeof ctx.psu === 'function') {
       try {
-        ctx.psu(g, [0.19, 0.16, CZ - 0.002], { watt: j === 0 ? 120 : 50, to, size: [0.1, 0.16, 0.1] }); // 不跟步骤键：牌子跟着柜子显示
+        ctx.psu(g, [0.19, 0.18, CZ - 0.002], { watt: 75, scale: 1.8, to }); // 75W开关电源（11-12 只用产品库 30W / 75W 两款），和柜里产品一样 1.8 倍；不跟步骤键：牌子跟着柜子显示
       } catch (err) {
         console.warn('方案库 5 ⑥：开关电源没画出来', err);
       }
@@ -185,7 +185,7 @@ export function pumpRow5(ctx, { modes, old, sysZ, fq11N = () => 1, toCab = null,
       const pumpsOf = single ? `泵 ${k + 1}#` : `泵 ${k + 1}#、${k + 2}#`;
       const cmp = n > 4 || nS() > 2; // 泵多了：短牌，相邻的高低错开（照 a3-pumps.js 的 compact）
       sl.oc.tag.position.y = CH + (cmp ? 0.35 + (j % 2) * 0.3 : 0.6);
-      if (isOld) html(sl.oc.tag, cmp ? (j === 0 ? `<b>4# 柜</b> FQ11 + FQ24` : `<b>FQ24 × 1</b>`) : j === 0 ? `<b>原有 4# 柜</b> · ${pumpsOf}<br>FQ11 × ${fq11N()} + FQ24 × 1 · 120W` : `<b>原有变频柜</b> · ${pumpsOf}<br>FQ24 × 1 · 50W`);
+      if (isOld) html(sl.oc.tag, cmp ? (j === 0 ? `<b>4# 柜</b> FQ11 + FQ24` : `<b>FQ24 × 1</b>`) : j === 0 ? `<b>原有 4# 柜</b> · ${pumpsOf}<br>FQ11 × ${fq11N()} + FQ24 × 1 · 75W开关电源` : `<b>原有变频柜</b> · ${pumpsOf}<br>FQ24 × 1 · 75W开关电源`);
     });
     if (up) {
       const u = live && isOld ? 1 : 0;
