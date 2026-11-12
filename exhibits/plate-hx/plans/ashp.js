@@ -90,7 +90,7 @@ export default function buildAshp(ctx, meta) {
   const T = (html, at, cls = TG) => X.tag(world, html, at, cls);
   const tBoil = T("", SITE.heatTagAt, TG);
   const tOld = T("", [OLD.g.position.x, RY + 2.75, OLD.g.position.z ?? -1.4], TG);
-  const tSpot = T(`<b>预留</b> · 屋面有位置放新机（结构荷载按项目核）`, [R.unitsAt[0][0], RY + 1.2, R.unitsAt[0][1]], `${TG} tag-note`);
+  const tSpot = T(`<b>预留</b> · 屋面有位置放新机`, [R.unitsAt[0][0], RY + 1.2, R.unitsAt[0][1]], `${TG} tag-note`);
   const tCap = T("", [bx, RY + 2.2, bz + 0.2], `${TG} tag-note`);
   const tNote = T("", [R.unitsAt[0][0] - 1.2, RY + 3.4, 0.4], `${TG} tag-note`);
   const tSurvey = T(`先调研：原来的锅炉是否超配 → <b>按实际需求配新机</b>`, [R.unitsAt[1][0], RY + 3.3, R.unitsAt[1][1]], `${TG} tag-warn`);
