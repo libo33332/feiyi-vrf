@@ -27,6 +27,14 @@ import a13, { META as M13 } from "./plans/a13.js";
 // 水冷机组每条方案一个文件（键是索引序号）：1～4 小投资，5～8 中投资，9、10 大投资，13 非节能（11、12 原文空着，没有文件）。
 // 方案号（mode）是 main.js 方案表里的号，不出按钮：序号 1～4 → 4～7，8 是「改造前 / 只看文字」，序号 5～10、13 → 9～15。方案号要连号，加新文件时接着往后编。
 const PLAN_FILES = { 1: [a1, M1], 2: [a2, M2], 3: [a3, M3], 4: [a4, M4], 5: [a5, M5], 6: [a6, M6], 7: [a7, M7], 8: [a8, M8], 9: [a9, M9], 10: [a10, M10], 13: [a13, M13] };
+// 轻量打开（网址带 lib=N）只建第 N 条时，还要一起建的条（它借用这些条登记的件、镜头、柜门）。2026-11-12 按 deps() 实测填；
+// 改了方案文件、借用了别的条的东西，打开 ?lib=N 时控制台会提示「NEEDS 要补」
+// （只写直接借用的，间接的自动带上：第 7 条借第 5 条、第 5 条借第 2 条，打开第 7 条就建 7、5、2）
+const NEEDS = { 4: [2], 5: [2], 7: [5], 8: [3, 6, 13], 9: [3, 8], 10: [3] };
+const needsOf = (seq, out = new Set()) => {
+  for (const q of NEEDS[seq] ?? []) if (!out.has(String(q))) out.add(String(q)), needsOf(q, out);
+  return out;
+};
 export const LIB_MODE = { ...Object.fromEntries(Object.entries(PLAN_FILES).map(([seq, [, m]]) => [seq, m.mode])), base: 8 };
 export const LIB_MODES = [
   ...Object.values(PLAN_FILES).map(([, m]) => ({ id: m.mode, name: m.name, products: m.products, hidden: true, lib: true })),
@@ -49,18 +57,29 @@ export function buildLibA(X, ctx0) {
   const ITEMS = []; // { objs, schemes, key }
   const CABS = []; // [柜子, 步骤键]：（第一版做法的方案）装上了就开门
   // key：步骤键（装到这一步才出现），或一个返回 true / false 的函数（按演示时间出现，比如 ⑤ 的天气卡片）
-  const item = (key, schemes, ...objs) => (ITEMS.push({ key, schemes, objs }), objs[0]);
+  // 谁登记的（2026-11-12）：建每条方案时记下当前条号（共用部分记 0）。各条之间有借用（例如第 4 条用第 2 条登记的客房温湿度 r1、镜头 b2rm3），
+  // 轻量打开只建一条时要把它借用的那几条一起建（下面的 NEEDS），建完自查一遍（selfCheck）
+  let CUR = 0;
+  const BY = { key: {}, door: {}, cam: {} }; // 名字 → Set(条号)
+  const SCH = {}; // 条号 → 它登记的件会在哪些方案号里出现
+  const note = (kind, k, schemes) => {
+    if (typeof k === "string") (BY[kind][k] ??= new Set()).add(CUR);
+    if (Array.isArray(schemes)) for (const m of schemes) (SCH[CUR] ??= new Set()).add(m);
+  };
+  const track = (o) => (Object.keys(o).forEach((k) => note("cam", k)), new Proxy(o, { set: (t, k, v) => (note("cam", String(k)), (t[k] = v), true) }));
+  const item = (key, schemes, ...objs) => (note("key", key, schemes), ITEMS.push({ key, schemes, objs }), objs[0]);
   const libPiece = (name, key, schemes, parent) => {
+    note("key", key, schemes);
     const g = X.piece(name, parent);
     Object.assign(g.userData, { lib: schemes, libOnly: true, when: () => LIB.installed.has(key) });
     return g;
   };
-  const tagLib = (g, key, schemes) => Object.assign(g.userData, { lib: schemes, when: () => LIB.installed.has(key) });
+  const tagLib = (g, key, schemes) => (note("key", key, schemes), Object.assign(g.userData, { lib: schemes, when: () => LIB.installed.has(key) }));
   const cable = (pts, key, schemes, color = GREEN) => item(key, schemes, pipe(world, pts, WIRE_R, color));
   const updates = []; // 信号动画：(dt, camera, mode) => {}
   // 加装件按时间长出来：anim(步骤键, 方案号列表, set(u), 秒)
   const ANIMS = [];
-  const anim = (key, schemes, set, dur = 1.2) => ANIMS.push({ key, schemes, set, u: 0, dur, shown: -1 });
+  const anim = (key, schemes, set, dur = 1.2) => (note("key", key, schemes), ANIMS.push({ key, schemes, set, u: 0, dur, shown: -1 }));
 
   // ---------- 开关电源（220V 转 24V）：11-10 用户「连接产品的柜子里都要加一个开关电源（50W、120W），根据柜子供电情况使用」 ----------
   // 选型：柜里 1～2 件我们的产品用 50W，3 件以上或有 FQ11 用 120W（按柜内实际供电核定）。正式模型以后加，先用 three.js 画（铝壳、散热槽、上排 220V 进线端子、下排 24V 出线端子、绿色电源灯）。
@@ -147,7 +166,7 @@ export function buildLibA(X, ctx0) {
   const c1 = W01[0].cc, c2 = W01[1].cc;
   // 方案 v2 的 doors 里能写的门名；方案文件用 ctx.door(名, 柜) 再登记自己的柜子（柜子要是 X.cabinet() 建的）
   const DOORS = { c1, c2 };
-  const door = (name, cab) => ((DOORS[name] = cab), cab);
+  const door = (name, cab) => (note("door", name), (DOORS[name] = cab), cab);
   // has485：1# 主机控制柜里原厂主控板的 485 口（绿色端子）一闪一闪 + 说明牌
   const zb = W01[0].ctl.labelAt.port[2] - 0.03;
   const PORT = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false });
@@ -259,7 +278,7 @@ export function buildLibA(X, ctx0) {
 
   // ---------- 镜头 ----------
   // CAM：写死的镜头 [位置, 看向]；VIEW：自动取景（box 要框住的东西、dir 从哪个方向看，plan-library.js 算出镜头让它们落在左右面板中间）
-  const CAM = {
+  const CAM = track({
     b1: [[-1.0, 11.5, 22.0], [-10.8, 1.2, 0.6]], // B1 机房全景（主机、水泵、总管、配电室）
     chls: [[-4.8, 5.8, 8.0], [-11.6, 0.9, -1.6]],
     chlsE: [[-2.4, 6.2, 8.8], [-11.6, 1.1, -1.0]], // 东南边高处看两台主机和柜门
@@ -272,7 +291,7 @@ export function buildLibA(X, ctx0) {
     hdr: [[-1.6, 4.8, 6.6], [-5.1, 2.9, 1.3]],
     pumps: [[-3.6, 3.4, 7.6], [-6.4, 0.9, 2.6]],
     up: [[9.0, 11.5, 19.0], [-7.5, 6.0, -0.8]],
-  };
+  });
   const V3 = THREE.Vector3;
   const V = (cab, p) => (cab.g.updateMatrixWorld(true), cab.g.localToWorld(new V3(...p)).toArray()); // 柜子局部坐标 → 世界（柜门朝东：局部 x → 往北、z → 往东）
   const cabBox = (cab, up = 0) => {
@@ -284,12 +303,12 @@ export function buildLibA(X, ctx0) {
   const union = (...b) => b.reduce((a, x) => a.union(x));
   const chlBox = (i) => new THREE.Box3().setFromObject(CHLS[i].g);
   // 柜门朝东（+x）、合页在南（+z）：往柜里看时从东、略偏北看，开着的门不挡
-  const VIEW = {
+  const VIEW = track({
     in1: () => ({ box: cabBox(c1), dir: [1, 0.32, -0.28] }),
     in2: () => ({ box: cabBox(c2), dir: [1, 0.32, -0.28] }),
     rec1: () => ({ box: cabBox(c1, 0.12).union(ptBox(V(c1, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3]), 0.3)), dir: [1, 0.26, -0.34], pad: 1.02 }), // 柜子 + 门外侧的说明牌
     top1: () => ({ box: cabBox(c1, 0.3), dir: [1, 0.75, -0.2] }),
-  };
+  });
 
   // ---------- 聚焦：进一条方案后，只有「我们装的东西」和方案 region 里列的原有设备区域照常显示，其余虚化（plan-library.js 的 ghost()） ----------
   const box = (x0, y0, z0, x1, y1, z1) => [[x0, y0, z0], [x1, y1, z1]];
@@ -306,7 +325,13 @@ export function buildLibA(X, ctx0) {
   // ---------- 读进四条方案 ----------
   const ctx = { ...ctx0, X, THREE, LIB, R, box, door, DOORS, roomRow, item, anim, cable, psu, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];
+  // 网址带 lib=N 打开（首页方案库嵌着、或直接打开方案库）：只建第 N 条（ctx0.only）。别的条的柜子、产品、线都不建（2026-11-12 用户：01 打开时内存飙升，
+  // 老电脑带不动；看第 1 条时另外 10 条建好了却一直藏着，占了 A 楼一大半）。换到别的条由 plan-library.js 整页打开那一条的网址。各条文件互不依赖（11-12 查过：不往 ctx 里写东西、不互相 import）
+  const ONLY = ctx0.only ? String(ctx0.only) : null;
+  const want = ONLY ? new Set([ONLY, ...needsOf(ONLY)]) : null; // 这一条 + 它借用的那几条
   for (const [seq, [make]] of Object.entries(PLAN_FILES)) {
+    if (want && !want.has(seq)) continue;
+    CUR = Number(seq);
     try {
       const r = make(ctx);
       if (!r?.plan) continue; // 还没做的条：照旧只有文字卡
@@ -317,6 +342,39 @@ export function buildLibA(X, ctx0) {
     } catch (err) {
       console.warn(`方案库：序号 ${seq} 的方案文件出错，先跳过（其他方案照常）：`, err); // 一个窗口改坏了自己那条，不让整个场景停下
     }
+  }
+  CUR = 0;
+  // 借用自查：每条方案写到的镜头、件、柜门名，是不是都有人登记了；借用了哪几条（调试：网址加 &libAll 全建，控制台 __lib.deps() 看全表）
+  const refsOf = (P) => {
+    const out = { cam: new Set(), key: new Set(), door: new Set() };
+    const walk = (o, d = 0) => {
+      if (!o || typeof o !== "object" || d > 6 || o.isObject3D) return;
+      if (Array.isArray(o)) return o.forEach((x) => walk(x, d + 1));
+      for (const [k, v] of Object.entries(o)) {
+        if (k === "cam" && typeof v === "string") out.cam.add(v);
+        else if (/^(keys|show|hide)$/.test(k) && Array.isArray(v)) v.forEach((x) => typeof x === "string" && out.key.add(x));
+        else if (k === "doors" && Array.isArray(v)) v.forEach((x) => typeof x === "string" && out.door.add(x));
+        else walk(v, d + 1);
+      }
+    };
+    walk({ stages: P.stages, steps: P.steps, ways: P.ways, calc: P.calc, fx: P.fx });
+    return out;
+  };
+  const deps = () => Object.fromEntries(Object.entries(PLANS).map(([seq, P]) => {
+    const me = Number(seq), from = new Set(), miss = [];
+    for (const [kind, names] of Object.entries(refsOf(P))) for (const n of names) {
+      const by = BY[kind][n];
+      if (!by) miss.push(`${kind}:${n}`);
+      else if (!by.has(me) && !by.has(0)) from.add(Math.min(...by));
+    }
+    for (const [q, modes] of Object.entries(SCH)) if (+q && +q !== me && modes.has(P.mode)) from.add(+q); // 别的条登记的件会在这一条里出现
+    return [seq, { from: [...from].sort((a, b) => a - b), miss }];
+  }));
+  if (ONLY && PLANS[ONLY]) {
+    const d = deps()[ONLY];
+    // miss 是没走 item() / door() 登记的名字（共用部分直接判断的 cloud、c1 / c2，或方案文件自己 has() 的），不一定缺东西，只在调试表里看；from 里有没建的条才是真缺
+    const lack = d.from.filter((q) => !want.has(String(q)));
+    if (lack.length) console.warn(`方案库：第 ${ONLY} 条借用了第 ${lack.join("、")} 条，lib-a.js 的 NEEDS 要补`, d);
   }
 
   // ---------- 每帧 ----------
@@ -415,5 +473,6 @@ export function buildLibA(X, ctx0) {
   };
   window.__libA = { ITEMS }; // 调试：方案库的非产品件
   // hero：方案库自己的非产品件（主机的 485 线等主机模型加载完才加进来，用时现算）
+  Object.assign(window.__libA, { deps, BY, SCH }); // 调试：各条之间的借用
   return { PLANS, CAM, VIEW, tick, screens, DUTY4, REGIONS, DROP, CABS, DOORS, doorCabs: [c1, c2], hero: () => new Set(ITEMS.flatMap((it) => it.objs)), flowFactor: () => (LIB.open && LIB.fx && LIB.plan?.fxFlow ? LIB.plan.fxFlow : 1) };
 }

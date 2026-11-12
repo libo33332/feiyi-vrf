@@ -24,9 +24,14 @@ const pct = (v) => `${+v.toFixed(2)}%`;
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const INVESTS = ["小投资", "中投资", "大投资", "非节能需求", "未标注"];
 
-export function mountLibrary(X, { A, retro, campus }) {
+export function mountLibrary(X, { A, retro, campus, lite = false }) {
   const { PLANS, CAM } = A;
   const full = (seq) => !!PLANS[seq];
+  // 轻量打开（2026-11-12：网址带 lib=N 时 main.js 只建 A 楼和第 N 条，别的楼、别的条都不建，见 main.js 的 LITE、lib-a.js 的 only）：
+  //   别的有 3D 的条没建，目录里照样标成 3D（has3D），点它整页打开那一条（?lib=M）；退出方案库、回园区、去别的楼，整页打开完整的 01（?b=楼号 直接进那栋楼）。
+  //   完整的 01（不带 lib）一条都不建，A 楼面板的「方案库」整页打开 ?lib=1
+  const has3D = (seq) => full(seq) || (String(seq) !== "base" && seq in LIB_MODE);
+  const goFull = (q = "") => location.assign(location.pathname + q);
   const S = { seq: null, stage: 1, step: 0, qty: {}, way: {}, tour: { i: 0, t: 0, auto: false } };
   for (const [seq, p] of Object.entries(PLANS)) S.qty[seq] = Object.fromEntries(p.calc.map((c) => [c.key, c.def]));
 
@@ -110,15 +115,15 @@ export function mountLibrary(X, { A, retro, campus }) {
     const g = p && groups.find((x) => x.list.includes(p));
     tree.classList.toggle("open", !!S.menu);
     const chips = p
-      ? `<div class="lib-pick-chips"><span>${esc(p.invest)}</span>${p.c != null ? `<span class="sv">系统约省 ${pct(p.c)}</span>` : `<span>不算节能</span>`}${full(p.seq) ? "" : `<span>${p.empty ? "原文待补" : "3D 待做"}</span>`}</div>`
+      ? `<div class="lib-pick-chips"><span>${esc(p.invest)}</span>${p.c != null ? `<span class="sv">系统约省 ${pct(p.c)}</span>` : `<span>不算节能</span>`}${has3D(p.seq) ? "" : `<span>${p.empty ? "原文待补" : "3D 待做"}</span>`}</div>`
       : "";
     const menu = !S.menu ? "" : `<div class="lib-menu">
       ${groups.map((gr) => `<div class="lib-group${OPEN.has(gr.key) ? " open" : ""}">
         <button type="button" class="lib-gname" data-group="${esc(gr.key)}"><i>${OPEN.has(gr.key) ? "▾" : "▸"}</i>${esc(gr.key)}<em>${gr.list.length}</em></button>
         ${OPEN.has(gr.key) ? INVESTS.filter((iv) => gr.list.some((x) => x.invest === iv)).map((iv) => `<div class="lib-invest">${iv}</div>
-          ${gr.list.filter((x) => x.invest === iv).map((x) => `<button type="button" class="lib-item${S.seq === x.seq ? " on" : ""}${full(x.seq) ? "" : " text"}" data-seq="${x.seq}">
+          ${gr.list.filter((x) => x.invest === iv).map((x) => `<button type="button" class="lib-item${S.seq === x.seq ? " on" : ""}${has3D(x.seq) ? "" : " text"}" data-seq="${x.seq}">
             <span class="lib-no">${x.seq}</span><span class="lib-name">${esc(x.name)}</span>
-            <span class="lib-rate">${full(x.seq) ? (x.c != null ? pct(x.c) : "—") : x.empty ? "待补" : "文字"}</span></button>`).join("")}`).join("") : ""}
+            <span class="lib-rate">${has3D(x.seq) ? (x.c != null ? pct(x.c) : "—") : x.empty ? "待补" : "文字"}</span></button>`).join("")}`).join("") : ""}
       </div>`).join("")}
       <p class="lib-foot">百分比是系统整体节能率（单项节能 × 占空调用电，推算值）；标「文字」的只有说明，3D 待做。</p></div>`;
     tree.innerHTML = `<div class="lib-pick"><button type="button" class="lib-pick-btn" data-lib-menu aria-expanded="${!!S.menu}" title="${S.menu ? "收起目录" : "换一条方案"}">
@@ -228,6 +233,17 @@ export function mountLibrary(X, { A, retro, campus }) {
 
   // ---------- 聚焦：本条方案无关的东西虚化成半透明，标签收起（楼层标签、楼名留着认位置） ----------
   const GHOST = new THREE.MeshBasicMaterial({ color: "#dfe4ea", transparent: true, opacity: 0.13, depthWrite: false });
+  // 虚化发绿 / 发暗（2026-11-12 修）：好几处效果每帧直接改「自己身上的材质」的颜色、透明度（4F 取电指示灯 main.js、parts.js 的 led()、a9 / a10 的进度条……），
+  // 被虚化后那个材质已经换成这一份全场共用的 GHOST，一改整片虚化的东西都跟着变色（01-1、01-2 在 03、04 查到同样的原因）。
+  // 共用一份是为了省内存，所以不复制：GHOST 的颜色、透明度锁住，谁来改都不生效（color.set / copy / lerp 改的是同一个 Color 对象，换成只读的那份）
+  {
+    const FIXED = GHOST.color.clone();
+    const noop = function () { return this; };
+    for (const k of ["set", "setHex", "setRGB", "setHSL", "setStyle", "setScalar", "copy", "lerp", "lerpColors", "multiply", "multiplyScalar", "add", "offsetHSL", "convertSRGBToLinear", "convertLinearToSRGB"]) GHOST.color[k] = noop;
+    Object.defineProperties(GHOST.color, { r: { get: () => FIXED.r, set() {} }, g: { get: () => FIXED.g, set() {} }, b: { get: () => FIXED.b, set() {} } });
+    Object.defineProperty(GHOST, "opacity", { get: () => 0.13, set() {} });
+    Object.defineProperty(GHOST, "color", { value: GHOST.color, writable: false });
+  }
   const ghosted = new Map(), muted = [], hiddenFx = [];
   let ghostKey = null;
   const bb = new THREE.Box3(), cc = new THREE.Vector3();
@@ -407,6 +423,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     X.refreshPanel();
   }
   function select(seq) {
+    if (!full(seq) && has3D(seq)) return goFull(`?lib=${seq}`); // 这一条没建（只建了网址里那一条）：整页打开它
     S.seq = seq;
     S.menu = false;
     S.stage = 1;
@@ -498,14 +515,16 @@ export function mountLibrary(X, { A, retro, campus }) {
   // ---------- 点击 ----------
   // 捕获阶段：在方案库里点了楼号条 / 楼名（会换楼或回园区），先退出方案库，再让园区照常处理
   document.addEventListener("click", (e) => {
-    if (LIB.open && (e.target.closest(".campus-bar [data-go]") || e.target.closest(".campus-bldtag"))) close({ toA: false });
+    const bld = LIB.open && (e.target.closest(".campus-bar [data-go]") || e.target.closest(".campus-bldtag"));
+    if (bld && lite) return e.stopPropagation(), e.preventDefault(), goFull(bld.dataset.go ? `?b=${bld.dataset.go}` : ""); // 轻量打开时别的楼没建：整页打开完整的 01
+    if (bld) close({ toA: false });
   }, true);
   document.addEventListener("click", (e) => {
     const t = e.target;
     if (S.menu && !tree.contains(t)) (S.menu = false), renderTree(); // 点目录外面：收起目录
     if (t.closest("[data-lib-home]")) return history.back();
-    if (t.closest("[data-lib-close]")) return close();
-    if (t.closest("[data-lib-campus]")) return close({ toA: false }), campus.setFocus(null);
+    if (t.closest("[data-lib-close]")) return lite ? goFull("?b=A") : close();
+    if (t.closest("[data-lib-campus]")) return lite ? goFull() : (close({ toA: false }), campus.setFocus(null));
     if (t.closest("[data-lib-menu]")) return (S.menu = !S.menu), renderTree();
     const g = t.closest("[data-group]");
     if (g) return OPEN.has(g.dataset.group) ? OPEN.delete(g.dataset.group) : OPEN.add(g.dataset.group), renderTree();
@@ -522,7 +541,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     if (t.closest("[data-lib-back]")) return back();
     if (t.closest("[data-lib-fwd]")) return fwd();
     const go = t.closest("[data-lib-go]");
-    if (go) return close({ toA: false }), campus.setFocus(go.dataset.libGo);
+    if (go) return lite ? goFull(`?b=${go.dataset.libGo}`) : (close({ toA: false }), campus.setFocus(go.dataset.libGo));
   });
   addEventListener("keydown", (e) => {
     if (!LIB.open || e.altKey || e.metaKey || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "")) return;
@@ -607,5 +626,11 @@ export function mountLibrary(X, { A, retro, campus }) {
   });
   X.controls.addEventListener?.("start", () => { if (S.tour) S.tour.auto = false; }); // 自己拖动镜头了，巡看停下
   window.__lib = { open, close, select, setStage, setStep, setWay, tourGo, back, fwd, S, LIB };
-  return { open, close };
+  // 轻量打开时遮罩下先按方案库的样子藏东西（群控加装件、这一条用不上的产品），等模型加载完再 open：
+  //   three.js 第一次画到一样东西才往显卡传，加载这几秒里画的是园区全景，不先藏就会把之后用不上的件全传一遍、白占显存
+  function prehide(seq) {
+    setRetro(true);
+    X.setMode(full(seq) ? PLANS[seq].mode : LIB_MODE.base);
+  }
+  return { open, close, prehide };
 }
