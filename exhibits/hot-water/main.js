@@ -17,10 +17,45 @@
 import { createExhibit, modesOf, ease, THREE } from "./kit/exhibit-kit.js";
 import { sensorModel, valveModel } from "./waitanyuan-parts.js";
 import { M as MAT, RET, DRAIN, CABLE, building, airCooledModule, ductedUnit, duct, pump, guestRoom, tee, pipe, block, cyl, ball, mat, label } from "./kit/equipment.js";
+import { buildLibF, LIB, LIB_MODES } from "./lib-f.js";
+import { mountLibrary } from "./plan-library.js";
+import feiyiLogo from "../../src/assets/feiyi-logo.svg?inline"; // 加载遮罩上的飞奕标识（同 01）
+
+// ---------- 方案库（2026-11-12 照 01 / 16 加的）：网址带 lib=N 时直接打开本场景方案库第 N 条（plan-library.js、lib-f.js、plans/）；不带 lib 就是原来的场景 ----------
+const URLQ = new URLSearchParams(location.search);
+const LIB_SEQ = URLQ.has("thumb") ? 0 : Number(URLQ.get("lib")) || 0;
+const LIB_VEIL = LIB_SEQ > 0 ? document.createElement("div") : null;
+if (LIB_VEIL) {
+  LIB_VEIL.className = "lib-veil";
+  LIB_VEIL.innerHTML = `<div class="lib-veil-box"><img src="${feiyiLogo}" alt="飞奕 · 专注中央空调接入"><div class="lib-veil-bar"><i class="creep"></i><i class="real"></i></div><p>正在加载 3D 演示…</p></div>`;
+  document.body.append(LIB_VEIL);
+  await new Promise((go) => {
+    const t = setTimeout(go, 150);
+    requestAnimationFrame(() => requestAnimationFrame(() => (clearTimeout(t), go())));
+  });
+}
+const LOADS = { total: 0, done: 0, last: performance.now() };
+let veilPct = 0;
+const veilProgress = (full) => {
+  if (!LIB_VEIL) return;
+  veilPct = full ? 1 : Math.max(veilPct, Math.min(0.96, LOADS.total ? LOADS.done / LOADS.total : 0));
+  LIB_VEIL.querySelector(".lib-veil-bar .real").style.transform = `translateX(${(veilPct - 1) * 100}%)`;
+};
+if (LIB_VEIL) {
+  const mgr = THREE.DefaultLoadingManager;
+  const { itemStart, itemEnd } = mgr;
+  mgr.itemStart = function (url) { LOADS.total++; LOADS.last = performance.now(); return itemStart.call(this, url); };
+  mgr.itemEnd = function (url) { LOADS.done++; LOADS.last = performance.now(); veilProgress(); return itemEnd.call(this, url); };
+}
+// 进方案库时藏起来的场景件（RETRO：场景库里我们加装的传感器、集水坑 FQ31 箱）；LIBFLOW：方案库每帧写（flow 水流快慢、boilerOff 锅炉停火）
+const RETRO = [];
+const hideLib = (o) => (RETRO.push(o?.g ?? o), o);
+const LIBFLOW = { flow: 1, boilerOff: false };
+const inLib = (st) => !!MODES[st.mode - 1]?.lib;
 
 // 方案清单从矩阵读（2026-11-05 主理人同意，矩阵 data/scenarios.json 已按我们的改）：FQ51 → FQ31（技术支持确认）；三个方案都加 B25LG（泳池新风机）
 // 和 FQ31（集水坑，原 17 号，报警上云）；最全的「整体控制」放第一个，天气联动第二
-const MODES = modesOf("生活热水系统");
+const MODES = [...modesOf("生活热水系统"), ...LIB_MODES]; // 方案库的方案不出按钮（hidden），方案号接在后面（4～8）
 const M_FULL = 1, M_WEATHER = 2, M_LOOP = 3; // 方案号：整体控制 + 辅助热源 / 天气联动 / 水箱温度循环再热
 const WATER = "#58b7e6"; // 自来水补水（同 01）
 const SUP = "#e0483a"; // 热水供水：红（按技术支持手绘图）。回水沿用橙色 RET
@@ -48,7 +83,7 @@ function solve(st) {
   const retOpen = st.mode !== M_LOOP || retT < 42;
   return {
     two, pump2, retOpen, src: st.src,
-    flowSpeed: 0.8,
+    flowSpeed: 0.8 * LIBFLOW.flow, // 方案库看水泵降频时水流慢一点
     screens: {
       out: `${outdoor} ℃`,
       tank: `${fmt(poolT)} ℃`,
@@ -238,6 +273,32 @@ function valve(at, axis, name, { pipeR = R, indicator = true, kind = indicator ?
   const tagObj = tag(g, name, axis === "y" ? [0.35, 0, 0] : [0, top + 0.15, 0], "tag tag-near");
   focusable(g, { dir: [0.3, 0.3, 1], dist: 1.6, tag: tagObj });
   return g;
+}
+// 方案库要用：只做阀门造型（不挂标签、不登记点击），返回 { g, top }；axis 管道走向，size 在按管径算的大小上再缩放（照 16）
+function valveBody(kind, axis, pipeR, indicator, size = 1) {
+  const v = VALVE[kind], s = ((pipeR * 1.9) / (v.r * 0.001)) * size;
+  const g = new THREE.Group();
+  const m = X.product(kind, s);
+  m.position.set(0, -v.cy * 0.001 * s, -v.cz * 0.001 * s);
+  g.add(m);
+  let top = (v.top - v.cy) * 0.001 * s;
+  if (indicator) {
+    const lit = new THREE.MeshStandardMaterial({ color: "#39d98a", emissive: "#39d98a", emissiveIntensity: 0.9, roughness: 0.4 });
+    const ind = new THREE.Group();
+    ind.position.set(0, top + 0.01, 0);
+    for (const [geometry, position] of [[new THREE.BoxGeometry(0.2 * s, 0.025 * s, 0.045 * s), [0.06 * s, 0.012 * s, 0]], [new THREE.SphereGeometry(0.03 * s, 12, 8), [0, 0.035 * s, 0]]]) {
+      const mesh = new THREE.Mesh(geometry, lit);
+      mesh.position.set(...position);
+      ind.add(mesh);
+    }
+    g.add(ind);
+    g.userData.indicator = { group: ind, material: lit };
+    top += 0.07 * s;
+  }
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const [ax, ay] = { x: [V(1, 0, 0), V(0, 1, 0)], z: [V(0, 0, 1), V(0, 1, 0)], y: [V(0, 1, 0), V(0, 0, 1)] }[axis];
+  g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, ay, ax.clone().cross(ay)));
+  return { g, top };
 }
 function setValve(g, open) {
   const ind = g.userData.indicator;
@@ -626,13 +687,13 @@ const PP = [[0.5, "客房供水泵 1#"], [1.5, "客房供水泵 2#（备用）"]
   }
   pipe(world, [PO, [PO[0] + 0.6, DYB, PO[2]], [PO[0] + 0.6, DYB, ZT], [RS2[0], DYB, ZT], [RS2[0], DYB, RS2[1]], [RS2[0], F3 + 2.8, RS2[1]]], R, SUP);
   label(world, "客房热水供水 · 往上供 1F～3F", [5.3, DYB + 0.35, ZT], "tag tag-dim");
-  toTrayB(sensor("temperature", {}, [5.0, DYB + R, ZT], null, `客房供水温度 <b data-screen="psup"></b>`).exit);
-  toTrayB(sensor("pressure", {}, [5.6, DYB + R, ZT], null, "客房供水压力").exit);
+  toTrayB(hideLib(sensor("temperature", {}, [5.0, DYB + R, ZT], null, `客房供水温度 <b data-screen="psup"></b>`)).exit);
+  toTrayB(hideLib(sensor("pressure", {}, [5.6, DYB + R, ZT], null, "客房供水压力")).exit);
 }
 // 客房回水：各层回水 → 回水立管下到 B1 → 回水温度 → 回水电磁阀（方案 3 低于 42 ℃ 才开）→ 水箱顶
 pipe(world, [[RR2[0], F3 + 2.62, RR2[1]], [RR2[0], 3.3, RR2[1]], [RR2[0], 3.3, -1.6], [B_RET[0], 3.3, -1.6], B_RET], R, RET, { circuit: "ret" });
 const BRV = valve([4.2, 3.3, -1.6], "x", `客房回水电磁阀 <b data-screen="brv"></b>`, { indicator: true });
-toTrayB(sensor("temperature", {}, [5.4, 3.3 + R, -1.6], null, `客房回水温度 <b data-screen="pret"></b>`).exit);
+toTrayB(hideLib(sensor("temperature", {}, [5.4, 3.3 + R, -1.6], null, `客房回水温度 <b data-screen="pret"></b>`)).exit);
 label(world, "客房回水", [3.2, 3.6, -1.6], "tag tag-dim");
 // 自来水补水：从 B1 补水干管（去屋面那根）分一路，过补水电磁阀落进水箱顶
 pipe(world, [[B_FILL[0], YF_B1, -2.6], [B_FILL[0], YF_B1, B_FILL[2]], B_FILL], 0.035, WATER);
@@ -650,21 +711,23 @@ valve([B_FILL[0], YF_B1, -2.0], "z", "补水电磁阀", { pipeR: 0.035 });
 {
   const a = 0.55;
   const at = [BTX + Math.sin(a) * BTR, 1.6, BTZ + Math.cos(a) * BTR];
-  toTrayB(sensor("temperature", {}, at, new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, a, 0, "YXZ")), `罐内热水温度 <b data-screen="ptank"></b>`).exit, 0.5);
+  toTrayB(hideLib(sensor("temperature", {}, at, new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, a, 0, "YXZ")), `罐内热水温度 <b data-screen="ptank"></b>`)).exit, 0.5);
 }
 // B1 线缆桥架（同 01）：贴后墙一路，接锅炉控制柜
-function tray([x0, z0], [x1, z1], y = 3.6) {
+const BTRAY = new THREE.Group(); // 桥架（客户原有）：方案库里留着；控制柜和信号线（BW）方案库里藏掉
+world.add(BTRAY);
+function tray([x0, z0], [x1, z1], y = 3.6, G = BTRAY) {
   const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
   const [a, b] = alongX ? [[Math.min(x0, x1), z0 - 0.1], [Math.max(x0, x1), z0 + 0.1]] : [[x0 - 0.1, Math.min(z0, z1)], [x0 + 0.1, Math.max(z0, z1)]];
-  block(BW, [a[0], y, a[1]], [b[0], y + 0.012, b[1]], TRAY);
+  block(G, [a[0], y, a[1]], [b[0], y + 0.012, b[1]], TRAY);
   for (const s of [0, 1]) {
-    if (alongX) block(BW, [a[0], y, s ? b[1] - 0.01 : a[1]], [b[0], y + 0.08, s ? b[1] : a[1] + 0.01], TRAY);
-    else block(BW, [s ? b[0] - 0.01 : a[0], y, a[1]], [s ? b[0] : a[0] + 0.01, y + 0.08, b[1]], TRAY);
+    if (alongX) block(G, [a[0], y, s ? b[1] - 0.01 : a[1]], [b[0], y + 0.08, s ? b[1] : a[1] + 0.01], TRAY);
+    else block(G, [s ? b[0] - 0.01 : a[0], y, a[1]], [s ? b[0] : a[0] + 0.01, y + 0.08, b[1]], TRAY);
   }
   const L = alongX ? b[0] - a[0] : b[1] - a[1];
   for (let t = 0.3; t < L; t += 1.5) {
     const x = alongX ? a[0] + t : x0, z = alongX ? z0 : a[1] + t;
-    for (const s of [-0.09, 0.09]) cyl(BW, 0.006, 4.0 - y, alongX ? [x, (4.0 + y) / 2, z + s] : [x + s, (4.0 + y) / 2, z], MAT.steel, { segments: 6 });
+    for (const s of [-0.09, 0.09]) cyl(G, 0.006, 4.0 - y, alongX ? [x, (4.0 + y) / 2, z + s] : [x + s, (4.0 + y) / 2, z], MAT.steel, { segments: 6 });
   }
 }
 // 锅炉控制柜（挂后墙，方案 1、3）：W03G、FQ24（客房供水泵 / 锅炉循环泵启停联锁）、FQ23S（方案 1）、4G 开关
@@ -745,8 +808,8 @@ let SUMP_WATER, SUMP_TAG, SUMP_FX;
   SUMP_FX = { lx, lz };
 }
 // 排水泵控制箱（挂东墙，三个方案都有）：浮球液位控制两台排水泵是它自带的逻辑；里面加一个 FQ31，接超高液位报警干接点，4G 报警上云（不用再拉一根根线到值班室）
-const CAB_S = cabinet({ at: [X1 - 0.1, 0.8, 0.9], rotY: -Math.PI / 2, w: 0.5, h: 0.62, d: 0.2, // 挂在东墙上（集水坑后面），门朝西
-  plate: ["排水泵", "控制箱"], name: "排水泵控制箱（自带启停逻辑）", fly: true });
+const CAB_S = hideLib(cabinet({ at: [X1 - 0.1, 0.8, 0.9], rotY: -Math.PI / 2, w: 0.5, h: 0.62, d: 0.2, // 挂在东墙上（集水坑后面），门朝西
+  plate: ["排水泵", "控制箱"], name: "排水泵控制箱（自带启停逻辑）", fly: true })); // 方案库里藏掉（场景库里我们装的 FQ31 箱）
 {
   const f = put(CAB_S, "FQ31", { scale: 1.3, text: `FQ31 · 超高液位报警上云 <b data-screen="sumpQ"></b>`, labelAt: [0, 0.2, 0.15] });
   cabRow(CAB_S, 0, [f]);
@@ -944,9 +1007,10 @@ onFrame((dt0, r, st) => {
     u.rotors.forEach((rt) => (rt.rotation.y += u.v * dt));
   });
   const flicker = 1 + 0.08 * Math.sin(performance.now() / 90);
-  for (const m of BOILER_GLOW) m.emissiveIntensity = 0.22 * flicker;
-  FLAME.emissiveIntensity = 2.2 * flicker;
-  BOILER_LIGHT.intensity = 4 * flicker;
+  const fire = LIBFLOW.boilerOff ? 0 : flicker; // 方案库「热回收水源热泵」：锅炉留作备用、停火
+  for (const m of BOILER_GLOW) m.emissiveIntensity = 0.22 * fire;
+  FLAME.emissiveIntensity = 2.2 * fire;
+  BOILER_LIGHT.intensity = 4 * fire;
   setValve(RV, true); // 泳池回水一直开
   for (const v of LINK) setValve(v, st.mode === M_FULL && st.link);
   setValve(BRV, r.retOpen);
@@ -974,8 +1038,9 @@ onFrame((dt0, r, st) => {
   }
   layoutRows(st.mode);
   // 方案 2 没有控制柜：柜子和它的信号线缩没
+  BTRAY.visible = st.mode !== M_WEATHER; // 桥架：方案 2 和原来一样藏，方案库里留着
   for (const cb of CABS) {
-    cb.k = ease(cb.k, st.mode === M_WEATHER ? 0 : 1, dt, 0.25);
+    cb.k = ease(cb.k, st.mode === M_WEATHER || inLib(st) ? 0 : 1, dt, 0.25); // 方案库里没有场景库我们装的控制柜
     cb.c.g.scale.setScalar(Math.max(cb.k, 0.001));
     cb.c.g.visible = cb.wires.visible = cb.k > 0.02;
     cb.c.tag.userData.hidden = cb.k < 0.5;
@@ -1064,4 +1129,39 @@ onFrame((dt0, r, st) => {
     for (const row of rows) row.el.hidden = !!row.only && !row.only.includes(st.mode);
   });
 }
+// ---------- 方案库：场景都摆好以后再建（plans/*.js 要用客房供水泵、总管、锅炉的位置），界面是 plan-library.js ----------
+const SITE = {
+  wallZ: Z0, trayY: YWB, trayZ: TZB,
+  cc: { x: 4.3, y: 0.75 }, nb: { x: 3.25, y: 0.9 }, // 客户原有的水泵配电柜（场景库锅炉控制柜的位置）、新加的飞奕箱（它西边，挨着排）
+  pumps: PP.map((p) => ({ x: p.x, z: p.z, motor: [p.x - 0.45, 0.75, p.z] })),
+  sup: { at: [5.0, 1.35 + R, -1.9], name: "客房热水供水" }, ret: { at: [5.4, 3.3 + R, -1.6], name: "客房热水回水" },
+  sensorScale: 1.3, sensorDip: 0.06,
+  heat: { boiler: { at: [BX - 0.7, 2.12, BZ + 0.35] } },
+  heatBox: { boiler: [[BX - 1.7, 0, BZ - 0.9], [BX + 1.6, 2.8, BZ + 0.9]] },
+  heatTagAt: [BX - 0.3, 2.95, BZ + 0.9], noteAt: [1.2, 2.7, 1.8], cloudAt: [3.0, 3.3, 3.8],
+  rooms: [{ at: [-5.8, F2 + 1.5, Z0 + 0.01], name: "2F 客房" }, { at: [-5.8, F3 + 1.5, Z0 + 0.01], name: "3F 客房" }],
+  roomsBox: [[-7.0, F2 + 0.4, Z0 - 0.05], [-4.4, F3 + 2.3, -1.4]],
+  b1: [[-8, 0, -3.05], [8, 3.9, 3]], pumpsBox: [[3.1, 0, 0], [5.3, 2.0, 2.1]],
+  zone: { x0: -1.3, x1: 0.4, y: 2.3, top: 3.95, oldX: -2.0, newX: -2.65, boxY: 1.0 }, zoneCloud: [-0.6, 3.4, 1.4], // 集水器分区：分集水器、两个箱子
+  hrhp: { at: [-1.2, 1.6], tankIn: [BTX - 0.55, 2.2, BTZ + Math.sqrt(BTR * BTR - 0.3025)], tankOut: [BTX - 0.75, 0.6, BTZ + Math.sqrt(BTR * BTR - 0.5625)], top: 3.95, cabY: 0.6, oldX: -0.5, newX: 0.25 }, // 热回收水源热泵
+  SUP, RET, valveBody, setValve,
+};
+const A_LIB = buildLibF(X, { world, SITE, LIBFLOW });
+const LIBUI = mountLibrary(X, { A: A_LIB, retro: RETRO, title: "生活热水系统" });
 X.start();
+// 网址带 lib=N：模型都加载完（连续 0.3 秒没有新的开始加载；最多等 10 秒）→ 打开方案库第 N 条、镜头直接到位 → 下一帧淡出遮罩（同 01）
+if (LIB_VEIL) {
+  const t0 = performance.now();
+  const ready = () => {
+    const now = performance.now();
+    const idle = LOADS.done >= LOADS.total && now - LOADS.last > 300;
+    if (!(idle && now - t0 > 200) && now - t0 < 10000) return void setTimeout(ready, 100);
+    LIBUI.open(LIB_SEQ, { instant: true });
+    veilProgress(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      LIB_VEIL.classList.add("out");
+      setTimeout(() => LIB_VEIL.remove(), 400);
+    }));
+  };
+  ready();
+}
