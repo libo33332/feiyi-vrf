@@ -1,8 +1,8 @@
 // 方案库 ⑤ 配套数量用的「加减一排」（2026-11-12 01-1 窗口照 01 的 lib-row.js 写的）。
 // mountGroups：主机台数。屋面那 8 台模块并成一组 = 主机 1；填 2、3 时在屋面东边空地上再画简化的模块组（每组 2 台模块，复制主控模块那台：
-//   电控箱门开着、W01L 装好、箱顶天线连云），最多画 3 组，多的写「另有 x 组」。新加的从上面落下来，减掉的升上去收起。
+//   电控箱门开着、W01P 和 30W开关电源装好、箱顶天线连云），最多画 3 组，多的写「另有 x 组」。新加的从上面落下来，减掉的升上去收起。
 //   用法：const g = mountGroups(ctx, { modes: [M], count: () => LIB.qty?.chillers ?? 1, inBox: () => false })；每帧 g.tick(dt, mode)；这一块写 row: true；镜头框 g.box()。
-//   inBox()：W01L 不在模块电控箱里（第 5、6 条方式二装在新加的飞奕箱里）时传 () => true，复制的模块组不带 W01L、不连云，牌子只写「主机 n」。
+//   inBox()：W01P 不在模块电控箱里（第 5、6 条方式二装在新加的飞奕箱里）时传 () => true，复制的模块组不带 W01P、不连云，牌子只写「主机 n」。
 import { THREE } from "./kit/exhibit-kit.js";
 import { waves, link, BLUE } from "./signals.js";
 
@@ -42,16 +42,19 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
         cl.visible = true;
         g.add(cl);
         if (j) return;
-        // W01L 摆到装好的位置；W01L 在飞奕箱里的装法：复制的电控箱里不放 W01L、导轨、电源、线、天线
-        const wl = map.get(W01.w01);
-        if (wl) (wl.visible = !box), wl.scale.setScalar(1), (wl.position.y = W01.w01.userData.home ?? wl.position.y);
+        // W01P 和给它供电的 30W开关电源（都是产品件，装的时候有落下、缩放动画）摆到装好的位置；
+        // W01P 在飞奕箱里的装法：复制的电控箱里不放 W01P、导轨、电源、线、天线
+        for (const src of [W01.w01, W01.psu?.g]) {
+          const c = src && map.get(src);
+          if (c) (c.visible = !box), c.scale.setScalar(1), (c.position.y = src.userData.home ?? c.position.y);
+        }
         for (const o of W01.parts) { const c = map.get(o); if (c) c.visible = !box; }
       });
       const tipLocal = M8.g.worldToLocal(W01.antTip.getWorldPosition(new V3()));
       const t = new THREE.Object3D();
       t.position.copy(tipLocal);
       g.add(t);
-      const tag = X.tag(g, `<b>主机 ${k + 2}</b>（一组模块）${box ? "" : " · W01L × 1"}`, [0.4, 2.75, -0.6], `${TG} tag-rule`);
+      const tag = X.tag(g, `<b>主机 ${k + 2}</b>（一组模块）${box ? "" : " · W01P + 30W开关电源 × 1"}`, [0.4, 2.75, -0.6], `${TG} tag-rule`);
       return { g, x, z, s: 0, tag, wv: waves(g, tipLocal.toArray(), { size: 0.3 }), ln: link(SIG, t, CLOUDV, { color: BLUE, lift: 0.8, dots: 3, speed: 0.45, opacity: 0.8, near: 0.03, far: 0.12 }) };
     });
   }
@@ -60,13 +63,13 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
   function tick(dt, mode) {
     const want = LIB.open && modes.includes(mode) && !!LIB.plan?.stages?.[LIB.stage]?.row;
     S.frames = want ? S.frames + 1 : 0;
-    if (want && S.frames === 4) build(); // 等几帧：电控箱门、W01L 先摆到位再复制
+    if (want && S.frames === 4) build(); // 等几帧：电控箱门、W01P 先摆到位再复制
     live = !!(want && S.slots && S.frames >= 4);
     G.visible = live;
     const m = n(), box = inBox();
     roofTag.userData.hidden = !want;
     if (want) {
-      const h = `<b>主机 1</b>（8 台模块并成一组）${box ? "" : " · W01L × 1"}`;
+      const h = `<b>主机 1</b>（8 台模块并成一组）${box ? "" : " · W01P + 30W开关电源 × 1"}`;
       if (roofTag.element.innerHTML !== h) roofTag.element.innerHTML = h;
     }
     const extra = want && m > GROUP_MAX;
@@ -77,7 +80,7 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
     }
     pair.userData.hidden = !(live && m >= 3);
     if (live && m >= 3) {
-      const h = `<b>主机 2、3</b>（各一组模块）${box ? "" : " · 各 W01L × 1"}`;
+      const h = `<b>主机 2、3</b>（各一组模块）${box ? "" : " · 各 W01P + 30W开关电源 × 1"}`;
       if (pair.element.innerHTML !== h) pair.element.innerHTML = h;
       pair.position.y = M8.g.position.y + 2.75;
     }
@@ -100,7 +103,7 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
 
 // mountPumpRow：水泵台数、水系统数（第 4、5、6 条）。这一块写 pumpRow: true 才出。
 //   水泵：屋面原来两台（1# 用、2# 备，都接原有水泵柜的变频器）；填 1 台时 2# 收起，填 3、4 台时在 2# 东边再复制两台，多的写「另有」。
-//   FQ24 个数 = 水泵台数 ÷ 2 向上取整：写进 LIB.fqN，lib-ac.js 按它在水泵柜 / 飞奕箱导轨上多画几个 FQ24、开关电源换 120W。
+//   FQ24 个数 = 水泵台数 ÷ 2 向上取整：写进 LIB.fqN，lib-ac.js 按它在水泵柜 / 飞奕箱导轨上多画几个 FQ24（75W开关电源一个柜一个，不随件数变）。
 //   水系统：第 1 个就是屋面原来的供、回水总管（两支温度传感器）；填 2、3 个时在屋面东边各画一段供、回水管和两支温度传感器，多的写「另有」。
 //   用法：const pr = mountPumpRow(ctx, { modes: [M], pumps: () => LIB.qty?.pumps ?? 2, systems: () => LIB.qty?.systems ?? 1 })；每帧 pr.tick(dt, mode)；镜头框 pr.box()。
 export const PUMP_DRAW = 4, SYS_DRAW = 3;

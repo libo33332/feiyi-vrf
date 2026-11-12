@@ -2,9 +2,9 @@
 // 照 01 的 plans/a3.js 写（画面为主 v2，两种装法）。原文只列 FQ24 和进回水温度（没有 FQ31、没有 4G 产品）：画成 FQ24 在现场按供回水温差自己调变频器（本地闭环，不上云）。
 // 现场：屋面两台冷冻水泵（1# 用、2# 备），都接客户原有水泵柜里的变频器；变频器一直 50 Hz 满转，温差只有约 2.5 ℃。
 // 两种装法（lib-ac.js 的共用件）：
-//   方式一 old「原有柜子里加装」：FQ24 + 开关电源卡在原有水泵柜下排导轨的空位上（柜门不贴飞奕标），485 短线在柜里手拉手接两台变频器，220V 取自柜里 X1；
+//   方式一 old「原有柜子里加装」：FQ24 + 75W开关电源卡在原有水泵柜下排导轨的空位上（柜门不贴飞奕标），485 短线在柜里手拉手接两台变频器，220V 取自柜里 X1；
 //     两支温度传感器的线沿屋面拉到水泵柜，从柜底进线接 FQ24。步骤键 oSpot / o24 / o485 / opw / otw / oRule。
-//   方式二 new「新加飞奕箱」：原有水泵柜东边挨着放一台飞奕水泵控制箱（支架立在屋面，门上贴飞奕标，和水泵柜排成一排），箱里 FQ24 + 开关电源；
+//   方式二 new「新加飞奕箱」：原有水泵柜东边挨着放一台飞奕水泵控制箱（支架立在屋面，门上贴飞奕标，和水泵柜排成一排），箱里 FQ24 + 75W开关电源；
 //     FQ24 的 485 线拉到水泵柜接两台变频器，220V 从水泵柜引来，温度传感器的线拉到箱里。步骤键 nSpot / nBox / n24 / n485 / npw / ntw / nRule。
 //   两种都有：tS / tR 两支温度传感器（供水、回水总管各 1 支 = 一套）、slots ② 安装位、tRule 配套牌、run 通电接管。
 // 温度传感器怎么接进 FQ24（485 / 模拟量插板）、FQ24 接管变频器的做法照 FQ24 PRD（产品知识库 15，待核），画面只在说明里写一句。
@@ -50,7 +50,7 @@ export default function planC4(ctx) {
     { text: "供水（出水）总管装一支温度传感器（进回水温度的「出」）", show: ["tS"], cam: "sensS", doors: [] },
     { text: "回水总管装一支温度传感器（同一套的另一支）", show: ["tR"], cam: "sensR", doors: [] },
   ];
-  const PSU_NOTE = "1～2 件用 50W，3 件以上用 120W，按柜内实际供电核定";
+  const PSU_NOTE = "产品库的 75W开关电源，原文没列，按柜内实际供电核定";
   const plan = {
     v2: true,
     mode: M,
@@ -77,14 +77,14 @@ export default function planC4(ctx) {
         stages: {
           2: { say: "水泵柜是客户原有的变频柜：两台变频器管冷冻水泵 1#、2#，自带 485 口，下排导轨还空着；供、回水总管上有位置装温度传感器。", keys: ["vfdHz", "vfd485", "slots", "oSpot"], cam: "c4vfdO",
             tour: [{ label: "水泵柜 · 485 口和空位", cam: "c4vfdO", hold: 3.6 }, { label: "总管上的安装位", cam: "sens" }] },
-          3: { say: "FQ24 × 1 + 开关电源直接装进客户原有的水泵柜，不另加箱子；供、回水总管各一支温度传感器，线拉回柜里接 FQ24。原文没有 4G 产品：FQ24 在现场按温差自己调频。", keys: ["o24", "o485", "opw", "otw", "tS", "tR", "oRule", "tRule"], doors: ["pcab"], cam: "c4rec",
+          3: { say: "FQ24 × 1 + 75W开关电源直接装进客户原有的水泵柜，不另加箱子；供、回水总管各一支温度传感器，线拉回柜里接 FQ24。原文没有 4G 产品：FQ24 在现场按温差自己调频。", keys: ["o24", "o485", "opw", "otw", "tS", "tR", "oRule", "tRule"], doors: ["pcab"], cam: "c4rec",
             tour: [{ label: "水泵柜 · 装在原有柜子里", cam: "c4rec", hold: 3.6 }, { label: "总管上的温度传感器", cam: "sens" }] },
           5: { doors: ["pcab"], cam: "sens", tour: [{ label: "总管测温差", cam: "sens", hold: 99 }, { label: "FQ24 → 变频器", cam: "c4fxO", hold: 99 }, { label: "水泵转慢", cam: "c4pumps" }] },
           6: { say: "改水泵台数、水系统数：屋面的水泵、水泵柜里的 FQ24（每 2 台泵一个）、温度传感器跟着加减，清单跟着变。", doors: ["pcab"] },
         },
         steps: [
-          { text: "打开客户原有的水泵柜（变频柜，不贴飞奕标），在下排导轨的空位上卡上 FQ24 × 1（每 2 台泵一个，管冷冻水泵 1#、2#）和开关电源（50W），不另加箱子", show: ["o24"], cam: "pcabIn", doors: ["pcab"] },
-          { text: "接线：开关电源取柜里原有 X1 端子排的 220V，出 24V 给 FQ24；FQ24 的 485 短线在柜里手拉手接两台变频器的 485 口", show: ["opw", "o485"], cam: "vfd485", doors: ["pcab"], hand: true },
+          { text: "打开客户原有的水泵柜（变频柜，不贴飞奕标），在下排导轨的空位上卡上 FQ24 × 1（每 2 台泵一个，管冷冻水泵 1#、2#）和 75W开关电源，不另加箱子", show: ["o24"], cam: "pcabIn", doors: ["pcab"] },
+          { text: "接线：75W开关电源取柜里原有 X1 端子排的 220V，出 24V 给 FQ24；FQ24 的 485 短线在柜里手拉手接两台变频器的 485 口", show: ["opw", "o485"], cam: "vfd485", doors: ["pcab"], hand: true },
           ...sensorSteps(),
           { text: "两支温度传感器的线沿屋面拉到水泵柜，从柜底进线，沿柜里右边上来接 FQ24", show: ["otw"], cam: "wires", doors: ["pcab"] },
           { text: "关上柜门、通电：FQ24 先读出两台变频器原来的参数存好，再按温差接管调频（原文没有 4G 产品，在现场自己调）", show: ["run"], cam: "pcab", doors: [] },
@@ -97,15 +97,15 @@ export default function planC4(ctx) {
         stages: {
           2: { say: "水泵柜是客户原有的变频柜：两台变频器管冷冻水泵 1#、2#，自带 485 口；柜子东边留着放一台飞奕箱的位置（柜里有 220V），供、回水总管上有位置装温度传感器。", keys: ["vfdHz", "vfd485", "slots", "nSpot"], cam: "vfd",
             tour: [{ label: "水泵柜 · 变频器的 485 口", cam: "vfd", hold: 3.4 }, { label: "水泵柜东边 · 飞奕箱的位置", cam: "nspot", hold: 3.2 }, { label: "总管上的安装位", cam: "sens" }] },
-          3: { say: "新加一台飞奕水泵控制箱（FQ24 × 1 + 开关电源），挨着原有水泵柜排成一排；再加两支温度传感器。原文没有 4G 产品：FQ24 在现场按温差自己调频。", keys: ["nBox", "n24", "n485", "npw", "ntw", "tS", "tR", "nRule", "tRule"], doors: ["nbox"], cam: "c4nrec",
+          3: { say: "新加一台飞奕水泵控制箱（FQ24 × 1 + 75W开关电源），挨着原有水泵柜排成一排；再加两支温度传感器。原文没有 4G 产品：FQ24 在现场按温差自己调频。", keys: ["nBox", "n24", "n485", "npw", "ntw", "tS", "tR", "nRule", "tRule"], doors: ["nbox"], cam: "c4nrec",
             tour: [{ label: "新加的飞奕水泵控制箱", cam: "c4nrec", hold: 3.6 }, { label: "总管上的温度传感器", cam: "sens" }] },
           5: { doors: ["nbox", "pcab"], cam: "sens", tour: [{ label: "总管测温差", cam: "sens", hold: 99 }, { label: "FQ24 → 变频器", cam: "c4fxN", hold: 99 }, { label: "水泵转慢", cam: "c4pumps" }] },
           6: { say: "改水泵台数、水系统数：屋面的水泵、飞奕箱里的 FQ24（每 2 台泵一个）、温度传感器跟着加减，清单跟着变。", doors: ["nbox"] },
         },
         steps: [
           { text: "原有水泵柜东边挨着立一台新的飞奕水泵控制箱（支架落在屋面，门上贴飞奕标，和水泵柜正面齐平），先放空箱子", show: ["nBox"], cam: "nbox", doors: [] },
-          { text: "往箱里卡 FQ24 × 1（每 2 台泵一个，管冷冻水泵 1#、2#）和开关电源（50W）", show: ["n24"], cam: "nboxIn", doors: ["nbox"] },
-          { text: "接电：220V 从旁边原有水泵柜引过来（一小段穿线管），接箱里的开关电源，出 24V 给 FQ24", show: ["npw"], cam: "c4pow", doors: ["nbox"] },
+          { text: "往箱里卡 FQ24 × 1（每 2 台泵一个，管冷冻水泵 1#、2#）和 75W开关电源", show: ["n24"], cam: "nboxIn", doors: ["nbox"] },
+          { text: "接电：220V 从旁边原有水泵柜引过来（一小段穿线管），接箱里的 75W开关电源，出 24V 给 FQ24", show: ["npw"], cam: "c4pow", doors: ["nbox"] },
           { text: "FQ24 的 485 线从箱底出来，沿屋面进水泵柜，手拉手接两台变频器的 485 口", show: ["n485"], cam: "c4link", doors: ["nbox", "pcab"], hand: true },
           ...sensorSteps(),
           { text: "两支温度传感器的线沿屋面拉到飞奕箱，顺支架进箱接 FQ24", show: ["ntw"], cam: "wires", doors: ["nbox"] },
@@ -120,11 +120,11 @@ export default function planC4(ctx) {
       { key: "systems", label: "水系统数", def: 1, min: 1, max: 10, cam: "c4row" },
     ],
     bom: (v, way) => {
-      const f = Math.ceil(v.pumps / 2), w = f >= 3 ? 120 : 50;
+      const f = Math.ceil(v.pumps / 2);
       return [
         ["FQ24", f, way === "new" ? "每 2 台水泵一个（装在新加的飞奕箱里）" : "每 2 台水泵一个（装进原有水泵柜）"],
         ["温度传感器", v.systems * 2, "进回水温度 + 变送器：每个水系统一套（进、回各 1 支）"],
-        [`开关电源 ${w}W`, 1, `${way === "new" ? "新加的飞奕箱" : "装 FQ24 的原有水泵柜"} 1 个：里面 FQ24 × ${f}（${PSU_NOTE}）`],
+        ["75W开关电源", 1, `每个装了 FQ24 的柜子一个：${way === "new" ? "新加的飞奕箱" : "原有水泵柜"}里 FQ24 × ${f}（${PSU_NOTE}）`],
       ];
     },
   };

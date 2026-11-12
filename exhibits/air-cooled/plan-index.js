@@ -1,4 +1,4 @@
-// 方案库索引 · 03 风冷模块类小机房（「空调 › 水系统 › 在户外 › 风冷热泵」9 条，2026-11-12 01-1 窗口照 data/index-tree.json 生成，原文数值未改）。
+// 方案库索引 · 03 风冷模块类小机房（「空调 › 水系统 › 在户外 › 风冷热泵」9 条，2026-11-12 01-1 窗口照 data/index-tree.json 生成，原文数值未改；11-12 W01L 改 W01P、带 W01P 的条加 30W开关电源，照 main ede3f16 同步）。
 // seq 就是网址里的 lib=N（首页方案库打开 exhibits/air-cooled/?lib=N）；line 是原文《方案库索引.md》行号（data/index-tree.json 的 schemes 键）。
 // raw 原文指标「N%*M%」；a = N（这一条自己省 %），b = M（占空调用电 %），c = a × b（空调用电省 %，推算值，不是实测）。
 // 做全了的条在 lib-ac.js 的 PLAN_FILES 里有方案文件；没有方案文件的条只出文字卡。
@@ -19,7 +19,11 @@ export const PLANS = [
   "c": 2.5,
   "devices": [
    {
-    "name": "W01L",
+    "name": "W01P",
+    "rule": "每台主机一个"
+   },
+   {
+    "name": "30W开关电源",
     "rule": "每台主机一个"
    }
   ],
@@ -42,7 +46,11 @@ export const PLANS = [
   "c": 5,
   "devices": [
    {
-    "name": "W01L",
+    "name": "W01P",
+    "rule": "每台主机一个"
+   },
+   {
+    "name": "30W开关电源",
     "rule": "每台主机一个"
    },
    {
@@ -119,7 +127,11 @@ export const PLANS = [
   "c": 8,
   "devices": [
    {
-    "name": "W01L",
+    "name": "W01P",
+    "rule": "每台主机一个"
+   },
+   {
+    "name": "30W开关电源",
     "rule": "每台主机一个"
    },
    {
@@ -154,7 +166,11 @@ export const PLANS = [
   "c": 12,
   "devices": [
    {
-    "name": "W01L",
+    "name": "W01P",
+    "rule": "每台主机一个"
+   },
+   {
+    "name": "30W开关电源",
     "rule": "每台主机一个"
    },
    {
@@ -220,7 +236,11 @@ export const PLANS = [
   "c": 2.5,
   "devices": [
    {
-    "name": "W01L(每个系统一个）",
+    "name": "W01P(每个系统一个）",
+    "rule": ""
+   },
+   {
+    "name": "30W开关电源（每个系统一个）",
     "rule": ""
    },
    {

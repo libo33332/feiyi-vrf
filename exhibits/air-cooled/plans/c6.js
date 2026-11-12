@@ -1,15 +1,15 @@
-// 方案库 · 风冷热泵 · 小投资 · 第 6 条「主机 + 已有变频器 + 4G 风盘温控器」（原文第 118 行，15%*80%：W01L 每台主机一个；F18G 每个原温控器一个；
+// 方案库 · 风冷热泵 · 小投资 · 第 6 条「主机 + 已有变频器 + 4G 风盘温控器」（原文第 118 行，15%*80%：W01P 每台主机一个；F18G 每个原温控器一个；
 //   FQ24 每 2 台水泵一个；进回水温度 + 变送器 每个水系统一套）。网址 ?lib=6，方案号 12。
-// 就是第 3 条（F18G 换温控器）+ 第 1 条（W01L）+ 第 4 条（FQ24 + 两支温度传感器）。两种装法（11-12 大脑定）：
-//   方式一 old「全部装进原有的」：W01L 进主控模块电控箱，F18G 换进原 86 盒，FQ24 + 开关电源进原有水泵柜。
-//   方式二 new「全部新加」：W01L、FQ24、开关电源装进新加的飞奕箱（挨着原有水泵柜，同第 5 条方式二），F18G 用新装明装盒（同第 3 条方式二）；原有的柜子、86 盒只改线。
-// 控制：F18G 把每间房开没开、设了多少度传上云 → 平台远程改设定、关空房风盘；末端少开了，云平台再让 W01L 调高出水温度；FQ24 按供回水温差在现场调水泵（原文没写 FQ24 怎么上云，不画）。
+// 就是第 3 条（F18G 换温控器）+ 第 1 条（W01P）+ 第 4 条（FQ24 + 两支温度传感器）。两种装法（11-12 大脑定）：
+//   方式一 old「全部装进原有的」：W01P + 30W开关电源进主控模块电控箱，F18G 换进原 86 盒，FQ24 + 75W开关电源进原有水泵柜。
+//   方式二 new「全部新加」：W01P + 30W开关电源、FQ24 + 75W开关电源装进新加的飞奕箱（挨着原有水泵柜，同第 5 条方式二），F18G 用新装明装盒（同第 3 条方式二）；原有的柜子、86 盒只改线。
+// 控制：F18G 把每间房开没开、设了多少度传上云 → 平台远程改设定、关空房风盘；末端少开了，云平台再让 W01P 调高出水温度；FQ24 按供回水温差在现场调水泵（原文没写 FQ24 怎么上云，不画）。
 // 换温控器那一套在 plans/stat-kit.js（第 3 条也用）。
 // 数字（16 → 26 ℃、出水 7 → 9 ℃、机组 120 → 108 kW、冷冻泵 50 → 40 Hz、温差 2.5 → 4.5 ℃、水泵 11 → 9.9 kW）都是教学示意，不是实测。
 import { mountGroups, mountPumpRow } from "../lib-rows.js";
 import { mountStats } from "./stat-kit.js";
 
-export const META = { mode: 12, name: "风冷热泵 · 主机 + 已有变频器 + 4G 风盘温控器", products: ["W01L", "F18G", "FQ24", "温度传感器"] };
+export const META = { mode: 12, name: "风冷热泵 · 主机 + 已有变频器 + 4G 风盘温控器", products: ["W01P", "30W开关电源", "F18G", "FQ24", "温度传感器"] };
 
 export default function planC6(ctx) {
   const { X, LIB, item, world, ROOF, FLOORS, PXS, PZ, SIG, CLOUDV, W01, EB, LPC, NB, VFD_Z, vfdTag, pumpTag, dtTag, S_AT, WZ, MODS_C, VIEW, ptBox, union, box3, cabBox, ebBox, modsBox, V, link, ORANGE, TG, has, o485Dot, n485Dot, otwDots, ntwDots, nWwDot, nAntTip } = ctx;
@@ -24,7 +24,7 @@ export default function planC6(ctx) {
   S.views("s6");
   const MC = [MODS_C[0] + 1.2, MODS_C[1], MODS_C[2] + 2.6];
   const CLOUD6 = [0.8, 12.6, 3.2]; // 云平台：楼前、3F 高度的半空（客房、屋面、飞奕箱都在附近）
-  // ③ 时间线（秒）：0～3.0 客房（F18G 上云 → 平台改设定、关空房风盘，stat-kit 里 1.3～2.8 秒下发）；3.0～5.4 云平台 → W01L → 出水 7 → 9 ℃；
+  // ③ 时间线（秒）：0～3.0 客房（F18G 上云 → 平台改设定、关空房风盘，stat-kit 里 1.3～2.8 秒下发）；3.0～5.4 云平台 → W01P → 出水 7 → 9 ℃；
   //   5.4～7.8 温差 → FQ24 → 变频器 50 → 40 Hz；7.8 起水泵转慢、温差回升；9.8 放完
   const SEG = [0, 3.0, 5.4, 7.8], T_DN = [3.2, 4.2], T_CMD = 4.0, T_OUT = 4.4, T_DOT = [5.5, 6.7], T_VFD = [6.6, 7.4], T_HZ = 7.0, T_P = 8.0, T_DT = 8.4, DUR = 9.8;
   const S5 = () => LIB.stage === 5 && LIB.fx;
@@ -34,7 +34,7 @@ export default function planC6(ctx) {
   item(fxIn(0.5, SEG[1]), [M], X.tag(SIG, "平台上看到每间房：开没开、设了多少度", [CLOUD6[0], CLOUD6[1] + 1.0, CLOUD6[2]], TG));
   item(fxIn(1.3, SEG[1]), [M], X.tag(SIG, "远程下发：1F 设定改 <b>26 ℃ · 风速自动</b>；2F 空房 <b>关风盘</b>", [CLOUD6[0], CLOUD6[1] + 0.6, CLOUD6[2]], `${TG} tag-cmd`));
   item(fxIn(SEG[1], SEG[2]), [M], X.tag(SIG, "末端少开了 → 出水温度可以调高", [CLOUD6[0], CLOUD6[1] + 0.85, CLOUD6[2]], `${TG} tag-cmd`));
-  const cmdW = X.tag(world, "W01L → 主控板：出水设定 <b>7 → 9 ℃</b>", [0, 0, 0], `${TG} tag-cmd`);
+  const cmdW = X.tag(world, "W01P → 主控板：出水设定 <b>7 → 9 ℃</b>", [0, 0, 0], `${TG} tag-cmd`);
   item(fxIn(T_CMD, SEG[2]), [M], cmdW);
   const cmdF = X.tag(world, "<b>FQ24 按温差调频</b><br>温差偏小 → 两台变频器 50 → 40 Hz", [0, 0, 0], `${TG} tag-cmd`);
   item(fxIn(T_VFD[0], SEG[3]), [M], cmdF);
@@ -71,8 +71,8 @@ export default function planC6(ctx) {
     { text: "供水（出水）总管装一支温度传感器（进回水温度的「出」）", show: ["tS"], cam: "sensS", doors: [] },
     { text: "回水总管装一支温度传感器（同一套的另一支）", show: ["tR"], cam: "sensR", doors: [] },
   ];
-  const cloudStep = { text: "通电上云：W01L、两台 F18G 经 4G 连到飞奕云平台；FQ24 先读出两台变频器原来的参数存好，再按温差接管调频（FQ24 怎么上云，原文没写）", show: ["cloud", "run", "f18rule"], cam: "c6up", doors: [] };
-  const PSU_NOTE = "1～2 件用 50W，3 件以上用 120W，按柜内实际供电核定";
+  const cloudStep = { text: "通电上云：W01P、两台 F18G 经 4G 连到飞奕云平台；FQ24 先读出两台变频器原来的参数存好，再按温差接管调频（FQ24 怎么上云，原文没写）", show: ["cloud", "run", "f18rule"], cam: "c6up", doors: [] };
+  const PSU_NOTE = "产品库的 75W开关电源，原文没列，按柜内实际供电核定";
   const plan = {
     v2: true,
     mode: M,
@@ -81,7 +81,8 @@ export default function planC6(ctx) {
     cloudAt: CLOUD6,
     cloudTours: [0, 1], // ③ 后两站（FQ24、水泵）是现场闭环，云平台收起
     roles: {
-      W01L: "接主控模块主控板的 485 口，按末端开机情况远程调出水温度；自带 4G 上云。方式一装进主控模块电控箱，方式二装进新加的飞奕箱",
+      W01P: "接主控模块主控板的 485 口，按末端开机情况远程调出水温度；自带 4G 上云。方式一装进主控模块电控箱，方式二装进新加的飞奕箱",
+      "30W开关电源": "导轨电源，把 220V 变成 24V 专给 W01P 供电（只供电、不通讯）；每台主机一个，跟着 W01P 装：方式一在主控模块电控箱里替掉原来画的那个开关电源，方式二在飞奕箱里挨着 W01P",
       F18G: "换掉原来的普通温控器：控风盘高 / 中 / 低速和水阀，自带 4G 上云，平台远程看、远程改。方式一装回原 86 盒，方式二装在旁边新加的飞奕明装盒上",
       FQ24: "485 线手拉手接冷冻水泵变频器，按供回水温差调水泵频率；每 2 台水泵一个。方式一装进原有水泵柜，方式二装进新加的飞奕箱",
       "温度传感器": "供水（出水）、回水总管各一支，测温差（进回水温度 + 变送器），线接到 FQ24",
@@ -93,7 +94,7 @@ export default function planC6(ctx) {
       2: { keys: ["has485", "has86", "vfdHz", "vfd485", "slots"], doors: ["ebox"], quiet: true },
       3: { keys: [], quiet: true },
       4: { say: "", quiet: true, cloudScale: 1.6 },
-      5: { say: "F18G 让平台看到每间房 → 远程改设定、关空房风盘；末端少开了 → W01L 调高出水温度；FQ24 按温差让水泵降频。", keys: ["kw", "out7", "cloud", "pHz", "pDt", "vfdHz", "pPow"], hide: ["f18rule"], fx: true, quiet: true, hideUplink: true, cloudScale: 1.6 },
+      5: { say: "F18G 让平台看到每间房 → 远程改设定、关空房风盘；末端少开了 → W01P 调高出水温度；FQ24 按温差让水泵降频。", keys: ["kw", "out7", "cloud", "pHz", "pDt", "vfdHz", "pPow"], hide: ["f18rule"], fx: true, quiet: true, hideUplink: true, cloudScale: 1.6 },
       6: { keys: ["cloud"], hide: ["f18rule"], cam: "c6row", row: true, statRow: true, pumpRow: true, quiet: true, cloudAt: groups.cloud, cloudScale: 1.4 },
     },
     ways: [
@@ -101,26 +102,26 @@ export default function planC6(ctx) {
         key: "old",
         name: "全部装进原有的",
         stages: {
-          2: { say: "这些能直接用：主控模块电控箱里的主控板自带 485 口（W01L 直接接），旧温控器后面的 86 盒里有原来的线（F18G 直接换上去），原有水泵柜里两台变频器自带 485 口、下排导轨有空位，总管上有位置装温度传感器。", keys: ["has485", "has86", "vfdHz", "vfd485", "slots", "oSpot"], cam: "eb",
+          2: { say: "这些能直接用：主控模块电控箱里的主控板自带 485 口（W01P 直接接），旧温控器后面的 86 盒里有原来的线（F18G 直接换上去），原有水泵柜里两台变频器自带 485 口、下排导轨有空位，总管上有位置装温度传感器。", keys: ["has485", "has86", "vfdHz", "vfd485", "slots", "oSpot"], cam: "eb",
             tour: [{ label: "主控模块 · 485 口", cam: "eb", hold: 3.2 }, { label: "客房 · 旧温控器的 86 盒", cam: "s6has", hold: 3.2 }, { label: "水泵柜 · 485 口和空位", cam: "c6vfdO", hold: 3.4 }, { label: "总管上的安装位", cam: "sens" }] },
-          3: { say: "产品全装进原有的柜子、86 盒，不另加箱子、不贴飞奕标：主控模块电控箱里 W01L，客房原 86 盒里 F18G，原有水泵柜里 FQ24；总管两支温度传感器。", keys: [...W_KEYS, "wrule", "wrec", "sr1", "sw1", "sf1", "sr2", "sw2", "sf2", "f18rule", "f18rec", "o24", "o485", "opw", "otw", "tS", "tR", "oRule", "tRule"], doors: ["ebox", "pcab"], cam: "ebRec",
-            tour: [{ label: "W01L · 主控模块电控箱", cam: "ebRec", hold: 3.4 }, { label: "F18G · 原 86 盒", cam: "s6rec", hold: 3.2 }, { label: "FQ24 · 原有水泵柜", cam: "c6recO", hold: 3.4 }, { label: "温度传感器 · 总管", cam: "sens" }] },
-          5: { doors: ["pcab"], tour: [{ label: "平台 → 客房温控器", cam: "c6fxup", hold: 99 }, { label: "云平台 → W01L · 出水 7 → 9 ℃", cam: "c6fxdnO", hold: 99 }, { label: "温差 → FQ24 → 变频器", cam: "c6fxfO", hold: 99 }, { label: "水泵 · 50 → 40 Hz", cam: "c6pumps" }] },
+          3: { say: "产品全装进原有的柜子、86 盒，不另加箱子、不贴飞奕标：主控模块电控箱里 W01P + 30W开关电源，客房原 86 盒里 F18G，原有水泵柜里 FQ24；总管两支温度传感器。", keys: [...W_KEYS, "wrule", "wrec", "sr1", "sw1", "sf1", "sr2", "sw2", "sf2", "f18rule", "f18rec", "o24", "o485", "opw", "otw", "tS", "tR", "oRule", "tRule"], doors: ["ebox", "pcab"], cam: "ebRec",
+            tour: [{ label: "W01P · 主控模块电控箱", cam: "ebRec", hold: 3.4 }, { label: "F18G · 原 86 盒", cam: "s6rec", hold: 3.2 }, { label: "FQ24 · 原有水泵柜", cam: "c6recO", hold: 3.4 }, { label: "温度传感器 · 总管", cam: "sens" }] },
+          5: { doors: ["pcab"], tour: [{ label: "平台 → 客房温控器", cam: "c6fxup", hold: 99 }, { label: "云平台 → W01P · 出水 7 → 9 ℃", cam: "c6fxdnO", hold: 99 }, { label: "温差 → FQ24 → 变频器", cam: "c6fxfO", hold: 99 }, { label: "水泵 · 50 → 40 Hz", cam: "c6pumps" }] },
           6: { say: "改主机台数、原温控器数、水泵台数、水系统数：屋面的模块组、换好的客房温控器、水泵、水泵柜里的 FQ24 跟着加减，清单跟着变。", doors: ["ebox", "pcab"] },
         },
         steps: [
-          { text: "打开主控模块（8#）电控箱，主控板下面装一段导轨，卡上 W01L（每台主机一个，这一组模块算 1 台）和开关电源（50W）", show: ["rail", "w1"], cam: "eb", doors: ["ebox"] },
-          { text: "接 485 通讯线：W01L 的 RTU 口 → 主控板 485 口；电控箱顶装 4G 吸盘天线，开关电源接箱里原有的 220V", show: ["w1w", "ant"], cam: "ebTop", doors: ["ebox"], hand: true },
+          { text: "打开主控模块（8#）电控箱，主控板下面装一段导轨，卡上 W01P 和一个 30W开关电源（220V 转 24V），电源顶上出两根 24V 线（红黑）接到 W01P（每台主机一套，这一组模块算 1 台）", show: ["rail", "w1"], cam: "eb", doors: ["ebox"] },
+          { text: "接 485 通讯线：W01P 的 RTU 口 → 主控板 485 口；电控箱顶装 4G 吸盘天线，30W开关电源接箱里原有的 220V", show: ["w1w", "ant"], cam: "ebTop", doors: ["ebox"], hand: true },
           { text: "1F 客房：关掉这一路电，拆下原来的普通温控器，墙上 86 盒里露出原来的线", show: ["sr1"], cam: "s6th1", doors: [] },
           { text: "原来的线接到 F18G（电源 L / N、风机高 / 中 / 低、水阀），F18G 推进原来的 86 盒、通电", show: ["sw1", "sf1"], cam: "s6th1", doors: [] },
           { text: "2F 客房同样换一个 F18G（每个原温控器一个）", show: ["sr2", "sw2", "sf2"], cam: "s6th2", doors: [] },
-          { text: "打开客户原有的水泵柜（不贴飞奕标），下排导轨空位卡上 FQ24 × 1（每 2 台泵一个）和开关电源（50W），不另加箱子", show: ["o24"], cam: "pcabIn", doors: ["pcab"] },
-          { text: "接线：开关电源取柜里 X1 端子排的 220V；FQ24 的 485 短线在柜里手拉手接两台变频器的 485 口", show: ["opw", "o485"], cam: "vfd485", doors: ["pcab"], hand: true },
+          { text: "打开客户原有的水泵柜（不贴飞奕标），下排导轨空位卡上 FQ24 × 1（每 2 台泵一个）和 75W开关电源，不另加箱子", show: ["o24"], cam: "pcabIn", doors: ["pcab"] },
+          { text: "接线：75W开关电源取柜里 X1 端子排的 220V；FQ24 的 485 短线在柜里手拉手接两台变频器的 485 口", show: ["opw", "o485"], cam: "vfd485", doors: ["pcab"], hand: true },
           ...sensorSteps,
           { text: "两支温度传感器的线沿屋面拉到水泵柜，从柜底进线接 FQ24", show: ["otw"], cam: "wires", doors: ["pcab"] },
           cloudStep,
         ],
-        fx: { text: "平台看到 1F 16 ℃ 高速、2F 空房开着 → 远程改 26 ℃ 自动、关掉 2F 风盘 → 末端少开了，W01L 把出水从 7 ℃ 调到 9 ℃；温差偏小 → 水泵柜里的 FQ24 把冷冻泵从 50 Hz 调到 40 Hz（数字是示意）", dur: DUR },
+        fx: { text: "平台看到 1F 16 ℃ 高速、2F 空房开着 → 远程改 26 ℃ 自动、关掉 2F 风盘 → 末端少开了，W01P 把出水从 7 ℃ 调到 9 ℃；温差偏小 → 水泵柜里的 FQ24 把冷冻泵从 50 Hz 调到 40 Hz（数字是示意）", dur: DUR },
       },
       {
         key: "new",
@@ -128,16 +129,16 @@ export default function planC6(ctx) {
         stages: {
           2: { say: "这些能直接用：主控板自带 485 口（线改拉到新箱子）、旧温控器后面的 86 盒里有原来的线（旁边墙面留着装明装盒的位置）、原有水泵柜里两台变频器自带 485 口、柜子东边留着放一台飞奕箱的位置、总管上有位置装温度传感器。", keys: ["has485", "has86", "nSpot86", "vfdHz", "vfd485", "slots", "nSpot"], cam: "eb",
             tour: [{ label: "主控模块 · 485 口", cam: "eb", hold: 3.2 }, { label: "客房 · 明装盒的位置", cam: "s6nSpot", hold: 3.2 }, { label: "水泵柜东边 · 飞奕箱的位置", cam: "nspot", hold: 3.2 }, { label: "总管上的安装位", cam: "sens" }] },
-          3: { say: "全部新加：W01L、FQ24、开关电源装进一台新加的飞奕箱（挨着原有水泵柜），F18G 装在旁边新加的飞奕明装盒上（原 86 盒盖盲板）；原有的柜子、86 盒只改线。", keys: ["nBox", "nW", "nWw", "nAnt", "n24", "n485", "npw", "ntw", "sr1", "sb1", "st1", "sw1", "sf1", "sr2", "sb2", "st2", "sw2", "sf2", "f18rule", "f18rec", "tS", "tR", "nRule", "nWrule", "tRule"], doors: ["nbox", "ebox"], cam: "c6recN",
+          3: { say: "全部新加：W01P + 30W开关电源、FQ24 + 75W开关电源装进一台新加的飞奕箱（挨着原有水泵柜），F18G 装在旁边新加的飞奕明装盒上（原 86 盒盖盲板）；原有的柜子、86 盒只改线。", keys: ["nBox", "nW", "nWw", "nAnt", "n24", "n485", "npw", "ntw", "sr1", "sb1", "st1", "sw1", "sf1", "sr2", "sb2", "st2", "sw2", "sf2", "f18rule", "f18rec", "tS", "tR", "nRule", "nWrule", "tRule"], doors: ["nbox", "ebox"], cam: "c6recN",
             tour: [{ label: "飞奕箱（新加）", cam: "c6recN", hold: 3.6 }, { label: "F18G · 新装明装盒", cam: "s6nRec", hold: 3.2 }, { label: "主控模块电控箱 · 只改线", cam: "c6ebN", hold: 3.0 }, { label: "温度传感器 · 总管", cam: "sens" }] },
-          5: { doors: ["nbox", "pcab"], tour: [{ label: "平台 → 客房温控器", cam: "c6fxup", hold: 99 }, { label: "云平台 → 飞奕箱 W01L · 出水 7 → 9 ℃", cam: "c6fxdnN", hold: 99 }, { label: "温差 → FQ24 → 变频器", cam: "c6fxfN", hold: 99 }, { label: "水泵 · 50 → 40 Hz", cam: "c6pumps" }] },
-          6: { say: "改主机台数、原温控器数、水泵台数、水系统数：屋面的模块组、换好的客房温控器、水泵、飞奕箱里的 W01L 和 FQ24 跟着加减，清单跟着变；每台 F18G 另配一个明装盒（辅材，不进清单）。", doors: ["nbox"] },
+          5: { doors: ["nbox", "pcab"], tour: [{ label: "平台 → 客房温控器", cam: "c6fxup", hold: 99 }, { label: "云平台 → 飞奕箱 W01P · 出水 7 → 9 ℃", cam: "c6fxdnN", hold: 99 }, { label: "温差 → FQ24 → 变频器", cam: "c6fxfN", hold: 99 }, { label: "水泵 · 50 → 40 Hz", cam: "c6pumps" }] },
+          6: { say: "改主机台数、原温控器数、水泵台数、水系统数：屋面的模块组、换好的客房温控器、水泵、飞奕箱里的 W01P 和 FQ24 跟着加减，清单跟着变；每台 F18G 另配一个明装盒（辅材，不进清单）。", doors: ["nbox"] },
         },
         steps: [
           { text: "原有水泵柜东边挨着立一台新的飞奕箱（支架落在屋面，门上贴飞奕标），先放空箱子", show: ["nBox"], cam: "nbox", doors: [] },
-          { text: "往箱里卡 W01L（每台主机一个）、FQ24 × 1（每 2 台泵一个）和开关电源（箱里 2 件，50W）", show: ["nW", "n24"], cam: "nboxIn", doors: ["nbox"] },
-          { text: "接电：220V 从旁边原有水泵柜引过来接开关电源；箱顶装 W01L 的 4G 吸盘天线", show: ["npw", "nAnt"], cam: "c6pow", doors: ["nbox"] },
-          { text: "改 485 线：主控模块电控箱里主控板的 485 口拉一根线出来，沿屋面拉到飞奕箱接 W01L（电控箱里不装东西）", show: ["nWw"], cam: "c6nww", doors: ["ebox", "nbox"], hand: true },
+          { text: "往箱里卡 W01P + 30W开关电源（每台主机一套，电源挨着 W01P、出 24V 给它）、FQ24 × 1（每 2 台泵一个）和给 FQ24 的 75W开关电源", show: ["nW", "n24"], cam: "nboxIn", doors: ["nbox"] },
+          { text: "接电：220V 从旁边原有水泵柜引过来，接 30W开关电源（给 W01P）和 75W开关电源（给 FQ24）；箱顶装 W01P 的 4G 吸盘天线", show: ["npw", "nAnt"], cam: "c6pow", doors: ["nbox"] },
+          { text: "改 485 线：主控模块电控箱里主控板的 485 口拉一根线出来，沿屋面拉到飞奕箱接 W01P（电控箱里不装东西）", show: ["nWw"], cam: "c6nww", doors: ["ebox", "nbox"], hand: true },
           { text: "FQ24 的 485 线从箱底出来，沿屋面进水泵柜，手拉手接两台变频器的 485 口", show: ["n485"], cam: "c6link", doors: ["nbox", "pcab"], hand: true },
           { text: "1F 客房：关电，拆下原来的温控器；旁边墙面装一个空的飞奕明装底盒（辅材，侧面贴飞奕标）", show: ["sr1", "sb1"], cam: "s6nBox1", doors: [] },
           { text: "明装线槽把原来的线从 86 盒引到明装盒，原 86 盒盖盲板；线接到 F18G，F18G 装到明装盒上、通电", show: ["st1", "sw1", "sf1"], cam: "s6nTh1", doors: [] },
@@ -146,7 +147,7 @@ export default function planC6(ctx) {
           { text: "两支温度传感器的线沿屋面拉到飞奕箱，顺支架进箱接 FQ24", show: ["ntw"], cam: "wires", doors: ["nbox"] },
           cloudStep,
         ],
-        fx: { text: "平台看到 1F 16 ℃ 高速、2F 空房开着 → 远程改 26 ℃ 自动、关掉 2F 风盘 → 末端少开了，飞奕箱里的 W01L 把出水从 7 ℃ 调到 9 ℃；温差偏小 → FQ24 把冷冻泵从 50 Hz 调到 40 Hz（数字是示意）", dur: DUR },
+        fx: { text: "平台看到 1F 16 ℃ 高速、2F 空房开着 → 远程改 26 ℃ 自动、关掉 2F 风盘 → 末端少开了，飞奕箱里的 W01P 把出水从 7 ℃ 调到 9 ℃；温差偏小 → FQ24 把冷冻泵从 50 Hz 调到 40 Hz（数字是示意）", dur: DUR },
       },
     ],
     fx: { text: "", dur: DUR },
@@ -159,17 +160,14 @@ export default function planC6(ctx) {
     bom: (v, way) => {
       const f = Math.ceil(v.pumps / 2);
       const rows = [
-        ["W01L", v.chillers, way === "new" ? "每台主机一个（装在新加的飞奕箱里）" : "每台主机一个（装进主控模块电控箱）"],
+        ["W01P", v.chillers, way === "new" ? "每台主机一个（装在新加的飞奕箱里）" : "每台主机一个（装进主控模块电控箱）"],
+        ["30W开关电源", v.chillers, "每台主机一个（给 W01P 供电）"],
         ["F18G", v.stats, way === "new" ? "每个原温控器一个（装在新加的明装盒上）" : "每个原温控器一个（装回原来的 86 盒）"],
         ["FQ24", f, way === "new" ? "每 2 台水泵一个（装在新加的飞奕箱里）" : "每 2 台水泵一个（装进原有水泵柜）"],
         ["温度传感器", v.systems * 2, "进回水温度 + 变送器：每个水系统一套（进、回各 1 支）"],
       ];
-      if (way === "new") {
-        const n = v.chillers + f, w = n >= 3 ? 120 : 50;
-        return [...rows, [`开关电源 ${w}W`, 1, `新加的飞奕箱 1 个：箱里 W01L × ${v.chillers} + FQ24 × ${f} 共 ${n} 件（${PSU_NOTE}）`]];
-      }
-      const big = f >= 3;
-      return [...rows, ["开关电源 50W", v.chillers + (big ? 0 : 1), `装 W01L 的电控箱每台 1 个${big ? "" : "，装 FQ24 的原有水泵柜 1 个"}（${PSU_NOTE}）`], ...(big ? [["开关电源 120W", 1, `原有水泵柜 1 个：柜里 FQ24 × ${f}（3 件以上用 120W）`]] : [])];
+      // 75W开关电源只给 FQ24：W01P 各有自己的 30W开关电源（11-12 用户定），FQ24 在哪个柜 / 箱，那里一个
+      return [...rows, ["75W开关电源", 1, `每个装了 FQ24 的柜子一个：${way === "new" ? "新加的飞奕箱" : "原有水泵柜"}里 FQ24 × ${f}（${PSU_NOTE}）`]];
     },
   };
 

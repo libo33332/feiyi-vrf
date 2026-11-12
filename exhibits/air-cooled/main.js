@@ -239,7 +239,7 @@ const EBOX = (() => {
     zs.forEach((z, i) => w.add(pipeLocal(w, [[xw, yb, z], [xw, yb - 0.04 - i * 0.012, z], [xb, yb - 0.04 - i * 0.012, z]], i ? "#c8302b" : "#2457c5")));
     return true;
   };
-  return { door, t: 0, wireUp, wired: false, w01: w, ey, ez, libOpen: false }; // ey / ez：电控箱中心（模块局部），方案库在里面装 W01L（lib-ac.js）
+  return { door, t: 0, wireUp, wired: false, w01: w, ey, ez, libOpen: false }; // ey / ez：电控箱中心（模块局部），方案库在里面装 W01P（lib-ac.js）
 })();
 
 // ---------- 屋面：两台冷冻水泵（一用一备），装在回水上：回水立管 → 泵前集管 → 水泵 → 回水总管 → 各模块 ----------

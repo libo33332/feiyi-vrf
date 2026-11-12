@@ -1,7 +1,7 @@
 // 方案库 · 03 第 7 条（129 定频泵增加变频器）⑤ 配套数量用的「水泵一排 + 柜子 + 水系统一列」（2026-11-12 01-2 号窗口，照 04 的 plans/p1-row.js 改成屋面上的布置，只给 c7.js 用）。
 // 进 ⑤ 几帧后，屋面原来两台冷冻水泵藏起来，换成一排复制的：按 LIB.qty.pumps 台沿 x 排开（1～8 台；2 台正好在原来的位置，多了整排往中间挪、间距收紧；新加的从上面落下来）；
 //   前 LIB.qty.duty 台是常用泵（彩色、带变频器），后面的是备用泵（灰色、定频，FQ24 管启停）。
-// 泵北边一排柜子（正面敞开朝南）：每 4 台泵一个柜（rowCabs），柜里放这几台常用泵的变频器、FQ24（每 2 台水泵一个，总数 = c7.js 的 COUNT）、开关电源 50W；
+// 泵北边一排柜子（正面敞开朝南）：每 4 台泵一个柜（rowCabs），柜里放这几台常用泵的变频器、FQ24（每 2 台水泵一个，总数 = c7.js 的 COUNT）、75W开关电源；
 //   方式一叫「原有启动柜」，方式二叫「新变频柜」。电机线（深色）从柜顶接到每台常用泵的电机（电机在泵的北头）。
 // 泵一排东边竖着排水系统（1～4 个，按 LIB.qty.systems）：每个一段供水、回水管，各装一支温度传感器，485 线（绿）接到第 min(s, 柜数 − 1) 个柜的第一个 FQ24。
 // 柜子、水系统第一次进 ⑤ 时才建。用法：const row = mountC7Row(ctx, { modes: [14], count: COUNT, old: () => 方式一? })；每帧 row.tick(dt, mode)；镜头 VIEW.xx = row.view；⑤ 那一块写 row: true。
@@ -41,7 +41,7 @@ export function mountC7Row(ctx, { modes, count, old = () => false }) {
   world.add(G);
   const BOX = mat('#d3d6d8', { rough: 0.5, metal: 0.1 }), PLATE = mat('#eef0ee', { rough: 0.6 });
 
-  // ---------- 柜子（最多 2 个）：正面敞开朝南；上排 4 个变频器位、下排 2 个 FQ24 + 开关电源 ----------
+  // ---------- 柜子（最多 2 个）：正面敞开朝南；上排 4 个变频器位、下排 2 个 FQ24 + 75W开关电源 ----------
   const VX = [-0.42, -0.14, 0.14, 0.42], FX = [-0.36, -0.2];
   let CABS = [], SYS = [];
   const makeCabs = () => Array.from({ length: Math.ceil(PUMP_MAX / PER_CAB) }, () => {
@@ -71,7 +71,7 @@ export function mountC7Row(ctx, { modes, count, old = () => false }) {
     // 485（绿）：第一个 FQ24 → 这个柜里的变频器（手拉手，示意）；按这个柜里有几台变频器显示几段
     const bus = VX.map((x, i) => pipe(g, i ? [[VX[i - 1], 0.69, zp + 0.04], [x, 0.69, zp + 0.04], [x, 0.75, zp + 0.04]] : [[FX[0], 0.46, zp + 0.04], [FX[0], 0.69, zp + 0.04], [x, 0.69, zp + 0.04], [x, 0.75, zp + 0.04]], 0.005, GREEN));
     try {
-      ctx.psu(g, [0.3, 0.35, zp], { watt: 50, to: FX.map((x) => [x, 0.3, zp + 0.03]), size: [0.1, 0.16, 0.1], label: false });
+      ctx.psu(g, [0.3, 0.35, zp], { to: FX.map((x) => [x, 0.3, zp + 0.03]), scale: 1.5, label: false }); // 75W开关电源，和这一排的产品一样放大 1.5 倍
     } catch (err) {
       console.warn('方案库 c7 ⑤：柜里的开关电源没画出来', err);
     }
@@ -204,7 +204,7 @@ export function mountC7Row(ctx, { modes, count, old = () => false }) {
       cb.bus.forEach((m, i) => (m.visible = i < v));
       cb.fqs.forEach((p, i) => (p.visible = i < f));
       const pumpsOf = inCab > 1 ? `泵 ${k0 + 1}#～${k1}#` : `泵 ${k0 + 1}#`;
-      html(cb.tag, `<b>${isOld ? '原有启动柜' : '新变频柜'}</b> · ${pumpsOf}<br>变频器 × ${v} · FQ24 × ${f} · 开关电源 50W`);
+      html(cb.tag, `<b>${isOld ? '原有启动柜' : '新变频柜'}</b> · ${pumpsOf}<br>变频器 × ${v} · FQ24 × ${f} · 75W开关电源`);
     });
     SYS.forEach((sl, s) => {
       const on = s < ns;
