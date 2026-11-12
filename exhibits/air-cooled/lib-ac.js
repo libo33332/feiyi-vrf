@@ -649,7 +649,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
     vfd: () => ({ box: union(ptBox(V(LPC.g, [-0.2, 1.6, VFD_Z]), 0.4), ptBox(V(LPC.g, [0.2, 1.6, VFD_Z]), 0.4)), dir: [0.1, 0.15, 1] }),
     vfd485: () => ({ box: union(ptBox(V(LPC.inside, [0.15, 0.7, 0.05]), 0.18), ptBox(V(LPC.g, [-0.2, 1.33, VFD_Z]), 0.14), ptBox(V(LPC.g, [0.2, 1.33, VFD_Z]), 0.14)), dir: [0.12, 0.15, 1] }),
     nbox: () => ({ box: union(cabBox(NB, 0.3), cabBox(LPC, 0)), dir: [0.35, 0.25, 1], pad: 1.05 }),
-    nboxIn: () => ({ box: cabBox(NB, 0.05), dir: [0.12, 0.12, 1], pad: 1.0 }),
+    nboxIn: () => ({ box: cabBox(NB, 0.05), dir: [0.1, 0.2, 1], pad: 1.0 }), // 接近正对、略往下看（11-12 大脑）
     nspot: () => ({ box: union(box3([NB_AT[0] - 0.35, ROOF, NB_AT[2] - 0.2], [NB_AT[0] + 0.35, NB_AT[1] + NB_H + 0.4, NB_AT[2] + 0.2]), cabBox(LPC, 0)), dir: [0.35, 0.25, 1] }),
     sensS: () => ({ box: ptBox([S_AT[0], S_AT[1] + 0.2, S_AT[2]], 0.75), dir: [0.3, 0.45, 1] }),
     sensR: () => ({ box: ptBox([R_AT[0], R_AT[1] + 0.2, R_AT[2]], 0.75), dir: [0.3, 0.45, 1] }),

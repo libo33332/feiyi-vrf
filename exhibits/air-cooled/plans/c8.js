@@ -401,7 +401,8 @@ export default function planC8(ctx) {
   VIEW.c8oFx = VIEW.c8oIn;
   VIEW.c8v485 = () => ({ box: union(ebOf(7, 0.1), cabBox(SC, 0.1), ptBox([eS[0] - 1.2, ROOF + 0.8, eS[2] - 0.6], 0.3)), dir: [0.3, 0.9, 1] });
   VIEW.c8nb = () => ({ box: union(cabBox(nb, 0.3), ebOf(7, 0.1), ptBox(V(nb, [0, NB.h + 0.3, 0.15]), 0.3)), dir: [-0.1, 0.7, 1], pad: 1.05 }); // 从南边高处看：东南是原有水泵柜、正南是新变频柜，平着看会被挡住
-  VIEW.c8nbIn = () => ({ box: cabBox(nb, 0.45), dir: [0.12, 0.62, 1], pad: 1.04 }); // 从南边高处往下看：正南 2 m 是新变频柜（高 2 m）、东南是原有水泵柜，平着看镜头会落进柜子里
+  // 接近正对、略往下看（11-12 大脑：左右偏不超过 10～15°，箱里 75W、30W、W01P 都完整露出来）。从西边偏约 11°：正南 2 m 是新变频柜（高 2 m），正对着看会被它挡住（② 推荐时变频柜已经装好）
+  VIEW.c8nbIn = () => ({ box: cabBox(nb, 0.15), dir: [-0.2, 0.3, 1], pad: 1.0 });
   VIEW.c8vc = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, [-1.15, 1.3, 0.3]), 0.3)), dir: [0.3, 0.12, 1], pad: 1.02 });
   VIEW.c8vcFx = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, VCMD_N), 0.35)), dir: [0.3, 0.12, 1], pad: 1.02 }); // 把挪下来的指令牌也框进来
   VIEW.c8feed = () => ({ box: union(cabBox(vc, 0.6), cabBox(SC, 0.6), pumpsBox()), dir: [0.25, 0.8, 1] });

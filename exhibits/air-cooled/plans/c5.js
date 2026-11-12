@@ -55,11 +55,11 @@ export default function planC5(ctx) {
   VIEW.c5rec1 = () => ({ box: union(ctx.roomBox(0), ptBox([SX + 0.9, FLOORS[0] + 1.5, WZ + 0.15], 0.45)), dir: [0.15, 0.1, 1] });
   VIEW.c5vfdO = () => ({ box: union(VIEW.vfd485().box, ptBox(V(LPC.inside, [0.19, 0.53, 0.12]), 0.12)), dir: [0.12, 0.15, 1] });
   VIEW.c5recO = () => ({ box: union(VIEW.pcabIn().box, ptBox(V(LPC.g, [0, 0.32, 0.45]), 0.25)), dir: [0.12, 0.2, 1] });
-  VIEW.c5recN = () => ({ box: union(cabBox(NB, 0.5), ptBox(V(NB.g, [0.55, 0.3, 0.12]), 0.3), ptBox(V(NB.g, [0.55, 0.52, 0.12]), 0.3)), dir: [0.3, 0.2, 1] });
+  VIEW.c5recN = () => ({ box: union(cabBox(NB, 0.5), ptBox(V(NB.g, [0.55, 0.3, 0.12]), 0.3), ptBox(V(NB.g, [0.55, 0.52, 0.12]), 0.3)), dir: [0.12, 0.2, 1] }); // 接近正对飞奕箱（11-12 大脑：左右偏不超过 10～15°，箱里 75W、30W、W01P 都完整露出来）
   VIEW.c5ebN = () => ({ box: union(ebBox(0.2), ptBox(V(EB, [-0.04, -0.33, 0.04]), 0.15)), dir: [1, 0.3, 0.55], pad: 1.6 }); // ③ 方式二：电控箱里只改线
   VIEW.c5nww = () => ({ box: union(ebBox(0.1), cabBox(NB, 0.1), cabBox(LPC, 0)), dir: [0.45, 0.6, 1] }); // ④ 主控板 485 → 飞奕箱
   VIEW.c5link = () => ({ box: union(cabBox(NB, 0.1), ptBox(V(LPC.g, [-0.2, 1.33, VFD_Z]), 0.2), ptBox(V(LPC.g, [0.2, 1.33, VFD_Z]), 0.2), ptBox(V(LPC.g, [-0.42, 0.3, 0]), 0.2)), dir: [0.35, 0.2, 1] });
-  VIEW.c5pow = () => ({ box: union(cabBox(NB, 0.35), cabBox(LPC, -1.2)), dir: [0.4, 0.25, 1] });
+  VIEW.c5pow = () => ({ box: union(cabBox(NB, 0.35), cabBox(LPC, -1.2)), dir: [0.12, 0.22, 1] }); // 接近正对（同上）
   VIEW.c5up = () => ({ box: union(ebBox(0.4), rooms2(), cabBox(NB, 0.3), ptBox(CLOUD5, 0.9)), dir: [0.45, 0.2, 1] });
   VIEW.c5fxup = () => ({ box: union(rooms2(), ptBox(CLOUD5, 1.0)), dir: [0.45, 0.15, 1] });
   VIEW.c5fxdnO = () => ({ box: union(ebBox(0.9), modsBox(), ptBox(CLOUD5, 0.8), ptBox(MC, 0.5)), dir: [0.5, 0.35, 1] });
