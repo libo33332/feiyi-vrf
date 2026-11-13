@@ -12,7 +12,7 @@ export default {
   anim: "bill", // main.js：① ③ 播分户计费动画
   row: "a02", // main.js：⑥ 每台外机一个（11-13 起是 S75G，装在原来 A02 的位置）
   products: ["S75G"],
-  tab: "分户计费", tabGroup: "vrf", // 底部右上角切换：预警动画（第 1 条）/ 分户计费（本条）
+  tab: "分户计费", // 底部右上角只显示本条
   blocks: [1, 3, 6],
   stages: {
     1: { say: "多联机只有外机一块总电表：每一户用了多少电分不清，电费收费困难，想按每一户单独收费。", play: true, cam: "f2" },

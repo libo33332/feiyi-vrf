@@ -785,3 +785,6 @@ body.lib-open .fs-panel .pcard .lib-sw{order:3;font-style:normal;font-size:11.5p
 .lib-pbody .lib-tabs { margin-left: auto; }
 .lib-pbody .lib-tabs button { height: 28px; padding: 0 14px; font-size: 13px; }
 .lib-pbody .lib-tabs button.on { background: #0151A4; color: #fff; box-shadow: 0 1px 3px rgba(1, 81, 164, 0.3); }
+
+.lib-pbody .lib-tabs span { display: inline-flex; align-items: center; height: 28px; padding: 0 14px; border-radius: 7px; font-size: 13px; }
+.lib-pbody .lib-tabs span.on { background: #0151A4; color: #fff; font-weight: 600; }

@@ -107,8 +107,8 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
       more += `<div class="lib-calc">${calcOf(P).map((c) => `<div class="lib-qrow"><span>${esc(c.label)}</span><span class="lib-stepper"><button type="button" data-lib-dec="${c.key}" aria-label="减一">−</button><input type="text" inputmode="numeric" value="${S.qty[S.seq][c.key]}" data-lib-qty="${c.key}" aria-label="${esc(c.label)}"><button type="button" data-lib-inc="${c.key}" aria-label="加一">+</button></span></div>`).join("")}</div>
         <div class="lib-bom">${bomRows(S.seq)}</div>`;
     // 右上角切换（11-13 用户：底部右上角一个切换按钮区分预警动画和分户计费）：方案写 tab: "名字"，同一组（tabGroup）的方案排成一排，点了换方案
-    const tabs = P.tab ? Object.entries(PLANS).filter(([, x]) => x.tab && x.tabGroup === P.tabGroup) : [];
-    const tabHtml = tabs.length > 1 ? `<div class="lib-ways lib-tabs">${tabs.map(([seq, x]) => `<button type="button" class="${Number(seq) === S.seq ? "on" : ""}" data-lib-switch="${seq}">${esc(x.tab)}</button>`).join("")}</div>` : "";
+    //   11-13 改：方案库目录里集中控制、分户计费是分开的两条，各自打开时右上角只显示自己这一条，不再互相切换
+    const tabHtml = P.tab ? `<div class="lib-ways lib-tabs"><span class="on">${esc(P.tab)}</span></div>` : "";
     detail.innerHTML = `<div class="lib-eye"><span>${eye}</span>${tabHtml}${S.stage >= 2 || P.waysAll ? wayHtml(P) : ""}</div><p class="lib-say">${esc(say)}</p>${more}`;
     prevBtn.disabled = at <= 0 && !(S.stage === 4 && S.step > 0);
     nextBtn.disabled = at >= list.length - 1 && !(S.stage === 4 && S.step + 1 < n);
