@@ -399,6 +399,10 @@ body.lib-open .fc-phone, body.lib-open .fc-link { display: none !important; }
 body.lib-open .fc-guide [data-g="auto"] { display: none; }
 /* 底部讲解条右上角：同一个画面的两条方案切换（办公室：集中控制 / 传感器联动；机房：主备机轮换 4G / 本地），选中用品牌蓝 */
 body.lib-open .lib-pbody .lib-plans button.on { background: #0151a4; color: #fff; }
+/* 只显示当前这一条（不能点）：和选中的按钮一个样 */
+body.lib-open .lib-pbody .lib-plans span.on { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 7px; background: #0151a4; color: #fff; font-size: 12.5px; }
+/* 只显示当前这一条（不能点）：和选中的按钮一个样 */
+body.lib-open .lib-pbody .lib-plans span.on { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 7px; background: #0151a4; color: #fff; font-size: 12.5px; }
 body.lib-open .lib-pbody .lib-plans button b { margin-right: 2px; }
 /* 两个方案按钮在上，「多机互为备用」的 4G / 本地小切换在下，右对齐 */
 body.lib-open .lib-pbody .lib-tabs { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }

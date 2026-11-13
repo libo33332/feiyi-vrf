@@ -33,8 +33,12 @@ export function mountLibrary({ PLANS, modeTabs = [], fly = () => {}, onChange = 
   // 同一个场景里几条方案互相切换（09 号 11-13 用户：底部能在「W03G + 4G温湿度」「4G温湿度」之间切）：方案写 tab: "按钮上的字"，有两条以上就在讲解条右上角出一排切换按钮
   // 10 号（11-13 用户）：讲解条右上角的切换就是场景原来的两个方案（名字读 data/scenarios.json）：「快速上云远程控制，支持日程」「多机互为备用」，
   //   modeTabs: [{ name, sub, seq, seqs }]，seq 点了开哪条，seqs 这个按钮管哪几条（当前是其中一条就亮）；11-13 后面再加「传感器联动」；同一个画面里还有别的方案（方案写 alt: "按钮字"），下面再出一排小切换（多机互为备用：4G 云端 / 本地 FQ12）
+  // 11-13 用户（照方案库的要求）：打开哪一条，右上角就只显示这一条的名字（集中控制 / 传感器联动 / 主备机轮换（4G）/ 主备机轮换（本地）），不再出切换按钮
+  // 11-13 用户（照方案库的要求）：打开哪一条，右上角就只显示这一条的名字（集中控制 / 传感器联动 / 主备机轮换（4G）/ 主备机轮换（本地）），不再出切换按钮
   const planTabs = () => {
     const P = PLANS[S.seq];
+    if (P) return `<div class="lib-ways lib-plans"><span class="on"><b>${esc(P.name)}</b>${esc(productsOf(P).map((n) => P.labels?.[n] ?? n).join(" + "))}</span></div>`;
+    if (P) return `<div class="lib-ways lib-plans"><span class="on"><b>${esc(P.name)}</b>${esc(productsOf(P).map((n) => P.labels?.[n] ?? n).join(" + "))}</span></div>`;
     const main = modeTabs.length > 1 ? `<div class="lib-ways lib-plans">${modeTabs.map((t) => `<button type="button" class="${(t.seqs ?? [t.seq]).includes(S.seq) ? "on" : ""}" data-lib-switch="${t.seq}" title="切换到：${esc(t.name)}"><b>${esc(t.name)}</b>${esc(t.sub ?? "")}</button>`).join("")}</div>` : "";
     const alts = P?.alt ? Object.entries(PLANS).filter(([, p]) => p.alt && p.mode === P.mode) : [];
     const sub = alts.length > 1 ? `<div class="lib-ways lib-alts">${alts.map(([seq, p]) => `<button type="button" class="${Number(seq) === S.seq ? "on" : ""}" data-lib-switch="${seq}" title="切换到：${esc(p.name)}">${esc(p.alt)}</button>`).join("")}</div>` : "";
