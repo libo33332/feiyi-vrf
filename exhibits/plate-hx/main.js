@@ -626,9 +626,18 @@ const YS_CITY = 1.6, ZS_CITY = 1.4; // 市政来水管的标高、z（方案库�
   const DX = -6.6;
   const dirt = new THREE.Group();
   CG.add(dirt);
-  cyl(dirt, 0.17, 0.55, [DX, YS - 0.05, ZS], MAT.steel, { segments: 24 });
-  ball(dirt, 0.17, [DX, YS + 0.22, ZS], MAT.steel);
-  cyl(dirt, 0.04, 0.4, [DX, YS - 0.5, ZS], MAT.steel, { segments: 10 });
+  const yb = 0.42, yt = YS + 0.22; // 立式直通除污器：罐体从离地 0.42 m 到管子上方，进出口在罐体上部、管子从侧面接进来（11-13 用户：要着地）
+  cyl(dirt, 0.17, yt - yb, [DX, (yt + yb) / 2, ZS], MAT.steel, { segments: 24 });
+  ball(dirt, 0.17, [DX, yt, ZS], MAT.steel); // 顶上封头
+  ball(dirt, 0.17, [DX, yb, ZS], MAT.steel); // 底下封头
+  cyl(dirt, 0.03, 0.18, [DX, 0.17, ZS], MAT.steel, { segments: 10 }); // 底部排污管
+  block(dirt, [DX - 0.04, 0.07, ZS - 0.04], [DX + 0.04, 0.13, ZS + 0.04], MAT.dark); // 排污阀（定期打开放掉沉下来的泥沙）
+  block(dirt, [DX - 0.01, 0.13, ZS - 0.07], [DX + 0.01, 0.15, ZS + 0.07], mat("#d8322b", { rough: 0.5 })); // 排污阀手柄
+  for (const a of [0.5, 2.6, 4.7]) { // 三条支腿落地 + 地脚板
+    const lx = DX + 0.15 * Math.cos(a), lz = ZS + 0.15 * Math.sin(a);
+    cyl(dirt, 0.015, yb + 0.05, [lx, (yb + 0.05) / 2, lz], MAT.steel, { segments: 8 });
+    block(dirt, [lx - 0.04, 0, lz - 0.04], [lx + 0.04, 0.012, lz + 0.04], MAT.steel);
+  }
   const dt = label(CG, "除污器", [DX, YS + 0.65, ZS], "tag tag-near");
   focusable(dirt, { dir: [0.3, 0.3, 1], dist: 1.6, tag: dt });
   // 热量表（装在回水上，按热量 / 流量计费）
@@ -916,6 +925,7 @@ const viewSpot = (x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1
 const VIEWS = { main: [viewSpot(4, 5.6, 0), 56], geo: [viewSpot(0, 2.6, 2.5), 58], rad: [viewSpot((SX0 + SX1) / 2, 5.8, 0), 36] };
 const viewKey = (m) => (MODES[m - 1]?.lib ? "lib" : m === M_RAD ? "rad" : m === M_GEO ? "geo" : "main"); // 方案库里镜头归 plan-library.js 管
 let lastView = viewKey(X.state.mode);
+let lastLibHeat = null; // 上一帧方案库的热源（变了就把热源那几组直接摆好）
 
 // ---------- 动画 ----------
 for (const m of MORPHS) {
@@ -940,8 +950,11 @@ onFrame((dt0, r, st) => {
     if (Math.abs(w.h - goal) > 0.002) (w.h = ease(w.h, goal, dt, 0.25)), layoutDropWall(w);
   }
   // 分场景切换：旧的缩没、新的弹出来（稍微冲过头一点）
+  //   方案库里热源跟着条目走（进方案库、换条目时 libHeat 变了）：直接摆好，不放动画（11-13 用户：进市政那几条时隐约看到锅炉变成板换，市政根本没有锅炉）
+  const heatNow = libHeat(), snap = heatNow !== lastLibHeat;
+  lastLibHeat = heatNow;
   for (const m of MORPHS) {
-    m.k = ease(m.k, m.show(st) ? 1 : 0, dt, 0.22);
+    m.k = snap ? (m.show(st) ? 1 : 0) : ease(m.k, m.show(st) ? 1 : 0, dt, 0.22);
     const k = m.k < 0.5 ? m.k * 2 * 0.9 : 0.9 + 0.1 * Math.sin(((m.k - 0.5) / 0.5) * Math.PI) + (m.k - 0.5) * 0.2;
     m.outer.scale.setScalar(Math.max(k, 0.001));
     m.outer.visible = m.k > 0.02;

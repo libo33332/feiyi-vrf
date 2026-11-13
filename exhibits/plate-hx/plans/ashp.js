@@ -131,23 +131,23 @@ export default function buildAshp(ctx, meta) {
       { key: "old", name: "接原有配电箱",
         stages: {
           2: { say: "屋面有位置放新机；原有的屋面配电箱（给原来那台空气源热泵供电）还有备用回路、配电容量够（原文：配电容量、安装位置够的话优先更换）。", keys: ["spot", "cap"], tour: [{ label: "屋面 · 预留位", cam: "aRoof", hold: 3.2 }, { label: "原有配电箱 · 容量够", cam: "aBox" }] },
-          5: { say: "风冷热泵接替锅炉主供，锅炉平时关着留作辅热 → 不烧燃气了，供暖约省 35%。", tour: [{ label: "锅炉停下来", cam: "aBoil", hold: 2.4 }, { label: "新风冷热泵接替", cam: "aRoof" }] },
+          5: { say: "风冷热泵接替锅炉主供，锅炉平时关着留作辅热 → 不烧燃气了，供暖约省 35%。", tour: [{ label: "锅炉停下来", cam: "aBoil", hold: 5.2 }, { label: "新风冷热泵接替", cam: "aRoof" }] },
           6: { say: "点 − / + 改风冷热泵台数（按调研的实际负荷配），屋面的新机跟着加减（最多画 3 台），清单跟着变。" },
         },
         steps: [...hoist, { text: "接电：新机的电源线接到原有屋面配电箱的备用回路（配电容量够，不用另加箱子）", show: ["pw"], cam: "aBox" }, ...tail],
-        fx: { text: "锅炉停下来留作辅热，风冷热泵接替主供，不烧燃气了", dur: 4.6 } },
+        fx: { text: "锅炉停下来留作辅热，风冷热泵接替主供，不烧燃气了", dur: 8.2 } },
       { key: "new", name: "新加配电箱",
         stages: {
           2: { say: "屋面有位置放新机；原有的屋面配电箱容量不够，旁边有位置立一个新的配电箱，电源从 B1 配电室引上来。", keys: ["spot", "cap"], tour: [{ label: "屋面 · 预留位", cam: "aRoof", hold: 3.2 }, { label: "原有配电箱 · 旁边有位置", cam: "aBox" }] },
-          5: { say: "风冷热泵接替锅炉主供，锅炉平时关着留作辅热 → 不烧燃气了，供暖约省 35%。", tour: [{ label: "锅炉停下来", cam: "aBoil", hold: 2.4 }, { label: "新风冷热泵接替", cam: "aRoof" }] },
+          5: { say: "风冷热泵接替锅炉主供，锅炉平时关着留作辅热 → 不烧燃气了，供暖约省 35%。", tour: [{ label: "锅炉停下来", cam: "aBoil", hold: 5.2 }, { label: "新风冷热泵接替", cam: "aRoof" }] },
           6: { say: "点 − / + 改风冷热泵台数（按调研的实际负荷配），屋面的新机跟着加减（最多画 3 台），清单跟着变；新加的配电箱不是飞奕产品，按项目配。" },
         },
         steps: [{ text: "原有配电箱旁边立一个新的配电箱（不是飞奕产品，不贴飞奕标，按项目配）", show: ["nb"], cam: "aBox" }, ...hoist,
           { text: "从 B1 配电室引一路电源上屋面，接到新配电箱", show: ["feed"], cam: "aBox" },
           { text: "接电：新机的电源线接到新配电箱", show: ["pw"], cam: "aBox" }, ...tail],
-        fx: { text: "锅炉停下来留作辅热，风冷热泵接替主供，不烧燃气了", dur: 4.6 } },
+        fx: { text: "锅炉停下来留作辅热，风冷热泵接替主供，不烧燃气了", dur: 8.2 } },
     ],
-    fx: { text: "", dur: 4.6 },
+    fx: { text: "", dur: 8.2 },
     calc: [{ key: "units", label: "风冷热泵台数", def: 2, min: 1, max: 20, cam: "aRoof" }],
     bom: (v, way) => [["风冷热泵（高效，不是飞奕产品）", v.units, `按调研的实际负荷配（先看原来是否超配）；原锅炉至少留一组辅热；同步增加机房群控；${way === "new" ? "电源接新加的配电箱（配电箱按项目配）" : "电源接原有屋面配电箱的备用回路"}`]],
   };
@@ -156,7 +156,7 @@ export default function buildAshp(ctx, meta) {
   function tick(dt, mode) {
     const on = onPlan() && mode === M, st = LIB.stage, fx = on && LIB.fx, t = fx ? LIB.fxT : 0;
     TT += dt;
-    const boilerOff = on && (stage6() || (fx && t > 0.8) || (st === 4 && has("aux") && has("go")));
+    const boilerOff = on && (stage6() || (fx && t > 3.1) || (st === 4 && has("aux") && has("go")));
     LIBFLOW.boilerOff = boilerOff;
     // 新机风扇：试运行 / 节能效益 / 配套数量里转
     const run = on && (fx || stage6() || has("go"));
@@ -169,7 +169,7 @@ export default function buildAshp(ctx, meta) {
     hide(tCap, !(on && st === 2 && tourI() === 1));
     if (on) setH(tCap, isOld() ? `<b>已有：</b>屋面配电箱 · 有备用回路 · 容量够` : `原有配电箱容量不够 · <b>旁边立一个新箱子</b>`);
     hide(tSurvey, !(on && (st === 2 || (st === 4 && LIB.anim.has("u1")))));
-    hide(tNote, !(on && fx && t > 2.6));
+    hide(tNote, !(on && fx && t > 6.5)); // ⑤ 时间线（2026-11-13 用户嫌快，4.6 → 8.2 秒；每行字至少停 2 秒）：锅炉站停 5.2 秒，镜头 1.1 到位，「一直烧着」停 2 秒、3.1 锅炉停，「留一组辅热」再停 2.1 秒；屋面站 6.3 到位，6.5 出结论
     if (on) setH(tNote, `锅炉 → 风冷热泵：不烧燃气了 · 供暖约省 <b>35%</b>`);
     OB.tag.userData.pieceVis = NB.tag.userData.pieceVis = !on || st === 1;
   }
