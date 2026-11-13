@@ -1,9 +1,9 @@
 // ⑥ 配套数量用的「一排主机」（2026-11-09 从 lib-a.js 拆出来，第 1 条在用；第 2、4 条要按主机台数加减时也可以直接用）。
-// 用户：「数量可操作没有意义，因为加减时主机没跟着加减」→ 进 ⑥ 后原来两台主机藏起来，换成一排复制的（主机 + 控制柜 + 配电柜 + 柜里装好的 W01L、485 线、天线），
+// 用户：「数量可操作没有意义，因为加减时主机没跟着加减」→ 进 ⑥ 后原来两台主机藏起来，换成一排复制的（主机 + 控制柜 + 配电柜 + 柜里装好的 W01P、485 线、天线），
 // 按 LIB.rowN 台排开：1 台在 1# 的位置，2 台正好在原来两台的位置，3 台以上在机房里均匀排开（x -5.2～-16.4），最多 8 台；新加的从上面落下来，减掉的缩回去。
-// 每台头上一块「n# 主机 · W01L × 1」，天线连到云平台。
+// 每台头上一块「n# 主机 · W01P × 1」，天线连到云平台。
 // 用法：const row = mountRow(ctx, { modes: [4] })；每帧 row.tick(dt, mode)；镜头 VIEW.row = row.view；方案这一块写 row: true、cloudAt: row.cloud。
-// inCab：W01L 在不在主机控制柜里（默认在）。第 4 条方式二「新加飞奕箱」W01L 装在飞奕集控箱里，传 () => false：复制的柜子里不放 W01L、导轨、天线，牌子只写「n# 主机」，不连云。
+// inCab：W01P 在不在主机控制柜里（默认在）。第 4 条方式二「新加飞奕箱」W01P 装在飞奕集控箱里，传 () => false：复制的柜子里不放 W01P、导轨、天线，牌子只写「n# 主机」，不连云。
 import { THREE } from "./kit/exhibit-kit.js";
 import { block, M as MAT } from "./kit/equipment.js";
 import { waves, link, BLUE } from "./signals.js";
@@ -38,7 +38,7 @@ export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -
   function build() {
     const C = CHL_CABS[0], ch = CHLS[0];
     const parts = [ch.g, C.cc.g, C.pc.g];
-    const sig = `${parts.reduce((n, o) => n + meshCount(o), 0)}${ROW.cab ? "" : "-noW01L"}`;
+    const sig = `${parts.reduce((n, o) => n + meshCount(o), 0)}${ROW.cab ? "" : "-noW01P"}`;
     if (ROW.slots && ROW.sig === sig) return; // 模型都加载完了、复制过了
     if (ROW.slots) for (const sl of ROW.slots) ROWG.remove(sl.g);
     ROW.sig = sig;
@@ -56,12 +56,16 @@ export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -
         cl.visible = true;
         g.add(cl);
         if (src !== C.cc.g) continue;
-        // 控制柜：门开着、W01L 和导轨 / 天线 / 485 线都摆到位
+        // 控制柜：门开着、W01P 和导轨 / 天线 / 485 线都摆到位
         const pv = map.get(C.cc.pivot);
         if (pv) pv.rotation.y = -1.95;
-        for (const pg of X.pieces["W01L"] ?? []) {
+        for (const pg of [...(X.pieces["W01P"] ?? []), ...(X.pieces["30W开关电源"] ?? [])]) { // 30W开关电源：W01P 左边的导轨电源（11-12 用户定每台主机一个）
           const m = map.get(pg);
           if (m) (m.visible = ROW.cab), m.scale.setScalar(1), (m.position.y = pg.userData.home ?? pg.position.y);
+        }
+        for (const o of ctx.W01?.[0]?.p30 ?? []) { // 30W 电源那一段导轨、24V 线（lib-a.js）
+          const m = map.get(o);
+          if (m) m.visible = ROW.cab;
         }
         for (const it of C.ctl.kit.items) {
           const m = map.get(it.kind === "part" ? it.g : it.mesh);
@@ -72,10 +76,9 @@ export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -
       const t = new THREE.Object3D();
       t.position.copy(tip);
       g.add(t);
-      X.tag(g, `<b>${k + 1}# 主机</b>${ROW.cab ? " · W01L × 1" : ""}`, [top.x, top.y + C.cc.h + 0.55 + (k % 2) * 1.1, top.z], // 相邻两台一高一低，台数多时牌子不叠
-        "tag tag-main tag-lib tag-rule");
+      const tag = X.tag(g, "", [top.x, top.y + C.cc.h + 0.55 + (k % 2) * 1.1, top.z], "tag tag-main tag-lib tag-rule"); // 高度、文字每帧按台数摆（tick）
       const x0 = rowX(2)[k] ?? CHL_X[1];
-      return { g, x: x0, s: k < 2 ? 1 : 0, wv: waves(g, tip.toArray(), { size: 0.3 }), ln: link(SIG, t, CLOUDV, { color: BLUE, lift: 0.7, dots: 3, speed: 0.45, opacity: 0.8, near: 0.03, far: 0.12 }) };
+      return { g, k, tag, y0: top.y + C.cc.h + 0.55, x: x0, s: k < 2 ? 1 : 0, wv: waves(g, tip.toArray(), { size: 0.3 }), ln: link(SIG, t, CLOUDV, { color: BLUE, lift: 0.7, dots: 3, speed: 0.45, opacity: 0.8, near: 0.03, far: 0.12 }) };
     });
   }
   function tick(dt, mode) {
@@ -83,7 +86,7 @@ export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -
     const cab = !!inCab();
     if (want && cab !== ROW.cab) (ROW.cab = cab), (ROW.frames = Math.min(ROW.frames, 1)); // 换了装法：等柜里的件摆好再重新复制
     ROW.frames = want ? ROW.frames + 1 : 0;
-    if (want && ROW.frames === 4) build(); // 等几帧：柜门、W01L 先摆到位再复制
+    if (want && ROW.frames === 4) build(); // 等几帧：柜门、W01P 先摆到位再复制
     const live = !!(want && ROW.slots && ROW.frames >= 4);
     // 只在自己藏过原来的主机时才还原（几条方案各有一个 mountRow，不能互相把对方藏起来的主机又显示出来）
     if (live || ROW.hid) {
@@ -93,7 +96,12 @@ export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -
     ROWG.visible = live;
     if (!ROW.slots) return;
     const n = count(), xs = rowX(n);
+    // 牌子：4 台以内相邻两台一高一低（原来的样子）；5 台以上间距小，隔一台的也会叠（11-12 首页嵌着框窄查到），分三种高度、文字缩成「n# · W01P × 1」
+    const lv = n >= 5 ? 3 : 2, dy = n >= 5 ? 0.8 : 1.1;
     ROW.slots.forEach((sl, k) => {
+      sl.tag.position.y = sl.y0 + (k % lv) * dy;
+      const txt = `<b>${k + 1}#${n >= 5 ? "" : " 主机"}</b>${ROW.cab ? " · W01P × 1" : n >= 5 ? " 主机" : ""}`;
+      if (sl.tag.element.innerHTML !== txt) sl.tag.element.innerHTML = txt;
       const on = live && k < n;
       if (on && sl.s < 0.02) sl.x = xs[k]; // 新加的一台：直接在自己的位置落下来
       if (on) sl.x += (xs[k] - sl.x) * (1 - Math.exp(-dt / 0.25));

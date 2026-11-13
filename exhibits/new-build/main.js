@@ -33,6 +33,10 @@ import { M as MAT, SUP, RET, COOL_S, COOL_R, REFRIG, DRAIN, CABLE, building, out
 // 遮罩中间是飞奕标识 + 一条进度 + 一行小字（11-11 用户：加载要体现飞奕的名称；原来只有一个转圈和「正在打开方案库…」）
 const URLQ = new URLSearchParams(location.search);
 const LIB_SEQ = URLQ.has("thumb") ? 0 : Number(URLQ.get("lib")) || 0;
+// 轻量打开（2026-11-12 用户：01 一打开内存飙升，老电脑带不动；索引的场景没必要把整个 01 都加载出来）：网址带 lib=N 时只看 A 楼方案库第 N 条，
+// 所以只建 A 楼和第 N 条——B / C 楼、D / E / F 楼（campus-east.js）、B 楼智能传感演示、园区底座、方案库别的条都不建（11-12 实测这些占了建出来的东西九成，打开第 1 条时一直藏着）。
+// 方案库里换别的条、退出方案库、回园区，plan-library.js 整页打开对应网址（不带 lib 的完整 01）
+const LITE = LIB_SEQ > 0;
 const LIB_VEIL = LIB_SEQ > 0 ? document.createElement("div") : null;
 if (LIB_VEIL) {
   LIB_VEIL.className = "lib-veil";
@@ -166,25 +170,29 @@ const AIRS = [];
 // 太阳方向不变，阴影相机对准两栋楼中心，范围按整个场景的包围盒算
 {
   const { sun, scene } = X;
-  const C = new THREE.Vector3((-24.5 + 42) / 2, 9, (DEF_Z0 + 6.5) / 2); // 东头到停车场（x 42）
+  // 轻量打开只有 A 楼：阴影只罩 A 楼（x -24.5～0、z -6.5～6.5），贴图 2048 就比全园区 4096 还清楚，显存省四分之三
+  const [SX0, SX1, SZ0] = LITE ? [-24.5, 0, -6.5] : [-24.5, Math.max(EAST_X1 + 1.5, 42), DEF_Z0 - 0.5];
+  const C = new THREE.Vector3((SX0 + SX1) / 2, 9, (SZ0 + 6.5) / 2); // 东头到停车场（x 42）
   sun.target.position.copy(C);
   scene.add(sun.target);
   sun.position.copy(C).add(new THREE.Vector3(-8, 22, 14).multiplyScalar(1.6));
   const view = new THREE.Matrix4().lookAt(sun.position, C, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert();
   const lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate();
-  for (const x of [-24.5, Math.max(EAST_X1 + 1.5, 42)]) for (const y of [-0.6, 22]) for (const z of [DEF_Z0 - 0.5, 6.5]) {
+  for (const x of [SX0, SX1]) for (const y of [-0.6, 22]) for (const z of [SZ0, 6.5]) {
     const p = new THREE.Vector3(x, y, z).applyMatrix4(view);
     lo.min(p), hi.max(p);
   }
   Object.assign(sun.shadow.camera, { left: lo.x, right: hi.x, bottom: lo.y, top: hi.y, near: Math.max(0.5, -hi.z), far: -lo.z });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.mapSize.set(LITE ? 2048 : 4096, LITE ? 2048 : 4096);
 }
 
 // ---------- 楼体：A 楼带地下室（往西、往前加大，给机房留够地方）；B 楼没有地下室，整栋落在室外地坪上，楼层标高和 A 楼对齐 ----------
 const AX0 = -20, AZ1 = 4.8; // A 楼西墙、前沿
 const CX0 = 17.8, CX1 = 25.8; // C 楼西墙、东沿
 building(world, { x0: AX0, x1: -2, z1: AZ1, floors: FLOORS.map((y) => ({ y })), roof: ROOF, back: false }); // 后墙在下面做成会落下的墙
+block(world, [-2.2, GRADE - 0.55, -3.0], [-2, FLOORS[0] - 0.25, AZ1], MAT.conc); // A 楼东侧地坪到 1F 楼板之间的外墙（从后墙内皮起，不和后墙的面重合）
+if (!LITE) { // B / C 楼楼体、底下的土层（轻量打开不建，见开头 LITE）
 const BG = new THREE.Group();
 BG.position.y = GRADE;
 world.add(BG);
@@ -193,7 +201,6 @@ block(world, [-2, -0.54, -5.79], [15, GRADE - 0.55, 3.81], MAT.soil); // 底面�
 // A 楼比 B 楼往前出来的那一截：土层 + 草地。前沿比 A 楼底座退 1 厘米、底面抬 1 厘米，免得和底座的面重合闪烁
 block(world, [-2, -0.54, 3.8], [15, GRADE - 0.1, AZ1 + 0.79], MAT.soil);
 block(world, [-2, GRADE - 0.1, 3.8], [15, GRADE, AZ1 + 0.79], MAT.grass);
-block(world, [-2.2, GRADE - 0.55, -3.0], [-2, FLOORS[0] - 0.25, AZ1], MAT.conc); // A 楼东侧地坪到 1F 楼板之间的外墙（从后墙内皮起，不和后墙的面重合）
 block(BG, [1.6, 0, -3], [13.6, 0.2, 3], MAT.conc);
 // C 楼（分体机，无地下室）：同 B 楼落在室外地坪上；底座比 B 楼抬 3 毫米，两栋楼底座重叠的那一截不会面重合闪烁
 const CG = new THREE.Group();
@@ -204,13 +211,14 @@ block(CG, [CX0, 0, -3], [CX1, 0.2, 3], MAT.conc);
 block(world, [15, -0.54, -5.79], [CX1 + 1.39, GRADE - 0.55, 3.81], MAT.soil);
 block(world, [15, -0.54, 3.8], [CX1 + 1.39, GRADE - 0.1, AZ1 + 0.79], MAT.soil);
 block(world, [15, GRADE - 0.1, 3.8], [CX1 + 1.39, GRADE, AZ1 + 0.79], MAT.grass); // B 楼 1F 楼板下的基础 // B 楼底下的土层，同时封上 A 楼地下室东侧剖面
+[["1F · 柜机", FLOORS[0]], ["2F · 柜机", FLOORS[1]], ["3F · 挂机", FLOORS[2]], ["4F · 挂机", FLOORS[3]]].forEach(([t, y]) => label(world, t, [CX1 + 0.3, y + 0.35, 3.1], "tag tag-floor"));
+[["1F · 本层外机供", FLOORS[0]], ["2F · 本层外机供", FLOORS[1]], ["3F · 楼顶外机供", FLOORS[2]], ["4F · 楼顶外机供", FLOORS[3]], ["屋面 · 8 台外机", ROOF]].forEach(([t, y]) => label(world, t, [1.4, y + 0.35, 3.1], "tag tag-floor"));
+} // if (!LITE)：B / C 楼楼体
 // 楼名：campus.js 让它们能点（点了只看这栋楼）
 const LBL_A = label(world, "A 楼 · 水机系统", [-11, ROOF + 4.4, 1.5], "tag tag-main");
-const LBL_B = label(world, "B 楼 · 多联机", [7.6, ROOF + 2.9, 1.5], "tag tag-main");
-const LBL_C = label(world, "C 楼 · 分体机", [21.8, ROOF + 1.6, 1.5], "tag tag-main");
-[["1F · 柜机", FLOORS[0]], ["2F · 柜机", FLOORS[1]], ["3F · 挂机", FLOORS[2]], ["4F · 挂机", FLOORS[3]]].forEach(([t, y]) => label(world, t, [CX1 + 0.3, y + 0.35, 3.1], "tag tag-floor"));
+const LBL_B = LITE ? null : label(world, "B 楼 · 多联机", [7.6, ROOF + 2.9, 1.5], "tag tag-main");
+const LBL_C = LITE ? null : label(world, "C 楼 · 分体机", [21.8, ROOF + 1.6, 1.5], "tag tag-main");
 [["B1 · 制冷机房", 0], ["1F · 组合式空调箱", FLOORS[0]], ["2F · 组合式空调箱", FLOORS[1]], ["3F · 客房（风机盘管）", FLOORS[2]], ["4F · 客房（风机盘管）", FLOORS[3]], ["屋面 · 4 台冷却塔", ROOF]].forEach(([t, y]) => label(world, t, [AX0 - 0.2, y + 0.35, AZ1 + 0.1], "tag tag-floor"));
-[["1F · 本层外机供", FLOORS[0]], ["2F · 本层外机供", FLOORS[1]], ["3F · 楼顶外机供", FLOORS[2]], ["4F · 楼顶外机供", FLOORS[3]], ["屋面 · 8 台外机", ROOF]].forEach(([t, y]) => label(world, t, [1.4, y + 0.35, 3.1], "tag tag-floor"));
 
 // ================= A 楼 =================
 // ---------- B1 制冷机房：复刻外滩源一期制冷机房 ----------
@@ -455,7 +463,7 @@ CHLS.forEach((c) => {
     const bz = CHL_Z - 0.06 * 3.2;
     block(world, [c.gx - 0.035, by, bz - 0.035], [c.gx + 0.035, by + 0.05, bz + 0.035], MAT.dark);
     toTray(c.gx, bz, [c.gx, by + 0.05, bz], TZ_BACK);
-    c.box = [c.gx, by + 0.05, bz]; // 冷机通讯接线盒顶面（方案库 W01L 的 485 线接这里）
+    c.box = [c.gx, by + 0.05, bz]; // 冷机通讯接线盒顶面（方案库 W01P 的 485 线接这里）
   }));
 });
 // 水泵：振动传感器在底座一侧（泵和电机旁边的混凝土基础上），噪声传感器挂在正对的前墙上；信号线都往上走到顶板下的桥架，回 3 台智能模块控制柜
@@ -790,9 +798,12 @@ drainRiser(world, [-3.15, -2.2], FLOORS[3] + 2.6);
   focusable(g, { dir: [1, 0.3, 0.35], dist: 1.4, lift: 0.55, tag: g.userData.tag });
 }
 
+// B / C 楼的设备：下面每帧动画、园区面板要用，轻量打开时都是空的（B / C 楼不建，见开头 LITE）
+const ODUS = [], SPLIT_ODUS = [], SPLITS = [], CAB_DOORS = [];
+let MEET3 = null, PIR3 = null, DOOR3 = null, FAULTY = null; // 3F 会议室的天花机、人在传感器、门（演示用）；屋面 2 号外机（模拟故障）
+if (!LITE) { // B 楼、C 楼（到「动画」之前）
 // ================= B 楼 =================
 // ---------- 多联机外机：顶出风；正面下部是电控舱，S75G 装在里面，舱门铰在左边（点外机开 / 关舱门） ----------
-const ODUS = [];
 // 翅片贴在机身外面只隔几毫米，离远了会和机身的面抢深度、闪花：自建材质（不用 mat() 的缓存）加 polygonOffset 让翅片总画在前面
 const FIN = new THREE.MeshStandardMaterial({ color: "#5b6166", roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
 const LID = mat("#f3f4f2", { rough: 0.45 });
@@ -909,7 +920,6 @@ function refrig(pts) {
 const refTee = (at) => (tee(world, at, REFRIG, 0.03), tee(world, shift(at), REFRIG, 0.018));
 // 每层：主管沿后墙 zm 走到会议室天花机，途中三通分一路去大开间天花机
 const CAS_MAIN = [5.5, -0.4], CAS_MEET = [11.1, -1.6];
-let MEET3 = null, PIR3 = null, DOOR3 = null; // 3F 会议室的天花机、人在传感器、门（演示用）
 function floorRefrig(i, from, zm = -2.6) {
   const yc = FLOORS[i] + 2.95, yt = FLOORS[i] + 2.85; // 主管在吊顶上方，到天花机背后再落到机顶接口
   refrig([...from, [CAS_MEET[0], yc, zm], [CAS_MEET[0], yc, CAS_MEET[1] - 0.3], [CAS_MEET[0], yt, CAS_MEET[1] - 0.3]]);
@@ -983,7 +993,7 @@ const YH = ROOF + 0.35; // 屋面冷媒集管标高
     if (k < 3) (refrig([[cx, YH, cz - 0.3], [cx, YH, zh]]), refTee([cx, YH, zh])); // 背面接管 → 集管
   });
 });
-const FAULTY = ODUS[3]; // 屋面 2 号外机（前排第 2 台；ODUS 前两台是 1F、2F 室内外机）
+FAULTY = ODUS[3]; // 屋面 2 号外机（前排第 2 台；ODUS 前两台是 1F、2F 室内外机）
 // 前排集管 → 西头冷媒井 x = 2.1 → 3F；后排集管 → x = 2.4 → 4F（主管贴后墙 z = -2.75）
 floorRefrig(2, [[8.4, YH, -0.1], [8.4, YH, -0.45], [2.1, YH, -0.45], [2.1, YH, -2.6], [2.1, FLOORS[2] + 2.95, -2.6]]);
 floorRefrig(3, [[8.4, YH, -2.4], [8.4, YH, -2.75], [2.4, YH, -2.75], [2.4, FLOORS[3] + 2.95, -2.75]], -2.75);
@@ -1042,8 +1052,6 @@ FAULTY.tagObj.element.innerHTML = `2 号 <b data-screen="odu"></b>`;
 
 // ================= C 楼 =================
 // 分体机外机都放在西墙外每层一个的空调外机平台上（混凝土板 + 栏杆），冷媒管穿西墙进室内
-const SPLIT_ODUS = [], SPLITS = [];
-const CAB_DOORS = [];
 const CREAM = mat("#efe8d6", { rough: 0.5 }), IVORY = mat("#f6f3ea", { rough: 0.45 });
 function splitOdu(y, cz) {
   const px0 = CX0 - 0.2 - 0.85, px1 = CX0 - 0.2;
@@ -1221,6 +1229,7 @@ function fd02Plug(parent) {
   }
 });
 
+} // if (!LITE)：B 楼、C 楼
 // ---------- 动画 ----------
 onFrame((dt, r, st) => {
   for (const w of DROP_WALLS) {
@@ -1257,7 +1266,7 @@ onFrame((dt, r, st) => {
     o.t = ease(o.t, (st.mode === 2 ? o.open && o === FAULTY : o.open) ? 1 : 0, dt, 0.25); // 方案 2 没有 S75G，只开故障那台给 E51 看
     o.lid.rotation.y = -o.t * 1.9;
   });
-  FAULTY.tagObj.element.classList.toggle("tag-alarm", st.mode === 2 && st.fault);
+  FAULTY?.tagObj.element.classList.toggle("tag-alarm", st.mode === 2 && st.fault);
 });
 CHLS.forEach((c, i) => X.running(c.g, () => CHL_ON(i), { on: "#35b56e" }));
 PUMPS.forEach((p, k) => X.running(p.g, () => PUMP_ON(k), { on: "#2f6fd8" }));
@@ -1266,10 +1275,11 @@ AHUS.forEach((A) => X.running(A.g, () => true));
 FCUS.forEach((F, k) => X.running(F.g, () => FCU_ON(k + 2)));
 ODUS.forEach((o) => X.running(o.g, (r, st) => !(st.mode === 2 && st.fault && o === FAULTY)));
 SPLIT_ODUS.forEach((o) => X.running(o.g, () => true));
-EASTR = mountEast(X, { FLOORS, GRADE, dropWall });
-A_LIB = buildLibA(X, { world, CHLS, CHL_CABS, HDR, DUTY4, duty4Sw: DUTY4_SW, FLOORS, ROOF, AX0, Z, PUMPS, CHWP, CWP, PUMP_ON, FCUS, FCU_ON, CARD }); // 方案文件从 ctx 里拿：水泵（CHWP 冷冻泵 3 台）、客房风盘（FCUS：3F、4F，F18G 在上面）
-DEVICES.push(...EASTR.devices);
-mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3 });
+EASTR = LITE ? null : mountEast(X, { FLOORS, GRADE, dropWall }); // D / E / F 楼：轻量打开不建
+A_LIB = buildLibA(X, { only: URLQ.has("libAll") ? 0 : LITE ? LIB_SEQ : -1, world, // libAll：调试用，方案库 11 条全建（看各条之间的借用 __libA.deps()）
+  CHLS, CHL_CABS, HDR, DUTY4, duty4Sw: DUTY4_SW, FLOORS, ROOF, AX0, Z, PUMPS, CHWP, CWP, PUMP_ON, FCUS, FCU_ON, CARD }); // 方案文件从 ctx 里拿：水泵（CHWP 冷冻泵 3 台）、客房风盘（FCUS：3F、4F，F18G 在上面）
+DEVICES.push(...(EASTR?.devices ?? []));
+if (!LITE) mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3 }); // B 楼「智能传感」演示
 
 // ---------- 园区：底座 + 点楼号只看一栋楼（campus.js）。A / B / C 楼的演示面板在这里写，D / E / F 楼的在 campus-east.js ----------
 // 物体按包围盒中心归楼：后排（z < -12）按 x 分 D / E / F，前排分 A / B / C
@@ -1287,7 +1297,7 @@ const BUILDINGS = [
     id: "A", label: LBL_A, title: "A 楼 · 水机系统", dir: [0.3, 0.26, 1],
     sys: "B1 制冷机房（照外滩源一期：2 台离心机、冷冻 / 冷却泵各 3 台），屋面 4 台冷却塔；1–2F 组合式空调箱，3–4F 客房风机盘管 + F18G。3 台智能模块控制柜里 W01G + FQ12 做机房群控。",
     ops: [
-      ["方案库 · 水系统（按索引）›", () => LIBUI?.open()],
+      ["方案库 · 水系统（按索引）›", () => location.assign(`${location.pathname}?lib=1`)], // 完整的 01 不建方案库（见开头 LITE）：整页打开轻量的方案库
       ["看 B1 制冷机房", () => X.flyTo([-7.5, 6.0, 13.0], [-10.5, 1.2, 0.8])],
       ["看屋面冷却塔", () => X.flyTo([-4.5, 25.0, 11.5], [-9.3, 18.3, 0.6])],
       ["看组合式空调箱", () => X.flyTo([-6.0, 7.2, 6.0], [-9.0, 5.2, -1.0])],
@@ -1306,14 +1316,15 @@ const BUILDINGS = [
     ],
     rows: () => [["1F / 2F", "柜机 · FD01G 在面板里"], ["3F / 4F", "挂机 · FD02G 在插座上"], ["外机", "4 台 · 西墙外平台"]],
   },
-  ...EASTR.huds,
-].map((b) => ({ ...b, short: SHORT[b.id] }));
+  ...(EASTR?.huds ?? []),
+].filter((b) => !LITE || b.id === "A").map((b) => ({ ...b, short: SHORT[b.id] })); // 轻量打开只有 A 楼
 const CAMPUS = mountCampus(X, {
-  GRADE, home: VIEW, zone, buildings: BUILDINGS,
+  GRADE, home: VIEW, zone, buildings: BUILDINGS, lite: LITE,
   bHud: document.querySelector(".demo-hud"),
   totals: (r) => [["接入设备", `${r.online} 台 · ${DEVICES.length} 类`], ["A 楼机房 COP", fmt(r.plantCop, 2)], ["全园区空调电功率", `${fmt(r.total, 0)} kW`]],
 });
-LIBUI = mountLibrary(X, { A: A_LIB, retro: RETRO, campus: CAMPUS });
+LIBUI = mountLibrary(X, { A: A_LIB, retro: RETRO, campus: CAMPUS, lite: LITE });
+if (LITE) LIBUI.prehide(LIB_SEQ);
 X.start();
 // 网址带 lib=N：模型都加载完（连续 0.3 秒没有新的开始加载；最多等 10 秒）→ 进 A 楼、打开方案库第 N 条、镜头直接到位 → 下一帧淡出遮罩
 if (LIB_VEIL) {

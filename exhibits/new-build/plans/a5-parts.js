@@ -21,8 +21,9 @@ export function pumpRow5(ctx, { modes, old, sysZ, fq11N = () => 1, toCab = null,
   const { X, world, LIB, CHWP, SIG, CLOUDV, union } = ctx;
   const V3 = THREE.Vector3;
   const WR = ctx.WIRE_R ?? 0.007;
-  const PZ = CHWP[0].g.position.z, X0 = CHWP[0].gx, GAP = 1.6;
-  const SZ = sysZ, SGAP = 2.8, PY = 0.95, PR = 0.09, DZ = 0.5;
+  // 间距 11-12 拉开（首页嵌着框窄：⑥ 画面被高度卡住，原来 1.6 m 的泵间距上「n# 变频」牌挤在一起）：泵 1.6 → 2.2 m，水系统 2.8 → 3.6 m；8 台泵一排 15.4 m，到配电室西墙为止
+  const PZ = CHWP[0].g.position.z, X0 = CHWP[0].gx, GAP = 2.2;
+  const SZ = sysZ, SGAP = 3.6, PY = 0.95, PR = 0.09, DZ = 0.5;
   const num = (v, d, a, b) => Math.max(a, Math.min(b, Math.round(Number(v ?? d)) || d));
   const nP = () => num(LIB.qty?.pumps, 2, 1, PUMP_MAX);
   const nS = () => num(LIB.qty?.systems, 1, 1, SYS_MAX);
@@ -71,7 +72,7 @@ export function pumpRow5(ctx, { modes, old, sysZ, fq11N = () => 1, toCab = null,
     }
     if (typeof ctx.psu === 'function') {
       try {
-        ctx.psu(g, [0.19, 0.16, CZ - 0.002], { watt: j === 0 ? 120 : 50, to, size: [0.1, 0.16, 0.1] }); // 不跟步骤键：牌子跟着柜子显示
+        ctx.psu(g, [0.19, 0.18, CZ - 0.002], { watt: 75, scale: 1.8, to }); // 75W开关电源（11-12 只用产品库 30W / 75W 两款），和柜里产品一样 1.8 倍；不跟步骤键：牌子跟着柜子显示
       } catch (err) {
         console.warn('方案库 5 ⑥：开关电源没画出来', err);
       }
@@ -184,7 +185,7 @@ export function pumpRow5(ctx, { modes, old, sysZ, fq11N = () => 1, toCab = null,
       const pumpsOf = single ? `泵 ${k + 1}#` : `泵 ${k + 1}#、${k + 2}#`;
       const cmp = n > 4 || nS() > 2; // 泵多了：短牌，相邻的高低错开（照 a3-pumps.js 的 compact）
       sl.oc.tag.position.y = CH + (cmp ? 0.35 + (j % 2) * 0.3 : 0.6);
-      if (isOld) html(sl.oc.tag, cmp ? (j === 0 ? `<b>4# 柜</b> FQ11 + FQ24` : `<b>FQ24 × 1</b>`) : j === 0 ? `<b>原有 4# 柜</b> · ${pumpsOf}<br>FQ11 × ${fq11N()} + FQ24 × 1 · 120W` : `<b>原有变频柜</b> · ${pumpsOf}<br>FQ24 × 1 · 50W`);
+      if (isOld) html(sl.oc.tag, cmp ? (j === 0 ? `<b>4# 柜</b> FQ11 + FQ24` : `<b>FQ24 × 1</b>`) : j === 0 ? `<b>原有 4# 柜</b> · ${pumpsOf}<br>FQ11 × ${fq11N()} + FQ24 × 1 · 75W开关电源` : `<b>原有变频柜</b> · ${pumpsOf}<br>FQ24 × 1 · 75W开关电源`);
     });
     if (up) {
       const u = live && isOld ? 1 : 0;
