@@ -95,7 +95,7 @@ export function mountLibrary({ PLANS, modeTabs = [], fly = () => {}, onChange = 
     const q = Object.fromEntries(bomOf(S.seq).map(([n, n2]) => [n, n2]));
     const was = renderKit.q ?? {}; // 数量变了跳一下（11-12 用户：加 A03FG 看不出来）
     renderKit.q = q;
-    kit.innerHTML = productsOf(P).map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="../../thumbs/${name.replace(/\//g, "_")}.png" alt=""><span>${name}</span>${q[name] != null ? `<em class="lib-qty${was[name] != null && was[name] !== q[name] ? " bump" : ""}">× ${q[name]}</em>` : ""}<a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a></button>`).join("")
+    kit.innerHTML = productsOf(P).map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="../../thumbs/${name.replace(/\//g, "_")}.png" alt=""><span>${esc(P.labels?.[name] ?? name)}</span>${q[name] != null ? `<em class="lib-qty${was[name] != null && was[name] !== q[name] ? " bump" : ""}">× ${q[name]}</em>` : ""}<a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a></button>`).join("")
       // 切换到别的方案的产品卡（11-12 用户：点 A02 切到分户计费）：方案写 switchTo: [{ product, seq, label }]
       + (P.switchTo ?? []).map((w) => `<button type="button" class="pcard alt" data-lib-switch="${w.seq}" title="切换到：${esc(w.label)}"><img src="../../thumbs/${w.product.replaceAll("/", "_")}.png" alt=""><span>${esc(w.name ?? w.product)}</span><em class="lib-sw">切换 · ${esc(w.label)}</em></button>`).join("");
   }
@@ -252,7 +252,7 @@ export function mountLibrary({ PLANS, modeTabs = [], fly = () => {}, onChange = 
   detail.addEventListener("input", (e) => {
     const inp = e.target.closest("[data-lib-qty]");
     if (!inp || !S.seq) return;
-    inp.value = inp.value.replace(/\D/g, "").slice(0, 3);
+    inp.value = inp.value.replace(/\D/g, "").slice(0, 4);
     setQty(inp.dataset.libQty, inp.value, null);
   });
   detail.addEventListener("change", (e) => { // 输完（失焦 / 回车）再把超出范围的数字改回去

@@ -31,7 +31,7 @@ import plan3 from "./plans/f3.js";
 import plan4 from "./plans/f4.js";
 const LIB_N = Number(new URLSearchParams(location.search).get("lib"));
 // 方案库里的场景状态：live 这一块正在播（时钟照走、字幕照出）；不播的时候时钟停着、场景自己的字幕不出，画面就是这一块该有的样子
-const LIBV = { live: false, bare: false }; // bare：机房「原本状态」，B25LG、云平台、4G 线都不画
+const LIBV = { live: false, bare: false, sens: false }; // sens：4G 温度传感器装好了（它的 4G 线才画） // bare：机房「原本状态」，B25LG、云平台、4G 线都不画
 const libHold = () => LIB.open && !LIBV.live;
 const LIB_FAST = 2.2; // 方案库里播演示比整段「▶ 演示」快：每步时长、场景时钟都乘这个（11-13 用户：推荐产品应该快一点）
 
@@ -845,6 +845,19 @@ function along(Lk, u) {
 }
 // 方案 1：B25LG ⇄（4G）⇄ 飞奕云；B25LG ⇄ 内机电控盒（P1 P2）
 const R4G = beam(ZR, [RS.top, NET_R.at], () => SIM.online);
+// ---- 方案库第 2 条「传感器联动」：后墙上的 4G 温度传感器（11-13 用户：温度传感器改成 4G 温度传感器，推荐产品里从无到有装上）----
+// 产品库里对应的型号是 4G温湿度（造型、缩略图用它），讲解条上叫「4G 温度传感器」。挨着原线控器、和它一样高（照 09 号），读数直接走 4G 上云，不接 B25LG。
+// 不用 piece()：场景方案 1 的产品里没有它，平时（不带 lib、别的方案）都不出现
+const SNK = 1.5, SNP = [WC.x - 0.28, WC.y - 0.0645 * SNK, Z0 + 0.003];
+const sens4g = new THREE.Group();
+sens4g.position.set(...SNP);
+sens4g.add(X.product("4G温湿度", SNK));
+ZR.add(sens4g);
+const sens4gTag = tag(sens4g, "4G 温度传感器", [0, 0.2, 0.03], "tag tag-hl");
+sens4g.visible = false;
+sens4gTag.userData.hidden = sens4gTag.userData.noId = true;
+const SENS_TOP = [SNP[0], SNP[1] + 0.17, SNP[2] + 0.02];
+const S4G = beam(ZR, [SENS_TOP, NET_R.at], () => LIBV.sens, { lift: 0.5 });
 const RBUS = wire(ZR, RS.busPts, RS.bus);
 const chip4g = tag(ZR, "4G 无线", R4G.curve.getPoint(0.42).toArray(), "tag tag-4g");
 // 方案 2：没装 FQ12 时两台 B25LG 各自走 4G 到飞奕云，主备由云端执行；装了 FQ12 后 FQ12 接管，由它统一上云
@@ -1198,8 +1211,44 @@ const CHAPTERS = [
     { d: 3.0, wait: true, text: "1# 运行中出故障：B25LG 读到故障码，经 4G 报到云平台", go: () => ((X.state.fault = true), X.sync()) },
     { d: 1.8, text: "云平台立即开 2#，并把告警推到手机；平时每 4 小时轮换主备" },
   ] },
+  // ---- 下面一章只给方案库第 2 条「传感器联动」的推荐产品用：墙上原来没有传感器，从无到有装上 4G 温度传感器 ----
+  // 11-13 用户：前面还要有 B25LG 的安装——这一章开头接上第 ④ 章「安装」的 7 步 + 上线一步（见 CHAPTERS 后面的 unshift），再装传感器
+  { name: "装 B25LG + 4G 温度传感器", lib: true, prep: () => libSensPrep(), steps: [
+    { d: 1.6, text: "接着装传感器：墙上只有原线控器，工位区没有测温点", go: () => (LIB_CAM.sens(), flash(wcTag.element)) },
+    { d: 2.6, text: "4G 温度传感器装到后墙、挨着原线控器，测工位区实际温度", go: () => sensIn(true), end: () => sensIn(false) },
+    { d: 1.8, wait: true, text: "内置 4G，不用布线：读数直接报到云平台", go: () => (LIB_CAM.all(), pulse(S4G, { dur: 1.3, onArrive: () => flash(NET_R.tag.element) })), end: () => LIB_CAM.all() },
+    { d: 2.0, wait: true, text: "云平台按实际室温经 B25LG 调风管机：到了就停、偏了再开", go: () => pulse(R4G, { reverse: true, dur: 1.1, onArrive: () => flash(RS.tagObj.element) }) },
+    { d: 1.4, text: "不再冷过头，没人时不白开，减少浪费" },
+  ] },
 ];
+// 传感器联动那一章：开头先放 B25LG 安装（第 ④ 章的步骤复制一份）和上线
+CHAPTERS[6].steps.unshift(...CHAPTERS[3].steps.map((x) => ({ ...x })), {
+  d: 2.0, wait: true, text: "B25LG 走 4G 连上云平台",
+  go: () => (libB25Online(), overview(), pulse(R4G, { dur: 1.3, onArrive: () => flash(NET_R.tag.element) })),
+  end: libB25Online,
+});
 const DEMO_N = CHAPTERS.filter((c) => !c.lib).reduce((n, c) => n + c.steps.length, 0); // 整段「▶ 演示」的步数（前 5 章）
+// ---- 装 4G 温度传感器用的小工具 ----
+function sensShow(on) {
+  LIBV.sens = on;
+  setVis(sens4g, on);
+  sens4gTag.userData.hidden = !on;
+}
+// anim：放大 3.5 倍在墙前亮相、边缩小边贴到墙上（照 ⑥ 的 B25LG 飞入）；否则直接装好
+function sensIn(anim) {
+  if (!anim) return void (bFlyStop(), sensShow(true)); // 跳过动画（点「下一步」）：飞到一半的先收掉
+  bFly(sens4g, "+1 4G 温度传感器", { mag: 2.2, off: 0.3, lift: 0.12, done: () => sensShow(true) }); // 贴到墙上了才有标签、4G 线
+}
+// 摆成「B25LG 在电控盒前亮相、还没装；墙上也没有传感器」（和第 ④ 章开头一样）
+function libSensPrep() {
+  prep(4);
+  bFlyStop();
+  sensShow(false);
+}
+function libB25Online() {
+  SIM.installed = SIM.online = true;
+  SIM.phase = "on";
+}
 // ---- 机房装 B25LG 用的小工具 ----
 const closeOf = (S) => {
   const tgt = new THREE.Vector3(S.ex + 0.03, YB + 0.13, UZ - 0.02);
@@ -1789,11 +1838,14 @@ const LIB_CAM = {
   close: () => X.flyTo(CLOSE.pos, CLOSE.target),
   // 机房后墙的 FQ12 控制箱：加装时镜头凑近看它落到墙上、接线（11-13 用户：FQ12 加入动画要看得到）
   fq: () => X.flyTo([2.0, 4.4, 4.6], [0.0, 1.9, Z0 + 0.3]),
+  // 后墙原线控器旁的 4G 温度传感器
+  sens: () => X.flyTo([WC.x + 0.6, WC.y + 0.45, Z0 + 2.1], [WC.x - 0.15, WC.y + 0.05, Z0]),
 };
 // 第 1 条点哪一块播哪几步
 const LIB_PLAY = {
   1: { 1: { from: firstOf(1), to: firstOf(2) - 1, title: "原本状态" }, 3: { from: firstOf(3), to: firstOf(5) + 3, title: "推荐产品" } },
-  3: { 3: { from: firstOf(6), to: FLAT.length - 1, title: "推荐产品" } }, // 机房装 B25LG → 上云 → 故障切换
+  3: { 3: { from: firstOf(6), to: firstOf(7) - 1, title: "推荐产品" } }, // 机房装 B25LG → 上云 → 故障切换
+  2: { 3: { from: firstOf(7), to: FLAT.length - 1, title: "推荐产品" } }, // 从无到有装 4G 温度传感器 → 4G 上云 → 联动风管机
 };
 // 第 3、4 条「推荐产品」点了按时间点场景原来的按钮：[几秒后, 改哪个开关, 改成什么]，或 [几秒后, 函数]（挪镜头）
 const LIB_ACT = {
@@ -1830,7 +1882,7 @@ function libScene(L) {
   story.lib = null;
   story.auto = false;
   story.running = false;
-  if (!on) return void (libBare(false), guideDraw());
+  if (!on) return void (libBare(false), sensShow(false), bName("B25LG"), fqRow(0), guideDraw());
   // 换到这条方案的画面，开关回到原样（第 4 条配套数量时 FQ12 已经装好）；enterMode 把场景摆成这个画面刚进来的样子
   const st = X.state;
   st.mode = L.plan.mode;
@@ -1839,8 +1891,12 @@ function libScene(L) {
   st.fq = seq === 4 && L.stage === 6;
   enterMode(st);
   libBare(L.plan.mode === 2 && (L.stage === 1 || (seq === 3 && L.stage === 3))); // 第 3 条推荐产品：点了才装
+  sensShow(false); // 4G 温度传感器只在「传感器联动」推荐产品点了播放才装上
+  bName(seq === 4 ? "B25L" : "B25LG"); // 本地主备按原文用 B25L（11-13 用户）
+  fqRow(0);
   if (seq === 1 && L.stage === 1) prep(1); //      原来：还没装 B25LG，下班前的办公室
-  else if (seq === 1 && L.stage === 3) prep(3); // B25LG 在电控盒前亮相，等点了再装
+  else if ((seq === 1 || seq === 2) && L.stage === 3) prep(3); // B25LG 在电控盒前亮相，等点了再装
+  else if (seq === 2 && L.stage === 1) prep(1); // 传感器联动原本状态：B25LG、传感器都还没有（11-13 用户：推荐产品里要有 B25LG 安装）
   else if (L.plan.mode === 1) libInstalled(); //   其余办公室的块：装好、上线
   X.sync();
   guideDraw();
@@ -1850,6 +1906,54 @@ function libChange(L) {
   libScene(L);
   const on = L.open && L.plan && L.stage === 6 && L.qty?.units;
   libRow(on ? L.qty.units : 0, L.plan?.mode ?? 0, L.plan?.bom(L.qty, null)[0]?.[0] ?? "B25LG");
+  fqRow(on && L.qty.points ? Math.ceil(L.qty.points / 200) : 0);
+}
+// 机房两台（及 ⑥ 复制出来的）控制器标签上的型号
+function bName(name) {
+  for (const S of [M1, M2]) {
+    const el = S.b.userData.tag?.element;
+    const t = el && [...el.childNodes].find((x) => x.nodeType === 3 && /B25L/.test(x.textContent)); // 前面可能插了编号小牌
+    if (t) t.textContent = `${name} `;
+  }
+}
+// ⑥ 第 4 条：FQ12 每 200 个点一个——后墙原来那个控制箱右边挨着排（照 01 的约定：新加的柜子挨着原有柜子、排成一排），最多画 FQ_MAX 个，多的写在牌子上
+const FQ_PER = 2, FQ_MAX = FQ_PER * 4, FQ_GAP = 0.68; // 一间机房最多装 2 个 FQ12（11-13 用户），最多画 4 间（和 ROOMS_MAX 一样；ROOMS_MAX 定义在后面）
+const FQR = { n: 0, cabs: [], tag: tag(ZM, "", [-0.35 + FQ_GAP / 2, 0.5, Z0 + 0.2], "tag tag-main") };
+const fqX = (i) => -0.35 + FQ_GAP * (i % FQ_PER) + ROOM_DEF[2].W * Math.floor(i / FQ_PER); // 第 i 个 FQ12 控制箱的 x（第 0 个是原来那个）
+FQR.tag.userData.hidden = FQR.tag.userData.noId = true;
+function fqCab(i) {
+  if (FQR.cabs[i]) return FQR.cabs[i];
+  const c = cabinet({ parent: ZM, at: [fqX(i), 1.0, Z0 + 0.11], w: 0.55, h: 0.65, d: 0.22, plate: ["主备轮换", "控制箱"], name: `FQ12 控制箱 ${i + 1}` });
+  X.toggle(c, true);
+  c.tag.userData.hidden = c.tag.userData.noId = true;
+  c.tag.visible = false;
+  const p = new THREE.Group();
+  p.position.set(0, 0.16, 0.012);
+  p.add(X.product("FQ12", 2.6)); // 不用 din()：它会登记成方案 2 的产品，云端主备那条也冒出来
+  c.inside.add(p);
+  setVis(c.g, false);
+  return (FQR.cabs[i] = c);
+}
+function fqRow(n) {
+  if (n === FQR.n) return;
+  const prev = FQR.n;
+  FQR.n = n;
+  try {
+    const drawn = Math.min(n, FQ_MAX);
+    for (let i = 1; i < FQ_MAX; i++) {
+      const want = i < drawn;
+      if (!want && !FQR.cabs[i]) continue;
+      const c = fqCab(i);
+      if (want && !c.g.visible) prev > 0 ? rowPop(c.g, true, { drop: 0.4 }) : setVis(c.g, true);
+      else if (!want && c.g.visible) prev > 0 && n > 0 ? rowPop(c.g, false) : setVis(c.g, false);
+    }
+    // 机房间数跟着 FQ12 个数走（超过 2 个右边新建机房）：按当前画的风管机台数重算一次
+    if (ROW.mode === 2 || n) extraRooms(2, Math.min(ROW.mode === 2 ? ROW.shown : 2, ROW_SLOTS[2].base + ROW_SLOTS[2].slots.length), prev > 0 && n > 0);
+    FQR.tag.userData.hidden = !n;
+    FQR.tag.element.innerHTML = `FQ12 <b>× ${n}</b>（每 200 个点一个）${n > FQ_MAX ? `<br><small>画了 ${FQ_MAX} 个（每间机房 2 个），其余 ${n - FQ_MAX} 个一样装在后面的机房</small>` : ""}`;
+  } catch (err) {
+    console.warn("方案库 ⑥：加减 FQ12 出错，已跳过：", err);
+  }
 }
 function libPlay(L) {
   const seq = window.__lib.S.seq;
@@ -1879,6 +1983,7 @@ document.querySelector("[data-kit]")?.addEventListener("click", (e) => {
     return libPlay(LIB);
   }
   if (card.dataset.product === "FQ12") return LIB_CAM.fq();
+  if (card.dataset.product === "4G温湿度") return LIB_CAM.sens();
   if (/^B25L/.test(card.dataset.product) && LIB.plan?.mode === 1) LIB_CAM.close();
   else LIB_CAM.all();
 }, true);
@@ -1964,7 +2069,7 @@ function extraRoom(mode, r) {
 }
 // 要几间：按画出来的台数；变了就把镜头拉开（或拉回）框住所有房间
 function extraRooms(mode, drawn, anim) {
-  const D = ROOM_DEF[mode], want = Math.max(1, Math.ceil(drawn / D.at.length));
+  const D = ROOM_DEF[mode], want = Math.min(ROOMS_MAX, Math.max(1, Math.ceil(drawn / D.at.length), mode === 2 ? Math.ceil(FQR.n / FQ_PER) : 0));
   for (let r = 1; r < ROOMS_MAX; r++) {
     const on = r < want, rm = on ? extraRoom(mode, r) : ROOMS[mode][r];
     if (!rm) continue;
@@ -2040,7 +2145,7 @@ function rowPop(g, inOut, { drop = 0.5, dur = 0.55, pulses = 1, peak = 0.45 } = 
     g.parent.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(g), size = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
     const pivot = g.parent.worldToLocal(new THREE.Vector3(c.x, bb.min.y, c.z));
-    f = { g, pivot, halo: new THREE.Mesh(new THREE.BoxGeometry(size.x + 0.08, size.y + 0.08, size.z + 0.08), POP_M.clone()) };
+    f = { g, pivot, base: g.position.clone(), halo: new THREE.Mesh(new THREE.BoxGeometry(size.x + 0.08, size.y + 0.08, size.z + 0.08), POP_M.clone()) };
     f.halo.position.set(pivot.x, pivot.y + size.y / 2, pivot.z);
     g.parent.add(f.halo);
     ROW.fx.push(f);
@@ -2049,7 +2154,8 @@ function rowPop(g, inOut, { drop = 0.5, dur = 0.55, pulses = 1, peak = 0.45 } = 
   if (inOut) setVis(g, true);
 }
 // 绕 pivot 缩放：整组的 position = pivot - pivot·k（+ 落下的高度）
-const popAt = (f, k, y) => (f.g.scale.setScalar(k), f.g.position.set(f.pivot.x * (1 - k), f.pivot.y * (1 - k) + y, f.pivot.z * (1 - k)));
+// 绕 pivot 缩放 k 倍：position = pivot + (base − pivot)·k（base 是这件原来的位置）
+const popAt = (f, k, y) => (f.g.scale.setScalar(k), f.g.position.copy(f.base).sub(f.pivot).multiplyScalar(k).add(f.pivot), (f.g.position.y += y));
 function popTick(dt) {
   for (const f of ROW.fx) {
     if (f.t == null) continue;
@@ -2085,24 +2191,26 @@ function popTick(dt) {
       ROW.fly.splice(ROW.fly.indexOf(f), 1);
       setVis(f.real, true);
       showTag(rowFlash, false);
+      f.done?.();
     }
   }
 }
-function bFly(real, text) {
+// mag 放大几倍、off 离落点往镜头那边多远、lift 往上多高（墙上的小传感器镜头凑得近，要小一点、近一点）
+function bFly(real, text, { mag = 3.5, off = 0.8, lift = 0.45, done } = {}) {
   bFlyStop();
   setVis(real, false);
   real.parent.updateMatrixWorld(true);
   const to = real.getWorldPosition(new THREE.Vector3());
   const toCam = X.camera ? X.camera.position.clone() : new THREE.Vector3(...VIEWS[1].pos);
   const dir = toCam.sub(to).setY(0).normalize();
-  const from = to.clone().addScaledVector(dir, 0.8).add(new THREE.Vector3(0, 0.45, 0));
+  const from = to.clone().addScaledVector(dir, off).add(new THREE.Vector3(0, lift, 0));
   const m = cloneBare(real);
   setVis(m, true);
   world.add(m);
   m.position.copy(from);
   rowFlash.element.innerHTML = text;
   showTag(rowFlash, true);
-  ROW.fly.push({ m, real, from, to, q: real.getWorldQuaternion(new THREE.Quaternion()), mag: 3.5, t: 0 });
+  ROW.fly.push({ m, real, from, to, q: real.getWorldQuaternion(new THREE.Quaternion()), mag, t: 0, done });
 }
 function bFlyStop() {
   for (const f of ROW.fly) (f.m.removeFromParent(), setVis(f.real, true));
@@ -2174,7 +2282,7 @@ function libRowClear(mode) {
 // 11-13 用户：第 2 条「传感器联动」放在「多机互为备用」后面，第三个按钮
 const LIB_TABS = [
   ...[{ seqs: [1], mode: 1 }, { seqs: [3, 4], mode: 2 }].map(({ seqs, mode }) => ({ seq: seqs[0], seqs, name: MODES[mode - 1]?.name ?? "", sub: (MODES[mode - 1]?.products ?? []).join(" + ") })),
-  { seq: 2, seqs: [2], name: plan2.name, sub: "温度传感器" },
+  { seq: 2, seqs: [2], name: plan2.name, sub: "4G温度传感器" },
 ];
 const LIBUI = mountLibrary({ PLANS: { 1: plan1, 2: plan2, 3: plan3, 4: plan4 }, modeTabs: LIB_TABS, fly: (k) => LIB_CAM[k]?.(), onChange: libChange, onPlay: libPlay });
 // 场景框架重画底部面板（X.sync）会把产品小卡换回场景方案的卡片：方案库开着就再画回讲解条的小卡
