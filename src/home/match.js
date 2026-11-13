@@ -4,6 +4,7 @@
 //    不用本地关键词，AI 不通就提示重试；
 // ② 匹配：只看 node 下面的方案（「同冷」这类没有自己方案的，换到它指向的那一项）→ 去掉和现状冲突的 → 按 intent 命中、投资档、节能率排先后。
 import LIB from "../../data/match-rules.json";
+import { apiUrl } from "../../app/base.ts";
 import { TREE, SCHEMES, NODE, schemesUnder, rateOf } from "./model.js";
 
 const RULE = Object.fromEntries(LIB.rules.map((r) => [r.dim, { ...r, hit: r.hit.map((x) => x.toLowerCase()) }]));
@@ -61,7 +62,7 @@ export async function chatAI(messages, ms = 35000) {
   try {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), ms);
-    const r = await fetch("api/parse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: keep }), signal: ctl.signal });
+    const r = await fetch(apiUrl("parse"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: keep }), signal: ctl.signal });
     clearTimeout(t);
     if (!r.ok) return null;
     const j = await r.json();
@@ -83,7 +84,7 @@ export async function examplesAI(ms = 9000) {
   try {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), ms);
-    const r = await fetch("api/parse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ examples: true }), signal: ctl.signal });
+    const r = await fetch(apiUrl("parse"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ examples: true }), signal: ctl.signal });
     clearTimeout(t);
     if (!r.ok) return [];
     return ((await r.json()).examples || []).filter((x) => typeof x === "string").slice(0, 6);

@@ -19,7 +19,7 @@ const V_ROADS = [[-31.5, -27.5], [42.5, 46.5]];
 const WALKS = [[[LX0 + 0.5, -31.5], [8.2, 9.5]], [[-27.5, 42.5], [8.2, 9.5]], [[-27.5, 42.5], [15.0, 16.3]], [[-27.5, 42.5], [-10.0, -8.7]], [[-27.5, 33.0], [-15.8, -14.5]], [[37.0, 42.5], [-15.8, -14.5]], [[-27.5, 42.5], [-33.5, -32.3]]];
 const LOT = [[29.6, 41.8], [-29.0, -15.8]], LOT_GATE = [[33.0, 37.0], [-15.8, -14.5]]; // 停车场（后排东头、F 楼东边），入口从大道进
 
-export function mountCampus(X, { GRADE, home, zone, buildings, bHud, totals }) {
+export function mountCampus(X, { GRADE, home, zone, buildings, bHud, totals, lite = false }) {
   const { world, onFrame, camera } = X;
   const ids = buildings.map((b) => b.id);
   const SPEC = Object.fromEntries(buildings.map((b) => [b.id, b]));
@@ -28,6 +28,8 @@ export function mountCampus(X, { GRADE, home, zone, buildings, bHud, totals }) {
   const LAND = new THREE.Group();
   LAND.name = "园区底座";
   world.add(LAND);
+  // 轻量打开（网址带 lib=N，2026-11-12）：只看 A 楼方案库，园区底座进了 A 楼本来就整个藏掉，不建（草地、路、树、路灯、车）
+  if (!lite) {
   // 地面忽闪（11-06 用户：「地面在移动角度的时候会忽闪」）：草地、路面、人行道、标线、停车场一层压一层，原来只差 3～9 毫米，拉远看深度精度不够，转角度时抢着显示。
   // 现在：每层之间至少 1 厘米；底下那层的材质往后推（polygonOffset），重叠处永远是上面那层赢；草地比各楼自己的地块低 3 厘米。
   // 另外 main.js 让镜头近平面跟着距离走（远看精度提高到 1 毫米以内）
@@ -123,6 +125,7 @@ export function mountCampus(X, { GRADE, home, zone, buildings, bHud, totals }) {
       LAND.add(g);
     }
   }
+  } // if (!lite)
   // ================= ② 每栋楼一个组，点楼号只看这一栋 =================
   const CONT = Object.fromEntries(ids.map((id) => {
     const g = new THREE.Group();
@@ -130,7 +133,12 @@ export function mountCampus(X, { GRADE, home, zone, buildings, bHud, totals }) {
     world.add(g);
     return [id, g];
   }));
-  const SKIP = new Set([LAND, ...Object.values(CONT)]);
+  // 轻量打开只有 A 楼的组：A 楼的东西要是落在别的楼的地块上（完整的 01 里会归到那栋楼、进 A 楼时跟着藏掉），放进这个一直藏着的组，画面和完整的 01 进 A 楼一样
+  const REST = new THREE.Group();
+  REST.name = "轻量打开 · 别的楼地块（藏着）";
+  REST.visible = false;
+  if (lite) world.add(REST);
+  const SKIP = new Set([LAND, REST, ...Object.values(CONT)]);
   const box3 = new THREE.Box3(), v3 = new THREE.Vector3();
   // world 下直接挂的物体：按包围盒中心（没有几何的按位置）归到所在地块的那栋楼
   const sweep = () => {
@@ -140,6 +148,10 @@ export function mountCampus(X, { GRADE, home, zone, buildings, bHud, totals }) {
       if (box3.isEmpty()) o.getWorldPosition(v3);
       else box3.getCenter(v3);
       const id = zone(v3.x, v3.z);
+      if (lite && id && !CONT[id]) {
+        REST.add(o);
+        continue;
+      }
       if (!id || !CONT[id]) {
         o.userData.campusSkip = true;
         continue;

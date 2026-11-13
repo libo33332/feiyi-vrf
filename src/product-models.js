@@ -811,7 +811,7 @@ function glb(url, length, { rotY = 0, rotX = 0, rotZ = 0, order = "XYZ", back = 
 const H = Math.PI / 2, P = (id) => `product/${id.replace(/\//g, "_")}.glb`;
 const BUILDERS = {
   "W01G": glb(P("W01G"), 135, { rotY: H, back: true }),
-  "W01L": glb(P("W01G"), 135, { rotY: H, back: true }), // 4G 版水机控制器，外观和 W01G 一样，借用它的模型（11-09 用户）
+  "W01P": glb(P("W01G"), 135, { rotY: H, back: true }), // 4G 版水机控制器，外观和 W01G 一样，借用它的模型（11-09 用户）
   "W03G": glb(P("W03G"), 108, { back: true }), // W03 手册 108×90×68 mm
   "F18G": glb(P("F18G"), 86, { rotY: Math.PI }),
   "FQ24": () => fqWide("FQ24"),

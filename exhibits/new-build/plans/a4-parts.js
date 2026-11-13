@@ -105,9 +105,11 @@ export function doorScreen(pivot, { w, h }) {
 export const PUMP_MAX = 8;
 export function pumpRow(ctx, { modes }) {
   const { X, world, LIB, CHWP } = ctx;
-  const PZ = CHWP[0].g.position.z, X0 = CHWP[0].gx, GAP = 1.6;
+  // 间距（2026-11-12 首页嵌着框窄）：⑥ 的镜头要把配电室 4# 柜也框进来，画面很宽、泵很小，原来 1.6 m 的间距在画面上只有三十来像素，「n# 变频」牌挤成一团。
+  //   拉到 2.56 m（原来的 1.6 倍）；台数多了收一点，一排最长 12.5 m，8 台也不伸进配电室
+  const PZ = CHWP[0].g.position.z, X0 = CHWP[0].gx, GAP = (m) => (m <= 1 ? 2.56 : Math.min(2.56, 12.5 / (m - 1)));
   const n = () => Math.max(1, Math.min(PUMP_MAX, Math.round(Number(LIB.qty?.pumps ?? 2))));
-  const xs = (m) => Array.from({ length: m }, (_, k) => X0 - GAP * k);
+  const xs = (m) => Array.from({ length: m }, (_, k) => X0 - GAP(m) * k);
   const G = new THREE.Group();
   G.userData.campusSkip = true;
   G.visible = false;
@@ -122,8 +124,8 @@ export function pumpRow(ctx, { modes }) {
       const cl = cloneVisual(src, new Map());
       if (cl) (cl.position.set(0, 0, 0), cl.scale.set(1, 1, 1), (cl.visible = true), g.add(cl));
       block(g, [-0.42, 0, -0.87], [0.42, 0.125, 0.87], MAT.conc); // 基础（比原来的大一点点，免得和虚化的原基础面重合闪烁）
-      const tag = X.tag(g, `<b>${k + 1}#</b> 变频`, [0, 1.05 + (k % 2) * 0.22, 0.55], 'tag tag-main tag-lib');
-      return { g, tag, x: X0 - GAP * Math.min(k, 1), s: k < 2 ? 1 : 0 };
+      const tag = X.tag(g, '', [0, 1.35 + (k % 2) * 0.25, 0.55], 'tag tag-main tag-lib'); // 11-12 从 1.05 抬高：和前面一排的水系统牌拉开；文字在 tick 里按台数写
+      return { g, tag, x: X0 - GAP(2) * Math.min(k, 1), s: k < 2 ? 1 : 0 };
     });
   }
   function tick(dt, mode) {
@@ -146,6 +148,8 @@ export function pumpRow(ctx, { modes }) {
       sl.g.visible = sl.s > 0.02;
       sl.g.position.set(sl.x, (1 - sl.s) * 1.3, PZ);
       sl.tag.userData.hidden = !(on && sl.s > 0.9);
+      const txt = m >= 6 ? `<b>${k + 1}#</b>` : `<b>${k + 1}#</b> 变频`; // 6 台以上间距小，牌子只写泵号（11-12 首页嵌着框窄）
+      if (sl.tag.element.innerHTML !== txt) sl.tag.element.innerHTML = txt;
     });
   }
   const box = () => {
