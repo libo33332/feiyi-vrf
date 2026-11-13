@@ -7,12 +7,14 @@ import { THREE } from "./kit/exhibit-kit.js";
 import { pipe, block, cyl, mat, M as MAT } from "./kit/equipment.js";
 import { waves, link, pulse, BLUE, GREEN } from "./signals.js";
 import { sprite, drawCloud } from "./lib-icons.js";
-import f1, { META as M1 } from "./plans/f1.js";
+import buildZone, { ZONE_METAS } from "./plans/zone.js";
 
-// 每条方案一个文件（键是方案库序号，网址 lib=N）。方案号（mode）接在场景原来的 3 个方案后面：序号 1 → 方案号 4。方案号要连号，加新文件时接着往后编。
-const PLAN_FILES = { 1: [f1, M1] };
-export const LIB_MODE = Object.fromEntries(Object.entries(PLAN_FILES).map(([seq, [, m]]) => [seq, m.mode]));
-export const LIB_MODES = Object.values(PLAN_FILES).map(([, m]) => ({ id: m.mode, name: m.name, products: m.products, hidden: true, lib: true })).sort((a, b) => a.id - b.id);
+// 方案文件：一个文件可以管几条方案（三维建一份，几条共用；例如 plans/zone.js 管「集水器分区增加电动阀控制」锅炉 / 市政 / 水地源三条）。
+//   文件返回 { plans: { 序号: 方案 }, regions: { 序号: 聚焦范围 }, tick }。序号 = 网址 lib=N；方案号（mode）接在场景原来的 3 个方案后面，要连号。
+const GROUPS = [[buildZone, ZONE_METAS]];
+const METAS = GROUPS.flatMap(([, metas]) => metas);
+export const LIB_MODE = Object.fromEntries(METAS.map((m) => [m.seq, m.mode]));
+export const LIB_MODES = METAS.map((m) => ({ id: m.mode, name: m.name, products: m.products, hidden: true, lib: true })).sort((a, b) => a.id - b.id);
 export const LIB_IDS = LIB_MODES.map((m) => m.id);
 const ORANGE = "#ffa62b"; // 云平台下发：橙色飞线，和上云的蓝色分开（同 01）
 export const WIRE_R = 0.007; // 场景里走的线（同 01：别画太粗，像水管）
@@ -33,45 +35,19 @@ export function buildLibF(X, ctx0) {
   const ANIMS = [];
   const anim = (key, schemes, set, dur = 1.2) => ANIMS.push({ key, schemes, set, u: 0, dur, shown: -1 });
 
-  // ---------- 开关电源（220V 转 24V），照 01：柜里 1～2 件我们的产品用 50W，3 件以上用 120W（按柜内实际供电核定） ----------
-  // psu(父组, [x, y, z], { watt, key, schemes, to, size, label })：[x, y, z] 是电源背面中心（贴安装板时 z = 0），正面朝父组 +z；返回 { g, tag }
-  const PSU_SIZE = { 50: [0.055, 0.09, 0.056], 120: [0.065, 0.125, 0.1] };
-  const PSU_AL = mat("#c3c8cc", { rough: 0.35, metal: 0.55 }), PSU_DARK = mat("#2b2f33", { rough: 0.5 }), PSU_SLOT = mat("#5d6368", { rough: 0.6 });
-  const PSU_LED = new THREE.MeshBasicMaterial({ color: "#52f07a", toneMapped: false });
-  const psuFace = (watt) => {
-    const cv = document.createElement("canvas");
-    (cv.width = 128), (cv.height = 64);
-    const c = cv.getContext("2d");
-    c.fillStyle = "#eef1f3"; c.fillRect(0, 0, 128, 64);
-    c.fillStyle = "#1f3f93"; c.fillRect(0, 0, 128, 14);
-    c.fillStyle = "#ffffff"; c.font = 'bold 11px "PingFang SC","Microsoft YaHei",sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("开关电源", 64, 7.5);
-    c.fillStyle = "#24292d"; c.font = "bold 20px sans-serif"; c.fillText(`24V ${watt}W`, 64, 32);
-    c.font = '11px "PingFang SC","Microsoft YaHei",sans-serif'; c.fillText("AC 220V 输入", 64, 53);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  };
-  const PSU_FACE = {};
-  function psu(parent, [x, y, z], { watt = 50, key = null, schemes = LIB_IDS, size = null, label = true } = {}) {
-    const [w, h, d] = size ?? PSU_SIZE[watt] ?? PSU_SIZE[50];
+  // ---------- 开关电源（220V 转 24V）：2026-11-13 主理人（PR #37 评论）——方案库只用产品库的模型：W01P 每台主机配一个 30W开关电源，
+  //   其余 FQ24、FQ11、FQ71A 这类所在的箱子一个箱子配一个 75W开关电源；不按件数定 50W / 120W，也不用代码画电源盒。我们这几条都没有 W01P，都是 75W。
+  // psu(父组, [x, y, z], { key, schemes, label, id })：[x, y, z] 是电源背面中心（贴安装板时 z = 0），正面朝父组 +z；返回 { g, tag }
+  const PSU = { "75W开关电源": { w: 0.032, h: 0.129, d: 0.1 }, "30W开关电源": { w: 0.035, h: 0.09, d: 0.06 } }; // 外形按产品模型（宽、高按 product-models.js 的注释；深度估的，只用来摆线）
+  function psu(parent, [x, y, z], { key = null, schemes = LIB_IDS, label = true, id = "75W开关电源" } = {}) {
+    const { h } = PSU[id];
     const g = new THREE.Group();
     g.position.set(x, y, z);
     parent.add(g);
-    block(g, [-w / 2, -h / 2, 0], [w / 2, h / 2, d], PSU_AL);
-    const n = Math.max(4, Math.round(h / 0.012));
-    for (let i = 0; i < n; i++) block(g, [w * 0.12, -h * 0.36 + (i * h * 0.6) / n, d], [w * 0.42, -h * 0.36 + (i * h * 0.6) / n + h * 0.018, d + 0.0008], PSU_SLOT); // 散热槽
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.52, w * 0.26), (PSU_FACE[watt] ??= psuFace(watt)));
-    face.position.set(-w * 0.2, h * 0.05, d + 0.0009);
-    g.add(face);
-    const tb = Math.min(0.012, h * 0.13);
-    block(g, [-w / 2 + 0.002, h / 2 - tb, d * 0.55], [w / 2 - 0.002, h / 2, d + 0.002], PSU_DARK); // 上排：220V 进线
-    block(g, [-w / 2 + 0.002, -h / 2, d * 0.55], [w / 2 - 0.002, -h / 2 + tb, d + 0.002], PSU_DARK); // 下排：24V 出线
-    for (const k of [-1, 0, 1]) for (const yy of [h / 2 - tb / 2, -h / 2 + tb / 2]) cyl(g, 0.0022, 0.002, [k * w * 0.3, yy, d + 0.003], MAT.steel, { axis: "z", segments: 8 });
-    const ledM = new THREE.Mesh(new THREE.CircleGeometry(0.0025, 12), PSU_LED);
-    ledM.position.set(w * 0.3, -h / 2 + tb + 0.008, d + 0.001);
-    g.add(ledM);
-    [["#8a4b2a", -w * 0.3], ["#2457c5", 0]].forEach(([col, px]) => pipe(g, [[px, h / 2, d * 0.8], [px, h / 2 + 0.035, d * 0.8]], 0.0018, col)); // 220V 进线：棕（L）、蓝（N）
-    const tag = label ? X.tag(g, `开关电源 ${watt}W · 220V 转 24V`, [0, h / 2 + 0.05, d + 0.02], "tag tag-dim tag-lib") : null;
+    const m = X.product(id, 1); // 产品库模型：底面在 y = 0、背面在 z = 0
+    m.position.y = -h / 2;
+    g.add(m);
+    const tag = label ? X.tag(g, `${id} · 220V 转 24V`, [0, h / 2 + 0.05, 0.12], "tag tag-dim tag-lib") : null;
     if (key) item(key, schemes, g, ...(tag ? [tag] : []));
     return { g, tag };
   }
@@ -103,17 +79,18 @@ export function buildLibF(X, ctx0) {
   const door = (name, cab) => ((DOORS[name] = cab), cab);
 
   // ---------- 读进各条方案 ----------
-  const ctx = { ...ctx0, X, THREE, LIB, box, door, DOORS, item, anim, psu, updates, WIRE_R, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, sprite, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE };
+  const ctx = { ...ctx0, X, THREE, LIB, box, door, DOORS, item, anim, psu, PSU, updates, WIRE_R, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, sprite, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE };
   const PLANS = {}, REGIONS = {}, TICKS = [];
-  for (const [seq, [make]] of Object.entries(PLAN_FILES)) {
+  for (const [make, metas] of GROUPS) {
     try {
       const r = make(ctx);
-      if (!r?.plan) continue;
-      PLANS[seq] = r.plan;
-      REGIONS[seq] = r.region ?? []; // 聚焦时照常显示的范围：box(x0, y0, z0, x1, y1, z1)
-      if (r.tick) TICKS.push(r.tick);
+      for (const [seq, plan] of Object.entries(r?.plans ?? {})) {
+        PLANS[seq] = plan;
+        REGIONS[seq] = r.regions?.[seq] ?? []; // 聚焦时照常显示的范围：box(x0, y0, z0, x1, y1, z1)
+      }
+      if (r?.tick) TICKS.push(r.tick);
     } catch (err) {
-      console.warn(`方案库：序号 ${seq} 的方案文件出错，先跳过（其他方案照常）：`, err); // 改坏一条不让整个场景停下
+      console.warn(`方案库：序号 ${metas.map((m) => m.seq).join("、")} 的方案文件出错，先跳过（其他方案照常）：`, err); // 改坏一个文件不让整个场景停下
     }
   }
 
@@ -133,7 +110,23 @@ export function buildLibF(X, ctx0) {
       }
     }
   };
+  // B1 热源（main.js 的 HEATSRC：{ boiler: [...], city: [...] }）：不在方案库里只显示场景原来的锅炉；方案库里只显示这条方案的热源（plan.heat）。
+  //   只在要换的时候设一次（标签的 hidden 还归聚焦虚化管）
+  const HEATSRC = ctx0.HEATSRC ?? {};
+  let heatShown = null;
+  const heatTick = () => {
+    const want = LIB.open ? LIB.plan?.heat ?? "boiler" : "boiler";
+    if (want === heatShown) return;
+    heatShown = want;
+    for (const [kind, objs] of Object.entries(HEATSRC)) {
+      for (const o of objs) {
+        if (o.isCSS2DObject) o.userData.hidden = kind !== want;
+        else o.visible = kind === want;
+      }
+    }
+  };
   const sharedTick = (dt, mode) => {
+    heatTick();
     const P = LIB.plan, st = P?.stages?.[LIB.stage];
     for (const it of ITEMS) {
       const on = LIB.open && it.schemes.includes(mode) && (typeof it.key === "function" ? !!it.key() : LIB.installed.has(it.key));
