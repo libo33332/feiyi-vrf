@@ -162,5 +162,5 @@ export function buildLibF(X, ctx0) {
     LIB.fxDone = fxOn && LIB.fxT >= (P.fx?.dur ?? 3.4);
   };
   window.__libF = { ITEMS }; // 调试：方案库的非产品件
-  return { PLANS, CAM, VIEW, tick, screens: () => ({}), REGIONS, DROP: [], CABS: [], DOORS, DUTY4: null, hero: () => new Set(ITEMS.flatMap((it) => it.objs)) };
+  return { PLANS, CAM, VIEW, tick, screens: () => ({}), REGIONS, DROP: ctx0.DROP ?? [], CABS: [], DOORS, DUTY4: null, hero: () => new Set(ITEMS.flatMap((it) => it.objs)) };
 }

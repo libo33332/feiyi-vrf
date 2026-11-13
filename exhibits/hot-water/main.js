@@ -1031,8 +1031,9 @@ onFrame((dt0, r, st) => {
   setValve(BRV, r.retOpen);
   fanAir(dt, st.fan);
   FAN.led.material.emissiveIntensity = st.fan ? 2 : 0;
-  // 集水坑：进水（平时慢慢渗、大量进水时很快）→ 高液位启 1# → 超高液位报警、2# 一起排 → 低液位停泵
-  {
+  // 集水坑：进水（平时慢慢渗、大量进水时很快）→ 高液位启 1# → 超高液位报警、2# 一起排 → 低液位停泵；方案库里不动（泵停、液位不变）
+  if (LIB.open) SUMP.p1 = SUMP.p2 = SUMP.alarm = false;
+  else {
     const inflow = st.inflow ? 0.09 : 0.012, each = 0.055; // 大量进水比一台泵排得快，液位会涨到超高、2# 一起排
     if (SUMP.k > SUMP_HI) SUMP.p1 = true;
     if (SUMP.k < SUMP_HI) SUMP.alarm = false;
@@ -1154,7 +1155,7 @@ const SITE = {
   sensorScale: 1.3, sensorDip: 0.06,
   heat: { boiler: { at: [BX - 0.7, 2.12, BZ + 0.35] } },
   heatBox: { boiler: [[BX - 1.7, 0, BZ - 0.9], [BX + 1.6, 2.8, BZ + 0.9]] },
-  heatTagAt: [BX - 0.3, 2.95, BZ + 0.9], noteAt: [1.2, 2.7, 1.8], cloudAt: [X1 + 2.2, 6.2, 0.6], /* 云平台：楼东边外面、半空（11-13 用户：放在楼里看着像在内部） */
+  heatTagAt: [BX - 0.3, 2.95, BZ + 0.9], noteAt: [1.2, 2.7, 1.8], cloudAt: [X0 - 3.0, F2 + 1.1, -0.6], fxRoomsOnly: true, /* 云平台：楼西边外面、2F～3F 客房旁边（11-13 用户：放在楼里看着像在内部；放东边离客房太远，镜头拉得太远） */
   rooms: [{ at: [-5.8, F2 + 1.5, Z0 + 0.01], name: "2F 客房" }, { at: [-5.8, F3 + 1.5, Z0 + 0.01], name: "3F 客房" }],
   roomsBox: [[-7.0, F2 + 0.4, Z0 - 0.05], [-4.4, F3 + 2.3, -1.4]],
   b1: [[-8, 0, -3.05], [8, 3.9, 3]], pumpsBox: [[3.1, 0, 0], [5.3, 2.0, 2.1]],
@@ -1162,7 +1163,9 @@ const SITE = {
   hrhp: { at: [-1.2, 1.6], tankIn: [BTX - 0.55, 2.2, BTZ + Math.sqrt(BTR * BTR - 0.3025)], tankOut: [BTX - 0.75, 0.6, BTZ + Math.sqrt(BTR * BTR - 0.5625)], top: 3.95, cabY: 0.6, oldX: -0.5, newX: 0.25 }, // 热回收水源热泵
   SUP, RET, valveBody, setValve,
 };
-const A_LIB = buildLibF(X, { world, SITE, LIBFLOW });
+// 方案库里集水坑跟着几条方案都没关系（11-13 用户）：坑、排水泵、出水管和牌子都按聚焦范围外处理（虚化、牌子收起），液位、排水泵也不再动
+const LIB_DROP = [[[PIT.x0 - 0.45, PIT.bot - 0.3, 0.4], [X1 + 0.8, 3.6, Z1 + 0.6]]]; // z 从 0.4 起：连东墙上排水泵控制线那一段
+const A_LIB = buildLibF(X, { world, SITE, LIBFLOW, DROP: LIB_DROP });
 const LIBUI = mountLibrary(X, { A: A_LIB, retro: RETRO, title: "生活热水系统" });
 X.start();
 // 网址带 lib=N：模型都加载完（连续 0.3 秒没有新的开始加载；最多等 10 秒）→ 打开方案库第 N 条、镜头直接到位 → 下一帧淡出遮罩（同 01）

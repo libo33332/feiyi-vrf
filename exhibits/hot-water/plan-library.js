@@ -237,7 +237,7 @@ export function mountLibrary(X, { A, retro, title = "地暖系统" }) {
     const step = Math.max(1, Math.floor(pos.count / 160));
     for (const r of regs) {
       if (r[2] && !r[2].some((c) => c.toLowerCase() === hex)) continue;
-      for (let i = 0; i < pos.count; i += step) if (inBox(pv.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld), r)) return true;
+      for (let i = 0; i < pos.count; i += step) if (inBox(pv.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld), r) && !A.DROP.some((d) => inBox(pv, d))) return true; // 14 号：DROP 里的那一段不算（集水坑的出水管）
     }
     return false;
   };
