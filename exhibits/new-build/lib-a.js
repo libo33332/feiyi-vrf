@@ -27,6 +27,14 @@ import a13, { META as M13 } from "./plans/a13.js";
 // 水冷机组每条方案一个文件（键是索引序号）：1～4 小投资，5～8 中投资，9、10 大投资，13 非节能（11、12 原文空着，没有文件）。
 // 方案号（mode）是 main.js 方案表里的号，不出按钮：序号 1～4 → 4～7，8 是「改造前 / 只看文字」，序号 5～10、13 → 9～15。方案号要连号，加新文件时接着往后编。
 const PLAN_FILES = { 1: [a1, M1], 2: [a2, M2], 3: [a3, M3], 4: [a4, M4], 5: [a5, M5], 6: [a6, M6], 7: [a7, M7], 8: [a8, M8], 9: [a9, M9], 10: [a10, M10], 13: [a13, M13] };
+// 轻量打开（网址带 lib=N）只建第 N 条时，还要一起建的条（它借用这些条登记的件、镜头、柜门）。2026-11-12 按 deps() 实测填；
+// 改了方案文件、借用了别的条的东西，打开 ?lib=N 时控制台会提示「NEEDS 要补」
+// （只写直接借用的，间接的自动带上：第 7 条借第 5 条、第 5 条借第 2 条，打开第 7 条就建 7、5、2）
+const NEEDS = { 4: [2], 5: [2], 7: [5], 8: [3, 6, 13], 9: [3, 8], 10: [3] };
+const needsOf = (seq, out = new Set()) => {
+  for (const q of NEEDS[seq] ?? []) if (!out.has(String(q))) out.add(String(q)), needsOf(q, out);
+  return out;
+};
 export const LIB_MODE = { ...Object.fromEntries(Object.entries(PLAN_FILES).map(([seq, [, m]]) => [seq, m.mode])), base: 8 };
 export const LIB_MODES = [
   ...Object.values(PLAN_FILES).map(([, m]) => ({ id: m.mode, name: m.name, products: m.products, hidden: true, lib: true })),
@@ -49,79 +57,95 @@ export function buildLibA(X, ctx0) {
   const ITEMS = []; // { objs, schemes, key }
   const CABS = []; // [柜子, 步骤键]：（第一版做法的方案）装上了就开门
   // key：步骤键（装到这一步才出现），或一个返回 true / false 的函数（按演示时间出现，比如 ⑤ 的天气卡片）
-  const item = (key, schemes, ...objs) => (ITEMS.push({ key, schemes, objs }), objs[0]);
+  // 谁登记的（2026-11-12）：建每条方案时记下当前条号（共用部分记 0）。各条之间有借用（例如第 4 条用第 2 条登记的客房温湿度 r1、镜头 b2rm3），
+  // 轻量打开只建一条时要把它借用的那几条一起建（下面的 NEEDS），建完自查一遍（selfCheck）
+  let CUR = 0;
+  const BY = { key: {}, door: {}, cam: {} }; // 名字 → Set(条号)
+  const SCH = {}; // 条号 → 它登记的件会在哪些方案号里出现
+  const note = (kind, k, schemes) => {
+    if (typeof k === "string") (BY[kind][k] ??= new Set()).add(CUR);
+    if (Array.isArray(schemes)) for (const m of schemes) (SCH[CUR] ??= new Set()).add(m);
+  };
+  const track = (o) => (Object.keys(o).forEach((k) => note("cam", k)), new Proxy(o, { set: (t, k, v) => (note("cam", String(k)), (t[k] = v), true) }));
+  const item = (key, schemes, ...objs) => (note("key", key, schemes), ITEMS.push({ key, schemes, objs }), objs[0]);
   const libPiece = (name, key, schemes, parent) => {
+    note("key", key, schemes);
     const g = X.piece(name, parent);
     Object.assign(g.userData, { lib: schemes, libOnly: true, when: () => LIB.installed.has(key) });
     return g;
   };
-  const tagLib = (g, key, schemes) => Object.assign(g.userData, { lib: schemes, when: () => LIB.installed.has(key) });
+  const tagLib = (g, key, schemes) => (note("key", key, schemes), Object.assign(g.userData, { lib: schemes, when: () => LIB.installed.has(key) }));
   const cable = (pts, key, schemes, color = GREEN) => item(key, schemes, pipe(world, pts, WIRE_R, color));
   const updates = []; // 信号动画：(dt, camera, mode) => {}
   // 加装件按时间长出来：anim(步骤键, 方案号列表, set(u), 秒)
   const ANIMS = [];
-  const anim = (key, schemes, set, dur = 1.2) => ANIMS.push({ key, schemes, set, u: 0, dur, shown: -1 });
+  const anim = (key, schemes, set, dur = 1.2) => (note("key", key, schemes), ANIMS.push({ key, schemes, set, u: 0, dur, shown: -1 }));
 
-  // ---------- 开关电源（220V 转 24V）：11-10 用户「连接产品的柜子里都要加一个开关电源（50W、120W），根据柜子供电情况使用」 ----------
-  // 选型：柜里 1～2 件我们的产品用 50W，3 件以上或有 FQ11 用 120W（按柜内实际供电核定）。正式模型以后加，先用 three.js 画（铝壳、散热槽、上排 220V 进线端子、下排 24V 出线端子、绿色电源灯）。
-  // psu(父组, [x, y, z], { watt, key, schemes, to, size, label })：[x, y, z] 是电源背面中心（贴安装板时 z = 0），正面朝父组 +z；
-  //   to：要接 24V 的产品接线点（父组坐标），每个点画红、黑两根线；key：跟着这个步骤键出现（不传就只跟着父组显示）；返回 { g, tag }
-  const PSU_SIZE = { 50: [0.055, 0.09, 0.056], 120: [0.065, 0.125, 0.1] };
-  const PSU_AL = mat("#c3c8cc", { rough: 0.35, metal: 0.55 }), PSU_DARK = mat("#2b2f33", { rough: 0.5 }), PSU_SLOT = mat("#5d6368", { rough: 0.6 });
-  const PSU_LED = new THREE.MeshBasicMaterial({ color: "#52f07a", toneMapped: false });
-  const psuFace = (watt) => {
-    const cv = document.createElement("canvas");
-    (cv.width = 128), (cv.height = 64);
-    const c = cv.getContext("2d");
-    c.fillStyle = "#eef1f3"; c.fillRect(0, 0, 128, 64);
-    c.fillStyle = "#1f3f93"; c.fillRect(0, 0, 128, 14);
-    c.fillStyle = "#ffffff"; c.font = 'bold 11px "PingFang SC","Microsoft YaHei",sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("开关电源", 64, 7.5);
-    c.fillStyle = "#24292d"; c.font = 'bold 20px sans-serif'; c.fillText(`24V ${watt}W`, 64, 32);
-    c.font = '11px "PingFang SC","Microsoft YaHei",sans-serif'; c.fillText("AC 220V 输入", 64, 53);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  };
-  const PSU_FACE = {};
+  // ---------- 开关电源（220V 转 24V）：只用产品库的两款模型（2026-11-12 用户定），不再画盒子，也不再有 50W、120W 这些瓦数 ----------
+  //   「30W开关电源」只给 W01P，每台主机一个（和右边清单一样）；「75W开关电源」给别的吃 24V 的产品（FQ24、FQ11、FQ31……），装了这些产品的柜子 / 箱子一个一个。
+  //   同一个箱子里既有 W01P 又有 FQ24：W01P 一个 30W + 箱子一个 75W。（11-10 原来的口径：柜里 1～2 件 50W、3 件以上或有 FQ11 120W，作废）
+  // psu(父组, [x, y, z], { watt, scale, key, schemes, to, size, label })：[x, y, z] 是电源背面中心（贴安装板时 z = 0），正面朝父组 +z；
+  //   watt：30 出 30W 模型，别的数都出 75W 模型（第 8 条还写着 50 / 120，也出 75W）；scale：模型放大倍数，和同一个柜子里的产品一样；
+  //   不给 scale 时按 size 的高度折算（老的调用写的是盒子尺寸），都没有就 1 倍。
+  //   to：要接 24V 的产品接线点（父组坐标），每个点画红、黑两根线；key：跟着这个步骤键出现（不传就只跟着父组显示）；返回 { g, tag, h }
+  //   模型尺寸（1 倍，米）：30W 宽 0.035、高 0.09、深约 0.058；75W 宽 0.032、高 0.129、深约 0.1（src/product-models.js 的注释和实测）
+  const PSU_DIM = { 30: { id: "30W开关电源", w: 0.035, h: 0.09, d: 0.058 }, 75: { id: "75W开关电源", w: 0.032, h: 0.129, d: 0.1 } };
   const psuTags = [];
-  function psu(parent, [x, y, z], { watt = 50, key = null, schemes = ANY_S, to = [], size = null, label = true } = {}) {
-    const [w, h, d] = size ?? PSU_SIZE[watt] ?? PSU_SIZE[50];
+  function psu(parent, [x, y, z], { watt = 75, scale = null, key = null, schemes = ANY_S, to = [], size = null, label = true } = {}) {
+    const D = PSU_DIM[watt === 30 ? 30 : 75], k = scale ?? (size ? size[1] / D.h : 1);
+    const [w, h, d] = [D.w * k, D.h * k, D.d * k];
     const g = new THREE.Group();
     g.position.set(x, y, z);
     parent.add(g);
-    block(g, [-w / 2, -h / 2, 0], [w / 2, h / 2, d], PSU_AL);
-    const n = Math.max(4, Math.round(h / 0.012));
-    for (let i = 0; i < n; i++) block(g, [w * 0.12, -h * 0.36 + (i * h * 0.6) / n, d], [w * 0.42, -h * 0.36 + (i * h * 0.6) / n + h * 0.018, d + 0.0008], PSU_SLOT); // 散热槽
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.52, w * 0.26), (PSU_FACE[watt] ??= psuFace(watt)));
-    face.position.set(-w * 0.2, h * 0.05, d + 0.0009);
-    g.add(face);
-    const tb = Math.min(0.012, h * 0.13);
-    block(g, [-w / 2 + 0.002, h / 2 - tb, d * 0.55], [w / 2 - 0.002, h / 2, d + 0.002], PSU_DARK); // 上排：220V 进线（L N 地）
-    block(g, [-w / 2 + 0.002, -h / 2, d * 0.55], [w / 2 - 0.002, -h / 2 + tb, d + 0.002], PSU_DARK); // 下排：24V 出线（+V −V）
-    for (const k of [-1, 0, 1]) for (const yy of [h / 2 - tb / 2, -h / 2 + tb / 2]) cyl(g, 0.0022, 0.002, [k * w * 0.3, yy, d + 0.003], MAT.steel, { axis: "z", segments: 8 });
-    const ledM = new THREE.Mesh(new THREE.CircleGeometry(0.0025, 12), PSU_LED);
-    ledM.position.set(w * 0.3, -h / 2 + tb + 0.008, d + 0.001);
-    g.add(ledM);
-    // 220V 进线：棕（L）、蓝（N）从上排往上引出
-    [["#8a4b2a", -w * 0.3], ["#2457c5", 0]].forEach(([col, px]) => pipe(g, [[px, h / 2, d * 0.8], [px, h / 2 + 0.035, d * 0.8]], 0.0018, col));
-    // 24V 出线：红（+V）、黑（−V）从下排往下，再横着、竖着接到产品
+    const m = X.product(D.id, k); // 模型原点在底边中心、背面（和 din 一样），往下挪半个高，让 [x, y, z] 还是电源背面中心
+    m.position.set(0, -h / 2, 0);
+    g.add(m);
+    // 220V 进线：棕（L）、蓝（N）从顶上往上引出
+    [["#8a4b2a", -w * 0.3], ["#2457c5", 0]].forEach(([col, px]) => pipe(g, [[px, h / 2, d * 0.7], [px, h / 2 + 0.035, d * 0.7]], 0.0018, col));
+    // 24V 出线：红（+V）、黑（−V）从底下往下，再横着、竖着接到产品
     const y0 = -h / 2 - 0.012;
     to.forEach((t, j) => {
       const [tx, ty, tz] = [t[0] - x, t[1] - y, t[2] - z];
-      [["#d8322b", -w * 0.3, 0], ["#1d1f22", w * 0.3 * 0 - w * 0.1, 0.004]].forEach(([col, px, dz]) => {
-        const yy = y0 - j * 0.008 - dz, zz = d * 0.8 + dz, ex = tx + (col === "#d8322b" ? -0.003 : 0.003);
+      [["#d8322b", -w * 0.3, 0], ["#1d1f22", -w * 0.1, 0.004]].forEach(([col, px, dz]) => {
+        const yy = y0 - j * 0.008 - dz, zz = d * 0.7 + dz, ex = tx + (col === "#d8322b" ? -0.003 : 0.003);
         pipe(g, [[px, -h / 2, zz], [px, yy, zz], [ex, yy, zz], [ex, ty, zz], [ex, ty, tz]], 0.0018, col);
       });
     });
-    const tag = label ? X.tag(g, `开关电源 ${watt}W · 220V 转 24V`, [0, h / 2 + 0.05, d + 0.02], "tag tag-dim tag-lib") : null;
+    const tag = label ? X.tag(g, `${D.id} · 220V 转 24V`, [0, h / 2 + 0.05, d + 0.02], "tag tag-dim tag-lib") : null;
     if (key) item(key, schemes, g, ...(tag ? [tag] : []));
     else if (tag) psuTags.push([g, tag]);
-    return { g, tag };
+    return { g, tag, h };
   }
 
   // 客户原有：配电室 4# 柜里的变频器标签，方案库里一直留着（柜内变频器是柜子自己画的，不受方案影响）
   for (const g of X.pieces["变频器"] ?? []) {
     for (let o = g; o; o = o.parent) if (o === DUTY4?.g) { Object.assign(g.userData, { lib: ALL_LIB }); break; }
+  }
+
+  // ---------- 30W开关电源（产品库模型，2026-11-12 用户定：每台主机一个 W01P + 一个 30W 导轨电源给它供电）----------
+  // 用产品库的模型（X.din），不自己画。两种装法：
+  //   - 主机控制柜（柜里只有 W01P）：原来画的「开关电源 50W」原地换成它（见下面 W01），220V 进线、到 W01P 的红黑 24V 线照旧；
+  //   - 箱子里还有别的产品（第 4 条方式二飞奕集控箱、第 5 条方式二机房群控柜）：每个 W01P 左边、同一根导轨上一个 30W，红黑 24V 短线接 W01P 顶上；
+  //     箱子原来的 50W / 120W 留给别的产品。
+  // psu30(柜, [电源中心 x, 电源底边 y], { scale, key, schemes, to: [W01P 中心 x, W01P 顶 y], label })：柜子坐标同 din（安装板 z = 0）；
+  //   key：电源、线跟着这个步骤键出现（不传就只跟着柜子）；label：false 不出牌子。返回 { g, objs }（objs：线）
+  //   牌子是次要牌（tag-dim），放在电源下面：和 W01P 自己的名字牌挨得近，碰到就让给 W01P（plan-library.js 的 tidy）
+  const P30 = { w: 0.035, h: 0.09 }; // 1 倍的宽、高（米，产品库模型）
+  const RED = "#d8322b", BLK = "#1d1f22";
+  function psu30(cab, [x, y], { scale = 1, key = null, schemes = W_S, to, label = "30W开关电源 · 220V 转 24V" } = {}) {
+    const g = X.din(cab, "30W开关电源", [x, y], { scale, text: label || " ", labelAt: [0, -0.022, 0.08] });
+    const lb = g.userData.label;
+    if (lb) label ? (lb.element.className = "tag tag-dim tag-lib") : (lb.userData.hidden = true, (lb.element.style.display = "none"));
+    Object.assign(g.userData, { lib: schemes, libOnly: true, lift: 0.12 });
+    if (key) g.userData.when = () => LIB.installed.has(key);
+    const objs = [];
+    if (to) {
+      const [wx, wy] = to, top = y + P30.h * scale, up = Math.max(top, wy) + 0.012;
+      for (const [col, dx, dz] of [[RED, -0.005, 0.04], [BLK, 0.005, 0.046]])
+        objs.push(pipe(cab.inside, [[x + dx, top, dz], [x + dx, up + (dx > 0 ? 0.004 : 0), dz], [wx + dx * 0.8, up + (dx > 0 ? 0.004 : 0), dz], [wx + dx * 0.8, wy, dz]], 0.0018, col));
+      if (key) item(key, schemes, ...objs);
+    }
+    return { g, objs };
   }
 
   // ---------- W01P 装进每台主机自己的控制柜（chiller-cabs.js，照 08 的 W01G）：主控板右边加一段导轨卡上 W01P，
@@ -137,17 +161,29 @@ export function buildLibA(X, ctx0) {
     Object.assign(g.userData, { lib: W_S, libOnly: true, when: () => LIB.installed.has(`w${n}`), lift: 0.18 });
     const leds = W01G_LEDS.map((p, k) => led(g, p, ["#52f07a", "#52f07a", "#3fb6ff", "#ff3b2f"][k], { size: [0.0034, 0.0016] }));
     const hand = pulse(cc.g, ctl.rs485, { color: "#b8ffcf", r: 0.006 }); // 485 线里的通讯光点：方案的 tick 里 W01[i].hand(0～1)
-    item("rule", W_S, X.tag(cc.g, `<b>W01P × 1</b> · 每台主机一个`, [0, cc.h + 0.42, 0], "tag tag-main tag-lib tag-rule")); // 配套原则牌
+    item("rule", W_S, X.tag(cc.g, `<b>W01P × 1</b> + <b>30W开关电源 × 1</b> · 每台主机一套`, [0, cc.h + 0.42, 0], "tag tag-main tag-lib tag-rule")); // 配套原则牌
     CABS.push([cc, `w${n}`]);
-    // 开关电源 50W（柜里只有 W01P 一件）：装在原厂 DC 24V 电源的位置上（11-10 用户截图圈的就是这里），红、黑两根 24V 线接到 W01P 底下的端子
-    { const zp = cc.inside.position.z, p0 = ctl.rs485.getPoint(0);
-      psu(cc.inside, [0.022, 0.25, 0], { watt: 50, key: `w${n}`, schemes: W_S, size: [0.076, 0.084, 0.052], to: [[p0.x - 0.012, p0.y, p0.z - zp]] }); }
-    return { C, cc, ctl, g, leds, hand, n };
+    // 30W开关电源（11-12 用户截图：原来那个「开关电源 50W」原地换成产品库的 30W开关电源）：同一个位置（中心 x 0.022、y 0.25，原厂 DC 24V 电源那里），
+    //   按模型尺寸、和 W01P 一样 1.2 倍（宽 0.042、高 0.108），不拉成 50W 那么大；原厂那个电源装上以后藏起来（不然露在 30W 两边，像还有一个）。
+    //   220V 进线（棕、蓝）从电源顶上往上引；24V 出线（红、黑）从底下出来，和原来一样接到 W01P 底下的端子。这两根是供电线，不是 485（W01P 的 485 绿线照旧接主控板）
+    const S30 = W01G_AT.scale, w30 = P30.w * S30, h30 = P30.h * S30, X30 = 0.022, Y30 = 0.25 - h30 / 2, Z30 = 0.012 + 0.07 * 0.7;
+    const p30 = psu30(cc, [X30, Y30], { scale: S30, key: `w${n}`, label: "30W开关电源 · 220V 转 24V" });
+    p30.g.userData.label?.position.set(0, h30 + 0.04, 0.09); // 牌子放电源头顶（和原来 50W 那块一样）
+    { const zp = cc.inside.position.z, p0 = ctl.rs485.getPoint(0), [tx, ty, tz] = [p0.x - 0.012, p0.y, p0.z - zp], top = Y30 + h30, y0 = Y30 - 0.012;
+      for (const [col, px] of [["#8a4b2a", X30 - w30 * 0.3], ["#2457c5", X30]]) p30.objs.push(pipe(cc.inside, [[px, top, Z30], [px, top + 0.035, Z30]], 0.0018, col));
+      for (const [col, px, dz] of [[RED, X30 - w30 * 0.3, 0], [BLK, X30 - w30 * 0.1, 0.004]]) {
+        const yy = y0 - dz, zz = Z30 + dz, ex = tx + (col === RED ? -0.003 : 0.003);
+        p30.objs.push(pipe(cc.inside, [[px, Y30, zz], [px, yy, zz], [ex, yy, zz], [ex, ty, zz], [ex, ty, tz]], 0.0018, col));
+      }
+      item(`w${n}`, W_S, ...p30.objs); }
+    const fpsu = ctl.factoryPsu; // 原厂 DC 24V 电源：装上 30W 以后藏起来；方案库别的条、原场景照旧显示
+    if (fpsu) updates.push((dt, cam, mode) => { const v = !(LIB.open && W_S.includes(mode) && LIB.installed.has(`w${n}`)); if (fpsu.visible !== v) fpsu.visible = v; });
+    return { C, cc, ctl, g, leds, hand, n, p30: p30.objs };
   });
   const c1 = W01[0].cc, c2 = W01[1].cc;
   // 方案 v2 的 doors 里能写的门名；方案文件用 ctx.door(名, 柜) 再登记自己的柜子（柜子要是 X.cabinet() 建的）
   const DOORS = { c1, c2 };
-  const door = (name, cab) => ((DOORS[name] = cab), cab);
+  const door = (name, cab) => (note("door", name), (DOORS[name] = cab), cab);
   // has485：1# 主机控制柜里原厂主控板的 485 口（绿色端子）一闪一闪 + 说明牌
   const zb = W01[0].ctl.labelAt.port[2] - 0.03;
   const PORT = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false });
@@ -160,7 +196,7 @@ export function buildLibA(X, ctx0) {
   const KW_AT = [CHLS[0].gx + 0.55, 1.75, CHL_Z - 0.75];
   item("kw", W_S, X.tag(world, `1# 主机功率 <b data-screen="libKw"></b>`, KW_AT, "tag tag-main tag-lib"));
   item("out7", W_S, X.tag(c1.g, `主机出水 <b>7 ℃</b> · 常年不调`, [0, c1.h + 0.22, c1.d / 2 + 0.05], "tag tag-main tag-lib tag-warn"));
-  item("rec", W_S, X.tag(c1.g, `<b>W01P 水机控制器</b><br>接主控板 485 口 · 读运行数据<br>远程改出水温度 · 自带 4G 上云`, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3], "tag tag-main tag-lib tag-note tag-rec")); // 放在打开的柜门外侧（照 01-1 的 b2rec），不压柜顶天线
+  item("rec", W_S, X.tag(c1.g, `<b>W01P 水机控制器</b><br>接主控板 485 口 · 读运行数据<br>远程改出水温度 · 自带 4G 上云<br>30W开关电源供 24V`, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3], "tag tag-main tag-lib tag-note tag-rec")); // 放在打开的柜门外侧（照 01-1 的 b2rec），不压柜顶天线
 
   // ---------- 3F、4F 客房后墙 1.5 m 各一台 4G 温湿度，下面插座插 24V 电源适配器。步骤键：r1 / r1p（3F）、r2 / r2p（4F） ----------
   // roomRow：某一块（stages[n].roomRow）由方案自己画一排「典型房间」（第 2、4 条 ⑥ 房间数跟着变），这时原来 3F、4F 的件和上云飞线收起
@@ -204,8 +240,8 @@ export function buildLibA(X, ctx0) {
     tagLib(g, "pb", FQ31_S);
     g.userData.libOnly = true;
   }
-  // 开关电源 50W（箱里 FQ24 + FQ31 两件，第 5 条只有 FQ24）：右下角（01-2 定的位置），24V 接 FQ24；第 3 条另接 FQ31
-  psu(pbox.inside, [0.17, 0.13, 0], { watt: 50, key: "pb", schemes: PUMP_S, to: [[-0.12, 0.31, 0.02]] });
+  // 75W开关电源（箱里 FQ24 + FQ31 两件，第 5 条只有 FQ24）：右下角（01-2 定的位置），24V 接 FQ24；第 3 条另接 FQ31
+  psu(pbox.inside, [0.17, 0.13, 0], { watt: 75, scale: 0.9, key: "pb", schemes: PUMP_S, to: [[-0.12, 0.31, 0.02]] }); // 75W开关电源（11-12 只用产品库 30W / 75W 两款），和箱里产品一样 0.9 倍
   item("pb", FQ31_S, pipe(pbox.inside, [[0.17 - 0.0165, 0.13 - 0.057, 0.045], [0.17 - 0.0165, 0.06, 0.045], [0.003, 0.06, 0.045], [0.003, 0.25, 0.045], [0.003, 0.25, 0.02]], 0.0018, "#d8322b"), pipe(pbox.inside, [[0.17 - 0.0055, 0.13 - 0.061, 0.049], [0.17 - 0.0055, 0.064, 0.049], [-0.003, 0.064, 0.049], [-0.003, 0.25, 0.049], [-0.003, 0.25, 0.02]], 0.0018, "#1d1f22"));
   const pAnt = [PB.x + 0.05, 1.45 + 0.46 + 0.02, PB.z + 0.2];
   item("pant", FQ31_S, cyl(world, 0.008, 0.2, [pAnt[0], pAnt[1] + 0.1, pAnt[2]], MAT.dark, { segments: 8 }));
@@ -259,7 +295,7 @@ export function buildLibA(X, ctx0) {
 
   // ---------- 镜头 ----------
   // CAM：写死的镜头 [位置, 看向]；VIEW：自动取景（box 要框住的东西、dir 从哪个方向看，plan-library.js 算出镜头让它们落在左右面板中间）
-  const CAM = {
+  const CAM = track({
     b1: [[-1.0, 11.5, 22.0], [-10.8, 1.2, 0.6]], // B1 机房全景（主机、水泵、总管、配电室）
     chls: [[-4.8, 5.8, 8.0], [-11.6, 0.9, -1.6]],
     chlsE: [[-2.4, 6.2, 8.8], [-11.6, 1.1, -1.0]], // 东南边高处看两台主机和柜门
@@ -272,7 +308,7 @@ export function buildLibA(X, ctx0) {
     hdr: [[-1.6, 4.8, 6.6], [-5.1, 2.9, 1.3]],
     pumps: [[-3.6, 3.4, 7.6], [-6.4, 0.9, 2.6]],
     up: [[9.0, 11.5, 19.0], [-7.5, 6.0, -0.8]],
-  };
+  });
   const V3 = THREE.Vector3;
   const V = (cab, p) => (cab.g.updateMatrixWorld(true), cab.g.localToWorld(new V3(...p)).toArray()); // 柜子局部坐标 → 世界（柜门朝东：局部 x → 往北、z → 往东）
   const cabBox = (cab, up = 0) => {
@@ -284,12 +320,12 @@ export function buildLibA(X, ctx0) {
   const union = (...b) => b.reduce((a, x) => a.union(x));
   const chlBox = (i) => new THREE.Box3().setFromObject(CHLS[i].g);
   // 柜门朝东（+x）、合页在南（+z）：往柜里看时从东、略偏北看，开着的门不挡
-  const VIEW = {
+  const VIEW = track({
     in1: () => ({ box: cabBox(c1), dir: [1, 0.32, -0.28] }),
     in2: () => ({ box: cabBox(c2), dir: [1, 0.32, -0.28] }),
-    rec1: () => ({ box: cabBox(c1, 0.12).union(ptBox(V(c1, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3]), 0.3)), dir: [1, 0.26, -0.34], pad: 1.02 }), // 柜子 + 门外侧的说明牌
+    rec1: () => ({ box: cabBox(c1, 0.62).union(ptBox(V(c1, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3]), 0.3)), dir: [1, 0.26, -0.34], pad: 1.02 }), // 柜子 + 门外侧的说明牌 + 头上的配套牌（rule 在柜顶上 0.42 m；11-12 从 0.12 加到 0.62，原来配套牌在框外看不到）
     top1: () => ({ box: cabBox(c1, 0.3), dir: [1, 0.75, -0.2] }),
-  };
+  });
 
   // ---------- 聚焦：进一条方案后，只有「我们装的东西」和方案 region 里列的原有设备区域照常显示，其余虚化（plan-library.js 的 ghost()） ----------
   const box = (x0, y0, z0, x1, y1, z1) => [[x0, y0, z0], [x1, y1, z1]];
@@ -304,9 +340,15 @@ export function buildLibA(X, ctx0) {
   const DROP = [box(-12.8, 0, -3.05, -10.25, 2.4, -2.25)]; // 1# 主机西边的冷机配电柜、电表柜：和这几条方案无关，虚化
 
   // ---------- 读进四条方案 ----------
-  const ctx = { ...ctx0, X, THREE, LIB, R, box, door, DOORS, roomRow, item, anim, cable, psu, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
+  const ctx = { ...ctx0, X, THREE, LIB, R, box, door, DOORS, roomRow, item, anim, cable, psu, psu30, P30, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];
+  // 网址带 lib=N 打开（首页方案库嵌着、或直接打开方案库）：只建第 N 条（ctx0.only）。别的条的柜子、产品、线都不建（2026-11-12 用户：01 打开时内存飙升，
+  // 老电脑带不动；看第 1 条时另外 10 条建好了却一直藏着，占了 A 楼一大半）。换到别的条由 plan-library.js 整页打开那一条的网址。各条文件互不依赖（11-12 查过：不往 ctx 里写东西、不互相 import）
+  const ONLY = ctx0.only ? String(ctx0.only) : null;
+  const want = ONLY ? new Set([ONLY, ...needsOf(ONLY)]) : null; // 这一条 + 它借用的那几条
   for (const [seq, [make]] of Object.entries(PLAN_FILES)) {
+    if (want && !want.has(seq)) continue;
+    CUR = Number(seq);
     try {
       const r = make(ctx);
       if (!r?.plan) continue; // 还没做的条：照旧只有文字卡
@@ -317,6 +359,39 @@ export function buildLibA(X, ctx0) {
     } catch (err) {
       console.warn(`方案库：序号 ${seq} 的方案文件出错，先跳过（其他方案照常）：`, err); // 一个窗口改坏了自己那条，不让整个场景停下
     }
+  }
+  CUR = 0;
+  // 借用自查：每条方案写到的镜头、件、柜门名，是不是都有人登记了；借用了哪几条（调试：网址加 &libAll 全建，控制台 __lib.deps() 看全表）
+  const refsOf = (P) => {
+    const out = { cam: new Set(), key: new Set(), door: new Set() };
+    const walk = (o, d = 0) => {
+      if (!o || typeof o !== "object" || d > 6 || o.isObject3D) return;
+      if (Array.isArray(o)) return o.forEach((x) => walk(x, d + 1));
+      for (const [k, v] of Object.entries(o)) {
+        if (k === "cam" && typeof v === "string") out.cam.add(v);
+        else if (/^(keys|show|hide)$/.test(k) && Array.isArray(v)) v.forEach((x) => typeof x === "string" && out.key.add(x));
+        else if (k === "doors" && Array.isArray(v)) v.forEach((x) => typeof x === "string" && out.door.add(x));
+        else walk(v, d + 1);
+      }
+    };
+    walk({ stages: P.stages, steps: P.steps, ways: P.ways, calc: P.calc, fx: P.fx });
+    return out;
+  };
+  const deps = () => Object.fromEntries(Object.entries(PLANS).map(([seq, P]) => {
+    const me = Number(seq), from = new Set(), miss = [];
+    for (const [kind, names] of Object.entries(refsOf(P))) for (const n of names) {
+      const by = BY[kind][n];
+      if (!by) miss.push(`${kind}:${n}`);
+      else if (!by.has(me) && !by.has(0)) from.add(Math.min(...by));
+    }
+    for (const [q, modes] of Object.entries(SCH)) if (+q && +q !== me && modes.has(P.mode)) from.add(+q); // 别的条登记的件会在这一条里出现
+    return [seq, { from: [...from].sort((a, b) => a - b), miss }];
+  }));
+  if (ONLY && PLANS[ONLY]) {
+    const d = deps()[ONLY];
+    // miss 是没走 item() / door() 登记的名字（共用部分直接判断的 cloud、c1 / c2，或方案文件自己 has() 的），不一定缺东西，只在调试表里看；from 里有没建的条才是真缺
+    const lack = d.from.filter((q) => !want.has(String(q)));
+    if (lack.length) console.warn(`方案库：第 ${ONLY} 条借用了第 ${lack.join("、")} 条，lib-a.js 的 NEEDS 要补`, d);
   }
 
   // ---------- 每帧 ----------
@@ -415,5 +490,6 @@ export function buildLibA(X, ctx0) {
   };
   window.__libA = { ITEMS }; // 调试：方案库的非产品件
   // hero：方案库自己的非产品件（主机的 485 线等主机模型加载完才加进来，用时现算）
+  Object.assign(window.__libA, { deps, BY, SCH }); // 调试：各条之间的借用
   return { PLANS, CAM, VIEW, tick, screens, DUTY4, REGIONS, DROP, CABS, DOORS, doorCabs: [c1, c2], hero: () => new Set(ITEMS.flatMap((it) => it.objs)), flowFactor: () => (LIB.open && LIB.fx && LIB.plan?.fxFlow ? LIB.plan.fxFlow : 1) };
 }

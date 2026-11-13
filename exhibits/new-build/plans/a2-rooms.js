@@ -88,7 +88,8 @@ const fit4G = (X) => (g, sx) => {
 };
 const more4G = (n) => `另有 <b>${n}</b> 间典型房间（画面只画 ${ROOM_MAX} 间，清单照填的数）`;
 
-export function mountRooms(ctx, { modes, count, fit, more: moreText = more4G }) {
+// tagY（可选，2026-11-12 第 2 条加）：第 k 间头上那块牌子的高度（房间里的 y），不传就是原来的 2.2（第 4、5、6 条照旧）
+export function mountRooms(ctx, { modes, count, fit, more: moreText = more4G, tagY = () => 2.2 }) {
   const { X, world, LIB, FLOORS, SIG, CLOUDV } = ctx;
   const V3 = THREE.Vector3;
   const G = new THREE.Group();
@@ -106,7 +107,7 @@ export function mountRooms(ctx, { modes, count, fit, more: moreText = more4G }) 
     block(g, [bx - 0.15, 0.03, -3.0], [bx + 3.85, 2.75, -2.98], WALL);
     hotelRoom(g, bx, 0.03, -2.98, { floor: [-0.15, 3.85, 3.49], partition: -0.15, desk: false, wardrobe: false, lounge: { dx: 2.95, dz: 2.6 } }); // 一间 4 m：西边隔墙，书桌、衣柜放不下
     const { label, tip: tp } = put(g, sx, bx, k);
-    X.tag(g, `<b>房间 ${k + 1}</b> · ${label}`, [sx - 0.2, 2.2, -2.9], 'tag tag-main tag-lib tag-rule');
+    X.tag(g, `<b>房间 ${k + 1}</b> · ${label}`, [sx - 0.2, tagY(k), -2.9], 'tag tag-main tag-lib tag-rule');
     const tip = new THREE.Object3D();
     tip.position.set(...tp);
     g.add(tip);
