@@ -267,7 +267,21 @@ function hwPump(parent, x, y, z, name, dim = false, flip = false) {
   }
   const t = label(parent, name, [x, y + 1.25, z + 0.2], dim ? "tag tag-dim" : "tag tag-near");
   focusable(p.g, { dir: [0.4, 0.5, 1], dist: 2.6, tag: t });
-  return { ...p, x, z };
+  return { ...p, x, z, flip };
+}
+// 泵的电源线落到电机上（11-13 用户：泵上的线没连上——原来线停在离地 0.6 m，电机顶面只有约 0.45 m，悬着一截）：
+//   模型加载完后从线头往下打一条射线，测到电机外壳顶面，补一段竖线接上（按落位后的外形测，不按模型里的零件找；测不到就跳过并提示）
+const motorX = (p) => p.x + (p.flip ? 0.45 : -0.45); // 电机在进口的另一头
+function motorDrop(p, at, parent = world) {
+  Promise.resolve(p.ready).then(() => {
+    parent.updateMatrixWorld(true);
+    p.g.updateMatrixWorld(true); // 模型刚挂上，矩阵还没更新
+    const from = parent.localToWorld(new THREE.Vector3(...at));
+    const hit = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0)).intersectObject(p.g, true)[0];
+    if (!hit) return console.warn("泵的电源线：电机顶面没测到，跳过", at);
+    const y = parent.worldToLocal(hit.point.clone()).y;
+    if (y < at[1] - 0.005) wire([at, [at[0], y + 0.004, at[2]]], parent);
+  }).catch((e) => console.warn("泵的电源线：", e));
 }
 // 一对面对面的泵（a 正着、b 掉头）：两进口之间一根直管、正中间三通进水；两出口上到 dy 连成一根、正中间三通出水（同 14）
 function pumpPair(a, b, dy, color, ca, cb) {
@@ -378,7 +392,8 @@ const [HPI, HPO] = pumpPair(HP[0], HP[1], YHD, H_R, "hp0", "hp1");
 HP.forEach((p, k) => {
   X.flowing(`hp${k}`, () => p.on);
   X.running(p.g, () => p.on, { on: "#2f6fd8" });
-  toTray([p.x + (k ? 0.45 : -0.45), 0.6, p.z], 0);
+  toTray([motorX(p), 0.6, p.z], 0);
+  motorDrop(p, [motorX(p), 0.6, p.z]);
 });
 const ZRT = 1.8; // 回水从泵前面绕进来，不和出水管打架
 pipe(world, [[RISER.hr[0], F2 + 2.61, RISER.hr[1]], [RISER.hr[0], YHR, RISER.hr[1]], [RISER.hr[0], YHR, ZRT], [HPI[0], YHR, ZRT], [HPI[0], HPI[1], ZRT], HPI], R, H_R);
@@ -518,7 +533,8 @@ pipe(BG2, [[XSRC, YPR, ZB], [-4.35, YPR, ZB], [-4.35, BP.inlet[1], ZB], [-4.35, 
 pipe(BG2, [BP.outlet, [BP.outlet[0], 0.75, BP.outlet[2]], [BP.outlet[0], 0.75, BZ + 0.6]], R, P_R);
 X.running(BP.g, () => true, { on: "#2f6fd8" });
 label(BG2, "锅炉出水", [-4.3, YPS + 0.3, ZA], "tag tag-dim");
-toTray([BP.x - 0.45, 0.6, BP.z], 0, BG2);
+toTray([motorX(BP), 0.6, BP.z], 0, BG2);
+motorDrop(BP, [motorX(BP), 0.6, BP.z], BG2);
 
 // ---------- 没有板换的方案（锅炉直供、地源热泵）：主机出水 → 一个弯 → 直接接供水总管；回水总管 → 直接回主机（一根管里只有楼里的供暖水） ----------
 {
@@ -554,6 +570,8 @@ const GG = morph([BX, 1.2, -0.4], showGeo);
   const XW = BX - 1.3;
   const SPm = hwPump(GG, -2.6, 0, 2.2, "地源侧循环泵");
   X.running(SPm.g, () => true, { on: "#2f6fd8" });
+  { const mx = motorX(SPm), zc = SPm.z + 0.3; wire([[mx, 0.6, SPm.z], [mx, 0.6, zc], [mx, YW, zc], [mx, YW, TZ]], GG); } // 电源线（原来没画）：先往前让开泵出口那根地源侧管再上桥架
+  motorDrop(SPm, [motorX(SPm), 0.6, SPm.z], GG);
   pipe(GG, [[XW, 1.4, BZ], [-7.6, 1.4, BZ], [-7.6, 1.4, 2.75], [0.3, 1.4, 2.75], [0.3, -0.85, 2.75], [0.3, -0.85, 4.0]], 0.06, GEO, { circuit: "geo" });
   pipe(GG, [[0.6, -1.1, 4.0], [0.6, -1.1, 2.2], [0.6, SPm.inlet[1], 2.2], SPm.inlet], 0.06, GEO, { circuit: "geo" });
   pipe(GG, [SPm.outlet, [SPm.outlet[0], 0.75, SPm.outlet[2]], [-7.3, 0.75, SPm.outlet[2]], [-7.3, 0.75, BZ], [XW, 0.75, BZ]], 0.06, GEO, { circuit: "geo" });
@@ -1066,7 +1084,7 @@ onFrame((dt0, r, st) => {
 const SITE = {
   wallZ: Z0, trayY: YW, trayZ: TZ,
   cc: { x: 0.45, y: 1.45 }, nb: { x: 1.5, y: 1.6 }, // 客户原有的水泵配电柜、新加的飞奕箱（它东边）：后墙中段，前面没有竖管挡着（循环泵回水竖管在 x 3.5），比 1.2 m 那根横管高
-  pumps: HP.map((p, k) => ({ x: p.x, z: p.z, motor: [p.x + (k ? 0.45 : -0.45), 0.6, p.z] })),
+  pumps: HP.map((p) => ({ x: p.x, z: p.z, g: p.g, ready: p.ready, motor: [motorX(p), 0.6, p.z] })),
   sup: { at: [1.2, YHS + R, ZC], name: "供暖供水" }, ret: { at: [5.6, YHR + R, ZRT], name: "供暖回水" },
   sensorScale: 1.3, sensorDip: 0.06,
   heat: { boiler: { at: [BX - 0.7, 2.12, BZ + 0.35] }, city: { at: [-6.2, 1.3, 2.1] }, ground: { at: [BX - 0.55, 1.4, BZ + 0.58] } }, // FQ31 接到哪：锅炉控制面板 / 热力入口（热量表）/ 热泵主机控制屏

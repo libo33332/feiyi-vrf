@@ -248,6 +248,15 @@ export default function buildPumps(ctx, METAS) {
   // fixed 方式二：电源从 CC 原来 1# 的回路引到新变频柜（深色），新柜出线接 1# 泵电机（深色）
   const feedPts = wireItem(viaTray(ccTop(-0.15), nbTop(-0.15), 4), "feed", () => isNew() && kindIs("fixed"), CORD);
   const motorPts = wireItem(viaTray(nbTop(-0.2), S.pumps[0].motor, 5, { downTo: S.pumps[0].motor[1] }).reverse(), "feed", () => isNew() && kindIs("fixed"), CORD);
+  // 这根线落到 1# 泵电机顶上：线头在电机上方（SITE 给的 motor），模型加载完后往下测电机外壳顶面，补一段竖线（11-13 用户：泵上的线没连上）
+  Promise.resolve(S.pumps[0].ready).then(() => {
+    const [mx, my, mz] = S.pumps[0].motor, g = S.pumps[0].g;
+    if (!g) return;
+    g.updateMatrixWorld(true);
+    const hit = new THREE.Raycaster(new V3(mx, my, mz), new V3(0, -1, 0)).intersectObject(g, true)[0];
+    if (!hit || hit.point.y > my - 0.005) return void (hit || console.warn("方案库（机房）：1# 泵电机顶面没测到，电源线不往下接"));
+    wireItem([[mx, my, mz], [mx, hit.point.y + 0.004, mz]], "feed", () => isNew() && kindIs("fixed"), CORD);
+  }).catch((e) => console.warn("方案库（机房）：1# 泵电源线", e));
   // plant：FQ31 → 热源控制面板（绿）；valve：FQ71A → 调节阀执行器（深色）。按热源各一根
   const hsPts = {}, vcPts = {};
   for (const [hk, hp] of Object.entries(S.heat)) for (const [way, top, cond] of [["old", ccTop, isOld], ["new", nbTop, isNew]]) {
