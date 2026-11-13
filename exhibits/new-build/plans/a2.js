@@ -20,8 +20,9 @@ export default function planA2(ctx) {
   const V3 = THREE.Vector3;
   const box3 = (a, b) => new THREE.Box3(new V3(...a), new V3(...b));
   const SX = -7.8; // 两间客房 4G 温湿度的 x（lib-a.js 的 ROOMS）
-  const CLOUD2 = [-3.6, 10.6, 0.8]; // 云平台：A 楼东边、靠近客房的半空（④ 上云、⑤ 都在这，前后一致）
-  const CLOUD6 = [-11.2, 7.4, 1.2]; // ⑥：机房那排主机和楼上那排客房正中间
+  // 云平台放在 A 楼外面（2026-11-13 用户：「云放在建筑外面，别让客户误以为是加装的」；A 楼 x −20～−2，原来 x −3.6 在东墙里面、3F 楼板边上，像装在楼里的设备）
+  const CLOUD2 = [1.2, 10.6, 0.8]; // ④ 上云、⑤：A 楼东墙外 3 m、客房那么高的半空（前后一致）
+  const CLOUD6 = [1.2, 7.6, 1.2]; // ⑥：同样在东墙外，高度在机房那排主机和楼上那排客房中间
   const NOSEE = [CHLS[0].gx, 3.7, CHL_Z]; // 「机房看不到房间多冷」牌：1# 主机正上方
 
   // ---------- 本条自己的三维 ----------
@@ -79,7 +80,7 @@ export default function planA2(ctx) {
     mode: M,
     item: '主机',
     cloudAt: CLOUD2,
-    roles: { W01P: '接主机控制板 485 口，读运行数据、按房间温度远程改出水温度；自带 4G 上云', '30W开关电源': '导轨电源，220V 转 24V，给 W01P 供电；每台主机一个，装在主机控制柜里原来那个开关电源的位置', '4G温湿度': '装在典型房间，测实际温湿度，4G 直接上云（插 220V 插座，适配器转 24V）' },
+    roles: { W01P: '接主机控制板 485 口，读运行数据、按房间温度远程改出水温度；自带 4G 上云', '30W开关电源': '导轨电源，220V 转 24V，给 W01P 供电；每台主机一个，装在主机控制柜里 W01P 旁边的空位', '4G温湿度': '装在典型房间，测实际温湿度，4G 直接上云（插 220V 插座，适配器转 24V）' },
     stages: {
       1: { say: '客房其实已经够凉，主机出水还是常年 7 ℃：机房看不到房间温度，只能按最热天供冷。', keys: ['out7', 'b2kw', 'rfeel', 'nosee'], doors: [], cam: 'b2sec', quiet: true,
         tour: [{ label: '客房和机房', cam: 'b2sec', hold: 3.2 }, { label: '主机', cam: 'b2chl1' }] },
@@ -93,8 +94,8 @@ export default function planA2(ctx) {
       6: { say: '改主机台数、典型房间数，机房里的主机、楼上的客房跟着加减，清单跟着变。', keys: ['cloud'], doors: ['c1', 'c2'], cam: 'b2row', row: true, roomRow: true, quiet: true, hideUplink: true, cloudAt: CLOUD6, cloudScale: 2.4 },
     },
     steps: [
-      { text: '打开 1# 主机控制柜，主控板右边装一段导轨卡上 W01P；柜里原来那个开关电源的位置换成 30W开关电源（每台主机一套）', show: ['rail1', 'w1'], cam: 'in1', doors: ['c1'] },
-      { text: '接 485 通讯线：W01P 的 RTU 口 → 主控板 485 口', show: ['w1w'], cam: 'in1', doors: ['c1'], hand: true },
+      { text: '打开 1# 主机控制柜，主控板右边装一段导轨卡上 W01P；旁边的空位装一个 30W开关电源（每台主机一套）', show: ['rail1', 'w1'], cam: 'in1', doors: ['c1'] },
+      { text: '接 485 通讯线（绿）：W01P 底下的 RTU 口 → 沿右边往上、走顶上线槽 → 从左边竖线槽下来 → 主控板 485 口', show: ['w1w'], cam: 'in1w', doors: ['c1'], hand: true },
       { text: '柜顶装 4G 吸盘天线，天线线接到 W01P；30W开关电源给 W01P 接上 24V，指示灯亮', show: ['ant1'], cam: 'top1', doors: ['c1'] },
       { text: '2# 主机同样装一套：导轨、W01P + 30W开关电源、485 线、4G 天线', show: ['rail2', 'w2', 'w2w', 'ant2'], cam: 'in2', doors: ['c1', 'c2'] },
       { text: '3F 客房：后墙离地 1.5 m、插座正上方装一台 4G 温湿度（每个典型房间一个）', show: ['r1'], cam: 'b2rm3', doors: ['c1', 'c2'] },

@@ -38,7 +38,7 @@ export const cabLoads = (pumps, systems) => {
   return Array.from({ length: nCab }, (_, j) => 1 + cab31(j, nCab, systems));
 };
 
-export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false, inCab = () => false, sysZ = null, compact = false }) {
+export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false, inCab = () => false, sysZ = null, compact = false, breaker = false }) {
   const { X, world, LIB, CHWP, HDR, SIG, CLOUDV, ptBox, union } = ctx;
   const V3 = THREE.Vector3;
   // 间距（2026-11-12 首页嵌着框窄）：⑥ 讲解条占了下半屏，镜头被高度卡住，原来的泵间距（1.6 m）在画面上只有六十来像素，泵名牌、柜子牌挤成一团；
@@ -72,11 +72,20 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
   const psuAt = (parent, at, to) => {
     if (typeof ctx.psu !== 'function') return null;
     try {
-      return ctx.psu(parent, at, { watt: 75, to, scale: 1.8 }); // 和原有变频柜里的产品一样 1.8 倍（小箱里的产品 2.2 倍，电源放在底部放不下 2.2 倍）
+      return ctx.psu(parent, at, { watt: 75, to, scale: 1.8, io: breaker ? 'real' : 'legacy' }); // 第 3 条照模型的端子（11-13：24V 顶上出、220V 底下进），to 是产品顶上的电源端子 // 和原有变频柜里的产品一样 1.8 倍（小箱里的产品 2.2 倍，电源放在底部放不下 2.2 倍）
     } catch (err) {
       console.warn('方案库水泵一排：开关电源没画出来', err);
       return null;
     }
+  };
+  // 空气开关（2026-11-13 用户：装飞奕产品的柜子 / 箱子里「空气开关、开关电源都参考第三方的产品库模型」；产品库没有普通空开，借「4G开关」的外形，它就是一个 2P 空开的样子）：
+  //   breaker: true 时（第 3 条）每个新加的飞奕箱在开关电源旁边放一个；原有变频柜里本来就有，不加（11-13）；不是产品件，不出产品卡片
+  const brk = (parent, [x, y, z], scale) => {
+    if (!breaker) return null;
+    const p = X.product('4G开关', scale);
+    p.position.set(x, y, z);
+    parent.add(p);
+    return p;
   };
   // 落地小控制箱（正面敞开，朝 +z）：底部中心在 (0, 0, 0)，下面一块小底座，没有立杆；里面装一个产品
   function stand(parent, [x, y, z], name, { w = 0.34, h = BH, d = 0.2, scale = 2.2, py = 0.58 } = {}) {
@@ -123,10 +132,11 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
     vfdW.push(pipe(g, [[-0.13, 0.8, zw], [-0.13, 0.9, zw]], 0.005, GREEN));
     // 开关电源：按柜里几件产品各备一个（n31 = 0～4），tick 里只开对的那个；3 件以上 120W
     const psus = F31X.concat([null]).map((_, n31) => {
-      const r = psuAt(g, [0.19, 0.16, CZ - 0.002], [[-0.19, CY, CZ + 0.03], ...F31X.slice(0, n31).map((x) => [x, CY, CZ + 0.03])]);
+      const r = psuAt(g, [0.19, 0.16, CZ - 0.002], breaker ? [[-0.19 - 0.047, CY + 0.184, CZ + 0.03], ...F31X.slice(0, n31).map((x) => [x, CY + 0.252, CZ + 0.03])] : [[-0.19, CY, CZ + 0.03], ...F31X.slice(0, n31).map((x) => [x, CY, CZ + 0.03])]); // 产品顶：FQ24 1.8 倍高 0.184、FQ31 0.252
       if (r?.g) r.g.visible = false;
       return r?.g ?? null;
     });
+    // 原有变频柜里不加空气开关（11-13 用户：柜子里已经有空气开关了，就不要再加了）
     const ant = cyl(g, 0.008, 0.2, [0.2, CH + 0.1, -0.05], MAT.dark, { segments: 8 });
     const tip = new THREE.Object3D();
     tip.position.set(0.2, CH + 0.2, -0.05);
@@ -146,7 +156,8 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
       for (const x of [-0.6, 0.6]) block(g, [x - 0.025, 0, dz - 0.05], [x + 0.025, PY - PR, dz + 0.05], MAT.steel); // 管架
     }
     const own = stand(g, [BX, 0, 0], 'FQ31');
-    psuAt(own, [0.075, 0.17, -0.085], [[0, 0.58, -0.06]]); // 中心 0.17：1.8 倍高 0.23，底边在箱底座上面
+    psuAt(own, [0.075, 0.17, -0.085], [breaker ? [0, 0.58 + 0.308, -0.06] : [0, 0.58, -0.06]]); // 中心 0.17：1.8 倍高 0.23，底边在箱底座上面；第 3 条接 FQ31 顶上（2.2 倍高 0.308）
+    brk(own, [-0.075, 0.06, -0.085], 1.8);
     const fqBox = [own, cyl(g, 0.008, 0.2, [BX + 0.08, BH + 0.1, -0.04], MAT.dark, { segments: 8 })]; // 自己的 FQ31 箱（FQ24 箱不够时才出）+ 4G 天线
     const tag = X.tag(g, '', [0, 2.35, 0], 'tag tag-main tag-lib tag-rule');
     const sub = [['供水', -DZ], ['回水', DZ]].map(([n, dz]) => X.tag(g, n, [0.95, PY + 0.3, dz], 'tag tag-main tag-lib'));
@@ -223,7 +234,8 @@ export function mountPumpRow(ctx, { modes, fq31 = () => true, vfd = () => false,
         tip.position.set(0.08, BH + 0.2, -0.04);
         fq.add(tip);
         f31 = { objs: [p31, ant], wv: waves(fq, tip.position.toArray(), { size: 0.35 }), ln: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.9, dots: 5, speed: 0.5, opacity: 1, near: 0.05, far: 0.2 }) };
-        psuAt(fq, [0.075, 0.17, -0.085], [[-0.06, 0.68, -0.06], [0, 0.3, -0.06]]); // 接 FQ24 的线走 FQ31 左边，不从它正面穿过
+        psuAt(fq, [0.075, 0.17, -0.085], breaker ? [[-0.057, 0.68 + 0.224, -0.06], [0.01, 0.3 + 0.308, -0.06]] : [[-0.06, 0.68, -0.06], [0, 0.3, -0.06]]); // 接 FQ24 的线走 FQ31 左边，不从它正面穿过；第 3 条接产品顶上（FQ24 2.2 倍高 0.224、FQ31 0.308）
+        brk(fq, [-0.075, 0.06, -0.085], 1.8);
         oc = oldCab(g);
       }
       return { g, x: X0 - GAP * Math.min(k, 2), s: 0, tag, wire, mot, fq, fqTag, f31, oc, runCl, stbCl, vfdG };

@@ -63,7 +63,7 @@ export default function planA1(ctx) {
     cloudAt: CLOUD1,
     roles: {
       W01P: "接主机控制板 485 口，读运行数据、远程改出水温度；自带 4G 上云。每台主机一个：方式一装在主机自己的控制柜里，方式二装在这台主机旁边新加的飞奕箱里",
-      "30W开关电源": "导轨电源，220V 转 24V，只给同一台主机的 W01P 供电。每台主机一个：方式一装在主机控制柜里原来那个开关电源的位置，方式二装在这台主机的飞奕箱里",
+      "30W开关电源": "导轨电源，220V 转 24V，只给同一台主机的 W01P 供电。每台主机一个：方式一装在主机控制柜里 W01P 旁边的空位，方式二装在这台主机的飞奕箱里",
     },
     // stages 是方式一的（原来那套）；方式二在 ways[1].stages 里按块覆盖
     stages: {
@@ -77,8 +77,8 @@ export default function planA1(ctx) {
     ways: [
       { key: "old", name: "原有柜子里加装", steps: [
         { text: "打开 1# 主机控制柜，在主控板右边装一段导轨", show: ["rail1"], cam: "in1", doors: ["c1"] },
-        { text: "W01P 卡上导轨；柜里原来那个开关电源的位置换成 30W开关电源（每台主机一套）", show: ["w1"], cam: "in1", doors: ["c1"] },
-        { text: "接 485 通讯线：W01P 的 RTU 口 → 主控板 485 口", show: ["w1w"], cam: "in1", doors: ["c1"], hand: true },
+        { text: "W01P 卡上导轨，旁边的空位装一个 30W开关电源（每台主机一套）", show: ["w1"], cam: "in1", doors: ["c1"] },
+        { text: "接 485 通讯线（绿）：W01P 底下的 RTU 口 → 沿右边往上、走顶上线槽 → 从左边竖线槽下来 → 主控板 485 口", show: ["w1w"], cam: "in1w", doors: ["c1"], hand: true },
         { text: "柜顶装 4G 吸盘天线，天线线接到 W01P；30W开关电源给 W01P 接上 24V，指示灯亮", show: ["ant1"], cam: "top1", doors: ["c1"] },
         { text: "2# 主机同样装一套：导轨、W01P + 30W开关电源、485 线、4G 天线", show: ["rail2", "w2", "w2w", "ant2"], cam: "in2", doors: ["c1", "c2"] },
         { text: "通电上云：两台 W01P 经 4G 把主机运行数据送到飞奕云平台", show: ["cloud"], cam: "up1", doors: ["c1", "c2"] },
