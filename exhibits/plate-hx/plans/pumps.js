@@ -489,7 +489,7 @@ export default function buildPumps(ctx, METAS) {
       : k === "valve" ? [{ text: "FQ71A 的控制线沿桥架拉到热力入口的调节阀执行器（客户原有的阀，不换）", show: ["vc"], cam: "pvalve", doors: d }] : [];
     const pw = { text: old ? "接电：开关电源接柜里原有的 220V（断路器下口），转 24V 给我们的产品" : "接电：从旁边原有配电柜引一路 220V 到新箱子，接开关电源、转 24V", show: ["pw"], cam: old ? "pcc" : "pboth", doors: d };
     const last = k === "plant" || k === "valve"
-      ? { text: k === "plant" ? "通电上云：FQ31、4G 温湿度经 4G 连到飞奕云平台 和 FQ11 都连到飞奕云平台，FQ11 统一调度热源和水泵" : "通电上云：FQ71A 经 4G 连到飞奕云平台", show: ["cloud"], cam: k === "plant" ? "pfxR" : "pfxP", doors: d }
+      ? { text: k === "plant" ? "通电上云：FQ31、4G 温湿度经 4G，FQ11 经网络，都连到飞奕云平台；FQ11 统一调度热源和水泵" : "通电上云：FQ71A 经 4G 连到飞奕云平台", show: ["cloud"], cam: k === "plant" ? "pfxR" : "pfxP", doors: d }
       : { text: "调试：FQ24 读进、回水温差，在本地调变频器频率（单控，不用上云）", show: ["go"], cam: "ppump", doors: d };
     return [...S1, ...sensorSteps(d), sig, ...(w485 ? [w485] : []), ...extra, pw, last];
   };
@@ -725,7 +725,7 @@ export default function buildPumps(ctx, METAS) {
     // 云平台说的话
     const sayOn = on && fx && t > tl.say && (k === "plant" || k === "valve");
     hide(cloudTag, !sayOn);
-    if (sayOn) { cloudTag.position.set(CLOUDV.x, CLOUDV.y + 0.55, CLOUDV.z); setH(cloudTag, k === "plant" ? "房间已经偏热 → 热源出水调低、水泵降频" : "楼里供暖偏多 → 调节阀关小一点"); }
+    if (sayOn) { setH(cloudTag, k === "plant" ? "房间已经偏热 → 热源出水调低、水泵降频" : "楼里供暖偏多 → 调节阀关小一点"); }
     // 上云 / 下发
     for (const wk of ["old", "new"]) {
       const mine = on && (wk === "new" ? isNew() : isOld()) && (k === "plant" || k === "valve");
@@ -776,8 +776,11 @@ export default function buildPumps(ctx, METAS) {
     CCSPOT.opacity = 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(TT * 5));
     if (on && CC.t < 0.85) hide(spotTag, true);
     cloud.position.copy(CLOUDV);
-    const sc = LIB.plan?.stages?.[st]?.cloudScale ?? 1;
-    cloud.scale.set(0.7 * sc, 0.42 * sc, 1);
+    const SCN = LIB.plan?.stages?.[st]?.cloudScale ?? 1;
+    // 云平台大小跟着镜头远近（11-13 用户：大场景镜头下云太小、看不出在楼外面）：离得越远放得越大，屏幕上大致一样大；近景不小于这一块写的 cloudScale
+    const csc = Math.max(SCN, 0.13 * X.camera.position.distanceTo(CLOUDV));
+    cloud.scale.set(0.7 * csc, 0.42 * csc, 1);
+    cloudTag.position.set(CLOUDV.x, CLOUDV.y + 0.21 * csc + 0.3, CLOUDV.z);
   }
   const region = [box(...S.b1[0], ...S.b1[1])];
   const regionPlant = [...region, box(...S.roomsBox[0], ...S.roomsBox[1])];
