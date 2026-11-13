@@ -490,9 +490,18 @@ heatSrc("boiler", BOILER_LIGHT);
   v([XR_, YR_, Z0 + 0.3], "入口关断阀（回）");
   { // 除污器：立式罐，拦住一次网里的杂质
     const dirt = group(IN), DZ = Z0 + 0.72;
-    cyl(dirt, 0.17, 0.55, [XS_, YS_ - 0.05, DZ], MAT.steel, { segments: 24 });
-    ball(dirt, 0.17, [XS_, YS_ + 0.22, DZ], MAT.steel);
-    cyl(dirt, 0.04, 0.4, [XS_, YS_ - 0.5, DZ], MAT.steel, { segments: 10 });
+    const yb = 0.42, yt = YS_ + 0.22; // 立式直通除污器：罐体从离地 0.42 m 到管子上方，进出口在罐体上部、管子从侧面接进来（11-13 用户：要着地）
+    cyl(dirt, 0.17, yt - yb, [XS_, (yt + yb) / 2, DZ], MAT.steel, { segments: 24 });
+    ball(dirt, 0.17, [XS_, yt, DZ], MAT.steel); // 顶上封头
+    ball(dirt, 0.17, [XS_, yb, DZ], MAT.steel); // 底下封头
+    cyl(dirt, 0.03, 0.18, [XS_, 0.17, DZ], MAT.steel, { segments: 10 }); // 底部排污管
+    block(dirt, [XS_ - 0.04, 0.07, DZ - 0.04], [XS_ + 0.04, 0.13, DZ + 0.04], MAT.dark); // 排污阀（定期打开放掉沉下来的泥沙）
+    block(dirt, [XS_ - 0.01, 0.13, DZ - 0.07], [XS_ + 0.01, 0.15, DZ + 0.07], mat("#d8322b", { rough: 0.5 })); // 排污阀手柄
+    for (const a of [0.5, 2.6, 4.7]) { // 三条支腿落地 + 地脚板
+      const lx = XS_ + 0.15 * Math.cos(a), lz = DZ + 0.15 * Math.sin(a);
+      cyl(dirt, 0.015, yb + 0.05, [lx, (yb + 0.05) / 2, lz], MAT.steel, { segments: 8 });
+      block(dirt, [lx - 0.04, 0, lz - 0.04], [lx + 0.04, 0.012, lz + 0.04], MAT.steel);
+    }
     const t = label(IN, "除污器", [XS_ - 0.35, YS_ + 0.82, DZ], "tag tag-near");
     inTags.push(t);
     focusable(dirt, { dir: [0.3, 0.3, 1], dist: 1.6, tag: t });
