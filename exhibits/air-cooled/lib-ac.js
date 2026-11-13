@@ -118,6 +118,10 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   };
   // onCam(正则, 块)：在 ②（方案文件编号 3）、④ 预设（2）这几块里，只在镜头名对得上的那一站出（11-12 01-2 走查：牌子在别的站会露在画面边上、压别的牌）；别的块不管
   const onCam = (re, stages = [2, 3]) => !stages.includes(LIB.stage) || re.test(camNow());
+  // camTag(产品件的小牌, 镜头名正则)：④ 安装时这块小牌只在镜头名对得上的那几步出（11-13 走查：镜头在水泵柜里时，电控箱 W01P 的小牌落到左上角「← 返回」那一条；
+  //   最后一步看柜子时，回水总管温度传感器的小牌被框边切掉半截）。产品件的小牌由 kit 按产品出没管，这里只在对不上时另外收起、对上了再放出来
+  const CAM_TAGS = [];
+  const camTag = (tag, re) => tag && CAM_TAGS.push([tag, re]);
   const libPiece = (name, key, schemes, parent = world) => {
     const g = X.piece(name, parent);
     Object.assign(g.userData, { lib: schemes, libOnly: true, when: () => LIB.installed.has(key) });
@@ -253,7 +257,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   portGlow.position.set(PORT_AT[0], 0.045, 0.02);
   EB.add(portGlow);
   const portTag = X.tag(EB, "已有：主控板 485 通讯口（Modbus）", [-0.1, -0.03, 0.09], `${TG} tag-note`);
-  item("has485", W_S, portGlow, portTag);
+  item(() => has("has485") && onCam(/^eb|ebN$|nww$/), W_S, portGlow, portTag); // ②、④ 预设巡看到别处时收起（11-13：第 5、6 条方式二「水泵柜东边 · 飞奕箱的位置」那站，这块牌压在变频器读数牌上）
   const boardTag = X.tag(EB, "主控模块主控板 · 管着 8 台模块", [-0.11, 0.29, 0.06], "tag tag-dim tag-lib");
   item(() => LIB.stage === 2 || LIB.stage === 4, W_S, boardTag);
   // 电控箱的门（main.js 管门的转动，这里只给开 / 关的意思）
@@ -273,6 +277,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   w01.add(X.product("W01P", 1));
   w01.userData.lift = 0.08;
   w01.userData.tag = X.tag(w01, "W01P 水机控制器", [0, W_H + 0.05, 0.06]);
+  camTag(w01.userData.tag, /^eb|up$/); // ④ 只在看电控箱、通电上云那几步出
   // 30W开关电源：原来那个开关电源的位置原地换成产品库的 30W开关电源（箱里只有 W01P 一件，11-12 用户定），24V 红黑线接到 W01P
   ebPsu = rail30(EB, [W_X, RAIL_Y - W_H / 2, 0.008], { key: "w1", schemes: W_S, railY: RAIL_Y, x: -0.12, labelAt: [0, -0.04, 0.08] });
   // 485 线：W01P 底下 → 往下、往北 → 主控板 485 端子底下
@@ -448,6 +453,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
     return g;
   };
   sS = sensor(S_AT, "tS", "温度传感器 · 供水（出水）总管"); sR = sensor(R_AT, "tR", "温度传感器 · 回水总管");
+  for (const s of [sS, sR]) camTag(s.userData.tag, /^sens|wires/); // ④ 只在装传感器、拉传感器线那几步出
   // ② 总管上要装传感器的地方：一圈绿色半透明的环
   RING = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
   const rings = [[S_AT, "x"], [R_AT, "x"]].map(([p]) => {
@@ -761,6 +767,12 @@ export function buildLib(X, ctx0, { only = null } = {}) {
         if (!t) continue;
         if (quiet) (t.userData.hidden = true), (t.userData.libQuiet = true);
         else if (t.userData.libQuiet) (t.userData.hidden = !!t.userData.ghostMuted), (t.userData.libQuiet = false);
+      } }
+    // ④ 安装：镜头对不上的产品小牌收起（camTag）
+    { const cam = LIB.open && LIB.stage === 4 ? camNow() : null;
+      for (const [t, re] of CAM_TAGS) {
+        if (cam != null && !re.test(cam)) (t.userData.hidden = true), (t.userData.libCam = true);
+        else if (t.userData.libCam) (t.userData.hidden = false), (t.userData.libCam = false);
       } }
     // 箱门关着：箱里的次要牌收起
     if ((EBOX.t ?? 0) < 0.85) for (const t of tagsEB) if (t) t.userData.hidden = true;

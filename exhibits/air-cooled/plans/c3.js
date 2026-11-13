@@ -17,8 +17,11 @@ export default function planC3(ctx) {
   const S = mountStats(ctx, { M, floors: [0, 1], way: () => LIB.way, rowKey: "stats" });
   const CLOUD3 = [0.4, FLOORS[1] + 2.0, 2.6]; // 云平台：2F 客房前面、靠近天花的半空
   const tour0 = () => !(LIB.fx && (LIB.tourI ?? 0) > 0); // ③ 巡看走到近景以后，云平台的牌子收起
-  item(() => LIB.fx && LIB.fxT > 0.5 && tour0(), [M], X.tag(SIG, "平台上看到每间房：开没开、设了多少度", [CLOUD3[0], CLOUD3[1] + 1.0, CLOUD3[2]], TG));
-  item(() => LIB.fx && LIB.fxT > 1.3 && tour0(), [M], X.tag(SIG, "远程下发：1F 设定改 <b>26 ℃ · 风速自动</b>；2F 空房 <b>关风盘</b>", [CLOUD3[0], CLOUD3[1] + 0.6, CLOUD3[2]], `${TG} tag-cmd`));
+  // 云平台牌：「平台上看到每间房」和「远程下发」合成一块，1.3 秒起下发时加第二行（11-13 走查：分两块上下只差 0.4 m，压在一起、还压住 2F 状态牌）。
+  //   云平台在 2F 天花下面，正下方就是 2F 温控器的状态牌，上面是首页嵌着时的顶部路径条（离框顶 64 px 以内的牌会被收起）：只能两行，放在云平台上面一点
+  const PLAT = "平台上看到每间房：开没开、设了多少度";
+  const platTag = X.tag(SIG, PLAT, [CLOUD3[0], CLOUD3[1] + 1.15, CLOUD3[2]], TG);
+  item(() => LIB.fx && LIB.fxT > 0.5 && tour0(), [M], platTag);
   item(() => LIB.fx && LIB.fxT > 2.8 && LIB.tourI === 2, [M], X.tag(world, "风盘已停 · 空房不再白开", [-1.5, FLOORS[1] + 2.25, -4.1], `${TG} tag-cmd`));
   const moreStats = X.tag(world, "", [-0.6, FLOORS[0] - 0.5, -3.6], `${TG} tag-warn`);
 
@@ -108,6 +111,9 @@ export default function planC3(ctx) {
     if (fx && t < lastFx - 0.5) window.__lib?.tourGo?.(0);
     lastFx = fx ? t : 0;
     S.tick(dt, mode, { after: fx && t > 2.8, upOn: !fx || t < 1.3 });
+    { const dn = fx && t > 1.3, h = dn ? `${PLAT}<br>远程下发：1F 改 <b>26 ℃ · 风速自动</b>；2F 空房 <b>关风盘</b>` : PLAT;
+      if (platTag.element.innerHTML !== h) platTag.element.innerHTML = h;
+      platTag.element.classList.toggle("tag-cmd", dn); }
     const n = Math.round(LIB.qty?.stats ?? 2), extra = on && LIB.stage === 6 && n > 3;
     moreStats.userData.hidden = !extra;
     if (extra) {

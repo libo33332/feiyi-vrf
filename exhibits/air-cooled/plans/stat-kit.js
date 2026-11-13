@@ -18,7 +18,8 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 // stTour(巡看第几站, 第几间)：③ 里每间房的状态牌在哪几站出（默认：第 0 站两间都出，第 1 站 1F、第 2 站 2F——镜头凑近哪间出哪间，免得压在节能横条下；第 6 条只在第 0 站出）
 // feelTour(巡看第几站)：① 里「客人拧到 16 ℃」这几块在哪几站出（默认都出）
-export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey = "stats", stTour = (ti, j) => ti === 0 || ti === j + 1, feelTour = () => true }) {
+// noseeAt：① 那块「普通温控器不联网」放哪（世界坐标；不给就在最上面那间客房顶上）
+export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey = "stats", stTour = (ti, j) => ti === 0 || ti === j + 1, feelTour = () => true, noseeAt = null }) {
   const { X, THREE: T3 = THREE, LIB, world, item, anim, FLOORS, OLDT, TX, TY, WZ, SIG, CLOUDV, link, waves, BLUE, ORANGE, TG } = ctx;
   const V3 = T3.Vector3;
   const has = (k) => LIB.installed.has(k);
@@ -218,7 +219,8 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey 
     return r;
   });
   const NOTE = `${TG} tag-note`;
-  item("nosee", [M], X.tag(world, "<b>？</b> 普通温控器不联网：工程部看不到、也管不了每间房", [TX + 0.4, FLOORS[floors[floors.length - 1]] + 2.45, WZ + 0.6], `${TG} tag-warn`));
+  // noseeAt 给了就放那里（第 6 条放到 1F 牌子下面）；① 有巡看时只在第一站（全景）出，拉近看温控器那站不出
+  item(() => has("nosee") && (LIB.stage !== 1 || (LIB.tourI ?? 0) === 0), [M], X.tag(world, "<b>？</b> 普通温控器不联网：工程部看不到、也管不了每间房", noseeAt ?? [TX + 0.4, FLOORS[floors[floors.length - 1]] + 2.45, WZ + 0.6], `${TG} tag-warn`));
   // 2F 风盘停掉：借场景原来的房间开关（main.js 的 state.rooms：风盘指示灯、送风、水流都跟着它），离开本条恢复
   let held = false;
   function tick(dt, mode, { after = false, upOn = true } = {}) {

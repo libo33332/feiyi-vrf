@@ -20,7 +20,8 @@ export default function planC6(ctx) {
     if (t.element.innerHTML !== h) t.element.innerHTML = h;
     if (cls) for (const [c, v] of Object.entries(cls)) t.element.classList.toggle(c, v);
   };
-  const S = mountStats(ctx, { M, floors: [0, 1], way: () => LIB.way, rowKey: "stats", stTour: (ti) => ti === 0, feelTour: (ti) => ti <= 1 });
+  // noseeAt：「普通温控器不联网」那块放到 1F 牌子下面（11-13 走查：放在 2F 顶上时，和「2F 今天没人住」上下贴住；再往上又会碰屋面的「机组出水常年 7 ℃」）
+  const S = mountStats(ctx, { M, floors: [0, 1], way: () => LIB.way, rowKey: "stats", stTour: (ti) => ti === 0, feelTour: (ti) => ti <= 1, noseeAt: [ctx.TX + 0.4, FLOORS[0] + 0.55, WZ + 0.6] });
   S.views("s6");
   const MC = [MODS_C[0] + 1.2, MODS_C[1], MODS_C[2] + 2.6];
   const CLOUD6 = [0.8, 12.6, 3.2]; // 云平台：楼前、3F 高度的半空（客房、屋面、飞奕箱都在附近）
@@ -30,14 +31,19 @@ export default function planC6(ctx) {
   const S5 = () => LIB.stage === 5 && LIB.fx;
   // 牌子
   item(() => has("nosee2") && (LIB.tourI ?? 0) === 0, [M], X.tag(world, "<b>？</b> 机组出水常年 7 ℃、水泵一直 50 Hz：不管房间开了几间", [MC[0], ROOF - 0.55, 5.1], `${TG} tag-warn`)); // 屋面楼板前沿下面
-  const fxIn = (a, b = 99) => () => S5() && LIB.fxT > a && LIB.fxT < b;
-  item(fxIn(0.5, SEG[1]), [M], X.tag(SIG, "平台上看到每间房：开没开、设了多少度", [CLOUD6[0], CLOUD6[1] + 1.0, CLOUD6[2]], TG));
-  item(fxIn(1.3, SEG[1]), [M], X.tag(SIG, "远程下发：1F 设定改 <b>26 ℃ · 风速自动</b>；2F 空房 <b>关风盘</b>", [CLOUD6[0], CLOUD6[1] + 0.6, CLOUD6[2]], `${TG} tag-cmd`));
+  // fxIn(起, 止, 站)：③ 放到这段时间才出；给了站就还要镜头在这一站（11-13 走查：演示放着时点了别的站，上一段的指令牌会跟到那一站、压读数牌）
+  const fxIn = (a, b = 99, ti = null) => () => S5() && LIB.fxT > a && LIB.fxT < b && (ti == null || (LIB.tourI ?? 0) === ti);
+  // 云平台牌：「平台上看到每间房」和「远程下发」合成一块，下发时再加两行（11-13 走查：分两块上下只差 0.4 m，拉远了压在一起；下发写成一行太宽，800 宽时压到「屋面 · 主机」）
+  const PLAT = "平台上看到每间房：开没开、设了多少度";
+  const platTag = X.tag(SIG, PLAT, [CLOUD6[0] + 0.6, CLOUD6[1] + 0.95, CLOUD6[2]], TG);
+  item(fxIn(0.5, SEG[1], 0), [M], platTag);
   item(fxIn(SEG[1], SEG[2]), [M], X.tag(SIG, "末端少开了 → 出水温度可以调高", [CLOUD6[0], CLOUD6[1] + 0.85, CLOUD6[2]], `${TG} tag-cmd`));
   const cmdW = X.tag(world, "W01P → 主控板：出水设定 <b>7 → 9 ℃</b>", [0, 0, 0], `${TG} tag-cmd`);
-  item(fxIn(T_CMD, SEG[2]), [M], cmdW);
-  const cmdF = X.tag(world, "<b>FQ24 按温差调频</b><br>温差偏小 → 两台变频器 50 → 40 Hz", [0, 0, 0], `${TG} tag-cmd`);
-  item(fxIn(T_VFD[0], SEG[3]), [M], cmdF);
+  item(fxIn(T_CMD, SEG[2], 1), [M], cmdW);
+  const CMD_F = "<b>FQ24 按温差调频</b><br>温差偏小 → 两台变频器 50 → 40 Hz";
+  const cmdF = X.tag(world, CMD_F, [0, 0, 0], `${TG} tag-cmd`);
+  const cmdFOn = fxIn(T_VFD[0], SEG[3], 2);
+  item(cmdFOn, [M], cmdF);
   const runTag = X.tag(world, "<b>通电：</b>FQ24 先读出两台变频器原来的参数存好，再按温差接管调频", [0, 0, 0], `${TG} tag-note`);
   item(() => has("run") && LIB.stage === 4, [M], runTag);
   const down = [link(SIG, CLOUDV, W01.antTip, { color: ORANGE, lift: 0.8, dots: 3, speed: 0.6, opacity: 0.95, near: 0.035, far: 0.13 }), link(SIG, CLOUDV, nAntTip, { color: ORANGE, lift: 0.8, dots: 3, speed: 0.6, opacity: 0.95, near: 0.035, far: 0.13 })];
@@ -194,7 +200,16 @@ export default function planC6(ctx) {
     html(vfdTag, `冷冻水泵变频器 × 2 <b>${hzV} Hz</b>${hzV >= 50 ? " 满转" : " ↓"}`, { "tag-warn": hzV >= 50, "tag-cmd": hzV < 50 });
     const ti = LIB.tourI ?? 0;
     if ((LIB.stage === 5 && ti !== 2) || LIB.stage === 1) vfdTag.userData.hidden = true;
-    if ((LIB.stage === 5 && (ti === 0 || ti === 2)) || (LIB.stage === 1 && ti !== 2)) pumpTag.userData.hidden = dtTag.userData.hidden = true; // 只在看水泵那一站出
+    // 水泵读数、温差牌：①、③ 只在看水泵那一站出（11-13 走查：③ 第 2 站拉远了，这两块和机组读数牌、「屋面 · 主机」摞在一起）
+    if ((LIB.stage === 5 && ti !== 3) || (LIB.stage === 1 && ti !== 2)) pumpTag.userData.hidden = dtTag.userData.hidden = true;
+    // FQ24 指令牌和变频器读数牌挨着（方式一就在它正上方，方式二在旁边飞奕箱顶上），拉远了两块会叠：指令牌出来的时候读数并进指令牌，读数牌收起
+    if (cmdFOn()) {
+      html(cmdF, `${CMD_F}<br>冷冻水泵变频器 × 2 <b>${hzV} Hz</b>${hzV >= 50 ? " 满转" : " ↓"}`);
+      vfdTag.userData.hidden = true;
+    } else html(cmdF, CMD_F);
+    // 云平台牌：1.3 秒起下发，加两行、变成指令色
+    { const dn = fx && t > 1.3;
+      html(platTag, dn ? `${PLAT}<br>远程下发：1F 设定改 <b>26 ℃ · 风速自动</b><br>2F 空房 <b>关风盘</b>` : PLAT, { "tag-cmd": dn }); }
     if ((LIB.stage === 5 && (ti === 0 || ti >= 2)) || (LIB.stage === 1 && ti === 1)) ctx.out7Tag.userData.hidden = ctx.kwTag.userData.hidden = true;
     LIB.screens.libOut = fx && t >= T_OUT ? "9 ℃ ↑ 末端少开了，调高" : "7 ℃ · 常年不调";
     LIB.screens.libKw = fx && t >= T_OUT + 0.2 ? "108 kW ↓ 约 10%" : "120 kW";
