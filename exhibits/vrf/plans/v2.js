@@ -20,6 +20,6 @@ export default {
     6: { say: "分散布置：每个外机系统配一个 A02。点 − / + 改外机系统数，每加一台外机就多一个 A02。" },
   },
   // 首页右边「项目规模」叫「外机系统」，这里写「外机系统数」
-  calc: [{ key: "systems", label: "外机系统数", def: 4, min: 4, max: 40 }],
+  calc: [{ key: "systems", label: "外机系统数", def: 4, min: 1, max: 40 }],
   bom: (v) => [["A02S/F/EG", v.systems, "分散布置使用，每个外机系统一个"]],
 };
