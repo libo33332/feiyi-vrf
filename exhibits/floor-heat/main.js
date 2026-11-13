@@ -492,7 +492,7 @@ heatSrc("boiler", BOILER_LIGHT);
   const CASE = mat("#e4e8ea", { rough: 0.5, metal: 0.15 }), DARK = mat("#5c6670", { rough: 0.5 }), TRIM = mat("#2f7fb0", { rough: 0.45 });
   block(U, [x0 - 0.1, 0, z0 - 0.08], [x1 + 0.1, yb, z1 + 0.08], MAT.conc); // 基础
   block(U, [x0, yb, z0], [x1, yt, z1], CASE); // 机组外壳
-  block(U, [x0, yt - 0.08, z0], [x1, yt, z1], TRIM); // 顶上一圈色带
+  block(U, [x0 - 0.006, yt - 0.08, z0 - 0.006], [x1 + 0.006, yt + 0.004, z1 + 0.006], TRIM); // 顶上一圈色带（比外壳大一点点：和外壳的面重在一起会一闪一闪，11-13 用户）
   for (let i = 0; i < 9; i++) block(U, [x0 + 0.15, yb + 0.12 + i * 0.07, z1], [x0 + 0.95, yb + 0.15 + i * 0.07, z1 + 0.012], DARK); // 正面百叶（压缩机仓）
   block(U, [x1 - 0.5, yb + 1.0, z1], [x1 - 0.12, yb + 1.45, z1 + 0.015], DARK); // 控制面板
   block(U, [x1 - 0.46, yb + 1.18, z1 + 0.015], [x1 - 0.16, yb + 1.4, z1 + 0.02], mat("#3ce9ff", { emissive: "#3ce9ff", emissiveIntensity: 0.8 }));
@@ -501,8 +501,30 @@ heatSrc("boiler", BOILER_LIGHT);
   const gs = pipe(world, [[BX + 0.15, 1.35, z0], [BX + 0.15, 1.35, Z0]], R, G_S, { circuit: "ground" });
   const gr = pipe(world, [[BX + 0.75, 0.6, Z0], [BX + 0.75, 0.6, z0]], R, G_R, { circuit: "ground" });
   X.flowing("ground", (r) => r.on);
+  // 室外地埋管（11-13 用户：地源要画出来）：后墙外一排 4 口竖井，每口一根 U 型管；地源侧两根管穿墙出来接两根集管（上供、下回），各口并联。
+  //   B1 在地下（1F 楼板 y 4.25 就是室外地面）；竖井从地面打到 y -1.8（实际几十米到一百多米深，这里只画一截，示意）
+  const ZH = -3.5, ZB = -3.95, XS = [BX - 0.75, BX + 0.15, BX + 1.05, BX + 1.95], YTOP = 4.25, YBOT = -1.8, r = 0.025;
+  const GF = group();
+  pipe(GF, [[BX + 0.15, 1.35, Z0], [BX + 0.15, 1.35, ZH], [XS[0], 1.35, ZH]], R, G_S, { circuit: "ground" });
+  pipe(GF, [[BX + 0.15, 1.35, ZH], [XS[3], 1.35, ZH]], R, G_S, { circuit: "ground" });
+  pipe(GF, [[BX + 0.75, 0.6, Z0], [BX + 0.75, 0.6, ZH], [XS[0], 0.6, ZH]], R, G_R, { circuit: "ground" });
+  pipe(GF, [[BX + 0.75, 0.6, ZH], [XS[3], 0.6, ZH]], R, G_R, { circuit: "ground" });
+  const GROUT = new THREE.MeshStandardMaterial({ color: "#9aa3a8", transparent: true, opacity: 0.35, depthWrite: false, roughness: 0.9 });
+  for (const x of XS) {
+    pipe(GF, [[x - 0.04, 1.35, ZH], [x - 0.04, 1.35, ZB], [x - 0.04, YBOT + 0.1, ZB], [x + 0.04, YBOT + 0.1, ZB], [x + 0.04, 0.6, ZB], [x + 0.04, 0.6, ZH]], r, G_S, { circuit: "ground" }); // U 型管：上集管下去，井底拐回来，接下集管
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, YTOP - YBOT, 16, 1, true), GROUT); // 竖井（回填料，半透明）
+    hole.position.set(x, (YTOP + YBOT) / 2, ZB);
+    GF.add(hole);
+    block(GF, [x - 0.14, YTOP - 0.02, ZB - 0.14], [x + 0.14, YTOP + 0.03, ZB + 0.14], MAT.conc); // 地面上的井盖
+  }
+  const SOIL = new THREE.MeshStandardMaterial({ color: "#b89a6e", transparent: true, opacity: 0.16, depthWrite: false, roughness: 1 });
+  const soil = new THREE.Mesh(new THREE.BoxGeometry(XS[3] - XS[0] + 1.0, YTOP - YBOT + 0.2, 1.2), SOIL); // 一块半透明的土，看得出管子埋在地下
+  soil.position.set((XS[0] + XS[3]) / 2, (YTOP + YBOT) / 2 - 0.1, (Z0 + ZB) / 2 - 0.25);
+  GF.add(soil);
+  GF.userData.lib = [6]; // 方案库第 3 条（方案号 6）才有：标成方案库的件，聚焦时不被虚化
+  const tField = label(world, "室外地埋管 · 竖井 U 型管（示意，实际几十米到一百多米深）", [(XS[0] + XS[3]) / 2, YTOP + 0.45, ZB], "tag tag-main");
   const tU = tag(world, "水地源热泵机组（客户原有）", [BX + 0.3, yt + 0.35, BZ + 0.3], "tag tag-near");
-  heatSrc("ground", U, gs, gr, tU,
+  heatSrc("ground", U, gs, gr, tU, GF, tField,
     label(world, "地源侧 · 去室外地埋管", [BX - 0.2, 1.65, -2.65], "tag tag-dim"),
     label(world, "地源侧 · 从地埋管回来", [BX + 0.5, 0.3, -2.65], "tag tag-dim"));
 }
