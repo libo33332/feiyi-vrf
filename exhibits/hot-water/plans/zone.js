@@ -264,7 +264,7 @@ export default function buildZone(ctx, meta) {
   const slotX = (k) => SLOTS[k].x;
   const bx = (x, up = 0) => box3([x - BOX.w / 2 - 0.03, BOX.y - 0.05, WZ], [x + BOX.w / 2 + 0.03, BOX.y + BOX.h + up, BOX.z + BOX.d / 2 + 0.03]);
   const allBox = () => box3([Math.min(PX, FX) - 0.3, YM - 0.5, WZ], [X1 + 0.7, YTOP, ZR + 0.3]);
-  const D = [0.25, 0.25, 1];
+  const D = [0.25, 0.25, 1]; // 我是奶龙
   const LOW = [0.12, -0.14, 1]; // 看箱子：箱子前面横着锅炉出水那根红管（离地 1.72～1.88 m，正好在箱顶高度），从上往下看会挡住箱子上半截；镜头放低一点平着往里看，红管落到画面里箱子上方（11-13 用户）
   VIEW.zAll = () => ({ box: union(allBox(), ptBox(S.zoneCloud, 0.6)), dir: D });
   VIEW.zSec = () => ({ box: allBox(), dir: D });
