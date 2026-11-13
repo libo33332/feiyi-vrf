@@ -265,6 +265,7 @@ export default function buildZone(ctx, meta) {
   const bx = (x, up = 0) => box3([x - BOX.w / 2 - 0.03, BOX.y - 0.05, WZ], [x + BOX.w / 2 + 0.03, BOX.y + BOX.h + up, BOX.z + BOX.d / 2 + 0.03]);
   const allBox = () => box3([Math.min(PX, FX) - 0.3, YM - 0.5, WZ], [X1 + 0.7, YTOP, ZR + 0.3]);
   const D = [0.25, 0.25, 1];
+  const LOW = [0.12, -0.14, 1]; // 看箱子：箱子前面横着锅炉出水那根红管（离地 1.72～1.88 m，正好在箱顶高度），从上往下看会挡住箱子上半截；镜头放低一点平着往里看，红管落到画面里箱子上方（11-13 用户）
   VIEW.zAll = () => ({ box: union(allBox(), ptBox(S.zoneCloud, 0.6)), dir: D });
   VIEW.zSec = () => ({ box: allBox(), dir: D });
   VIEW.zB1 = () => ({ box: box3(...S.b1), dir: [0.22, 0.38, 1] });
@@ -272,15 +273,15 @@ export default function buildZone(ctx, meta) {
   VIEW.zZ0 = () => ({ box: box3([slotX(0) - 0.25, YV - 0.25, ZR - 0.2], [slotX(0) + 0.38, YT + 0.35, ZR + 0.3]), dir: [0.42, 0.14, 1] });
   VIEW.zRec = () => ({ box: box3([slotX(0) - 0.9, YV - 0.25, ZR - 0.2], [slotX(0) + 1.0, YT + 0.4, ZR + 0.3]), dir: [0.25, 0.12, 1] });
   VIEW.zZ12 = () => ({ box: box3([slotX(1) - 0.3, YV - 0.3, ZR - 0.2], [slotX(2) + 0.4, YT + 0.4, ZR + 0.3]), dir: [0.35, 0.16, 1] });
-  VIEW.zPIn = () => ({ box: bx(PX, 0.05), dir: [0.12, 0.1, 1] });
-  VIEW.zPRec = () => ({ box: union(bx(PX, 0.12), ptBox([PX - 0.52, BOX.y + 0.4, BOX.z + 0.3], 0.15)), dir: [0.12, 0.12, 1] });
+  VIEW.zPIn = () => ({ box: bx(PX, 0.05), dir: LOW });
+  VIEW.zPRec = () => ({ box: union(bx(PX, 0.12), ptBox([PX - 0.52, BOX.y + 0.4, BOX.z + 0.3], 0.15)), dir: LOW });
   VIEW.zW = (x) => ({ box: union(bx(x), box3([Math.min(...XS3) - 0.3, YV - 0.3, WZ], [Math.max(...XS3) + 0.3, S.trayY + 0.15, ZR + 0.3])), dir: [0.25, 0.3, 1] });
   VIEW.zPW = () => VIEW.zW(PX);
   VIEW.zFW = () => VIEW.zW(FX);
-  VIEW.zFSpot = () => ({ box: union(bx(FX, 0.5), bx(PX)), dir: [0.15, 0.15, 1] });
-  VIEW.zFIn = () => ({ box: bx(FX, 0.05), dir: [0.12, 0.1, 1] });
-  VIEW.zFRec = () => ({ box: union(bx(FX, 0.12), ptBox([FX - 0.52, BOX.y + 0.4, BOX.z + 0.3], 0.15)), dir: [0.12, 0.12, 1] });
-  VIEW.zFPw = () => ({ box: union(bx(FX, 0.05), bx(PX, 0.05)), dir: [0.12, 0.1, 1] });
+  VIEW.zFSpot = () => ({ box: union(bx(FX, 0.5), bx(PX)), dir: LOW });
+  VIEW.zFIn = () => ({ box: bx(FX, 0.05), dir: LOW });
+  VIEW.zFRec = () => ({ box: union(bx(FX, 0.12), ptBox([FX - 0.52, BOX.y + 0.4, BOX.z + 0.3], 0.15)), dir: LOW });
+  VIEW.zFPw = () => ({ box: union(bx(FX, 0.05), bx(PX, 0.05)), dir: LOW });
   VIEW.zCmd = (x) => ({ box: union(bx(x), box3([XS3[SHUT] - 0.3, YV - 0.3, WZ], [XS3[SHUT] + 0.45, S.trayY + 0.15, ZR + 0.3])), dir: [0.3, 0.2, 1] });
   VIEW.zPCmd = () => VIEW.zCmd(PX);
   VIEW.zFCmd = () => VIEW.zCmd(FX);
