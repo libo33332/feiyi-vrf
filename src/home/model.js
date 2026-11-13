@@ -15,7 +15,7 @@ const PNG = import.meta.glob("../../assets/products/*.png", { eager: true, query
 const THUMBS = Object.fromEntries(Object.entries(PNG).map(([p, url]) => [p.split("/").pop().replace(/\.png$/, ""), url]));
 export const thumbOf = (id) => THUMBS[id.replace(/\//g, "_")] || "";
 // ---------- 原文设备名 → 产品库（data/products.json）：模糊匹配，对上的用产品库的命名、图和详情页 ----------
-// 型号类（W01L、FQ71、A13、FD01）：同前缀的型号（W01G、FQ71A、A13FG、FD01G）；
+// 型号类（W01P、FQ71、A13、FD01）：同前缀的型号（W01G、FQ71A、A13FG、FD01G）；
 // 配套类（回水温度+变送器、4G室外温湿度计）：去掉「+变送器」等写法后和第三方配套按字比对；少数比对不准的写在 ALIAS 里。对不上的照原文显示、不能点
 const ALIAS = { 回风温度变送器: "风道温度传感器", 公区4G温度传感器: "4G温湿度", 比例调节阀: "电动阀", 变频柜: "变频器" };
 const IDS = PRODUCTS.map((p) => p.id);
@@ -44,6 +44,8 @@ function productOf(raw) {
   return score >= 0.5 ? best : "";
 }
 const PRODUCT = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
+// 原文设备名 → 产品库型号（对不上给 ""）。后台价格表用：服务器上按旧写法存的价（例如「比例调节阀」），前台其实按哪个型号的价显示
+export const productIdOf = productOf;
 function deviceOf(raw, use) {
   const id = productOf(raw), p = PRODUCT[id];
   if (!p) return { raw, name: raw.replace(/[（(].*$/, "").trim(), use, img: "", id: "" };
@@ -84,8 +86,9 @@ export const SCENE_OF = {};
 })(TREE, []);
 
 // 场景页网址（首页在网站根目录，用相对网址，部署在子目录也对）：exhibits/<文件夹>/?mode=N（再加 extra，例如 01 的 lib=N）。场景页不认方案，不带方案号
-export function sceneHref({ slug, mode, extra } = {}) {
-  const q = [mode ? `mode=${mode}` : "", extra || ""].filter(Boolean).join("&");
+// more：再加的参数，例如客户分享页的 s=<分享码>（线上 nginx 凭它放行这一个场景页，见 server/auth.mjs 的 gate）
+export function sceneHref({ slug, mode, extra } = {}, more = "") {
+  const q = [mode ? `mode=${mode}` : "", extra || "", more].filter(Boolean).join("&");
   return `exhibits/${slug}/${q ? "?" + q : ""}`;
 }
 // 场景清单（src/scenes.js）里的名字、编号
