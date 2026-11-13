@@ -32,7 +32,11 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
   const nextBlock = (P, n, d) => blocksOf(P)[blocksOf(P).indexOf(n) + d];
   // 同一个场景里几条方案互相切换（09 号 11-13 用户：底部能在「W03G + 4G温湿度」「4G温湿度」之间切）：方案写 tab: "按钮上的字"，有两条以上就在讲解条右上角出一排切换按钮
   const tabs = Object.entries(PLANS).filter(([, p]) => p.tab);
-  const planTabs = () => (tabs.length > 1 ? `<div class="lib-ways lib-plans"><span class="lib-plans-h">直膨机控制</span>${tabs.map(([seq, p]) => `<button type="button" class="${Number(seq) === S.seq ? "on" : ""}" data-lib-switch="${seq}" title="切换到：${esc(p.name)}"><b>${esc(p.name)}</b>${esc(p.tab)}</button>`).join("")}</div>` : "");
+  // 11-13 用户：按方案库的分类，点集中控制右上角只显示集中控制、点传感器联动只显示传感器联动（不再放另一条的切换按钮，换方案在首页左边目录点）
+  const planTabs = () => {
+    const P = PLANS[S.seq];
+    return tabs.length > 1 && P?.tab ? `<div class="lib-ways lib-plans"><span class="lib-plans-h">直膨机控制</span><button type="button" class="on" tabindex="-1"><b>${esc(P.name)}</b>${esc(P.tab)}</button></div>` : "";
+  };
   const wayHtml = (P) => (P.ways ? `<div class="lib-ways">${P.ways.map((w, i) => `<button type="button" class="${i === wayI(S.seq) ? "on" : ""}" data-lib-way="${i}"><b>${WAY_NO[i]}</b>${esc(w.name)}</button>`).join("")}</div>` : "");
 
   // ---------- 界面：就是场景原来的底部面板，方案库里换个排法 ----------
