@@ -131,29 +131,29 @@ export default function buildHrhp(ctx, meta) {
       { key: "old", name: "接原有配电柜",
         stages: {
           2: { say: "锅炉房里有位置放新机；后墙上客户原有的配电柜还有备用回路、容量够。", keys: ["spot", "cap"], tour: [{ label: "锅炉房 · 预留位", cam: "hU", hold: 3.2 }, { label: "原有配电柜 · 容量够", cam: "hCab" }] },
-          5: { say: "空调要的冷水由新机出，回收的热量加热客房热水 → 冷是「免费」的，锅炉平时不用烧。", tour: [{ label: "热水、冷水一起出", cam: "hPipe", hold: 2.6 }, { label: "锅炉停下来", cam: "hBoil" }] },
+          5: { say: "空调要的冷水由新机出，回收的热量加热客房热水 → 冷是「免费」的，锅炉平时不用烧。", tour: [{ label: "热水、冷水一起出", cam: "hPipe", hold: 4.5 }, { label: "锅炉停下来", cam: "hBoil" }] },
           6: { say: "点 − / + 改热回收水源热泵台数（按调研的冷、热负荷配），清单跟着变（画面画 1 台）。" },
         },
         steps: [{ text: "把新机运进锅炉房，落在预留的位置上（按调研的冷负荷、热水负荷选型）", show: ["unit"], cam: "hU" }, ...pipes, { text: "接电：新机电源线接到原有配电柜的备用回路（容量够，不另加柜子）", show: ["pw"], cam: "hCab" }, ...tail],
-        fx: { text: "新机一边出冷水给空调、一边把热量回收给客房热水，锅炉平时不用烧", dur: 4.6 } },
+        fx: { text: "新机一边出冷水给空调、一边把热量回收给客房热水，锅炉平时不用烧", dur: 9.8 } },
       { key: "new", name: "新加配电柜",
         stages: {
           2: { say: "锅炉房里有位置放新机；原有配电柜容量不够，旁边后墙上有位置立一个新的配电柜，电源从配电室引。", keys: ["spot", "cap"], tour: [{ label: "锅炉房 · 预留位", cam: "hU", hold: 3.2 }, { label: "原有配电柜 · 旁边有位置", cam: "hCab" }] },
-          5: { say: "空调要的冷水由新机出，回收的热量加热客房热水 → 冷是「免费」的，锅炉平时不用烧。", tour: [{ label: "热水、冷水一起出", cam: "hPipe", hold: 2.6 }, { label: "锅炉停下来", cam: "hBoil" }] },
+          5: { say: "空调要的冷水由新机出，回收的热量加热客房热水 → 冷是「免费」的，锅炉平时不用烧。", tour: [{ label: "热水、冷水一起出", cam: "hPipe", hold: 4.5 }, { label: "锅炉停下来", cam: "hBoil" }] },
           6: { say: "点 − / + 改热回收水源热泵台数（按调研的冷、热负荷配），清单跟着变（画面画 1 台）；新加的配电柜不是飞奕产品，按项目配。" },
         },
         steps: [{ text: "原有配电柜旁边立一个新的配电柜（不是飞奕产品，不贴飞奕标，按项目配）", show: ["nb"], cam: "hCab" }, { text: "从配电室沿桥架引一路电源到新配电柜", show: ["feed"], cam: "hCab" },
           { text: "把新机运进锅炉房，落在预留的位置上（按调研的冷负荷、热水负荷选型）", show: ["unit"], cam: "hU" }, ...pipes, { text: "接电：新机电源线接到新配电柜", show: ["pw"], cam: "hCab" }, ...tail],
-        fx: { text: "新机一边出冷水给空调、一边把热量回收给客房热水，锅炉平时不用烧", dur: 4.6 } },
+        fx: { text: "新机一边出冷水给空调、一边把热量回收给客房热水，锅炉平时不用烧", dur: 9.8 } },
     ],
-    fx: { text: "", dur: 4.6 },
+    fx: { text: "", dur: 9.8 },
     calc: [{ key: "units", label: "热回收水源热泵台数", def: 1, min: 1, max: 10, cam: "hU" }],
     bom: (v, way) => [["热回收水源热泵（不是飞奕产品）", v.units, `按调研的冷负荷、热水负荷配（免费制冷）；锅炉留作备用；${way === "new" ? "电源接新加的配电柜（配电柜按项目配）" : "电源接原有配电柜的备用回路"}`]],
   };
 
   function tick(dt, mode) {
     const on = onPlan() && mode === M, st = LIB.stage, fx = on && LIB.fx, t = fx ? LIB.fxT : 0;
-    const boilerOff = on && (stage6() || (fx && t > 0.8) || (st === 4 && has("go")));
+    const boilerOff = on && (stage6() || (fx && t > 7.6) || (st === 4 && has("go")));
     LIBFLOW.boilerOff = boilerOff;
     hide(tBoil, !(on && (st === 1 || fx || (st === 3 && tourI() === 1) || (st === 4 && LIB.anim.has("aux")))));
     if (on) setH(tBoil, boilerOff || (st === 3 && tourI() === 1) || (st === 4 && LIB.anim.has("aux")) ? `燃气热水锅炉 · <b>留作备用</b> · 平时不烧` : `燃气热水锅炉 · <b>一直烧着</b>`);
@@ -161,7 +161,7 @@ export default function buildHrhp(ctx, meta) {
     hide(tSpot, !(on && st === 2 && tourI() === 0));
     hide(tCap, !(on && st === 2 && tourI() === 1));
     if (on) setH(tCap, isOld() ? `<b>已有：</b>配电柜 · 有备用回路 · 容量够` : `原有配电柜容量不够 · <b>旁边立一个新柜子</b>`);
-    hide(tNote, !(on && fx && t > 2.2));
+    hide(tNote, !(on && fx && t > 8.2)); // ⑤ 时间线（2026-11-13 用户嫌快，4.6 → 9.8 秒；每行字至少停 2 秒）：管路站停 4.5 秒；锅炉站 5.6 到位，「一直烧着」停 2 秒、7.6 锅炉停，8.2 出结论
     if (on) setH(tNote, `冷是「免费」的：制冷排掉的热量回收来烧热水 · 锅炉平时不用烧`);
     OB.tag.userData.pieceVis = NB.tag.userData.pieceVis = !on || st === 1;
   }

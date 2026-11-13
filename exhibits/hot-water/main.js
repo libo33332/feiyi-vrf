@@ -320,7 +320,21 @@ function hwPump(x, y, z, name, dim = false, flip = false) {
   }
   const t = label(world, name, [x, y + 1.25, z + 0.2], dim ? "tag tag-dim" : "tag tag-near");
   focusable(p.g, { dir: [0.4, 0.5, 1], dist: 2.6, tag: t });
-  return { ...p, x, z };
+  return { ...p, x, z, flip };
+}
+// 泵的电源线落到电机上（11-13 用户：泵上的线没连上——原来线停在离地 0.6 m，电机顶面只有约 0.45 m，悬着一截）：
+//   模型加载完后从线头往下打一条射线，测到电机外壳顶面，补一段竖线接上（按落位后的外形测，不按模型里的零件找；测不到就跳过并提示）
+const motorX = (p) => p.x + (p.flip ? 0.45 : -0.45); // 电机在进口的另一头
+function motorDrop(p, at, parent = world) {
+  Promise.resolve(p.ready).then(() => {
+    parent.updateMatrixWorld(true);
+    p.g.updateMatrixWorld(true); // 模型刚挂上，矩阵还没更新
+    const from = parent.localToWorld(new THREE.Vector3(...at));
+    const hit = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0)).intersectObject(p.g, true)[0];
+    if (!hit) return console.warn("泵的电源线：电机顶面没测到，跳过", at);
+    const y = parent.worldToLocal(hit.point.clone()).y;
+    if (y < at[1] - 0.005) wire([at, [at[0], y + 0.004, at[2]]], parent);
+  }).catch((e) => console.warn("泵的电源线：", e));
 }
 // FQ23S 还不在产品库里：件名用矩阵写法（方案切换照常装卸），造型先借同系列的 FQ23；主理人把型号加进 data/products.json 后换回来即可。
 // W03G 11-05 已进产品库，用真模型
@@ -744,7 +758,8 @@ label(world, "控制线缆桥架", [-1.0, 3.85, TZB], "tag tag-dim");
 wire([[4.3, 2.1, Z0 + 0.13], [4.3, YWB, Z0 + 0.13], [4.3, YWB, TZB]], BW);
 const YU = 2.76; // 锅炉、锅炉循环泵的线先走到这个标高再进桥架
 wire([[BX - 0.7, 2.12, BZ + 0.35], [BX - 0.7, YU, BZ + 0.35], [BX - 0.7, YU, TZB], [BX - 0.7, YWB, TZB]], BW); // 锅炉面板
-wire([[BP.x - 0.45, 0.6, BP.z + 0.25], [BP.x - 0.45, YU, BP.z + 0.25], [BP.x - 0.45, YU, TZB], [BP.x - 0.45, YWB, TZB]], BW); // 锅炉循环泵
+wire([[motorX(BP), 0.6, BP.z], [motorX(BP), YU, BP.z], [motorX(BP), YU, TZB], [motorX(BP), YWB, TZB]], BW); // 锅炉循环泵（原来线头偏到电机旁边 0.25 m，改到电机正上方再落下去）
+motorDrop(BP, [motorX(BP), 0.6, BP.z], BW);
 for (const P of PP) wire([[P.x - 0.45, 0.75, P.z], [P.x - 0.45, YWB, P.z], [P.x - 0.45, YWB, TZB]], BW);
 wire([[4.2, 3.65, -1.6], [4.2, 3.65, -2.75], [4.2, YWB, -2.75], [4.2, YWB, TZB]], BW); // 客房回水电磁阀
 wire([[B_FILL[0], YF_B1 + 0.15, -2.0], [B_FILL[0] + 0.25, YF_B1 + 0.15, -2.0], [B_FILL[0] + 0.25, YF_B1 - 0.1, -2.0], [B_FILL[0] + 0.25, YF_B1 - 0.1, -2.6], [B_FILL[0] + 0.25, YWB, -2.6], [B_FILL[0] + 0.25, YWB, TZB]], BW); // 补水电磁阀
@@ -1132,8 +1147,9 @@ onFrame((dt0, r, st) => {
 // ---------- 方案库：场景都摆好以后再建（plans/*.js 要用客房供水泵、总管、锅炉的位置），界面是 plan-library.js ----------
 const SITE = {
   wallZ: Z0, trayY: YWB, trayZ: TZB,
+  fxDir: [0.05, 0.45, 1], // 方案库 ⑤ 看柜子的镜头从上往下（柜前有客房热水管挡着）
   cc: { x: 4.3, y: 0.75 }, nb: { x: 3.25, y: 0.9 }, // 客户原有的水泵配电柜（场景库锅炉控制柜的位置）、新加的飞奕箱（它西边，挨着排）
-  pumps: PP.map((p) => ({ x: p.x, z: p.z, motor: [p.x - 0.45, 0.75, p.z] })),
+  pumps: PP.map((p) => ({ x: p.x, z: p.z, g: p.g, ready: p.ready, motor: [motorX(p), 0.6, p.z] })), // 两台都掉头摆（进口朝西），电机在东头
   sup: { at: [5.0, 1.35 + R, -1.9], name: "客房热水供水" }, ret: { at: [5.4, 3.3 + R, -1.6], name: "客房热水回水" },
   sensorScale: 1.3, sensorDip: 0.06,
   heat: { boiler: { at: [BX - 0.7, 2.12, BZ + 0.35] } },

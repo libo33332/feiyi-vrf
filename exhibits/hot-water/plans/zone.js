@@ -95,8 +95,8 @@ export default function buildZone(ctx, meta) {
       pipe(p, [[-0.006, 0.544, 0.024], [-0.006, y + 0.048, 0.024], [ex, y + 0.048, 0.024]], 0.0018, BLK);
       B.ctl.push(c), B.sig.push(s), B.pw.push(p);
     }
-    for (const [watt, w, h, d] of [[50, 0.055, 0.09, 0.056], [120, 0.065, 0.125, 0.1]]) {
-      const u = psu(I, [PSX, PSY, 0], { watt, schemes: MS, label: false });
+    for (const [watt, w, h, d] of [[75, 0.032, 0.129, 0.1]]) { // 一个箱子一个 75W开关电源（产品库模型，2026-11-13 主理人）
+      const u = psu(I, [PSX, PSY, 0], { schemes: MS, label: false });
       const zz = d * 0.8, pw = new THREE.Group();
       u.g.add(pw);
       pipe(pw, [[-w * 0.3, -h / 2, zz], [-w * 0.3, 0.548 - PSY, zz], [-0.014 - PSX, 0.548 - PSY, zz], [-0.014 - PSX, 0.548 - PSY, 0.02]], 0.0018, RED);
@@ -152,7 +152,7 @@ export default function buildZone(ctx, meta) {
     const tg = (html, at, cls = TG) => X.tag(g, html, at, cls);
     sl.tags = { zone: tg(`<b>${name}</b>`, [0, YTOP - 0.1 - (k % 2) * 0.3, (ZS + ZR) / 2]), temp: tg("", [0, YT + 0.3 + (k % 2) * 0.3, ZR + 0.05]) };
     if (k === 0) Object.assign(sl.tags, {
-      feel: tg(`夜里大堂洗手间没人用 · 这一路<b>照样一直循环</b>`, [0, YT + 0.55, ZR], `${TG} tag-warn`),
+      feel: tg(`夜里大堂洗手间用不上热水 · 这一路<b>照样一直循环</b>`, [0, YT + 0.55, ZR], `${TG} tag-warn`),
       cmd: tg("", [0.42, YV + 0.36, ZR], `${TG} tag-cmd`),
       ruleV: tg(`<b>电动阀 × 1</b> · 每个分区支管一套`, [-0.55, YV, ZR + 0.05], `${TG} tag-rule`),
       ruleT: tg(`<b>温度传感器 × 1</b> · 每个分区支管一套`, [-0.55, YT + 0.2, ZR + 0.05], `${TG} tag-rule`),
@@ -195,12 +195,12 @@ export default function buildZone(ctx, meta) {
     item(() => has("nSpot") && !has("fbox"), MS, g);
     item(() => has("nSpot") && !has("fbox") && tourI() === 1, MS, T(`<b>预留</b> · 新加的飞奕阀门控制箱挂这里<br>旁边原有配电箱有 220V`, [FX, BOX.y + BOX.h + 0.32, WZ + 0.15], `${TG} tag-note`));
   }
-  item("nosee", MS, T(`<b>？</b> 3 个分区一直全开：哪一路没人用热水，也照样循环散热`, [(X0 + X1) / 2, YM - 0.45, ZR + 0.5], `${TG} tag-warn`));
+  item("nosee", MS, T(`<b>？</b> 3 个分区一直全开：哪一路用不上热水，也照样循环散热`, [(X0 + X1) / 2, YM - 0.45, ZR + 0.5], `${TG} tag-warn`));
   item("pre", MS, T(`<b>已有：分水器、集水器</b><br>3 个分区支管：1F 大堂洗手间 · 2F 客房 · 3F 客房`, [(X0 + X1) / 2, YM - 0.45, ZR + 0.5], `${TG} tag-note`));
   const REC = [-0.52, 0.62, 0.3], ROLE = [-0.52, 0.2, 0.3];
   const seg3 = (i) => LIB.stage === 3 && tourI() === i;
-  for (const [B, how] of [[OB, `<b>装进客户原有的配电箱</b><br>FQ71A × 3 + 开关电源 120W<br>不另加箱子 · 不贴飞奕标`], [NB, `<b>新加的飞奕阀门控制箱</b> · 门上贴飞奕标<br>FQ71A × 3 + 开关电源 120W 单独装在里面<br>220V 从旁边原有配电箱引`]]) {
-    item(() => has("rule") && seg3(2) && B.mine(), MS, X.tag(B.cab.g, `<b>FQ71A × 3</b> · 每个阀门一个　<b>开关电源 120W × 1</b> · 箱里 3 件`, [0, BOX.h + 0.13, 0.1], `${TG} tag-rule`));
+  for (const [B, how] of [[OB, `<b>装进客户原有的配电箱</b><br>FQ71A × 3 + 75W开关电源<br>不另加箱子 · 不贴飞奕标`], [NB, `<b>新加的飞奕阀门控制箱</b> · 门上贴飞奕标<br>FQ71A × 3 + 75W开关电源 单独装在里面<br>220V 从旁边原有配电箱引`]]) {
+    item(() => has("rule") && seg3(2) && B.mine(), MS, X.tag(B.cab.g, `<b>FQ71A × 3</b> · 每个阀门一个　<b>75W开关电源 × 1</b> · 一个箱子一个`, [0, BOX.h + 0.13, 0.1], `${TG} tag-rule`));
     item(() => has("rec") && seg3(2) && B.mine(), MS, X.tag(B.cab.g, how, REC, `${TG} tag-note tag-rec`), X.tag(B.cab.g, `<b>FQ71A 阀门控制器</b><br>按指令开 / 关电动阀<br>检测阀门有没有动作到位`, ROLE, `${TG} tag-note tag-rec`));
   }
   const stepIs = (k) => LIB.stage === 4 && LIB.anim.has(k);
@@ -212,17 +212,37 @@ export default function buildZone(ctx, meta) {
   const cloud = sprite(drawCloud, 0.7, 0.42);
   SIG.add(cloud);
   item(() => has("cloud") && tour0(), MS, cloud);
-  const TL = { sig: [0.2, 1.4], say: 1.8, dn: [2.4, 3.6], cmd: [3.6, 4.4], shut: [4.2, 5.0], stop: 4.7, note: 5.0, dur: 5.8 };
-  item(() => LIB.fx && LIB.fxT > TL.say && tour0(), MS, X.tag(SIG, `1F 大堂洗手间回水 <b>53 ℃</b>：几乎没人用 → 关掉这一路`, [S.zoneCloud[0], S.zoneCloud[1] + 0.6, S.zoneCloud[2]], `${TG} tag-cmd`));
+  // ⑤ 节能效益时间线（秒；2026-11-13 用户嫌快，5.8 → 12.2 秒）：① 各分区 → 云平台 0～6（光点 1.0～3.0，云平台说话 3.4，下发 4.4～5.8）
+  //   ② 1F 大堂关阀 6 起，镜头 7.1 到位后：FQ71A → 阀 7.3～8.9，阀 9.0～10.6 转到关，10.2 停循环，10.9 出结论
+  const TL = { s: [6.0], sig: [1.0, 3.0], say: 3.4, dn: [4.4, 5.8], cmd: [7.3, 8.9], shut: [9.0, 10.6], stop: 10.2, note: 10.9, dur: 12.2 };
+  item(() => LIB.fx && LIB.fxT > TL.say && tour0(), MS, X.tag(SIG, `1F 大堂洗手间回水 <b>53 ℃</b>：几乎不降温，没在用热水 → 关掉这一路`, [S.zoneCloud[0], S.zoneCloud[1] + 0.6, S.zoneCloud[2]], `${TG} tag-cmd`));
   item(() => LIB.fx && LIB.fxT > TL.note, MS, T(`热水只在要用的分区循环 → 管路少散热、锅炉少烧`, [(X0 + X1) / 2, YM - 0.45, ZR + 0.5], `${TG} tag-note`));
   const mkLink = (x) => { const tip = new V3(x, BOX.y + BOX.h + 0.06, BOX.z + 0.04); return { wv: waves(SIG, tip.toArray(), { size: 0.3 }), up: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.5, dots: 3, speed: 0.45, opacity: 0.85, near: 0.03, far: 0.12 }), dn: link(SIG, CLOUDV, tip, { color: ORANGE, lift: 0.4, dots: 3, speed: 0.6, opacity: 0.95, near: 0.035, far: 0.13 }) }; };
   const sigPts = (k, bx) => { const x = XS3[k], f = fqAt(k); return [[x + 0.03, YT, ZR + 0.17], [x + 0.09, YT, ZR + 0.17], [x + 0.09, YT, ZR + 0.03], [x + 0.09, tray(1), ZR + 0.03], [x + 0.09, tray(1), S.trayZ], [bx + XRS, tray(1), S.trayZ], [bx + XRS, tray(1), WZW], [bx + XRS, BOX.y + f.y - 0.026, WZW], [bx + f.x + 0.03, BOX.y + f.y - 0.026, WZW]]; };
   const ctlPts = (bx) => { const x = XS3[SHUT], f = fqAt(SHUT); return [[bx + f.x + 0.06, BOX.y + f.y - 0.012, WZW], [bx + XRC, BOX.y + f.y - 0.012, WZW], [bx + XRC, tray(0), WZW], [bx + XRC, tray(0), S.trayZ], [x + 0.12, tray(0), S.trayZ], [x + 0.12, tray(0), ZR - 0.02], [x + 0.12, YV + 0.1, ZR - 0.02], [x + 0.12, YV + 0.1, ZR + 0.15], [x + 0.05, YV + 0.1, ZR + 0.15]]; };
+  // 长线发光（2026-11-13 用户：长线上只有小光点拉远了看不出 → 照 01 a3 的 glow：叠一根一闪一闪的亮色粗线）：⑤ 信号走起亮到这一站结束（读数绿、下发橙），④ 拉这根线那一步亮绿
+  const GLOWM = { sig: new THREE.MeshBasicMaterial({ color: "#19c95b", transparent: true, opacity: 0.9, toneMapped: false }), cmd: new THREE.MeshBasicMaterial({ color: "#ff7a00", transparent: true, opacity: 0.9, toneMapped: false }) };
+  const straight = (pts) => { // 去重、去掉一条直线中间的点（pipe 在一条直线上的三个点处拐弯会把线截短）
+    const q = pts.filter((v, i) => !i || v.some((c, j) => Math.abs(c - pts[i - 1][j]) > 1e-4));
+    const ax = (a, b) => [0, 1, 2].findIndex((j) => Math.abs(a[j] - b[j]) > 1e-4);
+    return q.filter((v, i) => i === 0 || i === q.length - 1 || ax(q[i - 1], v) !== ax(v, q[i + 1]));
+  };
+  const glowLine = (pts) => {
+    const m = pipe(world, straight(pts), 0.016, GREEN);
+    m.material = GLOWM.sig;
+    m.userData.lib = MS;
+    m.visible = false;
+    return m;
+  };
+  const lit = (m, c) => { m.visible = !!c; if (c) m.material = GLOWM[c]; };
+  const ctlK = (k, bx) => { const x = XS3[k], f = fqAt(k); return [[bx + f.x + 0.06, BOX.y + f.y - 0.012, WZW], [bx + XRC, BOX.y + f.y - 0.012, WZW], [bx + XRC, tray(0), WZW], [bx + XRC, tray(0), S.trayZ], [x + 0.12, tray(0), S.trayZ], [x + 0.12, tray(0), ZR - 0.02], [x + 0.12, YV + 0.1, ZR - 0.02], [x + 0.12, YV + 0.1, ZR + 0.15], [x + 0.05, YV + 0.1, ZR + 0.15]]; }; // 同 ctlPts，每一路一根
   const mkDots = (curve) => [0, 1, 2].map(() => pulse(SIG, curve, { color: DOT, r: 0.03 }));
   for (const [B, x] of [[OB, PX], [NB, FX]]) {
     B.link = mkLink(x);
     B.sigDots = [0, 1, 2].map((k) => mkDots(path(sigPts(k, x))));
     B.ctlDots = mkDots(path(ctlPts(x)));
+    B.glowS = [0, 1, 2].map((k) => glowLine(sigPts(k, x)));
+    B.glowC = [0, 1, 2].map((k) => glowLine(ctlK(k, x)));
   }
 
   // ---------- 镜头 ----------
@@ -257,8 +277,8 @@ export default function buildZone(ctx, meta) {
     { text: "2F 客房、3F 客房两路同样各装一套：电动阀、温度传感器", show: ["v2", "t2", "v3", "t3"], cam: "zZ12", doors },
   ];
   const cloudStep = (doors) => ({ text: "通电上云：FQ71A 经 4G 连到飞奕云平台", show: ["cloud"], cam: "zAll", doors });
-  const stage5 = (name, d, cam) => ({ say: `各分区回水温度送到${name}里的 FQ71A、上云 → 没人用热水的那一路关阀 → 热水只在要用的地方循环。`, doors: [d], tour: [{ label: "各分区 → 云平台", cam: "zFx", hold: 3.4 }, { label: "1F 大堂关阀", cam }] });
-  const fxText = (name) => `各分区回水温度送到${name}里的 FQ71A、上云：1F 大堂洗手间回水 53 ℃（几乎没人用）→ 云平台下发 → FQ71A 关掉这一路电动阀 → 管路少散热，锅炉少烧`;
+  const stage5 = (name, d, cam) => ({ say: `各分区回水温度送到${name}里的 FQ71A、上云 → 回水不降温（没在用热水）的那一路关阀 → 热水只在要用的地方循环。`, doors: [d], tour: [{ label: "各分区 → 云平台", cam: "zFx", hold: TL.s[0] }, { label: "1F 大堂关阀", cam }] });
+  const fxText = (name) => `各分区回水温度送到${name}里的 FQ71A、上云：1F 大堂洗手间回水 53 ℃，几乎不降温（没在用热水）→ 云平台下发 → FQ71A 关掉这一路电动阀 → 管路少散热，锅炉少烧`;
   const plan = {
     v2: true, mode: M, heat: "boiler", item: "锅炉",
     cloudAt: S.zoneCloud,
@@ -268,7 +288,7 @@ export default function buildZone(ctx, meta) {
       "温度传感器": "测这一分区的回水温度，看这一路用了多少热水（温度 + 变送器）",
     },
     stages: {
-      1: { say: "分水器 3 个分区一直全开：夜里 1F 大堂洗手间没人用，那一路热水照样一直循环，管路散热、锅炉白烧。", keys: ["feel", "nosee"], doors: [], cam: "zSec", quiet: true, tour: [{ label: "锅炉房", cam: "zB1", hold: 3.0 }, { label: "分水器、集水器", cam: "zSec" }] },
+      1: { say: "分水器 3 个分区一直全开：夜里 1F 大堂洗手间用不上热水，那一路照样一直循环，管路散热、锅炉白烧。", keys: ["feel", "nosee"], doors: [], cam: "zSec", quiet: true, tour: [{ label: "锅炉房", cam: "zB1", hold: 3.0 }, { label: "分水器、集水器", cam: "zSec" }] },
       2: { keys: ["pre", "cut"], doors: [], cam: "zSec", quiet: true },
       3: { keys: [], doors: [], cam: "zSec", quiet: true },
       4: { say: "跟着「下一步」一步步装。", cloudScale: 1.6, quiet: true },
@@ -282,10 +302,10 @@ export default function buildZone(ctx, meta) {
           3: { say: "每个分区的回水支管上装一套电动阀 + 温度传感器；3 台 FQ71A（每个阀门一个）和开关电源直接装进客户原有的配电箱，不另加箱子。", keys: ["ofq", ...VT, "cw", "sw", "opw", "rule", "rec", "tbd"], doors: ["z14pb"], tour: [{ label: "3 个分区", cam: "zSec", hold: 3.2 }, { label: "1F 大堂这一路", cam: "zRec", hold: 3.4 }, { label: "原有配电箱 · FQ71A", cam: "zPRec" }] },
           4: { say: "跟着「下一步」一步步装：先往原有配电箱里装 FQ71A，再装阀门、温度传感器，拉线、接电，最后上云。" },
           5: stage5("原有配电箱", "z14pb", "zPCmd"),
-          6: { say: "填分区支管数：分水器上的支管、原有配电箱里的 FQ71A、开关电源（1～2 件 50W，3 件以上 120W）跟着变，清单跟着变。", doors: ["z14pb"] },
+          6: { say: "填分区支管数：分水器上的支管、原有配电箱里的 FQ71A跟着变（75W开关电源一个箱子一个，不变），清单跟着变。", doors: ["z14pb"] },
         },
         steps: [
-          { text: "打开锅炉房后墙上客户原有的配电箱（不贴飞奕标），在空着的导轨上卡 3 台 FQ71A（每个阀门一个）和开关电源 120W（箱里 3 件用 120W），不另加箱子", show: ["ofq"], cam: "zPIn", doors: ["z14pb"] },
+          { text: "打开锅炉房后墙上客户原有的配电箱（不贴飞奕标），在空着的导轨上卡 3 台 FQ71A（每个阀门一个）和一个 75W开关电源，不另加箱子", show: ["ofq"], cam: "zPIn", doors: ["z14pb"] },
           ...valveSteps(["z14pb"]),
           { text: "3 个电动阀的控制线沿桥架拉回配电箱，从箱顶进去，各接一台 FQ71A", show: ["cw"], cam: "zPW", doors: ["z14pb"] },
           { text: "3 支温度传感器的信号线同样沿桥架拉回配电箱，接到 FQ71A", show: ["sw", "tbd"], cam: "zPW", doors: ["z14pb"] },
@@ -299,11 +319,11 @@ export default function buildZone(ctx, meta) {
           3: { say: "每个分区的回水支管上装一套电动阀 + 温度传感器；3 台 FQ71A 和开关电源装进新加的飞奕阀门控制箱（门上贴飞奕标），客户原有的配电箱不装东西。", keys: ["fbox", "ffq", ...VT, "cw", "sw", "fpw", "rule", "rec", "tbd"], doors: ["z14fb"], tour: [{ label: "3 个分区", cam: "zSec", hold: 3.2 }, { label: "1F 大堂这一路", cam: "zRec", hold: 3.4 }, { label: "飞奕阀门控制箱（新加）", cam: "zFRec" }] },
           4: { say: "跟着「下一步」一步步装：先挂飞奕阀门控制箱、往箱里装 FQ71A，再装阀门、温度传感器，拉线、接电，最后上云。" },
           5: stage5("飞奕阀门控制箱", "z14fb", "zFCmd"),
-          6: { say: "填分区支管数：分水器上的支管、飞奕阀门控制箱里的 FQ71A、开关电源（1～2 件 50W，3 件以上 120W）跟着变，清单跟着变。", doors: ["z14fb"] },
+          6: { say: "填分区支管数：分水器上的支管、飞奕阀门控制箱里的 FQ71A跟着变（75W开关电源一个箱子一个，不变），清单跟着变。", doors: ["z14fb"] },
         },
         steps: [
           { text: "原有配电箱旁边的预留位挂一个新的飞奕阀门控制箱（门上贴飞奕标），先挂空箱子", show: ["fbox"], cam: "zFSpot", doors: [] },
-          { text: "打开飞奕阀门控制箱，往导轨上卡 3 台 FQ71A（每个阀门一个）和开关电源 120W（箱里 3 件用 120W）", show: ["ffq"], cam: "zFIn", doors: ["z14fb"] },
+          { text: "打开飞奕阀门控制箱，往导轨上卡 3 台 FQ71A（每个阀门一个）和一个 75W开关电源", show: ["ffq"], cam: "zFIn", doors: ["z14fb"] },
           ...valveSteps(["z14fb"]),
           { text: "3 个电动阀的控制线沿桥架拉到飞奕阀门控制箱，从箱顶进去，各接一台 FQ71A", show: ["cw"], cam: "zFW", doors: ["z14fb"] },
           { text: "3 支温度传感器的信号线同样沿桥架拉到飞奕阀门控制箱，接到 FQ71A", show: ["sw", "tbd"], cam: "zFW", doors: ["z14fb"] },
@@ -315,14 +335,14 @@ export default function buildZone(ctx, meta) {
     fx: { text: "", dur: TL.dur },
     calc: [{ key: "zones", label: "分区支管数", def: 3, min: 1, max: 30, cam: "zAll" }],
     bom: (v, way) => {
-      const w = v.zones <= 2 ? 50 : 120, name = way === "new" ? "新加的飞奕阀门控制箱" : "客户原有的配电箱";
-      return [["电动阀", v.zones, "每个分区支管一套"], ["FQ71A", v.zones, `每个阀门一个（装进${name}）`], ["温度传感器", v.zones, "温度 + 变送器：每个分区支管一套"], [`开关电源 ${w}W`, 1, `装 FQ71A 的箱子 1 个：箱里 FQ71A × ${v.zones}（1～2 件用 50W，3 件以上用 120W，按柜内实际供电核定）`]];
+      const name = way === "new" ? "新加的飞奕阀门控制箱" : "客户原有的配电箱";
+      return [["电动阀", v.zones, "每个分区支管一套"], ["FQ71A", v.zones, `每个阀门一个（装进${name}）`], ["温度传感器", v.zones, "温度 + 变送器：每个分区支管一套"], ["75W开关电源", 1, "装 FQ71A 的箱子一个箱子配一个（220V 转 24V）"]];
     },
   };
   ctx.door("z14pb", PBX);
   ctx.door("z14fb", FBX);
 
-  const TEMPS = ["1F 大堂洗手间 回水 <b>53 ℃</b> · 几乎没人用", "2F 客房 回水 <b>47 ℃</b>", "3F 客房 回水 <b>46 ℃</b>"];
+  const TEMPS = ["1F 大堂洗手间 回水 <b>53 ℃</b> · 几乎不降温", "2F 客房 回水 <b>47 ℃</b>", "3F 客房 回水 <b>46 ℃</b>"];
   let doorWant = null, lastT = 0, TT = 0;
   function tick(dt, mode) {
     const on = onPlan() && mode === M, fx = on && LIB.fx, t = fx ? LIB.fxT : 0, n = nOf(), xs = xsOf(n), st = LIB.plan?.stages?.[LIB.stage], s4 = LIB.stage === 4;
@@ -358,17 +378,17 @@ export default function buildZone(ctx, meta) {
         hide(T0.cut, !(live && has("cut") && tourI() === 0));
       }
     });
-    const nb = stage6() ? n : N, watt = nb <= 2 ? 50 : 120;
+    const nb = stage6() ? n : N, watt = 75;
     for (const B of [OB, NB]) {
       const mine = on && B.mine(), inst = mine && (stage6() || has(B.key));
       const opened = B.cab.t > 0.85 && X.camera.position.distanceTo(B.at) < 4.5;
-      for (const w of [50, 120]) { B.P[w].g.visible = inst && w === watt; B.P[w].pw.visible = stage6() || has(B.pwKey); }
+      for (const w of [75]) { B.P[w].g.visible = inst && w === watt; B.P[w].pw.visible = stage6() || has(B.pwKey); }
       for (let j = 0; j < SLOT_MAX; j++) { const f = inst && j < nb; B.ctl[j].visible = f && (stage6() || has("cw")); B.sig[j].visible = f && (stage6() || has("sw")); B.pw[j].visible = f && (stage6() || has(B.pwKey)); }
       for (const l of B.labels) hide(l, !mine || (stage6() && nb > 3));
       hide(B.psuTag, !(inst && opened && LIB.stage !== 3));
-      if (inst) setH(B.psuTag, `开关电源 ${watt}W · 220V 转 24V`);
+      if (inst) setH(B.psuTag, `75W开关电源 · 220V 转 24V`);
       hide(B.tag6, !(mine && stage6()));
-      if (mine && stage6()) setH(B.tag6, `<b>${B === OB ? "配电箱（客户原有）" : "飞奕阀门控制箱"}</b> · FQ71A × ${nAll()} · 开关电源 ${watt}W${nAll() > SLOT_MAX ? `（画面画 ${SLOT_MAX} 台）` : ""}`);
+      if (mine && stage6()) setH(B.tag6, `<b>${B === OB ? "配电箱（客户原有）" : "飞奕阀门控制箱"}</b> · FQ71A × ${nAll()} · 75W开关电源${nAll() > SLOT_MAX ? `（画面画 ${SLOT_MAX} 台）` : ""}`);
       const upOn = mine && has("cloud") && (!fx || t < TL.dn[0]) && tour0() ? 1 : 0;
       B.link.wv(dt, upOn, X.camera);
       B.link.up(dt, upOn, X.camera);
@@ -378,6 +398,9 @@ export default function buildZone(ctx, meta) {
       const uC = mine && fx && t > TL.cmd[0] && t < TL.cmd[1] ? (t - TL.cmd[0]) / (TL.cmd[1] - TL.cmd[0]) : mine && s4 && LIB.anim.has("cw") && loop <= 1 ? loop : null;
       B.sigDots.forEach((ds) => ds.forEach((f, i) => f(uS === null ? null : uS - i * 0.06)));
       B.ctlDots.forEach((f, i) => f(uC === null ? null : uC - i * 0.06));
+      B.glowS.forEach((m, k) => lit(m, mine && k < n && ((fx && tourI() === 0 && t > TL.sig[0]) || (s4 && LIB.anim.has("sw"))) ? "sig" : null));
+      B.glowC.forEach((m, k) => lit(m, mine && k < n ? (fx && k === SHUT && tourI() === 1 && t > TL.cmd[0] ? "cmd" : s4 && LIB.anim.has("cw") ? "sig" : null) : null));
+      GLOWM.sig.opacity = GLOWM.cmd.opacity = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(TT * 6));
     }
     PBX.tag.userData.pieceVis = !(on && LIB.stage >= 2);
     FBX.tag.userData.pieceVis = !on;
