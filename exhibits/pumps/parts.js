@@ -93,10 +93,11 @@ export function led(parent, [x, y, z], color, { size = [0.003, 0.002], round = f
   m.position.set(x, y, z);
   parent.add(m);
   let shown = -1;
+  const own = m.material; // 只改自己的材质（2026-11-12：方案库虚化时 m.material 会换成大家共用的半透明材质，改它会把整片虚化都染成灯的颜色）
   const set = (v) => {
     if (Math.abs(v - shown) < 0.01) return;
     shown = v;
-    m.material.color.copy(off).lerp(on, v);
+    own.color.copy(off).lerp(on, v);
   };
   set(0);
   return Object.assign(set, { mesh: m });
