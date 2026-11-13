@@ -7,7 +7,7 @@
 // 两种装法（照 01 第 8 条）：方式一 FQ71A × 3 + 开关电源装进分集水器西边后墙上客户原有的配电箱（不贴飞奕标）；方式二 原有配电箱西边新挂一个飞奕阀门控制箱。
 // 待核（同 01）：温度信号线画成接 FQ71A；FQ71A 经 4G 上云。「这一项占 50%」原文没说是哪一项，按锅炉写，待核。
 // 数字（回水 53 / 47 / 46 ℃）都是教学示意。
-import { pipe, block, cyl, mat, tee } from "../kit/equipment.js";
+import { pipe, block, cyl, ball, mat, tee } from "../kit/equipment.js";
 import { INSTALL_EASE } from "../lib-f.js";
 
 export const ZONE_META = (seq, mode) => ({ seq, mode, heat: "boiler", name: "热回收 · 集水器分区增加电动阀控制", products: ["电动阀", "FQ71A", "温度传感器"] });
@@ -33,6 +33,7 @@ export default function buildZone(ctx, meta) {
 
   // ---------- 尺寸（米）：分水器在后（ZS）、集水器在前（ZR），中心标高 YM；支管往上到 B1 顶板 YTOP ----------
   const ZS = WZ + 0.45, ZR = WZ + 0.85, YM = Z.y, RM = 0.11, RC = 0.06, YTOP = Z.top, X0 = Z.x0, X1 = Z.x1;
+  const YMS = YM + 0.32; // 分水器比集水器高一截（11-13 用户：两根一样高、前后挨着，从前面看只剩一根断头管子）
   const YV = YM + 0.5, YT = YM + 0.95; // 回水支管上：电动阀、温度传感器（回水从上往下流，温度传感器在阀上游）
   const NAMES = ["1F 大堂洗手间", "2F 客房", "3F 客房"], N = 3, SHUT = 0, SLOT_MAX = 6;
   const nAll = () => (stage6() ? Math.max(1, Math.round(LIB.qty?.zones ?? N)) : N);
@@ -50,18 +51,32 @@ export default function buildZone(ctx, meta) {
   MG.userData.lib = MS;
   world.add(MG);
   const STEEL = mat("#8f979c", { rough: 0.45, metal: 0.5 });
-  pipe(MG, [[X0, YM, ZS], [X1, YM, ZS]], RM, S.SUP, { circuit: "z14m" });
+  pipe(MG, [[X0, YMS, ZS], [X1, YMS, ZS]], RM, S.SUP, { circuit: "z14m" });
   pipe(MG, [[X0, YM, ZR], [X1, YM, ZR]], RM, S.RET, { circuit: "z14m" });
-  for (const z of [ZS, ZR]) {
-    cyl(MG, RM * 1.15, 0.05, [X0 - 0.02, YM, z], STEEL, { axis: "x", segments: 24 });
-    for (const x of [X0 + 0.25, X1 - 0.25]) block(MG, [x - 0.03, YM - RM - 0.02, WZ], [x + 0.03, YM - RM, z + 0.05], STEEL); // 墙上的托架
+  const DARK = mat("#3a3f44", { rough: 0.5 }), FACE = mat("#f4f4f1", { rough: 0.4 });
+  for (const [y, z] of [[YMS, ZS], [YM, ZR]]) {
+    // 两头：法兰 + 封头；西头封头底下一个排污阀
+    for (const x of [X0, X1]) cyl(MG, RM * 1.35, 0.035, [x, y, z], STEEL, { axis: "x", segments: 24 });
+    ball(MG, RM * 1.02, [X0 - 0.02, y, z], STEEL);
+    pipe(MG, [[X0 - 0.06, y - RM * 0.6, z], [X0 - 0.06, y - RM - 0.1, z]], 0.015, "#8f979c");
+    block(MG, [X0 - 0.09, y - RM - 0.16, z - 0.03], [X0 - 0.03, y - RM - 0.1, z + 0.03], DARK);
+    // 顶上：压力表 + 温度计（看得出是分 / 集水器，不是一根普通管子）
+    for (const [dx, k] of [[0.22, "p"], [0.42, "t"]]) {
+      const gx = X0 + dx;
+      pipe(MG, [[gx, y + RM - 0.01, z], [gx, y + RM + 0.1, z]], 0.012, "#8f979c");
+      cyl(MG, 0.055, 0.03, [gx, y + RM + 0.16, z + 0.015], k === "p" ? STEEL : DARK, { axis: "z", segments: 24 });
+      cyl(MG, 0.045, 0.004, [gx, y + RM + 0.16, z + 0.032], FACE, { axis: "z", segments: 24 });
+    }
+    // 墙上的托架：从后墙伸出来托住（分水器高、集水器低，各自一对）
+    for (const x of [X0 + 0.25, X1 - 0.25]) block(MG, [x - 0.03, y - RM - 0.02, WZ], [x + 0.03, y - RM, z + 0.05], STEEL);
   }
-  pipe(MG, [[X1, YM, ZS], [X1 + 0.3, YM, ZS], [X1 + 0.3, YTOP, ZS]], 0.08, S.SUP, { circuit: "z14m" });
+  pipe(MG, [[X1, YMS, ZS], [X1 + 0.3, YMS, ZS], [X1 + 0.3, YTOP, ZS]], 0.08, S.SUP, { circuit: "z14m" });
   pipe(MG, [[X1, YM, ZR], [X1 + 0.55, YM, ZR], [X1 + 0.55, YTOP, ZR]], 0.08, S.RET, { circuit: "z14m" });
   X.flowing("z14m", () => true);
   item(() => true, MS, MG);
   const T = (html, at, cls = TG) => X.tag(world, html, at, cls);
-  item(() => true, MS, T("分水器", [X0 - 0.25, YM, ZS], "tag tag-dim"), T("集水器", [X0 - 0.25, YM - 0.25, ZR], "tag tag-dim"), T("接客房供水 / 回水总管", [X1 + 0.45, YM + 0.6, ZR + 0.1], "tag tag-dim"));
+  item(() => true, MS, T("接客房供水 / 回水总管", [X1 + 0.45, YM + 0.6, ZR + 0.1], "tag tag-dim"));
+  item(() => LIB.stage <= 2 || LIB.stage === 6, MS, T("<b>分水器</b> · 供水分到 3 个分区", [X0 - 0.35, YMS + 0.05, ZS], "tag tag-near tag-lib"), T("<b>集水器</b> · 各分区回水汇到这里", [X0 - 0.35, YM - 0.2, ZR], "tag tag-near tag-lib")); // 近景（推荐产品、安装）里会压住配套原则牌，只在 ①②⑤ 出
 
   // ---------- 两个箱子：PBX 客户原有的配电箱（一直在）；FBX 新加的飞奕阀门控制箱（方式二挂上才出现） ----------
   const mkBox = (x, opts) => { const c = X.cabinet({ at: [x, BOX.y, BOX.z], w: BOX.w, h: BOX.h, d: BOX.d, near: true, fly: true, rails: RAILS, ...opts }); c.g.userData.lib = MS; return c; };
@@ -127,9 +142,9 @@ export default function buildZone(ctx, meta) {
     g.position.x = XS3[k] ?? XS3[0];
     world.add(g);
     const name = NAMES[k] ?? `分区 ${k + 1}`, circuit = `z14${k}`;
-    pipe(g, [[0, YM + RM - 0.02, ZS], [0, YTOP, ZS]], RC, S.SUP, { circuit });
+    pipe(g, [[0, YMS + RM - 0.02, ZS], [0, YTOP, ZS]], RC, S.SUP, { circuit });
     pipe(g, [[0, YTOP, ZR], [0, YM + RM - 0.02, ZR]], RC, S.RET, { circuit });
-    tee(g, [0, YM + RM, ZS], S.SUP, 0.08);
+    tee(g, [0, YMS + RM, ZS], S.SUP, 0.08);
     tee(g, [0, YM + RM, ZR], S.RET, 0.08);
     const sl = { k, g, x: XS3[k] ?? XS3[0], name, circuit, open: 1 };
     X.flowing(circuit, () => sl.open > 0.5);
