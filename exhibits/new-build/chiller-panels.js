@@ -1,5 +1,5 @@
 // （2026-11-09 从 08 能效检测 exhibits/efficiency/chiller-panels.js 复制过来：01 A 楼主机也画上自己的控制柜、配电柜（用户：参考 08 把主机的配电柜、控制柜画出来）。
-//   改动：controlDoor 返回屏幕贴片，方案库改出水温度时重画屏幕；W01G_AT 也给 W01L 用（外观一样）。）
+//   改动：controlDoor 返回屏幕贴片，方案库改出水温度时重画屏幕；W01G_AT 也给 W01P 用（外观一样）。）
 // 冷机自带的两个柜子：柜门（合页、把手、显示屏、警示牌）和柜内布置。能开门的柜体、开门动画用 kit 的 cabinet()。
 // 控制柜参考冷水机组控制柜实拍：左上原厂主控板（CPU、插槽、红色数码管、一列指示灯、右边绿色 485 通讯端子）、右上电流模块板、
 // 开关电源、白色插接端子，中间横竖线槽，下面 I/O 板（继电器、端子条）、端子排、两只蓝色空开、接地铜排，主控板到 I/O 板一根彩色排线，左边一根粗黑电缆。
@@ -86,13 +86,17 @@ export function controlPanel(g, { w, h, d, zp }) {
   for (let j = 0; j < 4; j++) P.tube([[0.108, 0.335 + j * 0.006, zc + 0.006], [0.116, 0.335 + j * 0.006, zc + 0.008], [0.116, 0.395, zp + 0.018]], 0.0011, WIRES[j], { bend: 0.004 });
   const cmLed = led(g, [0.09, 0.372, zc + 0.0007], "#ff3b2f", { round: true, size: [0.0032] });
 
-  // 开关电源（DC 24V，原厂给控制板供电；W01G 不从这里取电）
-  P.block([-0.012, 0.212, zp], [0.056, 0.288, zp + 0.045], "#c4c8cb", "metal");
-  for (let i = 0; i < 8; i++) P.box([0.022, 0.222 + i * 0.0062, zp + 0.0452], [0.05, 0.0018, 0.0006], "#6d7377");
-  P.block([-0.008, 0.28, zp + 0.03], [0.052, 0.288, zp + 0.045], "#2b2f33");
-  screws(P, [-0.002, 0.01, 0.022, 0.034, 0.046], 0.284, zp + 0.0456);
-  const psuLed = led(g, [0.046, 0.236, zp + 0.0456], "#52f07a", { round: true, size: [0.003] });
-  decal(g, 0.028, 0.008, [0.012, 0.236, zp + 0.0456], (c, W, H) => {
+  // 开关电源（DC 24V，原厂给控制板供电；W01G 不从这里取电）。单独一组（factoryPsu，2026-11-12）：01 方案库在这个位置原地换成产品库的 30W开关电源（给 W01P 供电）时
+  //   把它藏起来（lib-a.js）；几何、颜色、位置和原来一样，原场景看不出区别
+  const fpsu = new THREE.Group(), FP = new Parts();
+  g.add(fpsu);
+  FP.block([-0.012, 0.212, zp], [0.056, 0.288, zp + 0.045], "#c4c8cb", "metal");
+  for (let i = 0; i < 8; i++) FP.box([0.022, 0.222 + i * 0.0062, zp + 0.0452], [0.05, 0.0018, 0.0006], "#6d7377");
+  FP.block([-0.008, 0.28, zp + 0.03], [0.052, 0.288, zp + 0.045], "#2b2f33");
+  screws(FP, [-0.002, 0.01, 0.022, 0.034, 0.046], 0.284, zp + 0.0456);
+  FP.build(fpsu);
+  const psuLed = led(fpsu, [0.046, 0.236, zp + 0.0456], "#52f07a", { round: true, size: [0.003] });
+  decal(fpsu, 0.028, 0.008, [0.012, 0.236, zp + 0.0456], (c, W, H) => {
     c.fillStyle = "#24292d"; c.font = `bold ${H * 0.8}px ${FONT}`; c.textBaseline = "middle"; c.fillText("DC 24V", 2, H / 2);
   }, { px: 128 });
   // 白色插接端子（照片上电流模块板下面那几只）
@@ -156,7 +160,7 @@ export function controlPanel(g, { w, h, d, zp }) {
   const antennaTip = new THREE.Object3D();
   antennaTip.position.set(...tip);
   K.root.add(antennaTip);
-  return { rs485: w485.path, boardLeds, cmLed, psuLed, antennaTip, addon: K.root, kit: K, labelAt: { board: [-0.131, 0.402, zb + 0.03], port: [-0.069, 0.352, zb + 0.03], antenna: [tip[0], tip[1] + 0.05, tip[2]] } };
+  return { rs485: w485.path, boardLeds, cmLed, psuLed, factoryPsu: fpsu, antennaTip, addon: K.root, kit: K, labelAt: { board: [-0.131, 0.402, zb + 0.03], port: [-0.069, 0.352, zb + 0.03], antenna: [tip[0], tip[1] + 0.05, tip[2]] } };
 }
 
 // 吸盘天线：圆底座 + 粗根 + 弹簧圈 + 细鞭，返回天线顶的坐标
