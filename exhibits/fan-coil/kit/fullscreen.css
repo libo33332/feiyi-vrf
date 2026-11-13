@@ -293,3 +293,114 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .g-btns .g-auto{border-color:rgba(22,25,29,.15);color:#3f4650}
 .g-btns .g-auto.on{background:#16191d;border-color:#16191d;color:#fff}
 .g-btns .g-auto{display:inline-flex;align-items:center;gap:5px}
+
+/* ---------- 方案库「播放条」（2026-11-13 照 09 号 dx/kit/fullscreen.css 同一节复制；dx 照 11 号 vrf，vrf 是 2026-11-11 照 01 new-build/kit/fullscreen.css「播放条」一节复制，只要底部讲解条和 ⑤ 节能横条）。只在 body.lib-open（网址带 lib=N）生效 ---------- */
+.lib-pbody, .lib-round, .lib-banner { display: none; }
+body.lib-open .fs-panel > .modes, body.lib-open .fs-panel > .controls, body.lib-open .fs-panel > .fs-fold, body.lib-open .fs-panel > .legend, body.lib-open .fs-arrow { display: none !important; }
+body.lib-open .fs-panel { left: 50% !important; right: auto !important; transform: translateX(-50%) !important; display: grid; overflow: auto;
+  bottom: 20px; width: min(980px, calc(100% - 48px)); max-height: 48vh; padding: 16px 20px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-areas: "prev body next" "prev kit next" "prev stages next"; column-gap: 18px; row-gap: 12px; align-items: center;
+  background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 16px; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 12px 32px -8px rgba(24, 24, 27, 0.2); }
+body.lib-open .fs-panel > .lib-pbody { display: block; grid-area: body; min-width: 0; }
+body.lib-open .fs-panel > .kit { grid-area: kit; justify-content: flex-start; gap: 6px; }
+body.lib-open .fs-panel > .kit:empty { display: none; }
+body.lib-open .fs-panel > .lib-stages { grid-area: stages; }
+body.lib-open .fs-panel > .lib-round { display: grid; }
+body.lib-open .fs-panel > .lib-round[hidden] { display: none; }
+.lib-prev { grid-area: prev; }
+.lib-next { grid-area: next; }
+.lib-round { place-items: center; width: 44px; height: 44px; padding: 0 0 2px; border: 0; border-radius: 50%; font: inherit; font-size: 24px; line-height: 1; cursor: pointer; transition: background 0.15s, opacity 0.15s; }
+.lib-prev { background: rgba(24, 24, 27, 0.06); color: #3f3f46; }
+.lib-prev:hover:not(:disabled) { background: rgba(24, 24, 27, 0.12); }
+.lib-next { background: #18181b; color: #fff; }
+.lib-next:hover:not(:disabled) { background: #000; }
+.lib-round:disabled { opacity: 0.28; cursor: default; }
+.lib-eye { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; font-size: 12.5px; color: #71717a; }
+.lib-pbody .lib-say { margin: 4px 0 0; font-size: 17px; line-height: 1.6; color: #18181b; }
+.lib-pbody .lib-ways { display: inline-flex; gap: 2px; margin: 0; padding: 3px; border-radius: 10px; background: rgba(24, 24, 27, 0.06); }
+.lib-pbody .lib-ways button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: #52525b; font: inherit; font-size: 12.5px; cursor: pointer; }
+.lib-pbody .lib-ways button b { color: inherit; font-size: 12px; font-weight: 600; }
+.lib-pbody .lib-ways button:hover { color: #18181b; }
+.lib-pbody .lib-ways button.on { background: #fff; color: #18181b; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.14); }
+.lib-pbody .lib-calc { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; }
+.lib-pbody .lib-qrow { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #3f3f46; }
+.lib-pbody .lib-stepper { display: inline-flex; align-items: stretch; height: 26px; overflow: hidden; border: 1px solid rgba(24, 24, 27, 0.12); border-radius: 8px; background: #fff; }
+.lib-pbody .lib-stepper button { width: 26px; border: 0; background: transparent; color: #18181b; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.lib-pbody .lib-stepper button:hover { background: rgba(24, 24, 27, 0.06); }
+.lib-pbody .lib-stepper input { width: 34px; padding: 0; border: 0; border-left: 1px solid #e3e8f0; border-right: 1px solid #e3e8f0; background: transparent; color: #1b2430; font: inherit; font-weight: 600; text-align: center; outline: none; }
+.lib-pbody .lib-stepper:focus-within { border-color: #18181b; }
+.lib-pbody .lib-bom { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 12px; margin-top: 10px; font-size: 12.5px; color: #71717a; }
+.lib-pbody .lib-bom b { color: #18181b; white-space: nowrap; }
+.lib-pbody .lib-bom .q { color: #0151a4; font-weight: 600; white-space: nowrap; }
+/* ①～⑥ 进度：六段，当前这段黑、看过的灰；④ 按装到第几步填一截 */
+body.lib-open .lib-stages { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 0; }
+body.lib-open .lib-stages[hidden] { display: none; }
+body.lib-open .lib-chip { display: block; padding: 0; border: 0; border-radius: 0; background: none; color: #a1a1aa; font: inherit; font-size: 12.5px; text-align: left; white-space: nowrap; cursor: pointer; }
+body.lib-open .lib-chip::before { content: ""; display: block; height: 4px; margin-bottom: 6px; border-radius: 4px; background: linear-gradient(to right, var(--fill, #18181b) var(--p, 0%), #e4e4e7 var(--p, 0%)); }
+body.lib-open .lib-chip span { margin-right: 4px; color: inherit; }
+body.lib-open .lib-chip:hover { color: #18181b; }
+body.lib-open .lib-chip.done { color: #52525b; --fill: #a1a1aa; }
+body.lib-open .lib-chip.on { color: #18181b; font-weight: 600; }
+/* 产品卡片：横着的小卡（图 + 型号 + 数量） */
+body.lib-open .fs-panel .pcard { flex-direction: row; width: auto; max-width: 190px; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.08); }
+body.lib-open .fs-panel .pcard:hover { background: #fafafa; box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.2); }
+body.lib-open .fs-panel .pcard img { width: 36px; height: 36px; border-radius: 8px; }
+body.lib-open .fs-panel .pcard span { max-width: 104px; font-size: 12.5px; font-weight: 600; color: #18181b; }
+body.lib-open .fs-panel .pcard .lib-qty { position: static; order: 3; padding: 0; background: none; color: #0151a4; font-style: normal; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+body.lib-open .fs-panel .pcard a { top: -2px; right: 0; }
+/* ⑤ 节能横条：在讲解条上面 */
+body.lib-open .lib-banner { position: fixed; left: 50%; bottom: calc(100vh - var(--fs-panel-top, 700px) + 12px); z-index: 31; transform: translate(-50%, 10px); display: flex; align-items: center; gap: 18px;
+  width: min(820px, calc(100vw - 120px)); padding: 12px 18px; color: #1b2430; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity 0.4s, transform 0.4s;
+  background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 16px; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 12px 32px -8px rgba(24, 24, 27, 0.2); }
+body.lib-open .lib-banner.on { opacity: 1; transform: translate(-50%, 0); }
+.lib-nest { flex: 0 0 46%; display: grid; gap: 4px; }
+.lib-nest > div { position: relative; height: 18px; border-radius: 4px; background: #eef2f7; }
+.lib-nest i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: #c4ceda; }
+.lib-nest .ac i { background: #9fc4ec; }
+.lib-nest .it i { background: #7ea6d6; }
+.lib-nest .sv i { background: #0151a4; }
+.lib-nest span { position: absolute; right: 6px; top: 0; line-height: 18px; font-size: 11px; color: #3b4656; white-space: nowrap; }
+.lib-nest .sv span { color: #0151a4; font-weight: 600; }
+.lib-eqn { flex: 1; display: grid; gap: 6px; }
+.lib-eqn > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.lib-banner b { font-size: 21px; color: #0151A4; }
+.lib-banner .lib-eqn i { font-style: normal; font-size: 18px; color: #6b7686; }
+.lib-banner .hl b { color: #0151a4; font-size: 25px; }
+.lib-banner small { color: #6b7686; font-size: 11px; line-height: 1.45; }
+.is-thumb .lib-banner { display: none !important; }
+
+
+/* ⑥ 配套数量：底部小卡的数量跳一下（照 09 号） */
+.pcard .lib-qty.bump{animation:qtybump .9s ease-out}
+@keyframes qtybump{30%{scale:1.7;color:#16a34a}}
+
+
+/* ⑤ 节能效益：照《方案库索引》「效果指标（拆解）」的样子（11-12 用户：节能效益参考方案库索引） */
+body.lib-open .lib-banner{display:block;width:min(720px,calc(100vw - 120px));padding:12px 14px}
+.lib-mx-eq{display:flex;align-items:stretch;gap:8px}
+.lib-mx .mi{flex:1;min-width:0;padding:8px 12px;background:#fff;border:1px solid #e3eaf5;border-radius:8px}
+.lib-mx .mi small{display:block;font-size:12px;color:#6b7686;line-height:1.4}
+.lib-mx .mi b{display:block;font-size:26px;line-height:1.25;color:#0151A4}
+.lib-mx .mi em{display:block;font-style:normal;font-size:11px;color:#9aa3af}
+.lib-mx .mi.result{background:#eaf5ee;border-color:#bfe0cb}
+.lib-mx .mi.result b{color:#157a47;font-size:30px}
+.lib-mx .mop{align-self:center;padding:0 2px;font-size:22px;font-weight:700;color:#7ba3dd}
+.lib-mx .sharebar{height:5px;margin-top:6px;border-radius:4px;background:#e9eef6;overflow:hidden}
+.lib-mx .sharebar i{display:block;height:100%;background:#7ba3dd}
+.lib-mx-raw{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:11.5px;color:#6b7686}
+.lib-mx-raw code{padding:1px 6px;border:1px solid #dde5f0;border-radius:5px;background:#eef2f8;color:#334}
+.lib-mx-raw .ok{padding:1px 6px;border-radius:5px;background:#e6f4ea;color:#157a47}
+.lib-mx-raw .calc{padding:1px 6px;border-radius:5px;background:#fff4d9;color:#8a5a00}
+
+/* ---------- 10 方案库（?lib=N）：场景自己的右侧云平台卡片藏掉，引导框留着讲这一步（不要自动播放开关） ---------- */
+body.lib-open .fc-phone, body.lib-open .fc-link { display: none !important; }
+body.lib-open .fc-guide [data-g="auto"] { display: none; }
+/* 底部讲解条右上角：同一个画面的两条方案切换（办公室：集中控制 / 传感器联动；机房：主备机轮换 4G / 本地），选中用品牌蓝 */
+body.lib-open .lib-pbody .lib-plans button.on { background: #0151a4; color: #fff; }
+body.lib-open .lib-pbody .lib-plans button b { margin-right: 2px; }
+/* 两个方案按钮在上，「多机互为备用」的 4G / 本地小切换在下，右对齐 */
+body.lib-open .lib-pbody .lib-tabs { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+body.lib-open .lib-pbody .lib-alts button { height: 22px; font-size: 12px; }
+body.lib-open .lib-pbody .lib-alts button.on { background: #e7eff9; color: #0151a4; box-shadow: none; }

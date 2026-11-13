@@ -23,6 +23,17 @@
 import { createExhibit, modesOf, ease, THREE } from "./kit/exhibit-kit.js";
 import { waves } from "./signals.js";
 import { M as MAT, REFRIG, outdoorUnit, officeDesk, pipe, block, box, cyl, ball, mat, label } from "./kit/equipment.js";
+// 方案库（网址带 lib=N）：底部讲解条照 09 号直膨机复制（plan-library.js），每条方案写在 plans/fN.js；不带 lib 就是原来的场景
+import { mountLibrary, LIB } from "./plan-library.js";
+import plan1 from "./plans/f1.js";
+import plan2 from "./plans/f2.js";
+import plan3 from "./plans/f3.js";
+import plan4 from "./plans/f4.js";
+const LIB_N = Number(new URLSearchParams(location.search).get("lib"));
+// 方案库里的场景状态：live 这一块正在播（时钟照走、字幕照出）；不播的时候时钟停着、场景自己的字幕不出，画面就是这一块该有的样子
+const LIBV = { live: false, bare: false }; // bare：机房「原本状态」，B25LG、云平台、4G 线都不画
+const libHold = () => LIB.open && !LIBV.live;
+const LIB_FAST = 2.2; // 方案库里播演示比整段「▶ 演示」快：每步时长、场景时钟都乘这个（11-13 用户：推荐产品应该快一点）
 
 // 方案名、卖给谁、产品读 data/scenarios.json（矩阵）：方案 1 B25LG；方案 2 B25LG + FQ12
 const MODES = modesOf("风管机控制");
@@ -838,7 +849,7 @@ const RBUS = wire(ZR, RS.busPts, RS.bus);
 const chip4g = tag(ZR, "4G 无线", R4G.curve.getPoint(0.42).toArray(), "tag tag-4g");
 // 方案 2：没装 FQ12 时两台 B25LG 各自走 4G 到飞奕云，主备由云端执行；装了 FQ12 后 FQ12 接管，由它统一上云
 const MBUS = [M1, M2].map((S) => wire(ZM, S.busPts, S.bus));
-const MNET = [M1, M2].map((S) => beam(ZM, [S.top, NET_M.at], () => !SIM.fq));
+const MNET = [M1, M2].map((S) => beam(ZM, [S.top, NET_M.at], () => !SIM.fq && !LIBV.bare)); // 方案库「原本状态」还没装 B25LG：不画 4G
 const MLOC = [M1, M2].map((S, k) => wire(ZM, [...fqPath(S, k ? 0.012 : -0.012), S.at485], FQC[k]));
 const MFQ = beam(ZM, [[-0.35, 1.68, Z0 + 0.12], NET_M.at], () => SIM.fq); // FQ12 从控制箱顶上发
 // 一次性的事件光点：头 + 三颗渐淡的尾巴，沿线跑一趟，到了执行 onArrive（可以接着发下一颗，串成一条链）
@@ -1023,6 +1034,7 @@ document.body.appendChild(capEl);
 let capT = 0;
 function cap(text, { n = 0, sw = null, hold = 2.6 } = {}) {
   if (story.running) return; // 演示时由引导框说话（cap 只在运行时调用，story 早就定义好了）
+  if (LIB_N && !LIBV.live) return; // 方案库：只有点了「推荐产品」在播的时候才出字幕（进场、切方案的提示不出）
   capEl.innerHTML = `${n ? `<span class="cap-n">${n}</span>` : ""}${sw ? `<i class="cap-sw" style="background:${sw}"></i>` : ""}<span>${text}</span>`;
   capEl.classList.add("on");
   capT = hold;
@@ -1175,11 +1187,72 @@ const CHAPTERS = [
     { d: 1.4, wait: true, text: "19:30 要回来加班？路上就能远程开机", go: () => ((SIM.t = MON + 19 * 60 + 30), phoneTap()), end: () => ((SIM.t = MON + 19 * 60 + 30), (SIM.manual = { on: true, until: SIM.t + 120 }), (SIM.tapped = true), runAt(true)) },
     { d: 0.5, text: "演示完了：右侧卡片可以自己点" },
   ] },
+  // ---- 下面一章只给方案库第 3 条「多机互为备用 · 云端主备（4G）」的推荐产品用（11-13 用户：要像快速上云远程控制一样有安装 B25LG 的动画） ----
+  // 机房两台风管机各装一个 B25LG（接法同办公室）→ 4G 上云 → 运行那台故障，云平台立即开另一台。前提：两台 B25LG 都还没装（libBare）
+  { name: "机房装 B25LG", lib: true, prep: () => libMRoomPrep(), steps: [
+    { d: 1.6, text: "断电，打开 1# 风管机检修口，取下电控盒外壳", go: () => (X.flyTo(...closeOf(M1)), mOpen(true)), end: () => mOpen(true, true) },
+    { d: 1.8, text: "2 芯屏蔽线并到线控通讯端子，L N 引出电源", go: () => mWire(), end: () => mWire(true) },
+    { d: 1.6, text: "挂上 B25LG：通讯线接 P1 P2，电源接 火L 零N", go: () => mHang(), end: () => mHang() },
+    { d: 1.6, text: "装回外壳、盖上检修口；2# 风管机同样装好", go: () => (mOpen(false), X.flyTo(VIEWS[2].pos, VIEWS[2].target)), end: () => mOpen(false, true) },
+    { d: 1.6, wait: true, text: "两台 B25LG 走 4G 连上云平台", go: () => mOnline(true), end: () => mOnline(false) },
+    { d: 3.0, wait: true, text: "1# 运行中出故障：B25LG 读到故障码，经 4G 报到云平台", go: () => ((X.state.fault = true), X.sync()) },
+    { d: 1.8, text: "云平台立即开 2#，并把告警推到手机；平时每 4 小时轮换主备" },
+  ] },
 ];
+const DEMO_N = CHAPTERS.filter((c) => !c.lib).reduce((n, c) => n + c.steps.length, 0); // 整段「▶ 演示」的步数（前 5 章）
+// ---- 机房装 B25LG 用的小工具 ----
+const closeOf = (S) => {
+  const tgt = new THREE.Vector3(S.ex + 0.03, YB + 0.13, UZ - 0.02);
+  const pos = tgt.clone().add(new THREE.Vector3(0.85, 0.12, 0.5).normalize().multiplyScalar(1.6));
+  return [pos.toArray(), tgt.toArray()];
+};
+const MSETS = () => [M1, M2];
+// 检修口、电控盒盖：open 打开 / 盖上；now 直接到位
+function mOpen(open, now = false) {
+  for (const S of MSETS()) {
+    S.hatchGoal = S.coverGoal = open ? 1 : 0;
+    if (now) S.hatchT = S.coverT = S.hatchGoal;
+  }
+}
+function mWire(now = false) {
+  for (const S of MSETS()) {
+    S.pw.goal = S.bus.goal = 1;
+    if (now) S.pw.f = S.bus.f = 1;
+  }
+}
+function mHang() {
+  for (const S of MSETS()) {
+    S.b.userData.only = [2]; // 场景框架让它从上面落下来
+    S.pw.endOn = S.bus.endOn = true;
+  }
+}
+// 上云：云平台和 4G 线出来，两台各发一个光点到云平台
+function mOnline(anim) {
+  libBare(false);
+  if (anim) MNET.forEach((L, k) => pulse(L, { dur: 1.2, onArrive: () => k === 1 && flash(NET_M.tag.element) }));
+}
+// 摆成「机房两台都还没装 B25LG」：开关、故障回到原样，云平台不显示
+function libMRoomPrep() {
+  const st = X.state;
+  st.fault = false;
+  st.fq = false;
+  st.cloud = true;
+  SIM.fault = false;
+  SIM.faultUnit = null;
+  SIM.hold = 0;
+  const want = desired();
+  SIM.sent = [...want];
+  SIM.act = [...want];
+  libBare(true);
+  mOpen(false, true);
+  X.sync();
+  X.flyTo(VIEWS[2].pos, VIEWS[2].target);
+}
 const FLAT = CHAPTERS.flatMap((c, ci) => c.steps.map((st, si) => ({ ...st, ch: ci + 1, si })));
 const firstOf = (ch) => FLAT.findIndex((x) => x.ch === ch);
 // 摆成某一章开头的样子
 function prep(ch) {
+  if (CHAPTERS[ch - 1]?.lib) return void (clearPulses(), (linkAnim = null), CHAPTERS[ch - 1].prep?.());
   clearPulses();
   linkAnim = null;
   SIM.manual = null;
@@ -1208,6 +1281,7 @@ const story = (window.__story = {
   k: -1,
   t: 0,
   ready: false,
+  lib: null, // 方案库在放哪一段：{ from, to, title }（FLAT 里第几步到第几步）；null 是整段演示
   auto: false, // 自动播放：这一步放完停一会儿自动下一步；关着时等观众点「下一步」
   hold: 0,
   start() {
@@ -1238,13 +1312,13 @@ const story = (window.__story = {
   },
   // 下一步：这一步还没放完就直接摆成做完的样子
   next() {
-    if (!this.running) return;
+    if (!this.running || (this.lib && this.k >= this.lib.to)) return; // 方案库只放这一块的那几步，到头就停在那里
     if (!this.ready) FLAT[this.k].end?.(), clearPulses(), (linkAnim = null);
-    if (this.k + 1 >= FLAT.length) return this.stop();
+    if (!this.lib && this.k + 1 >= DEMO_N) return this.stop(); // 整段演示放到第 5 章完；方案库那一章到 lib.to 就停（上面已经挡住）
     this.play(this.k + 1);
   },
   prev() {
-    if (this.running && this.k > 0) this.goto(this.k - 1);
+    if (this.running && this.k > (this.lib ? this.lib.from : 0)) this.goto(this.k - 1);
   },
   // 演示结束（或点「结束演示」、切到方案 2）：回到装好、上线的状态，时钟照常走
   stop() {
@@ -1268,15 +1342,15 @@ const story = (window.__story = {
   // 这一步的场景时钟：还没走到的第一段
   clock() {
     const c = this.running && FLAT[this.k];
-    return c && c.clock ? c.clock.map(([rate, until]) => ({ rate, until })).find((x) => SIM.t < x.until) ?? null : null;
+    return c && c.clock ? c.clock.map(([rate, until]) => ({ rate: rate * (this.lib ? LIB_FAST : 1), until })).find((x) => SIM.t < x.until) ?? null : null;
   },
   tick(dt) {
     if (!this.running) return;
     if (this.ready) {
-      if (this.auto && (this.hold += dt) > 1.6) this.next();
+      if (this.auto && (this.hold += dt) > (this.lib ? 0.5 : 1.6)) this.next(); // 方案库步间只停 0.5 秒
       return;
     }
-    this.t += dt;
+    this.t += dt * (this.lib ? LIB_FAST : 1);
     const c = FLAT[this.k];
     if (this.t >= c.d && !this.clock() && !(c.wait && busy())) (this.ready = true), guideDraw();
   },
@@ -1292,11 +1366,19 @@ function guideDraw() {
   const n = story.running && FLAT[story.k];
   guide.classList.toggle("on", !!n);
   if (!n) return (guideKey = "");
-  const key = `${story.k}|${story.ready}|${story.auto}`;
+  const key = `${story.k}|${story.ready}|${story.auto}|${story.lib?.from}`;
   if (key === guideKey) return;
   guideKey = key;
-  const last = story.k === FLAT.length - 1;
-  guide.innerHTML = `<span class="cap-n">${n.ch}</span><div class="g-txt"><small>第 ${n.ch} 章 · ${CHAPTERS[n.ch - 1].name}<i>${story.k + 1} / ${FLAT.length}</i></small><span>${n.text}</span></div>
+  const last = story.k === DEMO_N - 1;
+  // 方案库：写「原本状态 · 第 i / n 步」，放到最后一步「下一步」变灰（不出「结束演示」，照 09 号）
+  const L = story.lib;
+  if (L) {
+    const i = story.k - L.from, end = story.k >= L.to;
+    guide.innerHTML = `<span class="cap-n">${i + 1}</span><div class="g-txt"><small>${L.title} · 第 ${i + 1} / ${L.to - L.from + 1} 步</small><span>${n.text}</span></div>
+      <div class="g-btns"><button type="button" data-g="prev" ${i ? "" : "disabled"}>‹ 上一步</button><button type="button" data-g="next" ${end ? "disabled" : ""} class="${story.ready && !story.auto && !end ? "ready" : ""}">${end ? "放完了" : "下一步 ›"}</button></div>`;
+    return;
+  }
+  guide.innerHTML = `<span class="cap-n">${n.ch}</span><div class="g-txt"><small>第 ${n.ch} 章 · ${CHAPTERS[n.ch - 1].name}<i>${story.k + 1} / ${DEMO_N}</i></small><span>${n.text}</span></div>
     <div class="g-btns"><button type="button" data-g="auto" class="g-auto ${story.auto ? "on" : ""}" title="${story.auto ? "暂停自动播放" : "自动播放"}">${story.auto ? `${I_PAUSE}暂停` : `${I_PLAY}自动播放`}</button><button type="button" data-g="prev" ${story.k ? "" : "disabled"}>‹ 上一步</button><button type="button" data-g="next" class="${story.ready && !story.auto ? "ready" : ""}">${last ? "结束演示" : "下一步 ›"}</button></div>`;
 }
 guide.addEventListener("click", (e) => {
@@ -1306,7 +1388,7 @@ guide.addEventListener("click", (e) => {
   if (b?.dataset.g === "auto") (story.auto = !story.auto), (story.hold = 0), guideDraw();
 });
 // 卡片上的章节条：点哪章跳哪章
-const chipsHtml = () => `<div class="st-chips">${CHAPTERS.map((c, i) => `<button type="button" data-st="${i + 1}" class="${i + 1 === story.ch ? "on" : i + 1 < story.ch ? "done" : ""}"><b>${i + 1}</b>${c.name}</button>`).join("")}</div>`;
+const chipsHtml = () => `<div class="st-chips">${CHAPTERS.filter((c) => !c.lib).map((c, i) => `<button type="button" data-st="${i + 1}" class="${i + 1 === story.ch ? "on" : i + 1 < story.ch ? "done" : ""}"><b>${i + 1}</b>${c.name}</button>`).join("")}</div>`;
 const endBtn = `<button type="button" class="st-end" data-st="end">结束演示</button>`;
 function storyCard() {
   const ch = story.ch, si = FLAT[story.k]?.si ?? 0;
@@ -1469,7 +1551,7 @@ function step(dt, st) {
   const t0 = SIM.t;
   if (SIM.hold > 0) SIM.hold -= dt;
   else if (!busy()) {
-    if (!story.running) SIM.t += speed(st) * dt;
+    if (!story.running) SIM.t += libHold() ? 0 : speed(st) * dt; // 方案库不播的时候时钟停着
     else if (story.clock()) SIM.t = Math.min(story.clock().until, SIM.t + story.clock().rate * dt); // 演示时时钟由演示的这一步定
   }
   const dm = SIM.t - t0;
@@ -1695,4 +1777,427 @@ SETS.forEach((S) => {
   X.running(S.body, (r) => r.act[S.idx]);
   X.running(S.odu.g, (r) => r.act[S.idx]);
 });
+// ---------- 方案库（网址带 lib=N，见 plan-library.js、plans/f1～f4.js；不带 lib 就是原来的场景）----------
+// 照 09 号直膨机：底部换成讲解条，进到一块先停在这块的画面，点进度条上这一块才播。4 条方案分两个画面：
+//   第 1、2 条用场景方案 1（办公室一拖一），第 3、4 条用场景方案 2（机房两套一拖一），讲解条右上角只在同一个画面的两条之间切换。
+//   第 1 条：① 播演示第 ① 章「原来」，③ 播第 ③ 章「B25LG」→ 第 ④ 章「安装」→ 第 ⑤ 章「效果」前 4 步（引导框讲每一步，放完停在最后一步）。
+//   第 3 条 ③：模拟运行机组故障，云平台切到另一台；第 4 条 ③：装 FQ12 → 模拟断网 → 运行机组故障，FQ12 在现场切换（都是场景原来的按钮，这里按时间点一下）。
+//   第 2 条（传感器联动）场景里还没有温度传感器的造型，只停镜头；⑥ 配套数量三维里还不加机组（都待做）。
+//   场景自己的右侧云平台卡片在方案库里藏掉（fullscreen.css 末尾）
+const LIB_CAM = {
+  all: () => X.flyTo(VIEWS[LIB.plan?.mode ?? X.state.mode].pos, VIEWS[LIB.plan?.mode ?? X.state.mode].target),
+  close: () => X.flyTo(CLOSE.pos, CLOSE.target),
+  // 机房后墙的 FQ12 控制箱：加装时镜头凑近看它落到墙上、接线（11-13 用户：FQ12 加入动画要看得到）
+  fq: () => X.flyTo([2.0, 4.4, 4.6], [0.0, 1.9, Z0 + 0.3]),
+};
+// 第 1 条点哪一块播哪几步
+const LIB_PLAY = {
+  1: { 1: { from: firstOf(1), to: firstOf(2) - 1, title: "原本状态" }, 3: { from: firstOf(3), to: firstOf(5) + 3, title: "推荐产品" } },
+  3: { 3: { from: firstOf(6), to: FLAT.length - 1, title: "推荐产品" } }, // 机房装 B25LG → 上云 → 故障切换
+};
+// 第 3、4 条「推荐产品」点了按时间点场景原来的按钮：[几秒后, 改哪个开关, 改成什么]，或 [几秒后, 函数]（挪镜头）
+const LIB_ACT = {
+  // 第 4 条：镜头凑近后墙 → 场景原来的「＋ 加装 FQ12」三步（控制箱落到墙上 → 接线 → 主备改由 FQ12）→ 拉回全景 → 断网 → 故障
+  4: { 3: [[0, () => LIB_CAM.fq()], [0.6, "fq", true], [6.6, () => LIB_CAM.all()], [7.6, "cloud", false], [10.2, "fault", true]] },
+};
+const LIBQ = []; // 排着的动作 { t, key, v }
+// 装好、上线的样子（和演示结束时一样）
+function libInstalled() {
+  story.lib = null;
+  story.running = true; // stop() 只在演示开着时才收，借它摆成装好的样子
+  story.stop();
+}
+// 机房 B25LG 和云平台：「原本状态」还没装
+function libBare(bare) {
+  for (const S of [M1, M2]) {
+    S.b.userData.only = bare ? [] : [2];
+    S.pw.f = S.pw.goal = S.bus.f = S.bus.goal = bare ? 0 : 1; // 还没装：B25LG 的电源线、通讯线也没有
+    S.pw.endOn = S.bus.endOn = !bare;
+  }
+  NET_M.g.visible = !bare;
+  NET_M.tag.userData.hidden = bare;
+  LIBV.bare = bare;
+}
+let libKey = "";
+function libScene(L) {
+  const on = L.open && !!L.plan;
+  const seq = on ? window.__lib.S.seq : 0;
+  const key = on ? `${seq}|${L.stage}` : "";
+  if (key === libKey) return;
+  libKey = key;
+  LIBQ.length = 0;
+  LIBV.live = false;
+  story.lib = null;
+  story.auto = false;
+  story.running = false;
+  if (!on) return void (libBare(false), guideDraw());
+  // 换到这条方案的画面，开关回到原样（第 4 条配套数量时 FQ12 已经装好）；enterMode 把场景摆成这个画面刚进来的样子
+  const st = X.state;
+  st.mode = L.plan.mode;
+  st.fault = false;
+  st.cloud = true;
+  st.fq = seq === 4 && L.stage === 6;
+  enterMode(st);
+  libBare(L.plan.mode === 2 && (L.stage === 1 || (seq === 3 && L.stage === 3))); // 第 3 条推荐产品：点了才装
+  if (seq === 1 && L.stage === 1) prep(1); //      原来：还没装 B25LG，下班前的办公室
+  else if (seq === 1 && L.stage === 3) prep(3); // B25LG 在电控盒前亮相，等点了再装
+  else if (L.plan.mode === 1) libInstalled(); //   其余办公室的块：装好、上线
+  X.sync();
+  guideDraw();
+}
+// 台数变了（⑥ 里 − / +）也走 onChange：块没换时 libScene 不动，只按台数刷三维
+function libChange(L) {
+  libScene(L);
+  const on = L.open && L.plan && L.stage === 6 && L.qty?.units;
+  libRow(on ? L.qty.units : 0, L.plan?.mode ?? 0, L.plan?.bom(L.qty, null)[0]?.[0] ?? "B25LG");
+}
+function libPlay(L) {
+  const seq = window.__lib.S.seq;
+  const r = LIB_PLAY[seq]?.[L.stage];
+  if (r) {
+    story.lib = r;
+    story.auto = true; // 一步放完停 1.6 秒自动下一步；引导框上也能自己点上一步 / 下一步
+    story.goto(r.from);
+    return;
+  }
+  const acts = LIB_ACT[seq]?.[L.stage];
+  if (!acts) return;
+  // 重播：先回到这一块刚进来的样子
+  libKey = "";
+  libScene(L);
+  LIBV.live = true;
+  for (const [t, key, v] of acts) LIBQ.push({ t, key, v });
+}
+// 底部产品小卡：点 B25LG / B25L 镜头看它（办公室看电控盒旁那台，机房看全景）；右上角 ↗ 还是去产品页
+document.querySelector("[data-kit]")?.addEventListener("click", (e) => {
+  if (!LIB.open || e.target.closest("a")) return;
+  const card = e.target.closest(".pcard[data-product]");
+  if (!card) return;
+  e.stopImmediatePropagation();
+  if (card.dataset.product === "FQ12" && window.__lib.S.seq === 4 && LIB.stage !== 6) {
+    if (LIB.stage !== 3) window.__lib.setStage(3);
+    return libPlay(LIB);
+  }
+  if (card.dataset.product === "FQ12") return LIB_CAM.fq();
+  if (/^B25L/.test(card.dataset.product) && LIB.plan?.mode === 1) LIB_CAM.close();
+  else LIB_CAM.all();
+}, true);
+// ---------- 方案库 ⑥ 配套数量：按台数加减机组（照 09 号 libRow）----------
+// 办公室（第 1 条，主机台数）：原来那台 + 东头 1 台 + 西头 1 台，最多画 3 台；机房（第 3、4 条，风管机台数）：1#、2# + 中间 1 台 + 东头 1 台，最多画 4 台。
+//   每台：吊顶上的内机（带电控盒）+ 旁边挂的 B25LG + 屋面外机 + 冷媒管，都从场景里原有那套复制（不进场景原来的计算，只是示意）。
+//   点 + 新机组落下来闪一下蓝光，B25LG 放大 3.5 倍在电控盒旁亮相、边缩小边飞到位；点 − 收掉的缩回去。镜头不跟着动。超过能画的台数只在标签上说明。
+// slot：ux 内机中心、oduX 外机中心、back 冷媒管在屋面上从外机后面绕（前面挡着原来的外机）
+const ROW = { mode: 0, shown: 0, built: {}, fx: [], fly: [], rooms: 1 };
+window.__fcRow = ROW; // 调试用
+const setVis = (o, v) => o && o.traverse((x) => (x.visible = v));
+const showTag = (t, on) => t && ((t.userData.hidden = !on), (t.userData.noId = true)); // 标签显不显示归场景框架每帧管，只能用 userData.hidden
+// 复制造型：userData 里有点击聚焦的记录（互相引用），three 复制时会 JSON 化报错——先拿掉，复制完再放回去；复制出来的标签去掉
+function cloneBare(g) {
+  const saved = [];
+  g.traverse((o) => (saved.push([o, o.userData]), (o.userData = {})));
+  const c = g.clone(true);
+  for (const [o, u] of saved) o.userData = u;
+  const t = [];
+  c.traverse((o) => o.isCSS2DObject && t.push(o));
+  t.forEach((o) => o.removeFromParent());
+  return c;
+}
+// 满了往旁边接着加房间（11-13 用户）：办公室满 3 台往右（+x）加办公室，每间 3 台；机房满 4 台也往右加机房，每间 4 台（11-13 用户先说向左，后改成向右）
+//   （B25LG / B25L 每个风管机一个，云端主备、本地主备都一样）。每种最多 ROOMS_MAX 间
+const ROOMS_MAX = 4;
+const OFFICE_AT = [{ ux: -0.4, oduX: -1.95 }, { ux: 1.7, oduX: 2.35 }, { ux: -2.2, oduX: 0.2, back: true }];
+const MROOM_AT = [{ ux: -1.7, oduX: -3.0 }, { ux: 1.6, oduX: 0.25 }, { ux: -0.05, oduX: -1.5 }, { ux: 3.0, oduX: 1.6 }];
+// W 相邻两间同一位置差多少、inner 一间里面多宽（西墙内皮到东边）、dir 往哪边加、x0 原来那间的西墙
+const ROOM_DEF = {
+  1: { P: ZR, W: 6, inner: 6, dir: 1, x0: -3.0, at: OFFICE_AT, name: "办公室", tagX: 0.9 },
+  2: { P: ZM, W: 7.4, inner: 7.2, dir: 1, x0: -3.6, at: MROOM_AT, name: "机房", tagX: 0.3 },
+};
+const slotsOf = (mode) => {
+  const D = ROOM_DEF[mode], per = D.at.length;
+  return Array.from({ length: ROOMS_MAX * per }, (_, k) => {
+    const r = Math.floor(k / per), o = D.dir * D.W * r, a = D.at[k % per];
+    return { ...a, ux: a.ux + o, oduX: a.oduX + o, room: r, x0: D.x0 + o };
+  });
+};
+const ROW_SLOTS = {
+  1: { P: ZR, T: RS, base: 1, per: 3, slots: slotsOf(1).slice(1) }, // 原来那台不算
+  2: { P: ZM, T: M1, base: 2, per: 4, slots: slotsOf(2).slice(2) }, // 1#、2# 不算
+};
+// 机房的地板、机柜：从原来那间找出来复制
+const MR_FLOOR = ZM.children.find((o) => o.isMesh && o.geometry?.type === "PlaneGeometry" && Math.abs(o.position.y - 0.035) < 1e-6);
+const MR_RACKS = ZM.children.filter((o) => o.isGroup && Math.abs(o.position.z - 0.55) < 1e-6 && Math.abs(o.position.y - 0.035) < 1e-6);
+// 加出来的房间：后墙、西墙、后半跨屋面、地面、草地（接着原来那间，不重叠）、半透明吊顶；办公室两张工位，机房一排机柜；地上写「办公室 n · 新增」
+const ROOMS = { 1: [], 2: [] };
+function extraRoom(mode, r) {
+  if (ROOMS[mode][r]) return ROOMS[mode][r];
+  const D = ROOM_DEF[mode], o = D.dir * D.W * r, g = new THREE.Group();
+  D.P.add(g);
+  // 这一间的西墙内皮 x0、东边 x1；草地接着左边那间（原来那间铺到东边外 1.8），不重叠
+  const x0 = D.x0 + o, x1 = x0 + D.inner;
+  const gx0 = D.x0 + D.inner + 1.8 + D.W * (r - 1), gx1 = gx0 + D.W;
+  block(g, [gx0, -0.55, Z0 - 1.8], [gx1, -0.1, Z1 + 1.2], MAT.base);
+  block(g, [gx0, -0.1, Z0 - 1.8], [gx1, 0, Z1 + 1.2], MAT.grass);
+  block(g, [x0 - 0.2, 0, Z0 - 0.2], [x1, RT + 0.45, Z0], mat("#d9dfe5", { rough: 0.95 }));
+  block(g, [x0 - 0.2, 0, Z0], [x0, RT, Z1], MAT.wall);
+  block(g, [x0, SB, Z0], [x1, RT, ZS], MAT.slab);
+  ceiling(g, x0, x1, -0.55, []);
+  if (mode === 1) {
+    block(g, [x0, 0, Z0], [x1, 0.03, Z1], mat("#e6e1d7", { rough: 0.85 }));
+    for (const x of [-2.75, -1.05]) officeDesk(g, x + o, 0.03, -0.35);
+  } else {
+    if (MR_FLOOR) {
+      const f = MR_FLOOR.clone();
+      f.position.x += o;
+      g.add(f);
+    }
+    for (const rk of MR_RACKS) {
+      const c = cloneBare(rk);
+      c.position.x += o;
+      g.add(c);
+    }
+  }
+  const t = tag(g, `${D.name} ${r + 1} · 新增`, [x0 + 0.7, 0.12, 2.1], "tag tag-floor");
+  ROOMS[mode][r] = { g, tag: t };
+  setVis(g, false);
+  showTag(t, false);
+  return ROOMS[mode][r];
+}
+// 要几间：按画出来的台数；变了就把镜头拉开（或拉回）框住所有房间
+function extraRooms(mode, drawn, anim) {
+  const D = ROOM_DEF[mode], want = Math.max(1, Math.ceil(drawn / D.at.length));
+  for (let r = 1; r < ROOMS_MAX; r++) {
+    const on = r < want, rm = on ? extraRoom(mode, r) : ROOMS[mode][r];
+    if (!rm) continue;
+    if (on && !rm.g.visible) anim ? rowPop(rm.g, true, { drop: 0.8, dur: 0.7 }) : setVis(rm.g, true);
+    else if (!on && rm.g.visible) anim ? rowPop(rm.g, false) : setVis(rm.g, false);
+    showTag(rm.tag, on);
+  }
+  if (want !== ROW.rooms) {
+    ROW.rooms = want;
+    const v = VIEWS[mode], cx = (D.dir * D.W * (want - 1)) / 2, k = 1 + 0.5 * (want - 1);
+    rowTag[mode].position.x = D.tagX + cx; // 总数牌子摆在所有房间的中间上方
+    const tgt = new THREE.Vector3(...v.target).add(new THREE.Vector3(cx, 0, 0));
+    const pos = new THREE.Vector3(...v.pos).sub(new THREE.Vector3(...v.target)).multiplyScalar(k).add(tgt);
+    X.flyTo(pos.toArray(), tgt.toArray());
+  }
+}
+// 外机的风扇：复制件里按遍历顺序找回和原件对应的那几个
+const T_ROTORS = new Set([...RS.odu.rotors, ...M1.odu.rotors]);
+function rotorsOf(orig, copy) {
+  const a = [], b = [];
+  orig.traverse((o) => a.push(o));
+  copy.traverse((o) => b.push(o));
+  return a.map((o, i) => (T_ROTORS.has(o) && b[i] ? Object.assign(b[i], { axis: o.axis }) : null)).filter(Boolean);
+}
+const refrigPlain = (P, pts) => {
+  pipe(P, pts, 0.026, REFRIG);
+  const liq = pts.map(([x, y, z]) => [x + 0.055, y - 0.06, z + 0.055]);
+  liq[liq.length - 1][0] = pts[pts.length - 1][0];
+  pipe(P, liq, 0.016, REFRIG);
+};
+function makeSlot(mode, i) {
+  const { P, T, slots } = ROW_SLOTS[mode], { ux, oduX, back, x0: rx0 } = slots[i], dx = ux - T.ux, z = UZ;
+  const s = { lines: new THREE.Group() };
+  P.add(s.lines);
+  s.unit = new THREE.Group(); // 内机 + 电控盒 + 送回风箱
+  P.add(s.unit);
+  const body = cloneBare(T.body);
+  body.position.x += dx;
+  const bg = cloneBare(T.lid.parent);
+  bg.position.x += dx;
+  s.unit.add(body, bg);
+  block(s.unit, [ux - 0.5, CEIL, z + DU / 2 + 0.02], [ux + 0.5, YB + 0.22, z + DU / 2 + 0.44], mat("#e4e7e7", { rough: 0.5 }));
+  block(s.unit, [ux - 0.5, CEIL, z - DU / 2 - 0.27], [ux + 0.5, YB + 0.22, z - DU / 2 - 0.02], mat("#dfe3e4", { rough: 0.6 }));
+  s.b = cloneBare(T.b);
+  s.b.position.copy(T.mountAt).add(new THREE.Vector3(dx, 0, 0));
+  s.b.quaternion.copy(B_Q);
+  P.add(s.b);
+  s.odu = new THREE.Group();
+  P.add(s.odu);
+  block(s.odu, [oduX - 0.55, RT, z - 0.5], [oduX + 0.55, RT + 0.1, z + 0.3], MAT.conc);
+  const og = cloneBare(T.odu.g);
+  og.position.x = oduX;
+  s.odu.add(og);
+  s.rotors = rotorsOf(T.odu.g, og);
+  // 冷媒管：内机西头 → 吊顶前面往上穿屋面 → 接外机侧板（back：在屋面上沿后墙绕过原来的外机）
+  const rx = Math.max(ux - LU / 2 - 0.25, rx0 + 0.22), y0 = YB + 0.17, rz = ZS - 0.12, side = oduX > rx ? oduX - 0.475 : oduX + 0.475;
+  const up = [[ux - LU / 2, y0, z - 0.12], [rx, y0, z - 0.12], [rx, y0, rz], [rx, RT + 0.3, rz]];
+  refrigPlain(s.lines, back ? [...up, [rx, RT + 0.3, Z0 + 0.08], [side, RT + 0.3, Z0 + 0.08], [side, RT + 0.3, z - 0.12]] : [...up, [rx, RT + 0.3, z - 0.12], [side, RT + 0.3, z - 0.12]]);
+  s.tag = tag(P, "", [ux, CEIL - 0.3, z + 0.75], "tag tag-main");
+  showTag(s.tag, false);
+  for (const o of [s.unit, s.b, s.odu, s.lines]) setVis(o, false);
+  return s;
+}
+const rowTag = { 1: tag(ZR, "", [0.9, RT + 1.35, ZS], "tag tag-main"), 2: tag(ZM, "", [0.3, RT + 1.25, ZS], "tag tag-main") };
+const rowFlash = tag(world, "", [0, 0, 0], "tag tag-main tag-gwnew");
+[rowTag[1], rowTag[2], rowFlash].forEach((t) => showTag(t, false));
+// 出现 / 收起：从上面落下、放大到位，蓝光框闪一下；收起时缩回去（照 09 号 rowPop）。缩放绕着这一件的包围盒底部中心
+const POP_M = new THREE.MeshBasicMaterial({ color: "#2a9bff", transparent: true, opacity: 0, depthWrite: false });
+function rowPop(g, inOut, { drop = 0.5, dur = 0.55, pulses = 1, peak = 0.45 } = {}) {
+  let f = ROW.fx.find((x) => x.g === g);
+  if (!f) {
+    setVis(g, true);
+    g.parent.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(g), size = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+    const pivot = g.parent.worldToLocal(new THREE.Vector3(c.x, bb.min.y, c.z));
+    f = { g, pivot, halo: new THREE.Mesh(new THREE.BoxGeometry(size.x + 0.08, size.y + 0.08, size.z + 0.08), POP_M.clone()) };
+    f.halo.position.set(pivot.x, pivot.y + size.y / 2, pivot.z);
+    g.parent.add(f.halo);
+    ROW.fx.push(f);
+  }
+  Object.assign(f, { t: 0, dir: inOut, drop, dur, pulses, peak });
+  if (inOut) setVis(g, true);
+}
+// 绕 pivot 缩放：整组的 position = pivot - pivot·k（+ 落下的高度）
+const popAt = (f, k, y) => (f.g.scale.setScalar(k), f.g.position.set(f.pivot.x * (1 - k), f.pivot.y * (1 - k) + y, f.pivot.z * (1 - k)));
+function popTick(dt) {
+  for (const f of ROW.fx) {
+    if (f.t == null) continue;
+    f.t = Math.min(1, f.t + dt / (f.dir ? f.dur : 0.3));
+    const k = f.dir ? 1 - (1 - f.t) ** 3 : 1 - f.t;
+    popAt(f, Math.max(0.01, k), f.dir ? (1 - k) * f.drop : 0);
+    f.halo.material.opacity = f.dir ? f.peak * Math.max(0, Math.sin(f.t * Math.PI * 2 * f.pulses)) : 0;
+    if (f.t >= 1) {
+      f.t = null;
+      f.halo.material.opacity = 0;
+      popAt(f, 1, 0);
+      if (!f.dir) setVis(f.g, false);
+    }
+  }
+  // B25LG 放大飞入：先在电控盒旁前上方摆一摆亮相 0.9 秒，再 0.9 秒边缩小边飞到挂板上；到了真的那个才出现
+  for (const f of [...ROW.fly]) {
+    f.t += dt;
+    const HOLD = 0.9, GO = 0.9;
+    if (f.t < HOLD) {
+      const k = Math.min(1, f.t / 0.25);
+      f.m.scale.setScalar(f.mag * (0.6 + 0.4 * (1 - (1 - k) ** 3)));
+      f.m.quaternion.copy(f.q).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.45 * Math.sin(f.t * 5) * (1 - f.t / HOLD)));
+      f.m.position.copy(f.from).add(new THREE.Vector3(0, 0.03 * Math.sin(f.t * 6), 0));
+    } else {
+      const k = Math.min(1, (f.t - HOLD) / GO), e = k * k * (3 - 2 * k);
+      f.m.quaternion.copy(f.q);
+      f.m.position.lerpVectors(f.from, f.to, e);
+      f.m.scale.setScalar(f.mag + (1 - f.mag) * e);
+    }
+    rowFlash.position.copy(f.m.position).add(new THREE.Vector3(0, 0.1 * f.m.scale.x + 0.12, 0));
+    if (f.t >= HOLD + GO) {
+      f.m.removeFromParent();
+      ROW.fly.splice(ROW.fly.indexOf(f), 1);
+      setVis(f.real, true);
+      showTag(rowFlash, false);
+    }
+  }
+}
+function bFly(real, text) {
+  bFlyStop();
+  setVis(real, false);
+  real.parent.updateMatrixWorld(true);
+  const to = real.getWorldPosition(new THREE.Vector3());
+  const toCam = X.camera ? X.camera.position.clone() : new THREE.Vector3(...VIEWS[1].pos);
+  const dir = toCam.sub(to).setY(0).normalize();
+  const from = to.clone().addScaledVector(dir, 0.8).add(new THREE.Vector3(0, 0.45, 0));
+  const m = cloneBare(real);
+  setVis(m, true);
+  world.add(m);
+  m.position.copy(from);
+  rowFlash.element.innerHTML = text;
+  showTag(rowFlash, true);
+  ROW.fly.push({ m, real, from, to, q: real.getWorldQuaternion(new THREE.Quaternion()), mag: 3.5, t: 0 });
+}
+function bFlyStop() {
+  for (const f of ROW.fly) (f.m.removeFromParent(), setVis(f.real, true));
+  ROW.fly.length = 0;
+  showTag(rowFlash, false);
+}
+// n：这一条方案填的台数（不在 ⑥ 时 0）；mode：哪个画面；name：控制器型号
+function libRow(n, mode, name) {
+  if (n === ROW.shown && mode === ROW.mode) return;
+  const prev = mode === ROW.mode ? ROW.shown : 0;
+  if (ROW.mode && (mode !== ROW.mode || !n)) bFlyStop(), libRowClear(ROW.mode);
+  ROW.mode = n ? mode : 0;
+  ROW.shown = n;
+  if (!n) return;
+  try {
+    const R = ROW_SLOTS[mode], base = R.base, max = base + R.slots.length;
+    const anim = prev > 0; // 刚进 ⑥ 直接摆好，之后每次加减才有动画
+    const drawn = Math.min(n, max), was = Math.min(prev, max);
+    const built = (ROW.built[mode] ??= []);
+    extraRooms(mode, drawn, anim); // 办公室满 3 台往右加办公室，机房满 4 台往左加机房
+    R.slots.forEach((_, i) => {
+      const no = base + i + 1, want = no <= drawn, had = no <= was;
+      if (!want && !built[i]) return;
+      const s = (built[i] ??= makeSlot(mode, i));
+      if (want) {
+        s.tag.element.innerHTML = `<b>${no}</b> 新增机组 · ${name} × 1`;
+        s.tag.element.style.background = "#0151A4";
+        s.tag.element.style.color = "#fff";
+        s.tag.element.className = ROW.rooms > 1 ? "tag tag-near" : "tag tag-main"; // 加了办公室、镜头拉远：每台的牌子只在近看时出，免得挤成一片
+        setVis(s.lines, true);
+        showTag(s.tag, true);
+        if (anim && !had) {
+          rowPop(s.unit, true);
+          rowPop(s.odu, true);
+          if (no === drawn) bFly(s.b, `+1 ${name} · 第 ${n} 个`); // 新加的最后一台：控制器放大飞到位
+          else setVis(s.b, true);
+        } else if (!had || !anim) {
+          for (const o of [s.unit, s.odu]) if (ROW.fx.find((f) => f.g === o)?.t == null) setVis(o, true);
+          if (!ROW.fly.some((f) => f.real === s.b)) setVis(s.b, true);
+        }
+      } else if (had || !anim) {
+        setVis(s.lines, false);
+        showTag(s.tag, false);
+        if (ROW.fly.some((f) => f.real === s.b)) bFlyStop();
+        setVis(s.b, false);
+        for (const o of [s.unit, s.odu]) anim ? rowPop(o, false) : setVis(o, false);
+      }
+    });
+    const d = n - prev;
+    showTag(rowTag[mode], true);
+    rowTag[mode].element.innerHTML = `${mode === 1 ? "主机" : "风管机"} <b>${n} 台</b> · ${name} <b>× ${n}</b>（每 1 个${mode === 1 ? "机组" : "风管机"}一个）${anim && d ? ` <span style="color:${d > 0 ? "#16a34a" : "#dc2626"}">${d > 0 ? "+" : "−"}${Math.abs(d)} 台</span>` : ""}${n > max ? `<br><small>画了 ${max} 台，其余 ${n - max} 台一样每台一个 ${name}</small>` : ""}`;
+  } catch (err) {
+    console.warn("方案库 ⑥：加减机组出错，已跳过：", err);
+  }
+}
+function libRowClear(mode) {
+  for (const s of ROW.built[mode] ?? []) {
+    if (!s) continue;
+    for (const o of [s.unit, s.b, s.odu, s.lines]) setVis(o, false);
+    showTag(s.tag, false);
+  }
+  showTag(rowTag[mode], false);
+  ROOMS[mode].forEach((rm) => rm && (setVis(rm.g, false), showTag(rm.tag, false)));
+  if (ROW.rooms > 1) LIB_CAM.all(); // 加过房间：镜头拉回原来那间
+  ROW.rooms = 1;
+}
+
+// 讲解条右上角两个按钮 = 场景原来的两个方案（名字、产品读矩阵 MODES）：方案 1 开第 1 条，方案 2「多机互为备用」开第 3 条
+// 11-13 用户：第 2 条「传感器联动」放在「多机互为备用」后面，第三个按钮
+const LIB_TABS = [
+  ...[{ seqs: [1], mode: 1 }, { seqs: [3, 4], mode: 2 }].map(({ seqs, mode }) => ({ seq: seqs[0], seqs, name: MODES[mode - 1]?.name ?? "", sub: (MODES[mode - 1]?.products ?? []).join(" + ") })),
+  { seq: 2, seqs: [2], name: plan2.name, sub: "温度传感器" },
+];
+const LIBUI = mountLibrary({ PLANS: { 1: plan1, 2: plan2, 3: plan3, 4: plan4 }, modeTabs: LIB_TABS, fly: (k) => LIB_CAM[k]?.(), onChange: libChange, onPlay: libPlay });
+// 场景框架重画底部面板（X.sync）会把产品小卡换回场景方案的卡片：方案库开着就再画回讲解条的小卡
+{
+  const sync = X.sync;
+  X.sync = () => (sync(), LIB.open && LIBUI.renderKit());
+}
+// 等第一帧跑完（场景先按默认方案摆好）再打开方案库第 N 条，免得进场的初始化把方案库摆的样子盖掉
+let libBoot = LIB_N;
+onFrame((dt) => {
+  if (libBoot) (LIBUI.open(libBoot), (libBoot = 0));
+  popTick(dt);
+  for (const s of ROW.built[ROW.mode] ?? []) if (s?.odu.visible) s.rotors.forEach((rt) => (rt.axis === "z" ? (rt.rotation.z += 12 * dt) : (rt.rotation.y += 12 * dt)));
+  for (const q of [...LIBQ]) {
+    if ((q.t -= dt) > 0) continue;
+    LIBQ.splice(LIBQ.indexOf(q), 1);
+    if (typeof q.key === "function") {
+      q.key();
+      continue;
+    }
+    X.state[q.key] = q.v;
+    X.sync();
+  }
+});
+
 X.start();
