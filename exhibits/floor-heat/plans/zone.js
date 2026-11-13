@@ -324,6 +324,7 @@ export default function buildZone(ctx) {
   const recBox = (cab, x) => union(bx(x, 0.12), ptBox(V(cab, [REC[0], 0.4, REC[2]]), 0.15));
   const S_DIR = [0.3, 0.24, 1];
   VIEW.f1house = () => ({ box: LIB.plan?.heat === "ground" ? box3([-8, -1.8, -4.1], [8, F2 + 3.1, 3]) : box3([-8, 0, -3], [8, F2 + 3.1, 3]), dir: [0.22, 0.3, 1] }); // 整栋楼：B1 热源、两层房间（水地源热泵：连后墙外的地埋管一起框进来）
+  VIEW.f1inlet = () => ({ box: box3([-5.3, 0.2, -3.2], [-3.4, 2.4, -1.4]), dir: [-0.8, 0.22, 0.55] }); // 市政：热力入口（关断阀、除污器、调节阀、热量表）和板换，从西南前方看（东边看会被板换挡住）
   VIEW.f1field = () => ({ box: box3([-6.0, -1.8, -4.2], [-2.6, 4.5, -1.6]), dir: [-0.55, 0.35, -0.75] }); // 水地源热泵：从东北后方往下看机组背面、穿墙的两根管和地埋管
   VIEW.f1mf = () => ({ box: allBox(), dir: S_DIR });
   VIEW.f1mf1 = () => ({ box: union(mfBox(F1), bx(PX)), dir: S_DIR });
@@ -368,7 +369,7 @@ export default function buildZone(ctx) {
     },
     stages: {
       1: { say: `4 个房间的地暖一直全开：2F 次卧用不上热，那一路照样走热水，${H.waste}。`, keys: ["feel", "nosee", "boil"], doors: [], cam: "f1house", quiet: true,
-        tour: [{ label: "整栋楼", cam: "f1house", hold: 3.4 }, ...(meta.heat === "ground" ? [{ label: "热泵机组 · 室外地埋管", cam: "f1field", hold: 3.6 }] : []), { label: "两层的分集水器", cam: "f1mf" }] }, // 水地源热泵：加一站看地源（11-13 用户）
+        tour: [{ label: "整栋楼", cam: "f1house", hold: 3.4 }, ...(meta.heat === "ground" ? [{ label: "热泵机组 · 室外地埋管", cam: "f1field", hold: 3.6 }] : meta.heat === "city" ? [{ label: "热力入口 · 板式换热器", cam: "f1inlet", hold: 3.6 }] : []), { label: "两层的分集水器", cam: "f1mf" }] }, // 水地源热泵：加一站看地源（11-13 用户）
       2: { keys: ["pre", "cut"], doors: [], cam: "f1mf", quiet: true },
       3: { keys: [], doors: [], cam: "f1mf", quiet: true },
       4: { say: "跟着「下一步」一步步装。", cloudScale: 1.6, quiet: true },
