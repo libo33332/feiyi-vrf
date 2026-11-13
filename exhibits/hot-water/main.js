@@ -1154,11 +1154,11 @@ const SITE = {
   sensorScale: 1.3, sensorDip: 0.06,
   heat: { boiler: { at: [BX - 0.7, 2.12, BZ + 0.35] } },
   heatBox: { boiler: [[BX - 1.7, 0, BZ - 0.9], [BX + 1.6, 2.8, BZ + 0.9]] },
-  heatTagAt: [BX - 0.3, 2.95, BZ + 0.9], noteAt: [1.2, 2.7, 1.8], cloudAt: [3.0, 3.3, 3.8],
+  heatTagAt: [BX - 0.3, 2.95, BZ + 0.9], noteAt: [1.2, 2.7, 1.8], cloudAt: [X1 + 2.2, 6.2, 0.6], /* 云平台：楼东边外面、半空（11-13 用户：放在楼里看着像在内部） */
   rooms: [{ at: [-5.8, F2 + 1.5, Z0 + 0.01], name: "2F 客房" }, { at: [-5.8, F3 + 1.5, Z0 + 0.01], name: "3F 客房" }],
   roomsBox: [[-7.0, F2 + 0.4, Z0 - 0.05], [-4.4, F3 + 2.3, -1.4]],
   b1: [[-8, 0, -3.05], [8, 3.9, 3]], pumpsBox: [[3.1, 0, 0], [5.3, 2.0, 2.1]],
-  zone: { x0: -1.3, x1: 0.4, y: 2.3, top: 3.95, oldX: -2.0, newX: -2.65, boxY: 1.0 }, zoneCloud: [-0.6, 3.4, 1.4], // 集水器分区：分集水器、两个箱子
+  zone: { x0: -1.3, x1: 0.4, y: 2.3, top: 3.95, oldX: -2.0, newX: -2.65, boxY: 1.0 }, zoneCloud: [X1 + 2.2, 6.2, 0.6], // 集水器分区：分集水器、两个箱子
   hrhp: { at: [-1.2, 1.6], tankIn: [BTX - 0.55, 2.2, BTZ + Math.sqrt(BTR * BTR - 0.3025)], tankOut: [BTX - 0.75, 0.6, BTZ + Math.sqrt(BTR * BTR - 0.5625)], top: 3.95, cabY: 0.6, oldX: -0.5, newX: 0.25 }, // 热回收水源热泵
   SUP, RET, valveBody, setValve,
 };

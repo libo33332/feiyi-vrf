@@ -215,7 +215,7 @@ export default function buildZone(ctx, meta) {
   // ⑤ 节能效益时间线（秒；2026-11-13 用户嫌快，5.8 → 12.2 秒）：① 各分区 → 云平台 0～6（光点 1.0～3.0，云平台说话 3.4，下发 4.4～5.8）
   //   ② 1F 大堂关阀 6 起，镜头 7.1 到位后：FQ71A → 阀 7.3～8.9，阀 9.0～10.6 转到关，10.2 停循环，10.9 出结论
   const TL = { s: [6.0], sig: [1.0, 3.0], say: 3.4, dn: [4.4, 5.8], cmd: [7.3, 8.9], shut: [9.0, 10.6], stop: 10.2, note: 10.9, dur: 12.2 };
-  item(() => LIB.fx && LIB.fxT > TL.say && tour0(), MS, X.tag(SIG, `1F 大堂洗手间回水 <b>53 ℃</b>：几乎不降温，没在用热水 → 关掉这一路`, [S.zoneCloud[0], S.zoneCloud[1] + 0.6, S.zoneCloud[2]], `${TG} tag-cmd`));
+  const cloudSay = item(() => LIB.fx && LIB.fxT > TL.say && tour0(), MS, X.tag(SIG, `1F 大堂洗手间回水 <b>53 ℃</b>：几乎不降温，没在用热水 → 关掉这一路`, [S.zoneCloud[0], S.zoneCloud[1] + 0.6, S.zoneCloud[2]], `${TG} tag-cmd`));
   item(() => LIB.fx && LIB.fxT > TL.note, MS, T(`热水只在要用的分区循环 → 管路少散热、锅炉少烧`, [(X0 + X1) / 2, YM - 0.45, ZR + 0.5], `${TG} tag-note`));
   const mkLink = (x) => { const tip = new V3(x, BOX.y + BOX.h + 0.06, BOX.z + 0.04); return { wv: waves(SIG, tip.toArray(), { size: 0.3 }), up: link(SIG, tip, CLOUDV, { color: BLUE, lift: 0.5, dots: 3, speed: 0.45, opacity: 0.85, near: 0.03, far: 0.12 }), dn: link(SIG, CLOUDV, tip, { color: ORANGE, lift: 0.4, dots: 3, speed: 0.6, opacity: 0.95, near: 0.035, far: 0.13 }) }; };
   const sigPts = (k, bx) => { const x = XS3[k], f = fqAt(k); return [[x + 0.03, YT, ZR + 0.17], [x + 0.09, YT, ZR + 0.17], [x + 0.09, YT, ZR + 0.03], [x + 0.09, tray(1), ZR + 0.03], [x + 0.09, tray(1), S.trayZ], [bx + XRS, tray(1), S.trayZ], [bx + XRS, tray(1), WZW], [bx + XRS, BOX.y + f.y - 0.026, WZW], [bx + f.x + 0.03, BOX.y + f.y - 0.026, WZW]]; };
@@ -406,8 +406,11 @@ export default function buildZone(ctx, meta) {
     FBX.tag.userData.pieceVis = !on;
     if (on && PBX.t < 0.85) hide(tSpot, true), hide(tPwO, true);
     cloud.position.copy(CLOUDV);
-    const sc = st?.cloudScale ?? 1;
-    cloud.scale.set(0.7 * sc, 0.42 * sc, 1);
+    const SCN = st?.cloudScale ?? 1;
+    // 云平台大小跟着镜头远近（11-13 用户：大场景镜头下云太小、看不出在楼外面）：离得越远放得越大，屏幕上大致一样大；近景不小于这一块写的 cloudScale
+    const csc = Math.max(SCN, 0.13 * X.camera.position.distanceTo(CLOUDV));
+    cloud.scale.set(0.7 * csc, 0.42 * csc, 1);
+    cloudSay.position.set(CLOUDV.x, CLOUDV.y + 0.21 * csc + 0.3, CLOUDV.z);
   }
   return { plans: { [meta.seq]: plan }, regions: { [meta.seq]: [box(...S.b1[0], ...S.b1[1])] }, tick };
 }
