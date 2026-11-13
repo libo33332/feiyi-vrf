@@ -59,9 +59,13 @@ export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -
         // 控制柜：门开着、W01P 和导轨 / 天线 / 485 线都摆到位
         const pv = map.get(C.cc.pivot);
         if (pv) pv.rotation.y = -1.95;
-        for (const pg of X.pieces["W01P"] ?? []) {
+        for (const pg of [...(X.pieces["W01P"] ?? []), ...(X.pieces["30W开关电源"] ?? [])]) { // 30W开关电源：W01P 左边的导轨电源（11-12 用户定每台主机一个）
           const m = map.get(pg);
           if (m) (m.visible = ROW.cab), m.scale.setScalar(1), (m.position.y = pg.userData.home ?? pg.position.y);
+        }
+        for (const o of ctx.W01?.[0]?.p30 ?? []) { // 30W 电源那一段导轨、24V 线（lib-a.js）
+          const m = map.get(o);
+          if (m) m.visible = ROW.cab;
         }
         for (const it of C.ctl.kit.items) {
           const m = map.get(it.kind === "part" ? it.g : it.mesh);
@@ -72,10 +76,9 @@ export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -
       const t = new THREE.Object3D();
       t.position.copy(tip);
       g.add(t);
-      X.tag(g, `<b>${k + 1}# 主机</b>${ROW.cab ? " · W01P × 1" : ""}`, [top.x, top.y + C.cc.h + 0.55 + (k % 2) * 1.1, top.z], // 相邻两台一高一低，台数多时牌子不叠
-        "tag tag-main tag-lib tag-rule");
+      const tag = X.tag(g, "", [top.x, top.y + C.cc.h + 0.55 + (k % 2) * 1.1, top.z], "tag tag-main tag-lib tag-rule"); // 高度、文字每帧按台数摆（tick）
       const x0 = rowX(2)[k] ?? CHL_X[1];
-      return { g, x: x0, s: k < 2 ? 1 : 0, wv: waves(g, tip.toArray(), { size: 0.3 }), ln: link(SIG, t, CLOUDV, { color: BLUE, lift: 0.7, dots: 3, speed: 0.45, opacity: 0.8, near: 0.03, far: 0.12 }) };
+      return { g, k, tag, y0: top.y + C.cc.h + 0.55, x: x0, s: k < 2 ? 1 : 0, wv: waves(g, tip.toArray(), { size: 0.3 }), ln: link(SIG, t, CLOUDV, { color: BLUE, lift: 0.7, dots: 3, speed: 0.45, opacity: 0.8, near: 0.03, far: 0.12 }) };
     });
   }
   function tick(dt, mode) {
@@ -93,7 +96,12 @@ export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -
     ROWG.visible = live;
     if (!ROW.slots) return;
     const n = count(), xs = rowX(n);
+    // 牌子：4 台以内相邻两台一高一低（原来的样子）；5 台以上间距小，隔一台的也会叠（11-12 首页嵌着框窄查到），分三种高度、文字缩成「n# · W01P × 1」
+    const lv = n >= 5 ? 3 : 2, dy = n >= 5 ? 0.8 : 1.1;
     ROW.slots.forEach((sl, k) => {
+      sl.tag.position.y = sl.y0 + (k % lv) * dy;
+      const txt = `<b>${k + 1}#${n >= 5 ? "" : " 主机"}</b>${ROW.cab ? " · W01P × 1" : n >= 5 ? " 主机" : ""}`;
+      if (sl.tag.element.innerHTML !== txt) sl.tag.element.innerHTML = txt;
       const on = live && k < n;
       if (on && sl.s < 0.02) sl.x = xs[k]; // 新加的一台：直接在自己的位置落下来
       if (on) sl.x += (xs[k] - sl.x) * (1 - Math.exp(-dt / 0.25));

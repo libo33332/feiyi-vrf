@@ -392,9 +392,19 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     e.currentTarget.textContent = folded ? "展开" : "收起";
   });
   const productsOf = (mode) => new Set(modes[mode - 1].products);
+  // 这一件现在该不该出现（2026-11-12 照 01 的 kit 加，给本场景的方案库用）：
+  //   普通方案：方案的产品里有这个型号，且 userData.only 没把它排除；方案库自己的件（userData.libOnly）不出；
+  //   lib 方案（方案库）：只看 userData.lib 里有没有这个方案号（不在方案产品里的原有设备也能留着），再看 userData.when（按安装步骤一样样出现）
+  const shows = (name, g, wanted = productsOf(st.mode)) => {
+    const mode = modes[st.mode - 1];
+    if (mode.lib) return !!g.userData.lib?.includes(st.mode) && (g.userData.when ? !!g.userData.when(st) : true);
+    return wanted.has(name) && (!g.userData.only || g.userData.only.includes(st.mode)) && !g.userData.libOnly;
+  };
+  const panelHooks = []; // onPanel(fn)：每次刷新底部面板后调（方案库在产品卡片角上标数量）
   const buyerTags = (targets) =>
     targets?.length ? `<span class="mode-targets">${targets.map((t) => `<span class="mode-target" data-buyer="${t}" title="${BUYERS[t]}">${BUYER_LABELS[t]}</span>`).join("")}</span>` : "";
-  $("[data-modes]").innerHTML = modes.map((m) => `<button type="button" class="mode" data-mode="${m.id}"><span>${String(m.id).padStart(2, "0")}</span>${m.name}${buyerTags(m.targets)}</button>`).join("");
+  // hidden：不出按钮的方案（方案库的方案，由 plan-library.js 切进去）
+  $("[data-modes]").innerHTML = modes.filter((m) => !m.hidden).map((m) => `<button type="button" class="mode" data-mode="${m.id}"><span>${String(m.id).padStart(2, "0")}</span>${m.name}${buyerTags(m.targets)}</button>`).join("");
   const box2 = $("[data-inputs]");
   for (const input of inputs) {
     if (input.type === "range" && false) {
@@ -419,6 +429,10 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     st[b.dataset.press] = !st[b.dataset.press];
     syncPanel();
   }));
+  const inView = (g) => {
+    for (let o = g.parent; o; o = o.parent) if (!o.visible) return false;
+    return true;
+  };
   function syncPanel() {
     const mode = modes[st.mode - 1];
     $$(".mode").forEach((b) => b.setAttribute("aria-selected", String(Number(b.dataset.mode) === st.mode)));
@@ -426,9 +440,11 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     $("[data-kit]").innerHTML = mode.products.map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="../../thumbs/${name.replace(/\//g, "_")}.png" alt=""><span>${name}</span><a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a></button>`).join("");
     $$(".pcard").forEach((b) => b.addEventListener("click", (e) => {
       if (e.target.closest("a")) return;
-      const g = (pieces[b.dataset.product] ?? []).find((x) => !x.userData.only || x.userData.only.includes(st.mode));
+      const list = (pieces[b.dataset.product] ?? []).filter((x) => shows(b.dataset.product, x));
+      const g = list.find(inView) ?? list[0]; // 同型号放了好几处：先找当前看得见的那件
       if (g) spotlight(b.dataset.product, g);
     }));
+    for (const fn of panelHooks) fn(mode, st);
     for (const input of inputs) {
       if (input.type === "toggles") box2.querySelectorAll(`[data-toggle="${input.key}"]`).forEach((b) => {
         const on = st[input.key][Number(b.dataset.i)];
@@ -455,9 +471,9 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   }));
   // URL ?mode=N 直接跳到对应方案（从首页方案列表点击进入时使用）
   const urlMode = Number(new URLSearchParams(location.search).get("mode"));
-  if (urlMode >= 1 && urlMode <= modes.length) setMode(urlMode);
+  if (urlMode >= 1 && urlMode <= modes.length && !modes[urlMode - 1].hidden) setMode(urlMode);
   addEventListener("keydown", (e) => {
-    if (/^[1-9]$/.test(e.key) && Number(e.key) <= modes.length && document.activeElement?.tagName !== "INPUT") setMode(Number(e.key));
+    if (/^[1-9]$/.test(e.key) && Number(e.key) <= modes.length && !modes[Number(e.key) - 1].hidden && !modes[st.mode - 1].lib && document.activeElement?.tagName !== "INPUT") setMode(Number(e.key));
   });
   $("[data-reset]").addEventListener("click", () => (flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...view.pos), toTarget: new THREE.Vector3(...view.target) }));
 
@@ -476,8 +492,8 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     const wanted = productsOf(st.mode);
     for (const [name, groups] of Object.entries(pieces)) {
       for (const g of groups) {
-        // userData.only：这一件只在列出的方案里出现（同型号产品在不同位置各管各的方案）
-        const goal = wanted.has(name) && (!g.userData.only || g.userData.only.includes(st.mode)) ? 1 : 0;
+        // userData.only：这一件只在列出的方案里出现（同型号产品在不同位置各管各的方案）；lib 方案的规则见 shows()
+        const goal = shows(name, g, wanted) ? 1 : 0;
         g.userData.s ??= goal;
         g.userData.s += (goal - g.userData.s) * (1 - Math.exp(-dt / 0.18));
         const s = g.userData.s;
@@ -541,7 +557,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
   };
   // 镜头飞到指定位置（场景自己的演示动画用）
   const flyTo = (pos, target) => (flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...pos), toTarget: new THREE.Vector3(...target) });
-  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, flyTo, state: st, start, $ };
+  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, flyTo, state: st, start, $, setMode, modes, onPanel: (fn) => panelHooks.push(fn), refreshPanel: () => syncPanel(), camera, controls };
 }
 
 // 平滑跟随
