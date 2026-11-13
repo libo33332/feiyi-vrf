@@ -124,8 +124,8 @@ export function buildLibA(X, ctx0) {
     for (let o = g; o; o = o.parent) if (o === DUTY4?.g) { Object.assign(g.userData, { lib: ALL_LIB }); break; }
   }
 
-  // ---------- W01L 装进每台主机自己的控制柜（chiller-cabs.js，照 08 的 W01G）：主控板右边加一段导轨卡上 W01L，
-  //   485 通讯线（绿色）从 W01L 的 RTU 口接到主控板 485 口，柜顶 4G 吸盘天线。步骤键：rail1 / w1 / w1w / ant1（1# 主机），rail2 / w2 / w2w / ant2（2# 主机） ----------
+  // ---------- W01P 装进每台主机自己的控制柜（chiller-cabs.js，照 08 的 W01G）：主控板右边加一段导轨卡上 W01P，
+  //   485 通讯线（绿色）从 W01P 的 RTU 口接到主控板 485 口，柜顶 4G 吸盘天线。步骤键：rail1 / w1 / w1w / ant1（1# 主机），rail2 / w2 / w2w / ant2（2# 主机） ----------
   const W485 = new THREE.MeshStandardMaterial({ color: GREEN, emissive: GREEN, emissiveIntensity: 0.45, roughness: 0.5 });
   const W01 = CHL_CABS.map((C) => {
     const { cc, ctl, n } = C;
@@ -133,13 +133,13 @@ export function buildLibA(X, ctx0) {
     for (const it of byPhase("rail")) anim(`rail${n}`, W_S, it.set, 0.9);
     for (const it of byPhase("w485")) (it.mesh.material = W485), anim(`w${n}w`, W_S, it.set, 1.8);
     for (const it of [...byPhase("ant"), ...byPhase("antw")]) anim(`ant${n}`, W_S, it.set, 1.2);
-    const g = X.din(cc, "W01L", [W01G_AT.x, W01G_AT.y], { scale: W01G_AT.scale, text: `W01L · ${n}# 主机`, labelAt: [0, 0.2, 0.12] });
+    const g = X.din(cc, "W01P", [W01G_AT.x, W01G_AT.y], { scale: W01G_AT.scale, text: `W01P · ${n}# 主机`, labelAt: [0, 0.2, 0.12] });
     Object.assign(g.userData, { lib: W_S, libOnly: true, when: () => LIB.installed.has(`w${n}`), lift: 0.18 });
     const leds = W01G_LEDS.map((p, k) => led(g, p, ["#52f07a", "#52f07a", "#3fb6ff", "#ff3b2f"][k], { size: [0.0034, 0.0016] }));
     const hand = pulse(cc.g, ctl.rs485, { color: "#b8ffcf", r: 0.006 }); // 485 线里的通讯光点：方案的 tick 里 W01[i].hand(0～1)
-    item("rule", W_S, X.tag(cc.g, `<b>W01L × 1</b> · 每台主机一个`, [0, cc.h + 0.42, 0], "tag tag-main tag-lib tag-rule")); // 配套原则牌
+    item("rule", W_S, X.tag(cc.g, `<b>W01P × 1</b> · 每台主机一个`, [0, cc.h + 0.42, 0], "tag tag-main tag-lib tag-rule")); // 配套原则牌
     CABS.push([cc, `w${n}`]);
-    // 开关电源 50W（柜里只有 W01L 一件）：装在原厂 DC 24V 电源的位置上（11-10 用户截图圈的就是这里），红、黑两根 24V 线接到 W01L 底下的端子
+    // 开关电源 50W（柜里只有 W01P 一件）：装在原厂 DC 24V 电源的位置上（11-10 用户截图圈的就是这里），红、黑两根 24V 线接到 W01P 底下的端子
     { const zp = cc.inside.position.z, p0 = ctl.rs485.getPoint(0);
       psu(cc.inside, [0.022, 0.25, 0], { watt: 50, key: `w${n}`, schemes: W_S, size: [0.076, 0.084, 0.052], to: [[p0.x - 0.012, p0.y, p0.z - zp]] }); }
     return { C, cc, ctl, g, leds, hand, n };
@@ -155,12 +155,12 @@ export function buildLibA(X, ctx0) {
   portGlow.position.set(-0.0695, 0.322, zb + 0.005);
   c1.g.add(portGlow);
   item("has485", W_S, portGlow, X.tag(c1.g, "已有：主控板 485 通讯口（Modbus）", [-0.07, 0.43, zb + 0.06], "tag tag-main tag-lib"));
-  // kw：1# 主机功率牌（读数 libKw，方案 fx.kw 里写前后两个值）；out7：「主机出水 7 ℃ · 常年不调」；rec：W01L 产品说明牌（在柜里）
+  // kw：1# 主机功率牌（读数 libKw，方案 fx.kw 里写前后两个值）；out7：「主机出水 7 ℃ · 常年不调」；rec：W01P 产品说明牌（在柜里）
   const CHL_Z = CHLS[0].g.position.z;
   const KW_AT = [CHLS[0].gx + 0.55, 1.75, CHL_Z - 0.75];
   item("kw", W_S, X.tag(world, `1# 主机功率 <b data-screen="libKw"></b>`, KW_AT, "tag tag-main tag-lib"));
   item("out7", W_S, X.tag(c1.g, `主机出水 <b>7 ℃</b> · 常年不调`, [0, c1.h + 0.22, c1.d / 2 + 0.05], "tag tag-main tag-lib tag-warn"));
-  item("rec", W_S, X.tag(c1.g, `<b>W01L 水机控制器</b><br>接主控板 485 口 · 读运行数据<br>远程改出水温度 · 自带 4G 上云`, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3], "tag tag-main tag-lib tag-note tag-rec")); // 放在打开的柜门外侧（照 01-1 的 b2rec），不压柜顶天线
+  item("rec", W_S, X.tag(c1.g, `<b>W01P 水机控制器</b><br>接主控板 485 口 · 读运行数据<br>远程改出水温度 · 自带 4G 上云`, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3], "tag tag-main tag-lib tag-note tag-rec")); // 放在打开的柜门外侧（照 01-1 的 b2rec），不压柜顶天线
 
   // ---------- 3F、4F 客房后墙 1.5 m 各一台 4G 温湿度，下面插座插 24V 电源适配器。步骤键：r1 / r1p（3F）、r2 / r2p（4F） ----------
   // roomRow：某一块（stages[n].roomRow）由方案自己画一排「典型房间」（第 2、4 条 ⑥ 房间数跟着变），这时原来 3F、4F 的件和上云飞线收起
@@ -231,11 +231,11 @@ export function buildLibA(X, ctx0) {
   const CLOUD_ICON = sprite(drawCloud, 0.7, 0.42); // 画面为主的方案：蓝色云朵图标（11-09 用户：天气可以加个云的效果或 icon）
   SIG.add(CLOUD_ICON);
   item(() => LIB.installed.has("cloud") && !!LIB.plan?.v2, ANY_S, CLOUD_ICON);
-  for (const w of W01) { // W01L：柜顶天线 → 云平台
+  for (const w of W01) { // W01P：柜顶天线 → 云平台
     const wv = waves(w.cc.g, w.ctl.antennaTip.position.toArray(), { size: 0.3 });
     const l = link(SIG, w.ctl.antennaTip, CLOUDV, { color: BLUE, lift: 0.8, dots: 4, speed: 0.45, opacity: 0.85, near: 0.03, far: 0.12 });
     updates.push((dt, camera, mode) => {
-      const on = LIB.open && W_S.includes(mode) && LIB.installed.has("cloud") && LIB.installed.has(`ant${w.n}`) && !LIB.plan?.stages?.[LIB.stage]?.hideUplink ? 1 : 0; // 柜顶装了天线才上云（第 4 条方式二 W01L 装在新加的飞奕集控箱里，主机柜顶没有天线）
+      const on = LIB.open && W_S.includes(mode) && LIB.installed.has("cloud") && LIB.installed.has(`ant${w.n}`) && !LIB.plan?.stages?.[LIB.stage]?.hideUplink ? 1 : 0; // 柜顶装了天线才上云（第 4 条方式二 W01P 装在新加的飞奕集控箱里，主机柜顶没有天线）
       wv(dt, on, camera);
       l(dt, on, camera);
     });
@@ -387,7 +387,7 @@ export function buildLibA(X, ctx0) {
       w.leds[2](powered && LIB.installed.has("cloud") ? (Math.sin(T * 9) > 0 ? 1 : 0.2) : 0);
       w.leds[3](0);
       w.hand(null); // 485 光点：方案的 tick 要用就再设
-      // ③ 推荐产品：W01L 半透明（模型是陆续加载的，每帧看一遍）
+      // ③ 推荐产品：W01P 半透明（模型是陆续加载的，每帧看一遍）
       const ghost = LIB.open && LIB.preview;
       w.g.traverse((o) => {
         if (!o.isMesh || o.userData.ghostOn === ghost) return;

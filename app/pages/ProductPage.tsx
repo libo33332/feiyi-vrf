@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { SOURCE_TEXT } from "../../src/product-models.js";
 import { productById, productLink, products, productThumb, publicUrl, sceneLink, usesOf, BUYER_SHORT } from "../data/catalog";
+import { usePrices } from "../../src/home/auth.js";
 import ProductViewer, { type ViewName } from "../three/ProductViewer";
 import Card from "../ui/Card";
 import s from "./pages.module.css";
@@ -33,6 +34,8 @@ export default function ProductPage() {
   });
   const [loading, setLoading] = useState(false);
   const uses = usesOf(p.id);
+  // 单价：和首页产品库卡片、方案库配置清单同一个价（服务器价格表，后台「价格」改的就是它，按账号折扣算好）；看不到价的账号不显示
+  const prices = usePrices() as Record<string, number> | null | undefined;
   const groups = [...new Set(products.map((x) => (x.third ? "第三方配套" : x.cat)))];
 
   return (
@@ -86,6 +89,18 @@ export default function ProductPage() {
         <p className={s.cat}>{p.third ? `第三方配套 · ${p.iface}` : `自研控制器 · ${p.cat}`}</p>
         <h1 className={s.pTitle}>{p.third ? p.name : p.id}</h1>
         {!p.third && <p className={s.pSub}>{p.name}</p>}
+        {prices && (
+          <p className={s.price} data-ui="product-price">
+            {prices[p.id] ? (
+              <>
+                <i>¥</i>
+                {prices[p.id]}
+              </>
+            ) : (
+              <em>暂无报价</em>
+            )}
+          </p>
+        )}
         <span className={s.badge}>{SOURCE[p.source ?? "placeholder"] ?? SOURCE.placeholder}</span>
         {p.note && <p className={s.note}>{p.note}</p>}
         {p.role && <p>{p.role}</p>}

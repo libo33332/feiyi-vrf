@@ -43,7 +43,7 @@
 app/
   main.tsx              入口
   router.tsx            路由表
-  base.ts               网站根目录、public 文件地址
+  base.ts               网站根目录、public 文件地址、页面地址 siteUrl()、接口地址 apiUrl()（线上都在 /baibaoxiang/ 下）
   styles/tokens.css     设计变量（改整站风格只改这里）
   styles/base.css       基础样式（只作用在新框架页面的根 .app 里，不改场景外观）
   data/catalog.ts       产品、场景、方案矩阵（数据源仍是 data/*.json、src/scenes.js）
