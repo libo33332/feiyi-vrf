@@ -1,7 +1,7 @@
 // 「方案库」tab 没选方案时的中间区域：符合左边筛选（系统、投资档、分类）的方案卡片列表，顶上一个搜索框（按方案名、配套产品、说明搜，也搜左边还没筛到的目录层和投资档；空格分开的几个词都要对上）。
 // 点卡片选中方案（中间换成它的 3D 场景）；卡片右上角原来的「3D」角标 2026-11-11 用户说不用显示，去掉了。搜索词由 App 记在网址里（?kw=），从 3D 回来还在
 import { useMemo } from "react";
-import { ALL, INVESTS, TREE, NODE, PARENT, SCHEMES, schemesUnder, schemesIn, rateOf } from "./model.js";
+import { ALL, INVESTS, TREE, NODE, PARENT, SCHEMES, schemesUnder, schemesIn, selfRateOf } from "./model.js";
 
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
 // 所属目录（去掉「产品方案 › 系统级」两层）
@@ -80,7 +80,7 @@ export default function SchemeList({ filter, setFilter, cat, onCat, kw, setKw, o
         )}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
           {g.list.map((it) => {
-            const rate = rateOf(it.l);
+            const rate = selfRateOf(it.l); // 节能率报自己省（原文「5%*50%」报 5%，2026-11-11 用户：方案库索引页全部这样，和右边配置清单一致）
             // 深色下卡片用 #232328，比页面底色 #0f0f12 亮一档，免得糊在一起；标题用浅灰，不用纯白
             return (
               <button key={it.l} type="button" onClick={() => onSelect(it.l)} className="flex cursor-pointer flex-col gap-2 rounded-xl bg-white p-4 text-left dark:bg-[#232328]">

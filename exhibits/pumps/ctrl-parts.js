@@ -84,6 +84,12 @@ export function pumpStation(parent, [x, y, z], name) {
   const start = button(-0.045, "#2fb35a"), stop = button(0.045, "#d8322b");
   const rec = { g, lever, run, fault, start, stop, sa: "auto", angle: SA_ANGLE.auto, press: 0, pressed: null };
   lever.rotation.z = rec.angle;
+  // 方案库加的（2026-11-12，照 01 的同名函数）：set(u) 直接把手柄摆到「手动（本地）」u = 0 和「自动（远程 / 飞奕）」u = 1 之间
+  rec.set = (u) => {
+    rec.angle = SA_ANGLE.hand + (SA_ANGLE.auto - SA_ANGLE.hand) * Math.max(0, Math.min(1, u));
+    lever.rotation.z = rec.angle;
+    rec.sa = u >= 0.5 ? "auto" : "hand";
+  };
   // 每帧：手柄转到目标挡位，指示灯按状态亮灭；按下的按钮往里缩一下
   rec.update = (dt, { running, alarm = false }) => {
     rec.angle += (SA_ANGLE[rec.sa] - rec.angle) * (1 - Math.exp(-dt / 0.08));
