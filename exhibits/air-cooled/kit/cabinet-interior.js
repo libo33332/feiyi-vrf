@@ -507,6 +507,9 @@ export const CABINET_LAYOUTS = {
   },
 };
 
+// 方案库里的水泵柜（2026-11-12，照 01 的 DUTY-4-OLD）：方案库里水泵柜是客户原有的变频柜，下排导轨上那排飞奕模块（FQ31 / FQ22）是改造后才有的，这里不画，导轨空出来（FQ24 加装在这里）
+CABINET_LAYOUTS['DUTY-4-OLD'] = { ...CABINET_LAYOUTS['DUTY-4'], items: CABINET_LAYOUTS['DUTY-4'].items.filter((it) => it.kind !== 'module') };
+
 // 柜内器件的进深（图纸毫米，从安装板正面算起）
 const DEPTH = { psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, aiz: 60, fuse: 62, mcb: 70, contactor: 60, tblock: 40, nbar: 12, gbar: 10, firebag: 60, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
 const MODELS = { module: 'FQ2301', fq11: 'FQ11', w01: 'W01p01', fq12: 'FQ12', w01p: 'W01P' };
