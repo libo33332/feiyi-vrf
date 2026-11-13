@@ -574,6 +574,32 @@ function a02Wires(g, P, o = {}) {
   out.push({ grp: "4G 天线", cap: ant, ...mk([at(50, -9, 22), at(50, -20, 22), at(53, -34, 18), [P.x + 0.053, ductDown, inDuct]], "#1d1f22", 0.0019) });
   return out;
 }
+// S75G 接线（参考 参考/33.png，11-13 用户）：机身宽 102、高 152、厚 44 mm（模型毫米，原点在底面中心、背面贴导轨）；
+//   底边左边一组绿色端子「电源」、中间一组绿色端子「空调」（X Y），右下角 ANT 天线口；线都从底边向下进电控仓下方线槽。
+function s75Wires(g, P, o = {}) {
+  // 11-13 用户（参考 参考/34.png）：线要接进 S75G 自己底下那排绿色端子，不另外画端子块、中间不留空。
+  //   按模型量的位置（毫米，网关组局部）：机身下沿 y ≈ 25；绿色端子排 x -29～20、y 16～42、z 17～39（底面 y ≈ 16）；ANT 接头 x 32～43，最下面的针脚 x 36～39、y 0～14、z 27～30。
+  const ductDown = o.down, inDuct = o.z;
+  const at = (x, y, z) => [P.x + x * 0.001, P.y + y * 0.001, P.z + z * 0.001];
+  const mk = (pts, color, r = 0.0013) => {
+    const geo = new THREE.TubeGeometry(bend(pts, 0.006), 60, r, 6);
+    const m = new THREE.Mesh(geo, (WIRE_M[color] ??= mat(color, { rough: 0.5 })));
+    g.add(m);
+    return { m, n: geo.index.count };
+  };
+  const out = [];
+  // 从端子排里面（y 20，插进端子底面以上）往下出，再往前一点、往下进线槽
+  for (const [grp, xs, cols] of [["电源", [-24, -16], ["#c8302b", "#1d1f22"]], ["空调", [4, 12], ["#2457c5", "#e9e9e9"]]]) {
+    xs.forEach((x, i) => {
+      const c = cols[i], xx = x + (i ? 1 : -1);
+      out.push({ grp, ...mk([at(x, 20, 28), at(x, 4 - i * 3, 28), at(xx, -14 - i * 3, 26), [P.x + xx * 0.001, ductDown, inDuct]], c) });
+    });
+  }
+  // ANT：黑色馈线接在模型自带的天线针脚下端
+  out.push({ grp: "4G 天线", ...mk([at(37.5, 2, 28.5), at(37.5, -10, 28.5), at(40, -24, 24), [P.x + 0.04, ductDown, inDuct]], "#1d1f22", 0.0019) });
+  return out;
+}
+const S75_STEPS = [[["电源"], "电源"], [["空调"], "空调 X Y"], [["4G 天线"], "ANT 4G 天线"]];
 // A03FG 接线（参考 参考/22.png）：模块窄长（宽 29、高 130、深 102 mm），侧面朝外、正面贴牌朝 +z。
 // 顶部后侧绿色电源插头（z ≈ 28～36）红蓝线向上进上方线槽；底部两组绿色端子（z 28～50、58～92）接 X1Y1～X4Y4 四路总线，红蓝成对向下进下方线槽。
 function a03Wires(g, P) {
@@ -1002,7 +1028,7 @@ function outdoorUnit(o) {
     const ring = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.15, 0.09), new THREE.MeshBasicMaterial({ color: "#2a9bff", transparent: true, opacity: 0, depthWrite: false }));
     ring.position.set(-0.27, 0.8, back + 0.037);
     g.add(ring);
-    gw = { id: "A02SG", m, t, ring, parent: g, door: doorL, base: m.position.clone(), wires: a02Wires(g, m.position, { up: 0.93, down: 0.67, z: fz - RD + 0.012 }) }; // 线收进 A02 上下两道横线槽
+    gw = { id: "A02SG", m, t, ring, parent: g, door: doorL, base: m.position.clone(), wires: a02Wires(g, m.position, { up: 0.93, down: 0.67, z: fz - RD + 0.012 }), wireOpt: { down: 0.67, z: fz - RD + 0.012 } }; // 线收进 A02 上下两道横线槽
   }
   return { g, rotors, led, label, spin: 0, mats, gw, doorL };
 }
@@ -1248,10 +1274,11 @@ const person = (() => {
 // ---------- 镜头 ----------
 let anim = null;
 function fly(target, pos) {
+  if (globalThis.__flySkip?.()) return;
   anim = { t: 0, p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, dur: 0.9 };
   // 方案库里远距离换镜头（例如 推荐产品 柜里特写 → 配套数量 屋面全景）：不走直线，先往后退出来、抬高，再落到新位置，免得镜头穿过柜子、外机（11-12 用户：穿模）
   const d = anim.p0.distanceTo(pos);
-  if (LIB.open && d > 2.5) {
+  if (LIB.open && !DEMO.on && d > 2.5) { // 只在换块时走弧线；动画里的镜头照原样直飞（11-13：动画里也走弧线会一顿一顿）
     const back = anim.p0.clone().sub(anim.t0).setY(0);
     if (back.lengthSq() < 1e-6) back.set(0, 0, 1);
     back.normalize();
@@ -2343,6 +2370,7 @@ let demoRun = 0; // 每次播放 +1，停止 / 重播时旧的计时自动作废
 // 跳步（点下方步骤条）：从第 demoFrom 步开始看，前面的步骤照样执行一遍，但等待、动画瞬间做完，场景状态（升温、预警、接线、柜门……）和一路看下来一样
 let demoFrom = 0, demoAt = 0;
 const skipping = () => demoAt < demoFrom;
+globalThis.__flySkip = skipping;
 const wait = (ms, id) => new Promise((res, rej) => (skipping() ? (id === demoRun ? res() : rej("stop")) : setTimeout(() => (id === demoRun ? res() : rej("stop")), ms)));
 const tween = (ms, id, fn) => new Promise((res, rej) => {
   if (skipping()) return id === demoRun ? (fn(1), res()) : rej("stop");
@@ -2356,6 +2384,7 @@ const tween = (ms, id, fn) => new Promise((res, rej) => {
   step();
 });
 function caption(step, title, body = "") {
+  if (GW_SWAP.on) [title, body] = [title, body].map((x) => x.replace(/A02SG/g, "S75G")); // 方案库分户计费：讲的是 S75G
   cap.innerHTML = `<span class="dc-step">${step}</span><b>${title}</b>${body}`;
   cap.classList.add("show");
 }
@@ -2646,7 +2675,7 @@ async function playBill(from = 0, { until = null } = {}) {
     caption("② 推荐产品", `前往 ${oduName(S.odu[BILL_S])}`, `<p class="dc-note">205～208 的内机都接在这台外机上，在它的电控仓里装 A02SG</p>`);
     fly(odu.g.localToWorld(new THREE.Vector3(-0.2, 0.8, 0)), odu.g.localToWorld(new THREE.Vector3(0.8, 2.0, 5.0)));
     await wait(1300, id);
-    await installGw(bg, odu.g, A02_STEPS, [0, 0.03, 0.04], [0.1, 0.13, 1.25], id, { no: "②", where: `拆下 ${oduName(S.odu[BILL_S])}左侧检修门板，卡装到电控仓 35 mm 导轨上` });
+    await installGw(bg, odu.g, GW_SWAP.on ? S75_STEPS : A02_STEPS, [0, 0.03, 0.04], [0.1, 0.13, 1.25], id, { no: "②", where: `拆下 ${oduName(S.odu[BILL_S])}左侧检修门板，卡装到电控仓 35 mm 导轨上` });
     // ④ A02SG 分户计量（高亮）：镜头退到外机正前方
     document.body.classList.add("gw-closeup");
     glow = true;
@@ -2664,7 +2693,7 @@ async function playBill(from = 0, { until = null } = {}) {
     caption("② 上云 · 效果", "飞奕云平台按房间出电费账单", `<p class="dc-note">A02SG 经 4G 上云，账单显示在右侧「分户计费 · 云端账单」：每户按自己实际用的电单独收费，不再平摊</p>`);
     S.billDemo = () => `<section class="cc demo-billcard"><header class="cc-h"><h3>分户计费 · 云端账单<small>2F 原点设计 205～208</small></h3></header>
       <table class="dc-bill"><thead><tr><th>房间</th><th>状态</th><th>电量</th><th>电费</th></tr></thead><tbody>${rows()}</tbody></table>
-      <p class="note">${tf.name}时电价 ${tf.price.toFixed(2)} 元/kWh（示意）· 2F-B 外机里的 A02SG 采集 → 飞奕云平台按房间计费</p></section>`;
+      <p class="note">${tf.name}时电价 ${tf.price.toFixed(2)} 元/kWh（示意）· 2F-B 外机里的 ${GW_SWAP.on ? "S75G" : "A02SG"} 采集 → 飞奕云平台按房间计费</p></section>`;
     setSide("vp", true);
     for (let n = 0; n < 12; n++) {
       render();
@@ -2690,6 +2719,7 @@ const LIB_CAM = {
   odu: () => { const B = ROOF_BUS, p = B.g.localToWorld(new THREE.Vector3(...B.pts[0])); p.y += 0.25; fly(p, p.clone().add(new THREE.Vector3(0.9, 1.3, 3.0))); },
   bus: () => { const B = ROOF_BUS, a = B.g.localToWorld(new THREE.Vector3(...B.pts[0])), b = B.g.localToWorld(new THREE.Vector3(...B.pts[4])), m = a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, 0.45, 0)); fly(m, m.clone().add(new THREE.Vector3(0.5, 1.1, 2.9))); },
   f2: () => { const c = new THREE.Vector3((unitX(4) + unitX(7)) / 2, ceil(1) - 0.4, CZ); fly(c, c.clone().add(new THREE.Vector3(0.5, 6, 13.5))); }, // 2F 原点设计 205～208
+  bodu0: () => { const g = O3[BILL_S].g; g.updateMatrixWorld(true); fly(g.localToWorld(new THREE.Vector3(-0.2, 0.8, 0)), g.localToWorld(new THREE.Vector3(0.8, 2.0, 5.0))); }, // 分户计费推荐产品：和动画第一个镜头（前往外机）一样，点了接着播不再前后拉一下
   bodu: () => { const g = O3[BILL_S].g; g.updateMatrixWorld(true); fly(g.localToWorld(new THREE.Vector3(-0.1, 0.75, 0.3)), g.localToWorld(new THREE.Vector3(0.3, 1.3, 2.4))); }, // 2F-B 外机正面（A02 装在里面）
   rcab: () => fly(roofPt(0.05, CH / 2 + 0.1, 0), roofPt(0.3, CH / 2 + 0.45, 2.8)), // 柜门正前方，整台柜子和开着的门都在画面里，A03FG 在正中
   roof: () => { const c = roofPt(2.5, 0.8, 0); fly(c, c.clone().add(new THREE.Vector3(4, 5, 9))); },
@@ -2703,8 +2733,39 @@ function libOriginStop() {
   slider.value = S.outdoorT;
   stopDemo(true);
 }
+// 方案库分户计费（lib=2）：2F-B 外机电控仓里的 A02SG 换成 S75G（11-13 用户：S75G 就装在 A02 的位置上）。
+//   做法：S75G 造型挂在 A02SG 那个网关组里（同样毫米、背面贴导轨），A02 自己的造型藏掉；安装动画、接线、闪光照旧用这个组。不在 lib=2 时换回 A02。
+const GW_SWAP = { on: false, m: null };
+function gwSwap(on) {
+  const gw = O3[BILL_S]?.gw;
+  if (!gw) return;
+  if (on && !GW_SWAP.m) {
+    GW_SWAP.m = PRODUCTS.find((p) => p.id === "S75G").build();
+    gw.m.add(GW_SWAP.m);
+    GW_SWAP.a02W = gw.wires;
+    GW_SWAP.s75W = s75Wires(gw.parent, gw.base, gw.wireOpt);
+    GW_SWAP.s75W.forEach((w) => wireGrow(w, 0));
+  }
+  if (GW_SWAP.m && GW_SWAP.on !== on) {
+    const shown = gw.wires[0] ? (gw.wires[0].m.visible ? 1 : 0) : 1;
+    gw.wires.forEach((w) => wireGrow(w, 0));
+    gw.wires = on ? GW_SWAP.s75W : GW_SWAP.a02W;
+    gw.wires.forEach((w) => wireGrow(w, shown));
+  }
+  GW_SWAP.on = on;
+  gw.t.element.textContent = on ? "S75G 多联机控制器" : "A02SG 网关";
+  gw.id = on ? "S75G" : "A02SG"; // 安装字幕「安装 S75G 网关」
+}
+// 每帧：A02 的造型是陆续加载的，按 GW_SWAP.on 把 A02 本体藏 / 显（复制出去的外机里的那份也一样）
+function gwSwapTick() {
+  const hide = (grp, s75) => { for (const c of grp.children) if (c !== s75 && !c.isCSS2DObject) c.visible = !GW_SWAP.on; if (s75) s75.visible = GW_SWAP.on; };
+  const gw = O3[BILL_S]?.gw;
+  if (gw && GW_SWAP.m) hide(gw.m, GW_SWAP.m);
+  for (const a of ROW.a02By?.a02 ?? []) if (a?.userData.s75) hide(a, a.userData.s75);
+}
 function libScene(L) {
   const on = L.open && !!L.plan;
+  gwSwap(on && L.plan?.anim === "bill");
   libOriginStop();
   for (const o of OLD_CAB) o.traverse((x) => (x.visible = !on));
   // ③ ④ 屋面配电柜开着门、不受镜头远近自动开关；别的块交还给自动开关
@@ -2761,6 +2822,7 @@ function oduCloneBay() {
   const src = O3[BILL_S];
   const g = src.g.clone(true);
   const a02 = g.children[src.g.children.indexOf(src.gw.m)];
+  if (GW_SWAP.m) a02.userData.s75 = a02.children[src.gw.m.children.indexOf(GW_SWAP.m)];
   const door = g.children[src.g.children.indexOf(src.doorL)]; // 左检修门板：平时关着；新加的那台先拆开，A02 飞进去后再关上（11-12 用户）
   door.position.set(0, 0, 0);
   a02.visible = true;
@@ -2801,6 +2863,7 @@ function rowPop(g, inOut, { glow = [1.25, 1.5, 0.95], drop = 0.9, dur = 0.55, pu
   if (inOut) setVis(g, true);
 }
 function popTick(dt) {
+  gwSwapTick();
   if (ROW.pending && !anim) { const m = ROW.pending; ROW.pending = null; if (LIB.open && LIB.stage === 6) libRow(LIB.qty.systems, m); }
   gwFlyTick(dt);
   for (const f of ROW.fx) {
@@ -2827,7 +2890,7 @@ const gwFlash = tag(world, "", [0, 0, 0], "tag tag-main tag-keep tag-gwnew");
 gwFlash.visible = false;
 // 放大飞入：flyer 是临时的 A03FG 造型（世界坐标），real 是柜里真的那个（到了才显示）
 const GWF = { list: [], doors: [] }; // doors：A02 落位后正在关的门
-window.__libRow = { ROW, GWF }; // 调试用
+window.__libRow = { ROW, GWF, GW_SWAP, O3, BILL_S }; // 调试用
 function gwFly(real, cab, text, id = "A03FG", door = null) {
   gwFlyStop();
   real.visible = false;
@@ -2936,7 +2999,7 @@ function libRow(n, mode = "a03") {
       g.rotation.set(0, 0, 0);
       const no = u + 1; // 第几套
       const t = UT[u];
-      t.element.innerHTML = (u < 4 ? `<b>${no}</b>` : `<b>${no}</b> 新增`) + (A02 ? " · A02" : "");
+      t.element.innerHTML = (u < 4 ? `<b>${no}</b>` : `<b>${no}</b> 新增`) + (A02 ? " · S75G" : "");
       t.element.style.background = u < 4 ? "" : "#0151A4";
       t.element.style.color = u < 4 ? "" : "#fff";
       setVis(t, true);
@@ -2949,7 +3012,7 @@ function libRow(n, mode = "a03") {
         const d = ROW.doorBy[u];
         d.visible = false; // 门先拆开，A02 飞进去以后关门
         d.position.set(-0.25, 0, 0.12);
-        gwFly(UA[u], g, `+1 A02 · 第 ${n} 个`, "A02SG", d);
+        gwFly(UA[u], g, `+1 S75G · 第 ${n} 个`, "S75G", d);
       }
       // 冷媒管：3F、4F 那 4 台用场景原来的管子；新加的每台一对，下到 1F～4F（轮着接）
       if (u < 4) continue;
@@ -3007,7 +3070,7 @@ function libRow(n, mode = "a03") {
       t.element.innerHTML = `A03FG <b>× ${cnt}</b>`;
     }
     const d = n - prev;
-    rowTag.element.innerHTML = `外机系统 <b>${n} 套</b>${n > 4 ? `（新增 ${n - 4} 台）` : ""} · ${A02 ? `A02 <b>× ${n}</b>（每台外机一个）` : `A03FG <b>× ${gws}</b>`}${anim && d ? ` <span style="color:${d > 0 ? "#16a34a" : "#dc2626"}">${d > 0 ? "+" : "−"}${Math.abs(d)} 套</span>` : ""}`;
+    rowTag.element.innerHTML = `外机系统 <b>${n} 套</b>${n > 4 ? `（新增 ${n - 4} 台）` : ""} · ${A02 ? `S75G <b>× ${n}</b>（每台外机一个）` : `A03FG <b>× ${gws}</b>`}${anim && d ? ` <span style="color:${d > 0 ? "#16a34a" : "#dc2626"}">${d > 0 ? "+" : "−"}${Math.abs(d)} 套</span>` : ""}`;
     rowTag.position.set(RX - 0.75 * (Math.min(12, roofN + 1) - 1), RY + 2.35, ROOF_UZ + 0.9); // 别顶到页面大标题
     // 镜头：框住现有的外机、柜子，再多留下一台的位置（点 + 新的那台落在画面里）；底部面板占了下面一截，看的点往下放一点，东西在画面偏上
     const cols = Math.min(12, roofN + 1);
@@ -3035,7 +3098,7 @@ $("[data-kit]").addEventListener("click", (e) => {
   if (!LIB.open || e.target.closest("a")) return;
   const card = e.target.closest(".pcard[data-product]");
   if (!card || card.dataset.libSwitch) return;
-  if (card.dataset.product === "A02S/F/EG") return LIB_CAM.bodu(); // 分户计费：看 2F-B 外机里的 A02
+  if (card.dataset.product === "S75G") return LIB_CAM.bodu(); // 分户计费：看 2F-B 外机电控仓里的 S75G
   if (card.dataset.product !== "A03FG") return;
   ROOF_CAB.open = true;
   ROOF_CAB.lock = true;

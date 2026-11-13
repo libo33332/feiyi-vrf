@@ -780,3 +780,8 @@ body.lib-open .fs-panel .pcard .lib-sw{order:3;font-style:normal;font-size:11.5p
 /* 11-13 用户：左上角的日期、天气、室外温度，中间的大标题「中央空调智慧管理平台」都不要了。
    元素留着（main.js 每秒往里写日期、天气，删了会找不到报错），只是不显示 */
 .hd, .hd-date { display: none !important; }
+
+/* 底部讲解条右上角：预警动画 / 分户计费 切换（11-13 用户），选中用品牌蓝 */
+.lib-pbody .lib-tabs { margin-left: auto; }
+.lib-pbody .lib-tabs button { height: 28px; padding: 0 14px; font-size: 13px; }
+.lib-pbody .lib-tabs button.on { background: #0151A4; color: #fff; box-shadow: 0 1px 3px rgba(1, 81, 164, 0.3); }

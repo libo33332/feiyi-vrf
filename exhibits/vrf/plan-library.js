@@ -30,7 +30,9 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
   const blocksOf = (P) => P.blocks ?? [1, 2, 3, 4, 5, 6];
   const hasBlock = (P, n) => blocksOf(P).includes(n);
   const nextBlock = (P, n, d) => blocksOf(P)[blocksOf(P).indexOf(n) + d];
-  const wayHtml = (P) => (P.ways ? `<div class="lib-ways">${P.ways.map((w, i) => `<button type="button" class="${i === wayI(S.seq) ? "on" : ""}" data-lib-way="${i}"><b>${WAY_NO[i]}</b>${esc(w.name)}</button>`).join("")}</div>` : "");
+  // 第 3 条传感器联动（11-13 用户）：「人在传感器 / 门磁」切换放在讲解条右上角，每一块都出（waysAll），不写「方式一」（wayNo: false）
+  const wayHtml = (P) => (P.ways ? `<div class="lib-ways">${P.ways.map((w, i) => `<button type="button" class="${i === wayI(S.seq) ? "on" : ""}" data-lib-way="${i}">${P.wayNo === false ? "" : `<b>${WAY_NO[i]}</b>`}${esc(w.name)}</button>`).join("")}</div>` : "");
+  const calcOf = (P) => P.calc.filter((c) => !c.way || c.way === wayOf(S.seq)?.key); // calc 写了 way 的只在这个装法里出
 
   // ---------- 界面：就是场景原来的底部面板，方案库里换个排法 ----------
   const panel = document.querySelector("[data-panel]");
@@ -86,8 +88,7 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
     const was = renderKit.q ?? {}; // 数量变了跳一下（11-12 用户：加 A03FG 看不出来）
     renderKit.q = q;
     kit.innerHTML = productsOf(P).map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="../../thumbs/${name.replace(/\//g, "_")}.png" alt=""><span>${name}</span>${q[name] != null ? `<em class="lib-qty${was[name] != null && was[name] !== q[name] ? " bump" : ""}">× ${q[name]}</em>` : ""}<a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a></button>`).join("")
-      // 切换到别的方案的产品卡（11-12 用户：点 A02 切到分户计费）：方案写 switchTo: [{ product, seq, label }]
-      + (P.switchTo ?? []).map((w) => `<button type="button" class="pcard alt" data-lib-switch="${w.seq}" title="切换到：${esc(w.label)}"><img src="../../thumbs/${w.product.replaceAll("/", "_")}.png" alt=""><span>${esc(w.name ?? w.product)}</span><em class="lib-sw">切换 · ${esc(w.label)}</em></button>`).join("");
+;
   }
 
   function renderPlayer() {
@@ -103,9 +104,12 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
     let more = "";
     if (S.stage === 4 && steps.length) (eye += ` · 第 ${S.step + 1} / ${n} 步`), (say = steps[S.step].text);
     if (S.stage === 6)
-      more += `<div class="lib-calc">${P.calc.map((c) => `<div class="lib-qrow"><span>${esc(c.label)}</span><span class="lib-stepper"><button type="button" data-lib-dec="${c.key}" aria-label="减一">−</button><input type="text" inputmode="numeric" value="${S.qty[S.seq][c.key]}" data-lib-qty="${c.key}" aria-label="${esc(c.label)}"><button type="button" data-lib-inc="${c.key}" aria-label="加一">+</button></span></div>`).join("")}</div>
+      more += `<div class="lib-calc">${calcOf(P).map((c) => `<div class="lib-qrow"><span>${esc(c.label)}</span><span class="lib-stepper"><button type="button" data-lib-dec="${c.key}" aria-label="减一">−</button><input type="text" inputmode="numeric" value="${S.qty[S.seq][c.key]}" data-lib-qty="${c.key}" aria-label="${esc(c.label)}"><button type="button" data-lib-inc="${c.key}" aria-label="加一">+</button></span></div>`).join("")}</div>
         <div class="lib-bom">${bomRows(S.seq)}</div>`;
-    detail.innerHTML = `<div class="lib-eye"><span>${eye}</span>${S.stage >= 2 ? wayHtml(P) : ""}</div><p class="lib-say">${esc(say)}</p>${more}`;
+    // 右上角切换（11-13 用户：底部右上角一个切换按钮区分预警动画和分户计费）：方案写 tab: "名字"，同一组（tabGroup）的方案排成一排，点了换方案
+    const tabs = P.tab ? Object.entries(PLANS).filter(([, x]) => x.tab && x.tabGroup === P.tabGroup) : [];
+    const tabHtml = tabs.length > 1 ? `<div class="lib-ways lib-tabs">${tabs.map(([seq, x]) => `<button type="button" class="${Number(seq) === S.seq ? "on" : ""}" data-lib-switch="${seq}">${esc(x.tab)}</button>`).join("")}</div>` : "";
+    detail.innerHTML = `<div class="lib-eye"><span>${eye}</span>${tabHtml}${S.stage >= 2 || P.waysAll ? wayHtml(P) : ""}</div><p class="lib-say">${esc(say)}</p>${more}`;
     prevBtn.disabled = at <= 0 && !(S.stage === 4 && S.step > 0);
     nextBtn.disabled = at >= list.length - 1 && !(S.stage === 4 && S.step + 1 < n);
     prevBtn.title = S.stage === 4 && S.step > 0 ? "上一步（←）" : "上一块（←）";

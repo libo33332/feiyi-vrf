@@ -410,11 +410,12 @@ const LIB_CAM = {
 // 11-12 用户：门窗磁也一样分——原本状态 = 人在传感器 ①② + 门窗磁 ①（没有门磁）；推荐产品 = 人在传感器 ③④⑤ + 门窗磁 ②③④（安装、开窗报警、关窗解除）
 let libRun = 0;
 async function libPlay(L) {
-  const id = ++libRun, st = L.stage;
+  libRun++;
+  const st = L.stage;
   SENS.stop();
-  const still = () => id === libRun && LIB.open && LIB.stage === st;
-  if (st === 1) { await SENS.playPir(0, 1); if (still()) await SENS.playWin(0, 0); }
-  if (st === 3) { await SENS.playPir(2, 4); if (still()) await SENS.playWin(1, 3); }
+  const win = L.way === "win"; // 讲解条右上角切到「门磁」（11-13 用户）
+  if (st === 1) await (win ? SENS.playWin(0, 0) : SENS.playPir(0, 1));
+  if (st === 3) await (win ? SENS.playWin(1, 3) : SENS.playPir(2, 4));
 }
 // 换块：停掉正在播的；原本状态里没有人在传感器，别的块都装着
 // ---------- 配套数量：填几间会议室，就有几间由虚变实（11-12 用户：「一层两个会议室，根据会议室数量增加，由虚变实」）----------
@@ -537,7 +538,7 @@ function libScene(L) {
   SENS.stop();
   SENS.setFit(!(L.open && L.stage === 1));
   SENS.setWinFit(!(L.open && L.stage === 1)); // 原本状态没有门窗磁
-  const six = L.open && L.stage === 6;
+  const six = L.open && L.stage === 6 && L.way !== "win"; // 门磁的配套数量不摆会议室
   if (six) SENS.empty(); // 配套数量看整栋楼：会议室里的人先藏起来，免得站在虚的会议室里
   setRooms(L.qty?.rooms ?? 8, six);
 }
