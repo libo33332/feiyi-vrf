@@ -74,7 +74,9 @@ function seedPrices() {
   const j = JSON.parse(readFileSync(f, "utf8"));
   return Object.fromEntries(Object.entries(j).filter(([k, v]) => !k.startsWith("_") && typeof v === "number").map(([k, v]) => [k, { price: v, mock: true }]));
 }
-const DEFAULT_SETTINGS = { requireLogin: true, shareDays: 30, sessionDays: 7 };
+// showPrices：价格总开关（2026-11-12 用户：后台加一个开关，控制所有账号显示不显示价格）。关着时谁都拿不到价格（管理员也是），
+//   网页上配置清单、产品库、产品详情页都不显示价格，后台也不放「价格」页。默认关：模拟价不准，老数据没有这一项时也按关补上，升级不会突然冒出价格
+const DEFAULT_SETTINGS = { requireLogin: true, shareDays: 30, sessionDays: 7, showPrices: false };
 const BUILTIN_ROLES = [
   { id: "admin", name: "管理员", admin: true, builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100 },
   { id: "default", name: "默认（原价）", builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100 },
@@ -248,7 +250,7 @@ function permOf(u) {
     role: r,
     admin: !!r.admin,
     pages: r.admin ? [...PAGES] : (r.pages || []).filter((p) => PAGES.includes(p)),
-    showPrice: !!(r.admin || r.showPrice),
+    showPrice: !!(r.admin || r.showPrice) && !!db.settings.showPrices, // 价格总开关关着时，哪个角色都看不到价
     canShare: !!(r.admin || r.canShare),
     pct: u.pct ?? r.pct ?? 100, // 账号单独设了折扣就用账号的，否则用角色的
   };
@@ -392,7 +394,7 @@ const liveShare = (code) => db.shares.find((s) => s.code === code && !s.revoked 
 // ---------- 接口 ----------
 const ROUTES = {
   "GET /api/auth/me": ({ w, res }) => {
-    const settings = { requireLogin: !!db.settings.requireLogin };
+    const settings = { requireLogin: !!db.settings.requireLogin, showPrices: !!db.settings.showPrices };
     if (!w) return send(res, 401, { settings });
     const { role, pages, showPrice, canShare, admin } = w.perm;
     return { user: { username: w.user.username, name: w.user.name }, role: { name: role.name }, perms: { pages, showPrice, canShare, admin }, settings };
@@ -459,7 +461,8 @@ const ROUTES = {
     const list = backups();
     const last = list.at(-1);
     const backup = { count: list.length, latest: last ? statSync(join(BK, last)).mtimeMs : null, savedAt: existsSync(DB) ? statSync(DB).mtimeMs : null };
-    return { me: w.user.id, users: db.users.map(publicUser), roles: db.roles, prices: db.prices, settings: db.settings, pages: PAGES, backup, shares: db.shares.map((s) => ({ ...s, byName: nameOf(s.by) })).reverse() };
+    // 价格总开关关着时连原价表也不给（后台也不放价格页），打开后再拿
+    return { me: w.user.id, users: db.users.map(publicUser), roles: db.roles, prices: db.settings.showPrices ? db.prices : {}, settings: db.settings, pages: PAGES, backup, shares: db.shares.map((s) => ({ ...s, byName: nameOf(s.by) })).reverse() };
   },
   // 下载一份完整备份（账号、角色、价格、分享链接、设置；登录状态不带）。里面有密码散列，只给管理员，自己保管好
   "GET /api/admin/backup": ({ w, req, res }) => {
@@ -568,6 +571,7 @@ const ROUTES = {
     adminOnly(w);
     const s = db.settings;
     if ("requireLogin" in b) s.requireLogin = !!b.requireLogin;
+    if ("showPrices" in b) s.showPrices = !!b.showPrices;
     if ("shareDays" in b) s.shareDays = int(b.shareDays, 0, 365, "分享链接天数");
     if ("sessionDays" in b) s.sessionDays = int(b.sessionDays, 1, 90, "登录保持天数");
     save();

@@ -14,7 +14,7 @@
 //     下拉 GlideSelect、开关 SquishSwitch（后两个在 app/ui/reactbits/，原样不改；外观在这里传颜色、在 home.css 的 .bbx-glide 调，深浅色跟着主题变量走）。
 // 2026-11-11 用户：销售分几档、每档折扣、链接过期、页面权限、价格这些都由后台 admin 账号调。
 import { useEffect, useMemo, useState } from "react";
-import { api, refreshPrices, PRICES_OFF } from "./auth.js";
+import { api, refreshPrices } from "./auth.js";
 import { Modal } from "./Account.jsx";
 import RubberSegment from "./RubberSegment.jsx";
 import GlideSelect from "../../app/ui/reactbits/GlideSelect/GlideSelect.tsx";
@@ -24,13 +24,13 @@ import { PRODUCT_GROUPS, productIdOf, thumbOf } from "./model.js";
 import { priceUses } from "./cart.js";
 
 const PAGE_NAME = { schemes: "方案库", ai: "AI 找方案", products: "产品库", scenes: "场景库" };
-// 价格总开关关着时（auth.js 的 PRICES_OFF，2026-11-12 用户：要拿管理员账号给客户演示、价格不准，管理员也不能看到价格）不放「价格」这一页
+// 「设置」里的「显示价格」关着时（2026-11-12 用户：要拿管理员账号给客户演示、价格不准，管理员也不能看到价格）不放「价格」这一页
 const SECTIONS = [
   ["users", "账号与角色"],
   ["prices", "价格"],
   ["shares", "分享与设置"],
   ["audit", "操作记录"],
-].filter(([k]) => !(PRICES_OFF && k === "prices"));
+];
 const STEP = 50; // 长列表一次显示几条
 const card = "rounded-2xl bg-white p-5 shadow-sm";
 // 工具条、表单里的输入框（灰底）；表格里就地改的（cell：平时透明，鼠标移上去显出框，点进去白底蓝圈）
@@ -212,14 +212,17 @@ export default function Admin() {
       return null;
     }
   };
+  // 价格总开关关着：不放「价格」页；正停在价格页时关掉，回到「账号与角色」
+  const secs = SECTIONS.filter(([k]) => k !== "prices" || d?.settings?.showPrices);
+  const cur = secs.some(([k]) => k === sec) ? sec : "users";
   const pickRole = (id) => (setRoleF(id), setTimeout(() => document.getElementById("bbx-users")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0));
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* 每次切过来都重新拿一遍：别人刚发的分享链接、刚登录的时间都能看到 */}
         <RubberSegment
-          items={SECTIONS.map(([k, t]) => ({ value: k, label: k === "prices" && dirty > 0 ? <>{t}<span className="ms-1.5 text-xs font-semibold text-amber-600">{dirty} 未保存</span></> : t }))}
-          value={sec}
+          items={secs.map(([k, t]) => ({ value: k, label: k === "prices" && dirty > 0 ? <>{t}<span className="ms-1.5 text-xs font-semibold text-amber-600">{dirty} 未保存</span></> : t }))}
+          value={cur}
           onChange={(k) => (setSec(k), setMsg(null), load())}
           size="md"
           radius={10}
@@ -255,14 +258,14 @@ export default function Admin() {
       )}
       {!d ? (
         <div className={card}>正在读取……</div>
-      ) : sec === "users" ? (
+      ) : cur === "users" ? (
         <>
           <Roles d={d} act={act} onPick={pickRole} />
           <Users d={d} act={act} reload={load} roleF={roleF} setRoleF={setRoleF} />
         </>
-      ) : sec === "prices" ? (
+      ) : cur === "prices" ? (
         <Prices d={d} act={act} edit={edit} setEdit={setEdit} />
-      ) : sec === "shares" ? (
+      ) : cur === "shares" ? (
         <>
           <Settings d={d} act={act} />
           <Shares d={d} act={act} />
@@ -696,12 +699,20 @@ function Settings({ d, act }) {
             <button type="button" className={ghost} onClick={() => setF(d.settings)}>
               撤销
             </button>
-            <button type="button" className={primary} onClick={() => act("admin/settings", { ...f, shareDays: Number(f.shareDays), sessionDays: Number(f.sessionDays) }, "设置已保存")}>
+            <button type="button" className={primary} onClick={async () => (await act("admin/settings", { ...f, shareDays: Number(f.shareDays), sessionDays: Number(f.sessionDays) }, f.showPrices !== d.settings.showPrices ? (f.showPrices ? "已打开价格显示" : "已关闭价格显示，所有账号都看不到价格") : "设置已保存")) && refreshPrices()}>
               保存
             </button>
           </>
         )}
       </Head>
+      {/* 价格总开关：放第一行（2026-11-12 用户：控制所有账号的价格显示） */}
+      <div className={row}>
+        <span className={label}>显示价格</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Switch on={!!f.showPrices} onChange={(v) => setF({ ...f, showPrices: v })} label={f.showPrices ? "打开" : "关掉"} ariaLabel="显示价格" />
+          <span className={hint}>{f.showPrices ? "按角色看价" : "所有账号都不显示价格，包括管理员"}</span>
+        </span>
+      </div>
       <div className={row}>
         <span className={label}>必须登录</span>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
