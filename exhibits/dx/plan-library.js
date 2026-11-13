@@ -32,7 +32,7 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
   const nextBlock = (P, n, d) => blocksOf(P)[blocksOf(P).indexOf(n) + d];
   // 同一个场景里几条方案互相切换（09 号 11-13 用户：底部能在「W03G + 4G温湿度」「4G温湿度」之间切）：方案写 tab: "按钮上的字"，有两条以上就在讲解条右上角出一排切换按钮
   const tabs = Object.entries(PLANS).filter(([, p]) => p.tab);
-  const planTabs = () => (tabs.length > 1 ? `<div class="lib-ways lib-plans">${tabs.map(([seq, p]) => `<button type="button" class="${Number(seq) === S.seq ? "on" : ""}" data-lib-switch="${seq}" title="切换到：${esc(p.name)}"><b>${esc(p.name)}</b>${esc(p.tab)}</button>`).join("")}</div>` : "");
+  const planTabs = () => (tabs.length > 1 ? `<div class="lib-ways lib-plans"><span class="lib-plans-h">直膨机控制</span>${tabs.map(([seq, p]) => `<button type="button" class="${Number(seq) === S.seq ? "on" : ""}" data-lib-switch="${seq}" title="切换到：${esc(p.name)}"><b>${esc(p.name)}</b>${esc(p.tab)}</button>`).join("")}</div>` : "");
   const wayHtml = (P) => (P.ways ? `<div class="lib-ways">${P.ways.map((w, i) => `<button type="button" class="${i === wayI(S.seq) ? "on" : ""}" data-lib-way="${i}"><b>${WAY_NO[i]}</b>${esc(w.name)}</button>`).join("")}</div>` : "");
 
   // ---------- 界面：就是场景原来的底部面板，方案库里换个排法 ----------
@@ -213,7 +213,12 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
       return;
     }
     const sw = t.closest("[data-lib-switch]");
-    if (sw) return select(Number(sw.dataset.libSwitch));
+    if (sw) {
+      const to = PLANS[Number(sw.dataset.libSwitch)];
+      // 嵌在首页方案库里：交给首页切（左边目录选中、右边配置清单都跟着换，中间按 index-map 重新打开这一条）；单独打开就在本页切
+      if (document.documentElement.classList.contains("embedded") && to?.line && to !== PLANS[S.seq]) return void window.parent.postMessage({ bbx: "select", line: to.line }, location.origin);
+      return select(Number(sw.dataset.libSwitch));
+    }
     const wy = t.closest("[data-lib-way]");
     if (wy) return setWay(Number(wy.dataset.libWay));
     if (t.closest("[data-lib-back]")) return back();
@@ -266,6 +271,13 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
   new ResizeObserver(panelTop).observe(panel);
   panelTop();
 
-  window.__lib = { open, close, select, setStage, setStep, setWay, back, fwd, S, LIB };
+  // 首页方案库切到同一场景的另一条（原文行号）：在本页切，不重新载入（src/home/Solution.jsx 调）；没有这一条返回 false，首页就照旧换页
+  const selectLine = (line) => {
+    const seq = Number(Object.keys(PLANS).find((k) => PLANS[k].line === line));
+    if (!seq) return false;
+    if (seq !== S.seq) select(seq);
+    return true;
+  };
+  window.__lib = { open, close, select, selectLine, setStage, setStep, setWay, back, fwd, S, LIB };
   return { open, close, renderKit, get isOpen() { return LIB.open; } };
 }

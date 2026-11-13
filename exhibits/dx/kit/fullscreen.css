@@ -396,3 +396,4 @@ body.lib-open .dx-guide .g-txt small i, body.lib-open .dx-guide [data-g="auto"] 
 /* 底部讲解条右上角：两条方案切换（集中控制 W03G + 4G温湿度 / 传感器联动 4G温湿度），选中用品牌蓝 */
 body.lib-open .lib-pbody .lib-plans button.on { background: #0151a4; color: #fff; }
 body.lib-open .lib-pbody .lib-plans button b { margin-right: 2px; }
+body.lib-open .lib-pbody .lib-plans .lib-plans-h { align-self: center; padding: 0 6px 0 4px; font-size: 12.5px; font-weight: 600; color: #18181b; }

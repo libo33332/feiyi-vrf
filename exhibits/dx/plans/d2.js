@@ -6,6 +6,7 @@
 export default {
   name: "传感器联动",
   invest: "小投资",
+  line: 288,
   tab: "4G温湿度", // 底部切换按钮上的字（和另一条在同一个页面里切换）
   item: "直膨机",
   products: ["4G温湿度"],
