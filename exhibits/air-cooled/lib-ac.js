@@ -695,7 +695,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   }
 
   // ---------- 每帧 ----------
-  let T = 0, sharedWarned = false;
+  let T = 0, sharedWarned = false, camKey = "";
   const tick = (dt, mode) => {
     try {
       sharedTick(dt, mode);
@@ -715,6 +715,14 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   const sharedTick = (dt, mode) => {
     const P = LIB.plan, st = P?.stages?.[LIB.stage];
     T += dt;
+    // 镜头换站多久了（LIB.camAge 秒）：块、巡看站、安装步骤、装法一变就从 0 算（kit 的 flyTo 飞 1.1 秒）。
+    //   方案文件里「只在某一站出」的牌子用它等镜头到了再出（11-13 大脑抽查：巡看自动换站时，牌子先按新站出来、镜头还在全景，水泵牌和机组牌挤成一团）
+    { const k = `${LIB.open}|${P?.mode}|${LIB.stage}|${LIB.stage === 4 ? window.__lib?.S?.step : LIB.tourI ?? 0}|${LIB.way}`;
+      if (k !== camKey) (camKey = k), (LIB.camAge = 0);
+      else LIB.camAge = (LIB.camAge ?? 0) + dt;
+      // 飞的时候牌子先收起（kit/fullscreen.css 的 body.lib-fly）；④ 安装每一步不收（一步一步看装上去）
+      const fly = LIB.open && LIB.stage !== 4 && LIB.camAge < 0.9;
+      if (document.body.classList.contains("lib-fly") !== fly) document.body.classList.toggle("lib-fly", fly); }
     LIB.screens = {}; // 方案的 tick 每帧再写（换了一条方案不会留着上一条的读数）
     for (const it of ITEMS) {
       const on = LIB.open && it.schemes.includes(mode) && (typeof it.key === "function" ? !!it.key() : LIB.installed.has(it.key));

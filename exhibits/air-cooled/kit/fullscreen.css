@@ -365,6 +365,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 /* 方案库里不出园区的楼名牌（「A 楼 · 水机系统 ← 返回园区」），近景时收起楼层牌 */
 body.lib-near .tag-floor { display: none !important; }
 .tag-floor.lib-cut, .tag-dim.lib-cut, .tag-lib.lib-cut { visibility: hidden !important; }
+/* 方案库换块、换巡看站时，镜头飞的那 0.9 秒里 3D 牌子先淡出、到了再淡入（楼层牌不动）：不然新一站的牌子先出来、压在上一站的画面上（11-13 大脑抽查，lib-ac.js 的 lib-fly） */
+body.lib-fly .tag:not(.tag-floor) { opacity: 0 !important; }
 /* 园区面板放不下时可以滚动：底边淡出，不是硬切半行 */
 
 /* ---------- 方案库「播放条」（2026-11-10 用户从三种样稿里选的 B）：顶部一行路径、左上角一张小卡换方案、底部一条讲解条 ----------

@@ -33,8 +33,10 @@ export default function planC5(ctx) {
   const fxIn = (a, b = 99, ti = null) => () => S5() && LIB.fxT > a && LIB.fxT < b && (ti == null || (LIB.tourI ?? 0) === ti);
   for (const i of ROOM2) item(fxIn(0.15, SEG[1]), [M], X.tag(world, `${i + 1}F 实测 <b data-screen="libRoom"></b>`, [SX + 0.9, FLOORS[i] + 1.2, WZ + 0.2], TG));
   item(fxIn(1.0, SEG[2]), [M], X.tag(SIG, "两间客房都够凉 → 出水温度可以调高", [CLOUD5[0], CLOUD5[1] + 0.85, CLOUD5[2]], `${TG} tag-cmd`));
-  const cmdW = X.tag(world, "W01P → 主控板：出水设定 <b>7 → 9 ℃</b>", [0, 0, 0], `${TG} tag-cmd`);
-  item(fxIn(T_CMD, SEG[2], 1), [M], cmdW);
+  const CMD_W = "W01P → 主控板：出水设定 <b>7 → 9 ℃</b>";
+  const cmdW = X.tag(world, CMD_W, [0, 0, 0], `${TG} tag-cmd`);
+  const cmdWOn = fxIn(T_CMD, SEG[2], 1);
+  item(cmdWOn, [M], cmdW);
   const CMD_F = "<b>FQ24 按温差调频</b><br>温差偏小 → 两台变频器 50 → 40 Hz";
   const cmdF = X.tag(world, CMD_F, [0, 0, 0], `${TG} tag-cmd`);
   const cmdFOn = fxIn(T_VFD[0], SEG[3], 2);
@@ -207,6 +209,7 @@ export default function planC5(ctx) {
     if ((LIB.stage === 5 && ti !== 2) || LIB.stage === 1) vfdTag.userData.hidden = true;
     // 水泵读数、温差牌：①、③ 只在看水泵那一站出（11-13 走查：别的站拉远了，这两块和机组读数牌、「屋面 · 主机」摞在一起，或切在画面边上）
     if ((LIB.stage === 5 && ti !== 3) || (LIB.stage === 1 && ti !== 1)) pumpTag.userData.hidden = dtTag.userData.hidden = true;
+    if (LIB.stage === 1 && ti === 1) ctx.out7Tag.userData.hidden = ctx.kwTag.userData.hidden = true; // ① 看水泵那一站不出机组读数（讲的是水泵）
     // FQ24 指令牌和变频器读数牌挨着（方式一就在它正上方，方式二在旁边飞奕箱顶上），拉远了两块会叠：指令牌出来的时候读数并进指令牌，读数牌收起
     if (cmdFOn()) {
       html(cmdF, `${CMD_F}<br>冷冻水泵变频器 × 2 <b>${hzV} Hz</b>${hzV >= 50 ? " 满转" : " ↓"}`);
@@ -217,6 +220,11 @@ export default function planC5(ctx) {
     LIB.screens.libOut = fx && t >= T_OUT ? "9 ℃ ↑ 按房间温度调高" : "7 ℃ · 常年不调";
     LIB.screens.libKw = fx && t >= T_OUT + 0.2 ? "108 kW ↓ 约 10%" : "120 kW";
     cmdW.position.set(...(old ? V(EB, [0, 0.75, 0.2]) : V(NB.g, [0, NB.h + 0.55, 0.1])));
+    // 方式一 W01P 就装在主控模块电控箱里，指令牌和机组读数牌在同一处，看主机那一站会叠（11-13 走查）：指令牌出来时，机组读数并进指令牌，读数牌收起
+    if (old && LIB.stage === 5 && cmdWOn()) {
+      html(cmdW, `${CMD_W}<br>机组出水 <b>${LIB.screens.libOut}</b> · 功率 <b>${LIB.screens.libKw}</b>`);
+      ctx.out7Tag.userData.hidden = ctx.kwTag.userData.hidden = true;
+    } else html(cmdW, CMD_W);
     cmdF.position.set(...(old ? V(LPC.g, [0, 2.75, 0.35]) : V(NB.g, [0, NB.h + 0.4, 0.1]))); // 方式一放在变频器读数牌上面
     runTag.position.set(...(old ? V(LPC.g, [0, 2.5, 0.35]) : V(NB.g, [0, NB.h + 0.45, 0.1])));
     // 光点：③ W01P → 主控板（方式一电控箱里那根 / 方式二屋面那根长线）、温度 → FQ24、FQ24 → 变频器；④ 接线那一步来回跑

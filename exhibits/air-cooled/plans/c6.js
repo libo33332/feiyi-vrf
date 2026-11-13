@@ -38,8 +38,10 @@ export default function planC6(ctx) {
   const platTag = X.tag(SIG, PLAT, [CLOUD6[0] + 0.6, CLOUD6[1] + 0.95, CLOUD6[2]], TG);
   item(fxIn(0.5, SEG[1], 0), [M], platTag);
   item(fxIn(SEG[1], SEG[2]), [M], X.tag(SIG, "末端少开了 → 出水温度可以调高", [CLOUD6[0], CLOUD6[1] + 0.85, CLOUD6[2]], `${TG} tag-cmd`));
-  const cmdW = X.tag(world, "W01P → 主控板：出水设定 <b>7 → 9 ℃</b>", [0, 0, 0], `${TG} tag-cmd`);
-  item(fxIn(T_CMD, SEG[2], 1), [M], cmdW);
+  const CMD_W = "W01P → 主控板：出水设定 <b>7 → 9 ℃</b>";
+  const cmdW = X.tag(world, CMD_W, [0, 0, 0], `${TG} tag-cmd`);
+  const cmdWOn = fxIn(T_CMD, SEG[2], 1);
+  item(cmdWOn, [M], cmdW);
   const CMD_F = "<b>FQ24 按温差调频</b><br>温差偏小 → 两台变频器 50 → 40 Hz";
   const cmdF = X.tag(world, CMD_F, [0, 0, 0], `${TG} tag-cmd`);
   const cmdFOn = fxIn(T_VFD[0], SEG[3], 2);
@@ -210,10 +212,15 @@ export default function planC6(ctx) {
     // 云平台牌：1.3 秒起下发，加两行、变成指令色
     { const dn = fx && t > 1.3;
       html(platTag, dn ? `${PLAT}<br>远程下发：1F 设定改 <b>26 ℃ · 风速自动</b><br>2F 空房 <b>关风盘</b>` : PLAT, { "tag-cmd": dn }); }
-    if ((LIB.stage === 5 && (ti === 0 || ti >= 2)) || (LIB.stage === 1 && ti === 1)) ctx.out7Tag.userData.hidden = ctx.kwTag.userData.hidden = true;
+    if ((LIB.stage === 5 && (ti === 0 || ti >= 2)) || (LIB.stage === 1 && ti >= 1)) ctx.out7Tag.userData.hidden = ctx.kwTag.userData.hidden = true; // ① 只在全景那站出（温控器、水泵那两站不出机组读数）
     LIB.screens.libOut = fx && t >= T_OUT ? "9 ℃ ↑ 末端少开了，调高" : "7 ℃ · 常年不调";
     LIB.screens.libKw = fx && t >= T_OUT + 0.2 ? "108 kW ↓ 约 10%" : "120 kW";
     cmdW.position.set(...(old ? V(EB, [0, 0.75, 0.2]) : V(NB.g, [0, NB.h + 0.55, 0.1])));
+    // 方式一 W01P 就装在主控模块电控箱里，指令牌和机组读数牌在同一处，看主机那一站会叠（11-13 走查）：指令牌出来时，机组读数并进指令牌，读数牌收起
+    if (old && LIB.stage === 5 && cmdWOn()) {
+      html(cmdW, `${CMD_W}<br>机组出水 <b>${LIB.screens.libOut}</b> · 功率 <b>${LIB.screens.libKw}</b>`);
+      ctx.out7Tag.userData.hidden = ctx.kwTag.userData.hidden = true;
+    } else html(cmdW, CMD_W);
     cmdF.position.set(...(old ? V(LPC.g, [0, 2.75, 0.35]) : V(NB.g, [0, NB.h + 0.4, 0.1])));
     runTag.position.set(...(old ? V(LPC.g, [0, 2.5, 0.35]) : V(NB.g, [0, NB.h + 0.45, 0.1])));
     const kW = fx && t > T_CMD && t < T_OUT + 0.3 ? (t - T_CMD) / (T_OUT + 0.3 - T_CMD) : null;
