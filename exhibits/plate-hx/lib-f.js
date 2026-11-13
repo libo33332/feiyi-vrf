@@ -9,6 +9,7 @@ import { waves, link, pulse, BLUE, GREEN } from "./signals.js";
 import { sprite, drawCloud } from "./lib-icons.js";
 import buildPumps, { PUMP_METAS_OF } from "./plans/pumps.js";
 import buildAshp, { ASHP_META } from "./plans/ashp.js";
+import buildFan, { FAN_META } from "./plans/fan.js";
 
 // 15 号分到的 11 条（《11.11 3D场景分工》表第 52～65 行里「14 供暖场景」那几行；原文行号 → lib=N 见 plan-index.js）。
 //   [序号 lib=N, 方案号, kind, 热源, 名字]；方案号接在场景原来的 5 个方案后面（6～16），要连号
@@ -25,10 +26,11 @@ const PUMP_METAS = PUMP_METAS_OF([
   [11, 16, "fixed", "ground", "水地源热泵 · 定频增加变频器"],
 ]);
 const AMETA = ASHP_META(4, 9);
+const FMETA = FAN_META(12, 17); // 原文 371 送排风联动（2026-11-13 从 13 号风机控制换到这里，主理人同意）
 
 // 方案文件：一个文件可以管几条方案（三维建一份，几条共用；例如 plans/zone.js 管「集水器分区增加电动阀控制」锅炉 / 市政 / 水地源三条）。
 //   文件返回 { plans: { 序号: 方案 }, regions: { 序号: 聚焦范围 }, tick }。序号 = 网址 lib=N；方案号（mode）接在场景原来的 3 个方案后面，要连号。
-const GROUPS = [[(ctx) => buildPumps(ctx, PUMP_METAS), PUMP_METAS], [(ctx) => buildAshp(ctx, AMETA), [AMETA]]];
+const GROUPS = [[(ctx) => buildPumps(ctx, PUMP_METAS), PUMP_METAS], [(ctx) => buildAshp(ctx, AMETA), [AMETA]], [(ctx) => buildFan(ctx, FMETA), [FMETA]]]; // 送排风放最后：它每帧写 LIBFLOW.boilerOff，要在 ashp 之后
 const METAS = GROUPS.flatMap(([, metas]) => metas);
 export const LIB_MODE = Object.fromEntries(METAS.map((m) => [m.seq, m.mode]));
 export const LIB_MODES = METAS.map((m) => ({ id: m.mode, name: m.name, products: m.products, hidden: true, lib: true })).sort((a, b) => a.id - b.id);
