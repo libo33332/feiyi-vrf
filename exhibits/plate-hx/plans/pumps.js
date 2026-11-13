@@ -460,7 +460,7 @@ export default function buildPumps(ctx, METAS) {
   VIEW.pccFx = () => ({ box: box3([S.cc.x - 0.3, S.cc.y + 0.02, WZ], [S.cc.x + 0.3, S.cc.y + 0.82, WZ + CCD.d + 0.05]), dir: S.fxDir ?? [0.06, 0.08, 1] }); // S.fxDir：柜子前面有管子挡着的场景（14）从上往下看
   VIEW.pbothFx = () => ({ box: union(bxCC(0.1), bxNB(0.1), box3([Math.min(S.cc.x, S.nb.x) - 0.3, S.trayY - 0.1, WZ], [Math.max(S.cc.x, S.nb.x) + 0.3, S.trayY + 0.1, S.trayZ + 0.1])), dir: S.fxDir ?? [0.08, 0.1, 1] });
   VIEW.pfxP = () => ({ box: union(box3(...S.b1), ptBox(CLOUD_AT, 0.6)), dir: [0.22, 0.38, 1] });
-  VIEW.pfxR = () => ({ box: union(box3(...S.roomsBox), box3(...S.b1), ptBox(CLOUD_AT, 0.6)), dir: [0.2, 0.3, 1] });
+  VIEW.pfxR = () => ({ box: S.fxRoomsOnly ? union(box3(...S.roomsBox), ptBox(CLOUD_AT, 0.6)) : union(box3(...S.roomsBox), box3(...S.b1), ptBox(CLOUD_AT, 0.6)), dir: [0.2, 0.3, 1] }); // fxRoomsOnly：楼高的场景（14 号 4 层）只框房间和云，连 B1 一起框镜头太远、牌子叠成一团（11-13 用户）
 
   // ---------- 每种方案的文字和步骤 ----------
   const sensorSteps = (doors) => [
@@ -780,7 +780,7 @@ export default function buildPumps(ctx, METAS) {
     // 云平台大小跟着镜头远近（11-13 用户：大场景镜头下云太小、看不出在楼外面）：离得越远放得越大，屏幕上大致一样大；近景不小于这一块写的 cloudScale
     const csc = Math.max(SCN, 0.13 * X.camera.position.distanceTo(CLOUDV));
     cloud.scale.set(0.7 * csc, 0.42 * csc, 1);
-    cloudTag.position.set(CLOUDV.x, CLOUDV.y + 0.21 * csc + 0.3, CLOUDV.z);
+    cloudTag.position.set(CLOUDV.x, CLOUDV.y + (S.fxRoomsOnly ? -1 : 1) * (0.21 * csc + 0.3), CLOUDV.z); // 云说的话放云上面；14 号云旁边上方是楼层牌，放下面
   }
   const region = [box(...S.b1[0], ...S.b1[1])];
   const regionPlant = [...region, box(...S.roomsBox[0], ...S.roomsBox[1])];
