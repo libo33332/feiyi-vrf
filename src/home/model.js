@@ -53,8 +53,16 @@ function deviceOf(raw, use) {
 }
 
 export const TREE = INDEX.tree;
+// ways（2026-11-13，目前只有 8、18 两条）：按 3D 的两种装法各一套交付清单，第三项是算法（说明见 data/index-tree.json 的「_说明」），在 cart.js 里算
 export const SCHEMES = Object.fromEntries(
-  Object.entries(INDEX.schemes).map(([l, s]) => [l, { ...s, devices: s.devices.map(([name, use]) => deviceOf(name, use)) }]),
+  Object.entries(INDEX.schemes).map(([l, s]) => [
+    l,
+    {
+      ...s,
+      devices: s.devices.map(([name, use]) => deviceOf(name, use)),
+      ways: s.ways?.map((w) => ({ ...w, devices: w.devices.map(([name, use, calc]) => ({ ...deviceOf(name, use), calc })) })) ?? null,
+    },
+  ]),
 );
 export const NODE = {}, PARENT = {};
 (function index(nodes, up) {

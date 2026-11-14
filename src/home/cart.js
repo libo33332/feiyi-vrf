@@ -1,4 +1,4 @@
-// 配置清单的计算（和界面无关），首页方案详情右栏的配置清单（Cart.jsx）用。
+// 交付清单（2026-11-13 前叫配置清单）的计算（和界面无关），首页方案详情右栏的交付清单（Cart.jsx）用。
 // 数量按原文的配套规则算（「每2台水泵一个」= 水泵台数 ÷ 2 向上取整），也可以手动改。
 // 单价不在网页里（2026-11-11 起，免得谁都能在网页文件里看到全部价格）：登录后由接口按账号折扣算好给过来（auth.js 的 usePrices），这里只拿来乘。
 //   data/prices.json 是模拟价，只在接口第一次启动时导入服务器的数据库，网页不再引它。
@@ -25,18 +25,30 @@ export const yuan = (v) => "¥" + v.toLocaleString("zh-CN", { maximumFractionDig
 // 方案（原文行号 l）的清单：原文把用量写进设备名括号里的（「电动阀（每台一个）」），用括号里的当规则
 // 「进回水温度+变送器 · 每个水系统一套」按支算：一套 = 进水、回水各 1 支，数量 ×2（2026-11-11 用户：和 3D 里画的、标的一致）
 const SETS = [[/^进回水温度/, 2, "进、回水各 1 支"]];
-export function cartOf(l) {
+// 一行清单。calc（只有 ways 里的设备写）：{ n } 固定个数、{ base, per } 每几个配一个、{ max: [[按什么, 每几个], …] } 取最多的那个；不写就按配套规则的文字算
+// wayKey：有两种装法的方案，手动改的数按装法分开记（key 是价格键，mk 是手动数量的键）
+function itemOf(d, wayKey) {
+  const rule = d.use || d.raw?.match(/[（(](.*?)[）)]/)?.[1] || "";
+  const [, mult = 1, tip = ""] = SETS.find(([re]) => re.test(d.raw || d.name)) ?? [];
+  const c = d.calc;
+  const calc = !c ? parseRule(rule) : c.max ? { base: "", per: 1, max: c.max } : c.base ? { base: c.base, per: c.per || 1 } : { base: "", per: 1, fix: c.n ?? 1 };
+  const key = d.id || d.name;
+  return { ...d, key, mk: wayKey ? `${wayKey}:${key}` : key, way: wayKey || "", rule, ...calc, mult, tip };
+}
+// way：第几种装法（0 起；没有 ways 的方案不管它）。bases 是两种装法合起来的项目规模，换装法时左边填的数不变
+export function cartOf(l, way = 0) {
   const s = SCHEMES[l];
-  const items = (s?.devices || []).map((d) => {
-    const rule = d.use || d.raw?.match(/[（(](.*?)[）)]/)?.[1] || "";
-    const [, mult = 1, tip = ""] = SETS.find(([re]) => re.test(d.raw || d.name)) ?? [];
-    return { ...d, key: d.id || d.name, rule, ...parseRule(rule), mult, tip };
-  });
-  return { scheme: s, items, notes: s?.notes || [], bases: [...new Set(items.map((x) => x.base).filter(Boolean))] };
+  const ways = s?.ways || null;
+  const w = ways ? ways[Math.max(0, Math.min(way, ways.length - 1))] : null;
+  const items = (w ? w.devices : s?.devices || []).map((d) => itemOf(d, w?.key));
+  const all = ways ? ways.flatMap((x) => x.devices.map((d) => itemOf(d, x.key))) : items;
+  const bases = [...new Set(all.flatMap((x) => [x.base, ...(x.max || []).map(([b]) => b)]).filter(Boolean))];
+  return { scheme: s, items, notes: s?.notes || [], bases, ways };
 }
 // 项目规模默认值：点位数默认 800，其余默认 1
 export const scaleOf = (scale, b) => scale[b] ?? (/点/.test(b) ? 800 : 1);
-export const autoQty = (x, scale) => (x.base ? Math.ceil(scaleOf(scale, x.base) / x.per) : 1) * (x.mult || 1);
+export const autoQty = (x, scale) =>
+  (x.max ? Math.max(...x.max.map(([b, per]) => Math.ceil(scaleOf(scale, b) / per))) : x.base ? Math.ceil(scaleOf(scale, x.base) / x.per) : (x.fix ?? 1)) * (x.mult || 1);
 // 价格键 key：对上产品库的用产品库型号（和产品库卡片、产品详情页同一个价），对不上的用原文设备名；后台「价格」按同一套键列
 export const priceOf = (x, prices) => prices?.[x.key];
 // 方案库配置清单里每个价格键：显示的名字、图、方案原文的写法、用在哪几条方案（后台价格表用，第一次用到才算）
@@ -45,7 +57,7 @@ export function priceUses() {
   if (uses) return uses;
   uses = {};
   for (const l of Object.keys(SCHEMES))
-    for (const x of cartOf(l).items) {
+    for (const x of (SCHEMES[l].ways || [null]).flatMap((_, i) => cartOf(l, i).items)) { // 有两种装法的两套都算上（开关电源、空气开关、云平台这些只在 ways 里）
       const u = (uses[x.key] ??= { name: x.name, img: x.img, raws: new Set(), schemes: new Set() });
       u.raws.add((x.raw || x.name).replace(/[（(].*$/, "").trim());
       u.schemes.add(l);
@@ -69,14 +81,14 @@ export function startOf(l) {
 export function loadCart(l) {
   try {
     const v = JSON.parse(sessionStorage.getItem(KEY(l)) || "{}");
-    return { scale: { ...startOf(l), ...v.scale }, manual: v.manual || {} };
+    return { scale: { ...startOf(l), ...v.scale }, manual: v.manual || {}, way: Number.isInteger(v.way) ? v.way : 0 };
   } catch {
-    return { scale: startOf(l), manual: {} };
+    return { scale: startOf(l), manual: {}, way: 0 };
   }
 }
-export function saveCart(l, { scale, manual }) {
+export function saveCart(l, { scale, manual, way = 0 }) {
   try {
-    sessionStorage.setItem(KEY(l), JSON.stringify({ scale, manual }));
+    sessionStorage.setItem(KEY(l), JSON.stringify({ scale, manual, way }));
   } catch {
     /* 隐私模式等存不了：只是回来时数不在了，不影响计算 */
   }

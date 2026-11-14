@@ -83,12 +83,12 @@
 }
 
 /* 首页右边配置清单接管了 01 方案库第 ⑥ 块的台数（html.lib-sync，app/pages/ScenePage.tsx 收到首页发来的数字才加，现在是小投资 4 条，列在 src/home/Cart.jsx 的 SYNC_3D）：
-   第 ⑥ 块自己的台数加减、清单、产品小卡藏掉，说明前面加「在右边「配置清单」里」；①～⑤ 块不变 */
+   第 ⑥ 块自己的台数加减、清单、产品小卡藏掉，说明前面加「在右边「交付清单」里」（11-13 前叫配置清单）；①～⑤ 块不变 */
 .lib-sync .lib-calc,
 .lib-sync .lib-bom,
 .lib-sync .fs-panel:has(.lib-calc) [data-kit] {
   display: none !important;
 }
 .lib-sync .lib-pbody:has(.lib-calc) .lib-say::before {
-  content: "在右边「配置清单」里";
+  content: "在右边「交付清单」里";
 }
