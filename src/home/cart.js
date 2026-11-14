@@ -57,12 +57,21 @@ export const totalOf = (items, qty, prices) => items.reduce((a, x) => a + qty(x)
 // 填过的项目规模、手动改过的数量，按方案记在本次浏览里（sessionStorage）：去看了 3D 再回来、换个方案再回来，数还在；关掉浏览器就清掉
 // 键名带 v2（11-11）：之前记下的手动数量可能和项目规模对不上（改数量后再改规模不会重算的旧写法），换个键名一次清掉
 const KEY = (l) => `bbx-cart:v2:${l}`;
+// 打开一条方案时「项目规模」先填什么（2026-11-14 合并 10 号风管机方案库时按 PR #50 的说明加；没列到的照旧：点位数 800、其余 1）：
+//   点位数：按这一条的配套规则「每个项目每 N 个点一个」填 N，一打开正好配 1 个（FQ11 每 800 点还是 800；FQ12 每 200 点填 200，现在是 228、309 两条）
+//   主备机轮换（306、309）：至少 2 台风管机才谈得上轮换，3D 配套数量也从 2 台起，右边跟它一致
+const START = { 306: { 风管机: 2 }, 309: { 风管机: 2 } };
+export function startOf(l) {
+  const d = { ...START[l] };
+  for (const x of cartOf(l).items) if (/点/.test(x.base)) d[x.base] = Math.min(d[x.base] ?? Infinity, x.per);
+  return d;
+}
 export function loadCart(l) {
   try {
     const v = JSON.parse(sessionStorage.getItem(KEY(l)) || "{}");
-    return { scale: v.scale || {}, manual: v.manual || {} };
+    return { scale: { ...startOf(l), ...v.scale }, manual: v.manual || {} };
   } catch {
-    return { scale: {}, manual: {} };
+    return { scale: startOf(l), manual: {} };
   }
 }
 export function saveCart(l, { scale, manual }) {
