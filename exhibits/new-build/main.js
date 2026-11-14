@@ -521,6 +521,76 @@ let DUTY4 = null; // 配电室 4# 柜（里面是客户原有的冷冻泵 / 冷�
 DUTY_Z.forEach((z, i) => {
   const n = i + 1;
   if (n < 4) return; // 1#～3# 不要了（11-10）
+  if (n === 4 && LIB_SEQ === 3) {
+    // 方案库第 3 条（2026-11-13 用户：「柜子太大太空了，贴切实际一些，参考我给你的截图，包括布局」）：换成照现场照片的挂墙变频器柜，
+    //   800 宽 × 1200 高 × 500 深，底边离地 0.65 m，背贴西墙；柜里布置 kit/cabinet-interior.js 的 DUTY-4-LIB。别的条和完整 01 还是原来那台落地柜。
+    //   柜里关键位置放在 cab.lay（柜子坐标，米：x 往北、y 从柜底算），plans/a3.js 按它摆加装件、拉线、取景
+    const W4 = 0.8, H4 = 1.2, D4 = 0.5, Y4 = 0.65;
+    const cab = cabinet({ fly: true, at: [AX0 + D4 / 2 + 0.005, Y4, z], rotY: Math.PI / 2, w: W4, h: H4, d: D4, plate: null, face: false, logo: false, name: "配电室 4# 柜", near: true, interior: "DUTY-4-LIB",
+      decorate: (pivot, { w, h }) => {
+        // 门面：左上角铭牌、右上角「有电危险」、把手（门上下半截留给每台变频器一组按钮）
+        const cv = document.createElement("canvas");
+        cv.width = 512;
+        cv.height = 160;
+        const g = cv.getContext("2d");
+        g.fillStyle = "#f4f6f8";
+        g.beginPath();
+        g.roundRect(0, 0, 300, 150, 10);
+        g.fill();
+        g.fillStyle = "#e8762b";
+        g.fillRect(0, 116, 300, 12);
+        g.fillStyle = "#1f3f93";
+        g.fillRect(0, 128, 300, 16);
+        g.font = 'bold 42px "PingFang SC","Microsoft YaHei",sans-serif';
+        g.textBaseline = "middle";
+        g.fillText("一期配电室", 22, 38);
+        g.fillText("4# 柜", 22, 86);
+        const cx = 440, top = 6, side = 132, th = (side * Math.sqrt(3)) / 2;
+        const tri = (inset, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(cx, top + inset * 1.6); g.lineTo(cx + side / 2 - inset * 1.4, top + th - inset * 0.8); g.lineTo(cx - side / 2 + inset * 1.4, top + th - inset * 0.8); g.closePath(); g.fill(); };
+        tri(0, "#f2d21b"); tri(6, "#1c1c1c"); tri(11, "#f2d21b");
+        g.fillStyle = "#d8261c";
+        g.beginPath();
+        [[cx - 3, top + 34], [cx + 10, top + 34], [cx + 4, top + 58], [cx + 11, top + 58], [cx - 2, top + 88], [cx - 1, top + 66], [cx - 8, top + 66]].forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#1c1c1c";
+        g.textAlign = "center";
+        g.font = 'bold 20px "PingFang SC","Microsoft YaHei",sans-serif';
+        g.fillText("有电危险", cx, top + 132);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        const pw = w * 0.86, ph = (pw * 160) / 512;
+        const plate = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+        plate.position.set(w * 0.47, h - 0.05 - ph / 2, 0.0205);
+        pivot.add(plate);
+        block(pivot, [w * 0.92, h * 0.42, 0.02], [w * 0.92 + 0.02, h * 0.42 + 0.07, 0.04], mat("#5a6066", { rough: 0.4 })); // 把手
+      } }); // 客户原有的柜子：不贴飞奕标
+    markProducts(X, cab, "DUTY-4-LIB", { 变频器: "变频器 × 2 · 冷冻泵 1#、2#" });
+    // 顶上风扇（照片里柜顶装着一台散热风扇）：柜顶板下面、上线槽上方
+    { const fg = new THREE.Group(), FY = H4 - 0.05, FZ = -D4 / 2 + 0.06;
+      block(fg, [-0.05, FY - 0.045, FZ - 0.03], [0.05, FY + 0.045, FZ + 0.02], mat("#2b2f33", { rough: 0.5 }));
+      cyl(fg, 0.04, 0.004, [0, FY, FZ + 0.022], mat("#8d949a", { rough: 0.35, metal: 0.6 }), { axis: "z", segments: 24 });
+      for (let i = 0; i < 4; i++) block(fg, [-0.042, FY - 0.0015 + 0, FZ + 0.025], [0.042, FY + 0.0015, FZ + 0.027], mat("#8d949a", { rough: 0.35, metal: 0.6 })).rotation.z = (i * Math.PI) / 4;
+      cab.g.add(fg); }
+    // 底板上的通风格栅（照片最下面那块黑色格栅）
+    block(cab.g, [-0.1, 0.021, -0.02], [0.1, 0.026, 0.12], mat("#1d2023", { rough: 0.6 }));
+    cab.lay = {
+      rail: 0.6 + 0.38, ductUp: 0.6 + 0.49, ductLow: 0.6 + 0.25, ductBot: 0.6 - 0.48, sideX: 0.35, // 导轨、上 / 下 / 底线槽中心 y，左右竖线槽中心 |x|
+      vfdX: [-0.15, 0.15], vfdTop: 0.6 + 0.2055, vfdBot: 0.6 - 0.2715, vfdFront: -D4 / 2 + 0.03 + 0.012 + 0.432, lcdY: 0.6 + 0.2055 - 0.029, // 两台变频器（模型 2.47 倍：宽 0.27、高 0.477、深 0.432）
+      x1Y: 0.6 - 0.38, fanY: H4 - 0.05,
+      spot: [-0.178, 0.05], // 导轨上客户留的空位（x 从南到北）
+    };
+    DUTY4 = cab;
+    // 柜门外每台变频器一组按钮（照 11-13 用户给的柜门照片，ctrl-parts.js 的 pumpStation）
+    for (const [u, n] of [[0.3, 1], [0.7, 2]]) {
+      const S = pumpStation(cab.pivot, [W4 * u, 0.52, 0.02], `${n}# 变频器`);
+      S.update(0, { running: true });
+      DUTY4_SW.push(S);
+    }
+    marking(wire)([[AX0 + 0.33, Y4 + H4, z], [AX0 + 0.33, YT, z], [TX_DUTY, YT, z]]);
+    return;
+  }
   if (n === 4) {
     const cab = cabinet({ fly: true, at: [AX0 + 0.325, 0, z], rotY: Math.PI / 2, w: 0.95, h: 2.2, d: 0.65, plate: ["一期配电室", "4# 柜"], logo: false, name: "配电室 4# 柜", near: true, interior: "DUTY-4" }); // 客户原有的柜子：不贴飞奕标
     markProducts(X, cab, "DUTY-4", { 变频器: "变频器 × 2 · 冷冻泵 / 冷却泵" });

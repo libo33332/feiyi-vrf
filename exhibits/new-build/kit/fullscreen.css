@@ -572,5 +572,10 @@ body.lib-open .lib-nest .it i { background: #7ea6d6; }
 /* 任何宽度：讲解条内容超过最大高度（例如第 5 条 ⑤ 有 5 项台数、7 行清单）就在讲解条里滚动，①～⑤ 进度贴在底边一直看得见。
    讲解条底边的留白挪进进度这一行（不然滚上去的清单会从进度下面那条留白里露出来）；进度这一行用实色底，盖住滚到下面的字 */
 body.lib-open .fs-panel { padding-bottom: 0; }
-body.lib-open .fs-panel > .lib-stages { position: sticky; bottom: 0; padding: 8px 0 16px; background: #fafafa; box-shadow: 0 -8px 8px -6px rgba(250, 250, 250, 0.95); z-index: 1; }
+/* 11-13 改：进度这一行原来 sticky + 不透明底色挡住滚上来的字，背后 3D 一变色就是一块色差（用户截图）。现在讲解条不整体滚，
+   放不下时只让上面那块（.lib-pbody，plan-library.js 的 fitBody 按差多少给它限高）自己滚，进度这一行不铺底色 */
+body.lib-open .fs-panel > .lib-stages { padding: 8px 0 16px; background: none; box-shadow: none; }
+body.lib-open .fs-panel > .lib-pbody { overflow-y: auto; overscroll-behavior: contain; }
+body.lib-open .fs-panel > .lib-pbody.lib-scroll { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); padding-bottom: 14px; }
+body.lib-open .fs-panel.lib-s1 > .kit { display: none; } /* ① 原本状态不列要加装的产品（11-13 用户：会让人误解） */
 @media (max-width: 900px) { body.lib-open .fs-panel > .lib-stages { padding-bottom: 12px; } }

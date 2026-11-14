@@ -1,7 +1,7 @@
 // 2026-11-10 从 04 水泵控制复制到 01（方案库第 3、4、7 条：每台变频器柜门外一个转换开关；第 4 条主机柜门触摸屏），01 自己的副本，改了不影响 04。
 // 水泵控制系统的现场控制件（2026-11-06 用户：「最大程度上去进行水泵控制系统的还原，缺什么就加什么」）：
 // ① pumpStation：水泵柜门上每台泵一套操作单元（工程师：「泵的柜子外面是机械的，每个泵都有一个切换的」）——
-//    铭牌、运行 / 故障指示灯、手动 / 停止 / 自动三位转换开关（凸轮开关）、启动 / 停止按钮；
+//    铭牌、本地 / 飞奕旋钮、工频 / 变频旋钮、启动 / 停止按钮、运行 / 故障指示灯（11-13 照现场照片和 FQ24 接线图改）；
 // ② hmiDoor：冷水机组控制柜门上的触摸屏（工程师：「主机有触屏的操控切换本地 / 远程」；11-06 用户：主机参考 08 能效检测的建模，触控板装在电箱柜门上），屏上切本地 / 远程，显示由谁在控；
 // 单位米；各件的正面朝局部 +z。
 import { THREE } from "./kit/exhibit-kit.js";
@@ -28,68 +28,100 @@ function canvasPlane(w, h, px, draw, { basic = false } = {}) {
 }
 const lit = (color) => new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.3), emissive: color, emissiveIntensity: 0, roughness: 0.35 });
 
-// ---------- ① 水泵柜门操作单元（200 × 300 毫米面板，正面朝 +z） ----------
-// 转换开关三个位置：hand 手动（指向左上）、stop 停止（朝上）、auto 自动（指向右上）
+// ---------- ① 水泵柜门操作单元（200 × 300 毫米，正面朝 +z） ----------
+// 2026-11-13 用户给了现场柜门照片和 FQ24 接线图（「两台工 / 变频切换一拖一控制箱」）：「原有场景的电表箱按钮参考这个来」。每台泵一组，从上到下：
+//   绿底铭牌 → 「本地 / 飞奕」旋钮（接 FQ24，本地 = 柜门按钮说了算、飞奕 = 交给 FQ24）、「工频 / 变频」旋钮（接 FQ24 的旋钮插板）
+//   → 启动（绿）/ 停止（红）按钮（接 FQ24 的启停插板）→ 运行（绿）/ 故障（红）指示灯。白底黑字小标牌在每个件上方（照片的样子）。
+// 调用方式和原来一样（main.js 4# 柜门、plans/a7.js 变频柜门在用）：set(u) 把「本地 / 飞奕」摆到 0 本地～1 飞奕；update(dt, { running, alarm })；
+//   sa 还是 "hand" | "stop" | "auto"（hand = 本地、auto = 飞奕，stop 摆在正中）。新加：setVf(u) 摆「工频 / 变频」（0 工频、1 变频，默认变频）；
+//   pins：柜里接线用的接点（这块面板的局部坐标，门板背面 z = -0.024；门外表面在 z = 0）：sa / vf / start / stop。
 export const SA_ANGLE = { hand: Math.PI / 4, stop: 0, auto: -Math.PI / 4 };
-export const SA_NAME = { hand: "手动", stop: "停止", auto: "自动" };
+export const SA_NAME = { hand: "本地", stop: "停止", auto: "飞奕" };
 export function pumpStation(parent, [x, y, z], name) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   parent.add(g);
   const W = 0.2, H = 0.3;
-  block(g, [-W / 2, -H / 2, 0], [W / 2, H / 2, 0.004], mat("#3a3f44", { rough: 0.5 }));
-  // 面板上的字：顶部铭牌（泵名）、灯和开关、按钮的标注
+  const R1 = 0.052, R2 = -0.03, R3 = -0.105, XL = -0.048, XR = 0.048; // 三排件的 y、左右两列的 x
+  // 面板：和门一个颜色（照片里件直接装在门上），画铭牌和小标牌
   const P = (px, py) => [((px + W / 2) / W) * 256, ((H / 2 - py) / H) * 384];
   const face = canvasPlane(W, H, 256, (c, cw, ch) => {
-    c.fillStyle = "#3a3f44";
+    c.fillStyle = "#d3d6d8";
     c.fillRect(0, 0, cw, ch);
-    c.fillStyle = "#1f4f8f";
-    c.fillRect(10, 8, cw - 20, 44);
+    c.fillStyle = "#1f9a50"; // 绿底白字铭牌（照片「烹饪间排风扇开关」那样）
+    c.fillRect(14, 6, cw - 28, 52);
     c.fillStyle = "#fff";
+    c.fillRect(14, 50, cw - 28, 3);
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.font = `bold 25px ${FONT}`;
-    c.fillText(name, cw / 2, 31);
-    c.font = `20px ${FONT}`;
-    for (const [t, px, py] of [["运行", -0.045, 0.055], ["故障", 0.045, 0.055], ["启动", -0.045, -0.118], ["停止", 0.045, -0.118]]) c.fillText(t, ...P(px, py));
-    // 转换开关三个挡位的字：小一号、黄色，和指示灯的字分开
-    c.font = `17px ${FONT}`;
-    c.fillStyle = "#f2d36b";
-    for (const [t, px, py] of [["手动", -0.06, 0.022], ["停止", 0, 0.036], ["自动", 0.06, 0.022]]) c.fillText(t, ...P(px, py));
-    c.fillStyle = "#fff";
-    c.font = `16px ${FONT}`;
-    c.fillStyle = "#b9c3cc";
-    c.fillText("转换开关 SA", ...P(0, -0.042));
+    c.font = `bold 26px ${FONT}`;
+    c.fillText(name, cw / 2, 29);
+    // 每个件上方一块白底黑字小标牌
+    c.font = `bold 15px ${FONT}`;
+    for (const [t, px, py] of [["本地/飞奕", XL, R1 + 0.033], ["工频/变频", XR, R1 + 0.033], ["启动", XL, R2 + 0.03], ["停止", XR, R2 + 0.03], ["运行", XL, R3 + 0.028], ["故障", XR, R3 + 0.028]]) {
+      const [cx, cy] = P(px, py);
+      c.fillStyle = "#f7f7f4";
+      c.fillRect(cx - 34, cy - 10, 68, 20);
+      c.strokeStyle = "#9aa0a4";
+      c.lineWidth = 1;
+      c.strokeRect(cx - 34, cy - 10, 68, 20);
+      c.fillStyle = "#1d2023";
+      c.fillText(t, cx, cy + 1);
+    }
+    // 「工频 / 变频」旋钮底下的黄色弯箭头挡位牌（照片里第二个旋钮的样子）；两个旋钮的挡位字
+    c.font = `13px ${FONT}`;
+    c.fillStyle = "#3a3f44";
+    for (const [t, px, py] of [["本地", XL - 0.03, R1 - 0.028], ["飞奕", XL + 0.03, R1 - 0.028], ["工频", XR - 0.03, R1 - 0.028], ["变频", XR + 0.03, R1 - 0.028]]) c.fillText(t, ...P(px, py));
   });
-  face.mesh.position.z = 0.0045;
+  face.mesh.position.z = 0.0015;
   g.add(face.mesh);
   const RING = mat("#9ea4a8", { rough: 0.4, metal: 0.3 });
-  // 指示灯：运行（绿）、故障（黄）
-  const lamp = (px, color) => {
-    cyl(g, 0.017, 0.008, [px, 0.083, 0.008], RING, { axis: "z", segments: 22 });
-    return cyl(g, 0.013, 0.012, [px, 0.083, 0.014], lit(color), { axis: "z", segments: 22 });
+  // 旋钮（凸轮开关）：银圈 + 黑底座 + 可转的黑手柄（白色指示线）；yellow：底座外面加一圈黄色挡位牌
+  const knob = (px, yellow) => {
+    if (yellow) cyl(g, 0.026, 0.003, [px, R1, 0.003], mat("#f2c21b", { rough: 0.5 }), { axis: "z", segments: 28 });
+    cyl(g, 0.02, 0.006, [px, R1, 0.006], RING, { axis: "z", segments: 24 });
+    cyl(g, 0.016, 0.008, [px, R1, 0.01], mat("#1d2023", { rough: 0.4 }), { axis: "z", segments: 24 });
+    const lever = new THREE.Group();
+    lever.position.set(px, R1, 0.014);
+    g.add(lever);
+    block(lever, [-0.006, -0.017, 0], [0.006, 0.017, 0.014], mat("#24282b", { rough: 0.4 }));
+    block(lever, [-0.0018, 0.004, 0.014], [0.0018, 0.016, 0.0148], mat("#f4f4f0", { rough: 0.4 }));
+    return lever;
   };
-  const run = lamp(-0.045, "#37d26b"), fault = lamp(0.045, "#f2b632");
-  // 三位转换开关：黑色底座 + 可转的手柄（白色指示线）
-  cyl(g, 0.026, 0.008, [0, 0, 0.008], mat("#1d2023", { rough: 0.4 }), { axis: "z", segments: 28 });
-  const lever = new THREE.Group();
-  lever.position.set(0, 0, 0.012);
-  g.add(lever);
-  block(lever, [-0.008, -0.026, 0], [0.008, 0.026, 0.016], mat("#24282b", { rough: 0.4 }));
-  block(lever, [-0.0025, 0.008, 0.016], [0.0025, 0.024, 0.0168], mat("#f4f4f0", { rough: 0.4 }));
-  // 启动（绿）/ 停止（红）按钮
+  const lever = knob(XL, false), vfLever = knob(XR, true);
+  // 启动（绿）/ 停止（红）平头按钮
   const button = (px, color) => {
-    cyl(g, 0.02, 0.008, [px, -0.085, 0.008], RING, { axis: "z", segments: 22 });
-    return cyl(g, 0.016, 0.014, [px, -0.085, 0.015], new THREE.MeshStandardMaterial({ color, roughness: 0.4 }), { axis: "z", segments: 22 });
+    cyl(g, 0.018, 0.006, [px, R2, 0.006], RING, { axis: "z", segments: 22 });
+    return cyl(g, 0.014, 0.012, [px, R2, 0.012], new THREE.MeshStandardMaterial({ color, roughness: 0.4 }), { axis: "z", segments: 22 });
   };
-  const start = button(-0.045, "#2fb35a"), stop = button(0.045, "#d8322b");
-  const rec = { g, lever, run, fault, start, stop, sa: "auto", angle: SA_ANGLE.auto, press: 0, pressed: null };
+  const start = button(XL, "#2fb35a"), stop = button(XR, "#d8322b");
+  // 运行（绿）/ 故障（红）指示灯：圆头大灯（照片最下一排）
+  const lamp = (px, color) => {
+    cyl(g, 0.019, 0.006, [px, R3, 0.006], RING, { axis: "z", segments: 22 });
+    return cyl(g, 0.016, 0.014, [px, R3, 0.013], lit(color), { axis: "z", segments: 22 });
+  };
+  const run = lamp(XL, "#37d26b"), fault = lamp(XR, "#e8392b");
+  // 门背面：每个旋钮、按钮、指示灯后面一只触点块（真实按钮都是前面一个头、门后面卡一块触点），接线接在触点块后面的螺钉上（11-13 用户：门上的接线没体现出来）。
+  //   门板 0.02 厚：这块面板 z = 0 是门外表面，门里面在 z = −0.02，触点块从 −0.02 伸到 −0.046，螺钉在 −0.047
+  const CB = mat("#e6e7e3", { rough: 0.5 }), CS = mat("#8d949a", { rough: 0.35, metal: 0.6 });
+  for (const [px, py] of [[XL, R1], [XR, R1], [XL, R2], [XR, R2], [XL, R3], [XR, R3]]) {
+    block(g, [px - 0.012, py - 0.016, -0.046], [px + 0.012, py + 0.016, -0.02], CB);
+    for (const dy of [-0.008, 0.008]) cyl(g, 0.0028, 0.002, [px, py + dy, -0.047], CS, { axis: "z", segments: 10 });
+  }
+  const BACK = -0.047;
+  const pins = { sa: [XL, R1, BACK], vf: [XR, R1, BACK], start: [XL, R2, BACK], stop: [XR, R2, BACK] };
+  const rec = { g, lever, vfLever, run, fault, start, stop, pins, sa: "auto", angle: SA_ANGLE.auto, vf: 1, press: 0, pressed: null };
   lever.rotation.z = rec.angle;
-  // 01 方案库加的（11-10）：set(u) 直接把手柄摆到「手动（本地）」u = 0 和「自动（远程 / 飞奕）」u = 1 之间，运行灯常亮
+  vfLever.rotation.z = SA_ANGLE.auto;
+  // 01 方案库加的（11-10）：set(u) 直接把「本地 / 飞奕」摆到 本地 u = 0 和 飞奕 u = 1 之间，运行灯常亮
   rec.set = (u) => {
     rec.angle = SA_ANGLE.hand + (SA_ANGLE.auto - SA_ANGLE.hand) * Math.max(0, Math.min(1, u));
     lever.rotation.z = rec.angle;
     rec.sa = u >= 0.5 ? "auto" : "hand";
+  };
+  rec.setVf = (u) => {
+    rec.vf = Math.max(0, Math.min(1, u));
+    vfLever.rotation.z = SA_ANGLE.hand + (SA_ANGLE.auto - SA_ANGLE.hand) * rec.vf;
   };
   // 每帧：手柄转到目标挡位，指示灯按状态亮灭；按下的按钮往里缩一下
   rec.update = (dt, { running, alarm = false }) => {
@@ -98,7 +130,7 @@ export function pumpStation(parent, [x, y, z], name) {
     run.material.emissiveIntensity = running ? 1.8 : 0;
     fault.material.emissiveIntensity = alarm ? 1.8 : 0;
     if (rec.press > 0) rec.press -= dt;
-    for (const b of [start, stop]) b.position.z = 0.015 - (b === rec.pressed && rec.press > 0 ? 0.006 : 0);
+    for (const b of [start, stop]) b.position.z = 0.012 - (b === rec.pressed && rec.press > 0 ? 0.005 : 0);
   };
   return rec;
 }
