@@ -332,8 +332,9 @@ export function buildLibA(X, ctx0) {
   SIG.add(CLOUD_ICON);
   item(() => LIB.installed.has("cloud") && !!LIB.plan?.v2, ANY_S, CLOUD_ICON);
   // 飞奕小程序（11-13 用户：云平台 + 小程序是飞奕的管理平台和小程序，一起交付）：云朵右边一部手机，跟着云走、跟着 cloudScale 放大；
-  //   先只放第 1、3 条（方案号 4、6：首页交付清单这次也只给这两条加了云平台、小程序）
-  const MINI_S = [4, 6];
+  //   11-13 先放第 1、3 条（方案号 4、6）；11-15 小投资四条统一，第 2、4 条（方案号 5、7）也放，3D 清单同步加了云平台、小程序两行
+  //   （首页右边交付清单第 12、24 条要 main 窗口在 data/index-tree.json 里加）
+  const MINI_S = [4, 5, 6, 7];
   const MINI_ICON = sprite(drawMini, 0.3, 0.46);
   SIG.add(MINI_ICON);
   item(() => LIB.installed.has("cloud") && !!LIB.plan?.v2, MINI_S, MINI_ICON);
@@ -562,6 +563,6 @@ export function buildLibA(X, ctx0) {
   };
   window.__libA = { ITEMS }; // 调试：方案库的非产品件
   // hero：方案库自己的非产品件（主机的 485 线等主机模型加载完才加进来，用时现算）
-  Object.assign(window.__libA, { deps, BY, SCH }); // 调试：各条之间的借用
+  Object.assign(window.__libA, { deps, BY, SCH, DOORS }); // 调试：各条之间的借用；DOORS 各柜门（自测脚本读 open 看门开没开）
   return { PLANS, CAM, VIEW, tick, screens, DUTY4, REGIONS, DROP, CABS, DOORS, doorCabs: [c1, c2], hero: () => new Set(ITEMS.flatMap((it) => it.objs)), flowFactor: () => (LIB.open && LIB.fx && LIB.plan?.fxFlow ? LIB.plan.fxFlow : 1) };
 }
