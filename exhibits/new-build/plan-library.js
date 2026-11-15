@@ -619,7 +619,9 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     if (!on) return;
     const rect = (el) => el?.getBoundingClientRect();
     const ui = [panel, banner.classList.contains("on") && banner].filter(Boolean).map(rect);
-    const top = [X.$(".embed-back"), X.$(".fs-tools"), crumb].map(rect).filter((r) => r?.width);
+    // 顶部正中的「方案库 / AI 找方案 / 产品库 / 场景库」标签栏（新框架画的 .toptabs，嵌在首页时藏着）也算：牌子压在它下面只露半截
+    //   （11-15 第 2 条配套数量改主机台数，楼上客房那排探进画面顶部，「房间 1」牌半截压在标签栏下面）
+    const top = [X.$(".embed-back"), X.$(".fs-tools"), crumb, document.querySelector(".toptabs")].map(rect).filter((r) => r?.width);
     if (document.documentElement.classList.contains("embedded")) top.push({ left: 0, right: 160, top: 14, bottom: 52 }); // 左上角「← 返回」那一条
     const area = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
     const hide = (el) => ((el.style.visibility = "hidden"), el.setAttribute("data-lib-tidy", ""));
