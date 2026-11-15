@@ -1,4 +1,4 @@
-# 王海洋 18 条方案真实感优化 Implementation Plan
+# 18 条节能改造方案真实感优化 Implementation Plan
 
 > **For agentic workers:** Execute the independent scene tasks with `superpowers:dispatching-parallel-agents`; keep Blender and shared asset authoring in the parent session. The user's current request authorizes implementation. Do not commit, push, create branches, or change page layout.
 
