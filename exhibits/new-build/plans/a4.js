@@ -159,7 +159,7 @@ export default function planA4(ctx) {
   });
   item(() => has('vfd485') && camIn('a4vfd', 'a4vfdO'), B, ...ports, d4tag(X.tag(DUTY4.g, '已有：两台变频器（冷冻泵 1#、2#）各自带 <b>485</b> 口', [0, L.vfdBot - 0.045, L.vfdFront], `${TG} tag-note`)));
   // ② 柜门（门关着）：每台变频器一组按钮
-  item(() => has('a4btn') && camIn('a4door2'), B, X.tag(DUTY4.pivot, '已有：每台变频器一组按钮——<b>本地 / 飞奕</b>、<b>工频 / 变频</b>旋钮，启动、停止，运行、故障灯<br>本地 = 柜门按钮说了算 · 飞奕 = 交给 FQ24（接好线以后）', [CW / 2, 0.76, 0.05], `${TG} tag-note`));
+  item(() => has('a4btn') && camIn('a4door2'), B, X.tag(DUTY4.pivot, '已有：每台变频器一组按钮——<b>本地 / 飞奕</b>、<b>工频 / 变频</b>旋钮，启动、停止，运行、故障灯<br>本地 = 照原来的方式控制（柜门按钮说了算）· 飞奕 = 交给 FQ24（接好线以后）', [CW / 2, 0.76, 0.05], `${TG} tag-note`));
   // 变频器自己的液晶屏：读数跟着 ⑤ 变（贴在变频器外面，位置按射线找到的正面，不按柜内零件找）
   let vfdLcd = null, lcdTried = 0;
   const isDoor = (o) => { for (let x = o; x; x = x.parent) if (x === DUTY4.pivot) return true; return false; };
@@ -272,7 +272,7 @@ export default function planA4(ctx) {
   //   24V 线在 y 0.31 / 0.316（电源顶上 → W01P 顶上），220V 从箱底 x 0.11 进来、在 y 0.084 / 0.09 往南进电源底下；主控板来的 485 从北侧板 y 0.33 进箱。
   //   WTEE（0.6 倍）放在 W01P 南边的空位（x −0.088、y 0.19～0.24；放北边会被箱子北侧板挡住：看箱里的镜头在东北边），三根线从它下面上来接端子，互不交叉：
   //     北侧板进来的（主控板 485）→ 沿箱顶下面、24V 线上面往南 → WTEE 和 W01P 中间下来 → WTEE；
-  //     箱顶进来的原有集控 485（深色）→ 同一个空当里靠 WTEE 那一道下来 → WTEE；WTEE → 往下、往北 → W01P 底下的 485 端子。
+  //     箱顶北半边进来的原有集控 485（深色）→ 在它上面一道并排往南 → 同一个空当里靠 WTEE 那一道下来 → WTEE；WTEE → 往下、往北 → W01P 底下的 485 端子。
   // =====================================================================================================
   const boxes = mountBoxes(ctx, { M, isNew, pre: PRE, fxDown: TL.dn, fxHand: [1e9, 1e9 + 1] }); // 485 光点本条自己画（经 WTEE）
   const FBS = [boxes.FB1, boxes.FB2];
@@ -287,16 +287,18 @@ export default function planA4(ctx) {
     const pin = (k) => WX + WW * (-0.33 + 0.22 * k);
     const into = (x, z = ZL) => [[x, WBOT - 0.005, z], [x, WBOT - 0.005, zt], [x, WBOT + 0.003, zt]];
     const T485 = [BOX.WP_X, BOX.R + 0.0136, 0.012 + 0.0323 * BOX.K]; // W01P 底下 485 端子（a1-box.js）
-    const XIN = -0.057, CX = -0.066; // WTEE 和 W01P 中间的两道：靠 W01P 的是主控板来的 485，靠 WTEE 的是箱顶进来的原有集控 485
+    const XIN = -0.057, CX = -0.066, CTOP = 0.1; // WTEE 和 W01P 中间的两道：靠 W01P 的是主控板来的 485，靠 WTEE 的是原有集控的 485
     const IN = [[0.15, BOX.Y485, ZL], [XIN, BOX.Y485, ZL], [XIN, 0.166, ZL], [pin(1), 0.166, ZL], ...into(pin(1))];
-    const C = [[CX, BOX.H, ZL], [CX, 0.171, ZL], [pin(2), 0.171, ZL], ...into(pin(2))];
+    // 原有集控的 485 线从箱顶北半边（30W开关电源北边，x 0.1）进箱：南半边箱顶上是 4G 吸盘天线，线挨着它下来像一根很长的天线（11-15 截图查到）。
+    //   进箱后在主控板那根 485 的上面一道（高 8 mm）并排往南，到 WTEE 和 W01P 中间下来
+    const C = [[CTOP, BOX.H, ZL], [CTOP, BOX.Y485 + 0.008, ZL], [CX, BOX.Y485 + 0.008, ZL], [CX, 0.171, ZL], [pin(2), 0.171, ZL], ...into(pin(2))];
     const B2 = [[pin(0), WBOT + 0.003, zt], [pin(0), WBOT - 0.005, zt], [pin(0), WBOT - 0.005, ZL], [pin(0), 0.16, ZL], [BOX.WP_X - 0.022, 0.16, ZL], [BOX.WP_X - 0.022, 0.115, ZL], [BOX.WP_X, 0.115, ZL], [BOX.WP_X, 0.115, T485[2]], T485];
     const gl = new THREE.Group();
     FB.g.add(gl);
-    { const Q = new Parts(); Q.cyl([CX, BOX.H + 0.004, FZP + ZL], 0.008, 0.012, '#2b2f33', { seg: 12 }); Q.build(gl); } // 箱顶格兰头（原有集控的 485 线进箱）
+    { const Q = new Parts(); Q.cyl([CTOP, BOX.H + 0.004, FZP + ZL], 0.008, 0.012, '#2b2f33', { seg: 12 }); Q.build(gl); } // 箱顶格兰头（原有集控的 485 线进箱）
     item(WB_KEY(n), B, T.g, gl, g485(FI, IN), g485(FI, B2), thin(FI, C, OLD, 0.0016));
     // 原有 485 总线这一截：改从顶板落到箱顶
-    const e = new V3(...V(FB, [CX, BOX.H + 0.02, FZP + ZL]));
+    const e = new V3(...V(FB, [CTOP, BOX.H + 0.02, FZP + ZL]));
     item(not6(() => has(WB_KEY(n))), B, pipe(G, [[e.x, YB, ZB], [e.x, YB, e.z], e.toArray()], WR, OLD));
     // 485 光点：W01P → WTEE → 北侧板 → 两个柜子中间 → 主机控制柜里中间线槽 → 竖线槽 → 主控板 485 口（柜里那一段照 a1-box.js 的 aCab，同一条路）
     const SW = -cc.w / 2, GAP = 0.02, BWALL = SW - GAP, zw = c.zp + 0.034;
@@ -501,7 +503,8 @@ export default function planA4(ctx) {
   VIEW.a4box = () => ({ box: union(cabBox(pbox, 0.25), ptBox(V(pbox, [0.55, 0.3, 0.12]), 0.2)), dir: [1, 0.2, -0.25], pad: 1.04 }); // 连旁边的配套原则牌一起框
   VIEW.a4boxIn = () => ({ box: ptBox(V(pbox, [-0.03, 0.27, -0.05]), 0.2), dir: [1, 0.15, -0.06], pad: 1.0 }); // 箱里装产品、接电：正对着箱子里面看
   VIEW.a4nBoxCtl = () => ({ box: bxc(pbox, [NBX.fq24 - 0.09, 0.0, pbox.inside.position.z], [NBX.fq24 + 0.09, NBX.R - 0.01, pbox.inside.position.z + 0.06]), dir: [1, 0.1, -0.04], pad: 1.0 }); // 箱里接 X2
-  VIEW.a4nCab = () => ({ box: box3([AX0, nParts.YC - 0.2, SOUTH - 0.06], [AX0 + 0.24, nParts.W0.y + 0.2, PB.z + 0.27]), dir: [0.6, -0.1, 0.75], pad: 1.0 }); // 箱外的控制线：从东南边、比线低一点的地方往上看
+  // 箱外的控制线：比线低一点的地方往上看（从上面看，线被飞奕箱的箱底挡住）。第 3 条从东南边看；本条飞奕箱南边还挂着原有集控箱，太偏南它会挡在前面，所以只偏南一点
+  VIEW.a4nCab = () => ({ box: box3([AX0, nParts.YC - 0.2, SOUTH - 0.06], [AX0 + 0.24, nParts.W0.y + 0.2, PB.z + 0.27]), dir: [1, -0.1, 0.35], pad: 1.0 });
   VIEW.a4link = () => ({ box: box3([AX0, DUTY4.g.position.y + L.vfdBot - 0.05, DUTY4.g.position.z - CW / 2 - 0.05], [AX0 + 0.5, PBWY + 0.1, PB.z + 0.3]), dir: [1, 0.3, -0.1], pad: 1.0 }); // 飞奕箱、箱顶到 4# 柜顶的 485 线、4# 柜里两台变频器的 485 口
   VIEW.a4up2 = () => ({ box: union(chlBox(0), chlBox(1), cabBox(FBS[0], 0.4), cabBox(FBS[1], 0.4), roomsBox(), ptBox(CLOUD2, 0.9)), dir: S_DIR });
   // ⑤
