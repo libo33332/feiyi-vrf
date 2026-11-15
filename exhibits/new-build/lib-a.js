@@ -562,6 +562,6 @@ export function buildLibA(X, ctx0) {
   };
   window.__libA = { ITEMS }; // 调试：方案库的非产品件
   // hero：方案库自己的非产品件（主机的 485 线等主机模型加载完才加进来，用时现算）
-  Object.assign(window.__libA, { deps, BY, SCH }); // 调试：各条之间的借用
+  Object.assign(window.__libA, { deps, BY, SCH, DOORS }); // 调试：各条之间的借用；DOORS：走查脚本读柜门开没开
   return { PLANS, CAM, VIEW, tick, screens, DUTY4, REGIONS, DROP, CABS, DOORS, doorCabs: [c1, c2], hero: () => new Set(ITEMS.flatMap((it) => it.objs)), flowFactor: () => (LIB.open && LIB.fx && LIB.plan?.fxFlow ? LIB.plan.fxFlow : 1) };
 }
