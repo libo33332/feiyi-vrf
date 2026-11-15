@@ -26,6 +26,8 @@ function cameFromHome() {
 
 const CSS = import.meta.glob<string>("../../exhibits/*/kit/fullscreen.css", { query: "?inline", import: "default" });
 const MAIN = import.meta.glob("../../exhibits/*/main.js");
+const LIBRARY = import.meta.glob("../../exhibits/*/library-main.js");
+const STORAGE = import.meta.glob("../../exhibits/new-build/storage-main.js");
 
 // 嵌在首页方案库中间的 iframe 里（src/home/Solution.jsx，2026-11-11 用户：选中方案后中间直接显示模型）：场景照常是一张单独的页面、场景代码不用改，
 // 只是外面有首页的顶栏、左边目录、右边配置清单，所以：
@@ -76,7 +78,10 @@ function syncScale() {
     const l = lib();
     return !!(l?.LIB.open && l.S.seq && l.LIB.plan && !document.querySelector(".lib-veil"));
   };
-  const calcOf = (calc: LibCalc[] | undefined, name: string) => calc?.find((x) => x.label.startsWith(name)) ?? calc?.find((x) => x.label.includes(name));
+  const calcOf = (calc: LibCalc[] | undefined, name: string) => {
+    const matching = calc?.find((x) => x.label.startsWith(name)) ?? calc?.find((x) => x.label.includes(name));
+    return matching ?? (name === "风机" ? calc?.find((x) => x.key === "originalFans") : undefined);
+  };
   addEventListener("message", (e: MessageEvent) => {
     if (e.origin !== location.origin || e.source !== window.parent || e.data?.bbx !== "scale" || !ready()) return;
     const { S, LIB, setStage } = lib()!;
@@ -88,6 +93,7 @@ function syncScale() {
       hit = true;
       const n = Math.max(c.min ?? 0, Math.min(c.max ?? 999, Math.round(v)));
       if (S.qty[S.seq][c.key] !== n) changes.push([c.key, n]);
+      if (name === "风机" && LIB.plan?.calc?.some((entry) => entry.key === "originalFans") && c.key !== "originalFans") changes.push(["originalFans", n]);
     }
     if (!hit) return;
     document.documentElement.classList.add("lib-sync");
@@ -153,7 +159,10 @@ export default function ScenePage() {
     if (!running) {
       running = slug;
       // 场景代码自己出错时，和原来的单独页面一样：外壳照常显示，错误写进控制台（不换成报错页面）
-      const run = MAIN[`../../exhibits/${slug}/main.js`];
+      const lib = new URLSearchParams(location.search).get("lib");
+      const run = slug === "new-build" && lib === "12"
+        ? STORAGE["../../exhibits/new-build/storage-main.js"]
+        : lib && LIBRARY[`../../exhibits/${slug}/library-main.js`] || MAIN[`../../exhibits/${slug}/main.js`];
       if (run) run().catch((e) => console.error(e));
       else console.error(new Error(`缺 exhibits/${slug}/main.js`));
     }

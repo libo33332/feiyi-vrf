@@ -127,8 +127,8 @@ export const STORIES = [
     intro:"以已确认的风机运行反馈作为时长依据。",
     steps:[
       { duration:3, text:"确认风机运行反馈，开始时长演算。" },
-      { duration:4, state:{hours:0.5}, text:"假设持续运行半小时，按 2.50 元/h 演算 1.25 元。" },
-      { duration:3, state:{hours:1}, text:"假设连续运行 1 小时，示例费用 2.50 元；这是假设工况演算。" }
+      { duration:4, state:{hours:0.5}, text:"假设持续运行半小时，累计运行时长 0.5 小时。" },
+      { duration:3, state:{hours:1}, text:"假设连续运行 1 小时，累计运行时长 1 小时；这是假设工况演算。" }
     ]
   },
   {

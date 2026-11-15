@@ -1,7 +1,8 @@
 // 「方案库」tab 没选方案时的中间区域：符合左边筛选（系统、投资档、分类）的方案卡片列表，顶上一个搜索框（按方案名、配套产品、说明搜，也搜左边还没筛到的目录层和投资档；空格分开的几个词都要对上）。
 // 点卡片选中方案（中间换成它的 3D 场景）；卡片右上角原来的「3D」角标 2026-11-11 用户说不用显示，去掉了。搜索词由 App 记在网址里（?kw=），从 3D 回来还在
 import { useMemo } from "react";
-import { ALL, INVESTS, TREE, NODE, PARENT, SCHEMES, schemesUnder, schemesIn, selfRateOf } from "./model.js";
+import { ALL, INVESTS, TREE, NODE, PARENT, SCHEMES, schemesUnder, schemesIn, selfRateOf, installationEquipmentOf } from "./model.js";
+import { SCHEME_PRODUCT_ADDITIONS } from "../../data/installation-equipment.js";
 
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
 // 所属目录（去掉「产品方案 › 系统级」两层）
@@ -11,7 +12,10 @@ const crumbsOf = (l) => {
   return out.slice(2);
 };
 const ITEM = Object.fromEntries(schemesUnder(TREE[0]).map((n) => {
-  const s = SCHEMES[n.l] || { devices: [] };
+  const original = SCHEMES[n.l] || { devices: [] };
+  const additions = installationEquipmentOf(n.l).filter(equipment => SCHEME_PRODUCT_ADDITIONS[n.l]?.includes(equipment.name));
+  const devices = [...original.devices, ...additions].filter((device, index, all) => all.findIndex(other => other.name === device.name) === index);
+  const s = { ...original, devices };
   const crumbs = crumbsOf(n.l);
   return [n.l, { l: n.l, t: n.t, crumbs, s, own: norm([n.t, ...s.devices.map((d) => `${d.raw || ""} ${d.name}`), ...(s.notes || [])].join(" ")) }];
 }));
@@ -83,7 +87,7 @@ export default function SchemeList({ filter, setFilter, cat, onCat, kw, setKw, o
             const rate = selfRateOf(it.l); // 节能率报自己省（原文「5%*50%」报 5%，2026-11-11 用户：方案库索引页全部这样，和右边配置清单一致）
             // 深色下卡片用 #232328，比页面底色 #0f0f12 亮一档，免得糊在一起；标题用浅灰，不用纯白
             return (
-              <button key={it.l} type="button" onClick={() => onSelect(it.l)} className="flex cursor-pointer flex-col gap-2 rounded-xl bg-white p-4 text-left dark:bg-[#232328]">
+              <button key={it.l} type="button" data-scheme={it.l} onClick={() => onSelect(it.l)} className="flex cursor-pointer flex-col gap-2 rounded-xl bg-white p-4 text-left dark:bg-[#232328]">
                 <span className="text-lg font-semibold leading-snug text-zinc-900 dark:text-[#e4e4e7]">{it.t}</span>
                 <span className="flex flex-wrap items-center gap-1.5">
                   {rate && <span className="rounded bg-brand-soft px-1.5 text-xs font-semibold leading-relaxed text-brand">节能率 {rate}</span>}

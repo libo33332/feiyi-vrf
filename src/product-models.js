@@ -762,7 +762,7 @@ function pressureSensor() {
 function recon(id, { rotY = 0 } = {}) {
   return () => {
     const g = new THREE.Group();
-    loadModel(`recon/${id}.glb`).then((model) => {
+    g.userData.ready = loadModel(`recon/${id}.glb`).then((model) => {
       model.rotation.y = rotY;
       // 重建模型的原点在厚度中间；和其余产品一样让背面落在 z = 0，装进柜里贴着导轨而不是半截埋进背板
       model.updateMatrixWorld(true);
@@ -777,7 +777,9 @@ function recon(id, { rotY = 0 } = {}) {
       });
       g.add(model);
       g.dispatchEvent({ type: "loaded" });
+      return g;
     });
+    g.userData.ready.catch((error) => g.dispatchEvent({ type: "error", error }));
     return g;
   };
 }
@@ -786,7 +788,7 @@ function recon(id, { rotY = 0 } = {}) {
 function glb(url, length, { rotY = 0, rotX = 0, rotZ = 0, order = "XYZ", back = false } = {}) {
   return () => {
     const g = new THREE.Group();
-    loadModel(url).then((model) => {
+    g.userData.ready = loadModel(url).then((model) => {
       // 有些 SolidWorks 导出的材质全标成 BLEND，实际不透明：按不透明画，否则排序错乱、外壳看着是透的
       model.traverse((o) => {
         for (const m of [].concat(o.material ?? [])) if (m.transparent && m.opacity >= 0.99) Object.assign(m, { transparent: false, depthWrite: true, alphaTest: m.map ? 0.5 : 0 });
@@ -798,7 +800,9 @@ function glb(url, length, { rotY = 0, rotX = 0, rotZ = 0, order = "XYZ", back = 
       if (back) holder.position.z -= box.min.z;
       g.add(holder);
       g.dispatchEvent({ type: "loaded" });
+      return g;
     });
+    g.userData.ready.catch((error) => g.dispatchEvent({ type: "error", error }));
     return g;
   };
 }
@@ -808,12 +812,60 @@ function glb(url, length, { rotY = 0, rotX = 0, rotZ = 0, order = "XYZ", back = 
 // 这里只管每个型号长什么样：键是 data/products.json 的 id（与矩阵表头的型号写法一致）。
 // 新增产品：先在 data/products.json 加一条，再在下面加造型；还没做造型的产品显示成灰色占位块，不会让页面报错。
 // 11-05 换成李书波提供的产品模型（public/models/product/，文件名 = 型号）。原文件单位不一：本来就是米的用原尺寸，其余长边沿用原来定的毫米数。
+function f16g() {
+  const panel = new THREE.Group();
+  panel.name = 'F16G-panel';
+  rbox(panel, [58, 58, 28.4], [0, 43.35, 14.2], M.white(), 2.5);
+  rbox(panel, [86.7, 86.7, 10], [0, 43.35, 33.4], mat('#dedfdc', { rough: .43 }), 1.5);
+  rbox(panel, [85, 85, 1], [0, 43.35, 37.6], M.white(), .8);
+  const texture = new THREE.CanvasTexture(document.createElement('canvas'));
+  texture.image.width = 760; texture.image.height = 530;
+  texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8;
+  const screen = decal(panel, 76, 53, texture, [0, 55.4, 38.3], { transparent: false });
+  screen.material.roughness = .27;
+  let previous = '';
+  panel.userData.updateDisplay = ({ setpoint = 26, temperature = 27, running = true, powered = true } = {}) => {
+    const signature = [setpoint, Math.round(temperature * 10), running, powered].join(':');
+    if (signature === previous) return;
+    previous = signature;
+    panel.userData.display = { setpoint, temperature, running, powered };
+    const context = texture.image.getContext('2d');
+    context.setTransform(10, 0, 0, 10, 0, 0);
+    context.fillStyle = powered ? '#8ed1f1' : '#b3bdba'; context.fillRect(0, 0, 76, 53);
+    if (powered) {
+      context.fillStyle = '#253c44'; context.strokeStyle = '#253c44'; context.lineWidth = .45;
+      context.textBaseline = 'middle'; context.textAlign = 'left'; context.font = `2.2px ${FONT}`;
+      context.fillText('空调', 2, 4); context.fillText('4G', 36, 4);
+      context.textAlign = 'right'; context.font = '5px monospace'; context.fillText(temperature.toFixed(1) + '℃', 74, 4.8);
+      context.font = `2px ${FONT}`; context.fillText('室内温度', 74, 9.2);
+      context.beginPath(); context.roundRect(6, 10, 59, 34, 3); context.stroke();
+      context.textAlign = 'center'; context.font = `2.4px ${FONT}`; context.fillText('设定温度', 51, 17);
+      context.font = '26px monospace'; context.fillText(setpoint.toFixed(0), 30, 29);
+      context.font = '12px monospace'; context.fillText('.0', 54, 34);
+      context.font = `5px ${FONT}`; context.fillText('℃', 64, 37);
+      context.textAlign = 'left'; context.font = `3px ${FONT}`; context.fillText(running ? '❄' : '待机', 6, 49);
+      for (let index = 0; index < 4; index++) context.fillRect(38 + index * 1.2, 6 - index * .55, .7, 1 + index * .55);
+      if (running) for (let index = 0; index < 5; index++) context.fillRect(63 + index * 1.45, 50 - index * .8, 1, 1.3 + index * .8);
+    }
+    texture.needsUpdate = true;
+  };
+  panel.userData.updateDisplay();
+  for (const [index, glyph] of ['⏻', 'M', '✣', '⌃', '⌄'].entries()) {
+    const horizontal = (index - 2) * 15.2;
+    rbox(panel, [15, 10, 1.4], [horizontal, 12.1, 37.7], mat('#cbcfcc', { rough: .55 }), .3);
+    decal(panel, 14, 9, face(14, 9, (context, { text }) => text(glyph, 7, 4.5, 7, '#65716f', 'center')), [horizontal, 12.1, 38.4]);
+  }
+  for (const horizontal of [-38.5, 38.5]) screwRow(panel, 1, [horizontal, 43.35, 27.7], { r: 1.5 });
+  return panel;
+}
+
 const H = Math.PI / 2, P = (id) => `product/${id.replace(/\//g, "_")}.glb`;
 const BUILDERS = {
   "W01G": glb(P("W01G"), 135, { rotY: H, back: true }),
   "W01L": glb(P("W01G"), 135, { rotY: H, back: true }), // 4G 版水机控制器，外观和 W01G 一样，借用它的模型（11-09 用户）
   "W03G": glb(P("W03G"), 108, { back: true }), // W03 手册 108×90×68 mm
   "F18G": glb(P("F18G"), 86, { rotY: Math.PI }),
+  "F16G": f16g,
   "FQ24": () => fqWide("FQ24"),
   "FQ71A": glb(P("FQ71A"), 190, { back: true }),
   "E90A": glb(P("E90A"), 108.5, { back: true }),
@@ -830,6 +882,7 @@ const BUILDERS = {
   "B25LG": glb(P("B25LG"), 86, { rotY: H, back: true }),
   "B25L": glb(P("B25LG"), 86, { rotY: H, back: true }), // 有线版，外观和 B25LG 一样，借用它的模型（11-09 用户）
   "FQ31": glb(P("FQ31"), 140, { rotX: H, rotZ: -H, order: "ZYX", back: true }), // 文件里是平躺的：先立起来，再转成竖装
+  "FQ31-TX": glb(P("FQ31"), 140, { rotX: H, rotZ: -H, order: "ZYX", back: true }),
   "FQ32": glb(P("FQ32"), 128, { back: true }),
   "FQ22": glb(P("FQ22"), 140, { rotX: H, rotZ: -H, order: "ZYX", back: true }),
   "FQ23": glb(P("FQ23"), 104, { rotY: -H, back: true }),

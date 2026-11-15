@@ -1,7 +1,5 @@
 // 配置清单的计算（和界面无关），首页方案详情右栏的配置清单（Cart.jsx）用。
-// 数量按原文的配套规则算（「每2台水泵一个」= 水泵台数 ÷ 2 向上取整），也可以手动改；单价只读，来自 data/prices.json（现在是模拟价）。
-import { SCHEMES, rateOf, selfRateOf } from "./model.js";
-import PRICES from "../../data/prices.json"; // 模拟单价，见文件里的说明
+import { SCHEMES, rateOf, selfRateOf, installationEquipmentOf } from "./model.js";
 
 export { rateOf, selfRateOf };
 
@@ -19,35 +17,36 @@ export function parseRule(text) {
   return { base: "", per: 1 };
 }
 export const UNIT = (base) => (/点/.test(base) ? "个" : /系统|项目|分区|房间|区域|会议室|支管|组空|BA|温控器/.test(base) ? "个" : "台");
-export const yuan = (v) => "¥" + v.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
 
 // 方案（原文行号 l）的清单：原文把用量写进设备名括号里的（「电动阀（每台一个）」），用括号里的当规则
 // 「进回水温度+变送器 · 每个水系统一套」按支算：一套 = 进水、回水各 1 支，数量 ×2（2026-11-11 用户：和 3D 里画的、标的一致）
 const SETS = [[/^进回水温度/, 2, "进、回水各 1 支"]];
 export function cartOf(l) {
   const s = SCHEMES[l];
-  const items = (s?.devices || []).map((d) => {
+  const items = [...(s?.devices || []), ...installationEquipmentOf(l)].map((d) => {
     const rule = d.use || d.raw?.match(/[（(](.*?)[）)]/)?.[1] || "";
     const [, mult = 1, tip = ""] = SETS.find(([re]) => re.test(d.raw || d.name)) ?? [];
-    return { ...d, key: d.id || d.name, rule, ...parseRule(rule), mult, tip };
+    const parsed = parseRule(rule);
+    if (Number(l) === 59 && parsed.base === "阀门") parsed.base = "分区支管";
+    if (Number(l) === 221 && parsed.base === "原风机") parsed.base = "风机";
+    return { ...d, key: d.origin ? `installation:${d.name}` : d.id || d.name, rule, ...parsed, mult, tip: d.tip || tip };
   });
   return { scheme: s, items, notes: s?.notes || [], bases: [...new Set(items.map((x) => x.base).filter(Boolean))] };
 }
 // 项目规模默认值：点位数默认 800，其余默认 1
 export const scaleOf = (scale, b) => scale[b] ?? (/点/.test(b) ? 800 : 1);
 export const autoQty = (x, scale) => (x.base ? Math.ceil(scaleOf(scale, x.base) / x.per) : 1) * (x.mult || 1);
-export const priceOf = (x) => PRICES[x.key];
-export const totalOf = (items, qty) => items.reduce((a, x) => a + qty(x) * (priceOf(x) || 0), 0);
 
 // 填过的项目规模、手动改过的数量，按方案记在本次浏览里（sessionStorage）：去看了 3D 再回来、换个方案再回来，数还在；关掉浏览器就清掉
 // 键名带 v2（11-11）：之前记下的手动数量可能和项目规模对不上（改数量后再改规模不会重算的旧写法），换个键名一次清掉
 const KEY = (l) => `bbx-cart:v2:${l}`;
+const DEFAULT_SCALE = { 242: { 房间: 4 } };
 export function loadCart(l) {
   try {
     const v = JSON.parse(sessionStorage.getItem(KEY(l)) || "{}");
-    return { scale: v.scale || {}, manual: v.manual || {} };
+    return { scale: { ...DEFAULT_SCALE[l], ...v.scale }, manual: v.manual || {} };
   } catch {
-    return { scale: {}, manual: {} };
+    return { scale: { ...DEFAULT_SCALE[l] }, manual: {} };
   }
 }
 export function saveCart(l, { scale, manual }) {

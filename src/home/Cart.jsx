@@ -1,13 +1,11 @@
-// 每个方案的配置计算器（像购物车），页面右栏：上面填项目规模（主机几台、水泵几台……），中间是配套清单（图、名称、配套规则、数量），下面是合计。
-// 计算（配套规则、数量、单价、合计）在 cart.js。
 import { useEffect, useMemo, useRef, useState } from "react";
-import { cartOf, selfRateOf, UNIT, yuan, scaleOf, autoQty, priceOf, totalOf, loadCart, saveCart } from "./cart.js";
+import { cartOf, selfRateOf, UNIT, scaleOf, autoQty, loadCart, saveCart } from "./cart.js";
 import { Btn, Counter, RateTag } from "./ui.jsx";
 
 // 中间的 3D 跟着这里的「项目规模」加减（2026-11-11 用户：01 第 ⑥ 块的台数、清单和这里重复，合成一张，只留这里）。
 // 列在这里的方案（原文行号）才把数字发给中间的 3D（app/pages/ScenePage.tsx 收）；改了数字，3D 翻到第 ⑥ 块，按这里的数画；3D 自己第 ⑥ 块的台数、清单就藏掉。
 // 先试第 2 条「主机+室内温度计」（12），同一天用户要求小投资 4 条都这样：8 单控主机+天气预报、12、18 单控水泵已有变频器、24 主机+已有变频器+室内温度计（01 方案库第 1～4 条）
-const SYNC_3D = new Set([8, 12, 18, 24]);
+const SYNC_3D = new Set([8, 12, 18, 24, 47, 59, 78, 143, 155, 161, 169, 185, 191, 195, 201, 206, 214, 221, 228, 237, 242, 263]);
 
 export default function Cart({ l, onFold }) {
   const { scheme: s, items, bases } = useMemo(() => cartOf(l), [l]);
@@ -51,9 +49,8 @@ export default function Cart({ l, onFold }) {
     const drop = items.filter((x) => x.base === b && x.key in manual).map((x) => x.key);
     if (drop.length) setManual(Object.fromEntries(Object.entries(manual).filter(([k]) => !drop.includes(k))));
   };
-  const qty = (x) => manual[x.key] ?? autoQty(x, scale);
-  const unit = priceOf;
-  const total = totalOf(items, qty);
+  const bundle = items.find(item => !item.origin && item.raw?.startsWith("蒸发冷配套设备"));
+  const qty = (x) => x.bundle && bundle ? manual[bundle.key] ?? autoQty(bundle, scale) : manual[x.key] ?? autoQty(x, scale);
 
   return (
     <div className={card}>
@@ -72,14 +69,13 @@ export default function Cart({ l, onFold }) {
           ))}
         </div>
       )}
-      {/* 清单一行照购物车：大图 | 名称、配套规则标签、价格 + 数量 */}
       <ul className="m-0 flex-1 list-none overflow-auto px-3.5 py-1">
         {items.map((x) => {
           const Img = x.id ? "a" : "span";
           return (
-            <li key={x.key} data-ui="item" className="grid grid-cols-[96px_1fr] gap-3 py-3">
+            <li key={x.key} data-ui="item" data-equipment={x.name} className="grid grid-cols-[96px_1fr] gap-3 py-3">
               <Img className="block size-24 overflow-hidden rounded-[10px] bg-zinc-100 [a&]:hover:ring-2 [a&]:hover:ring-zinc-400" {...(x.id && { href: `products/?id=${encodeURIComponent(x.id)}`, title: `查看 ${x.id} 详情` })}>
-                {x.img && <img src={x.img} alt="" className="block size-full object-cover" />}
+                {x.img ? <img src={x.img} alt="" className="block size-full object-cover" /> : <span className="grid size-full place-items-center px-2 text-center text-xs text-zinc-500">{x.name}</span>}
               </Img>
               <div className="flex min-w-0 flex-col gap-0.5">
                 {x.id ? (
@@ -87,19 +83,10 @@ export default function Cart({ l, onFold }) {
                 ) : (
                   <b className="text-base leading-snug text-zinc-900">{x.name}</b>
                 )}
+                {x.origin && <span className="text-xs font-medium text-brand">{x.origin}</span>}
                 <span className="self-start rounded-[5px] bg-zinc-100 px-2 text-xs leading-relaxed text-zinc-600">{x.rule || "按项目配置"}{x.tip && `（${x.tip}）`}</span>
-                <div className="mt-auto flex items-center justify-between pt-1.5">
-                  <span className="text-lg font-bold leading-none text-brand">
-                    {unit(x) ? (
-                      <>
-                        <i className="mr-px text-xs not-italic">¥</i>
-                        {unit(x)}
-                      </>
-                    ) : (
-                      <em className="text-[13px] font-normal not-italic text-zinc-500">暂无报价</em>
-                    )}
-                  </span>
-                  <Counter value={qty(x)} onChange={(v) => setManual({ ...manual, [x.key]: v })} />
+                <div className="mt-auto flex items-center justify-end pt-1.5">
+                  {x.indicative ? <span className="text-xs text-zinc-500">{x.indicative}</span> : x.bundle ? <span className="text-sm font-semibold text-zinc-700">× {qty(x)}</span> : <Counter value={qty(x)} onChange={(v) => setManual({ ...manual, [x.key]: v })} />}
                 </div>
               </div>
             </li>
@@ -109,13 +96,11 @@ export default function Cart({ l, onFold }) {
       {s.notes.map((t, i) => (
         <p key={i} className="mx-3.5 mt-1.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">{t}</p>
       ))}
-      <div data-ui="total" className="flex flex-col items-end gap-1.5 border-t border-zinc-100 px-3.5 pb-3.5 pt-3 text-[13px] text-zinc-500">
-        <span>
-          合计 <b className="text-2xl text-brand">{yuan(total)}</b>
-        </span>
-        {/* 节能率报这一项自己省多少（原文「5%*50%」的 5%），不是乘了占比以后的系统省（2026-11-11 用户） */}
-        {selfRateOf(l) && <RateTag rate={selfRateOf(l)} />}
-      </div>
+      {selfRateOf(l) && (
+        <div data-ui="benefits" className="flex flex-col items-end gap-1.5 border-t border-zinc-100 px-3.5 pb-3.5 pt-3 text-[13px] text-zinc-500">
+          {Number(l) === 185 ? <span className="text-xs">原方案估算 {selfRateOf(l)} · 更换后实测核定</span> : <RateTag rate={selfRateOf(l)} />}
+        </div>
+      )}
     </div>
   );
 }
