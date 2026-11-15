@@ -241,7 +241,7 @@ export default function planA3(ctx) {
   //   到门背面贴着门板排成一排，分到每台泵那组按钮的触点块上。过门那一段是按门开到位画的，门没开到位时先收着
   const hasDoor = () => has('octlDoor') || has('nctlDoor');
   if (DUTY4) {
-    doorLabels(DUTY4, duty4Sw); // 客户原有柜子自带的标签，一直在
+    item(() => true, B6, ...doorLabels(DUTY4, duty4Sw)); // 客户原有柜子自带的标签，本条里一直在（第 8、9、10 条会连本条一起建，那几条里不出：它们的 4# 柜是另一台落地柜）
     const H = doorHarness(ctx, DUTY4, duty4Sw, { y: L.ductLow, sideX: L.sideX });
     item(hasDoor, B6, ...H.inner, ...H.door);
     item(() => hasDoor() && DUTY4.t > 0.97, B6, ...H.loop);
