@@ -88,7 +88,8 @@
 | 场景清单：编号、顺序、文件夹名 | `src/scenes.js` |
 | 场景页的壳：顶栏（方案库 / 产品库 / 场景库）、返回、左右箭头、标注 / 视角按钮、面板骨架 | `src/scene-shell.js`（17 个场景共用；02 首页不显示，左右箭头跳过它） |
 | 场景页统一样式：左上角顶栏切换、方案按钮选中，用飞奕品牌蓝 `#0151A4`（盖过各场景 `kit/fullscreen.css` 里的写法） | `app/styles/scene-shell.css` |
-| 首页（飞奕方案库：方案库（列表 → 选中方案：中间 3D 场景 + 右边配置清单）/ AI 找方案 / 产品库 / 场景库，React + Tailwind CSS v4） | `src/home/`（组件，样式直接写 Tailwind 工具类；数据计算 `model.js`；主题色 `home.css`；模拟单价 `data/prices.json`）；AI 找方案的接口 `server/parse.mjs` |
+| 首页（飞奕方案库：方案库（列表 → 选中方案：中间 3D 场景 + 右边配置清单）/ AI 找方案 / 产品库 / 场景库，React + Tailwind CSS v4） | `src/home/`（组件，样式直接写 Tailwind 工具类；数据计算 `model.js`；主题色 `home.css`）；AI 找方案的接口 `server/parse.mjs` |
+| 登录、账号权限、价格、分享给客户（2026-11-11 起）：账号 → 角色 → 能看哪几页、看不看价、打几折、能不能发分享链接，都在后台（管理员账号，首页 `?tab=admin`）改；价格只在服务器上，按账号折扣由接口给，网页文件里没有任何价格（`data/prices.json` 是模拟价，只在接口第一次启动时导入） | 接口 `server/auth.mjs`（只用 Node 自带模块；本机 `npm run auth`，数据在 `server/.data/` 不进 git）；登录页 `login/index.html` + `src/login/`；首页的 `src/home/` 里 `auth.js`、`Account.jsx`、`Admin.jsx`、`ShareView.jsx`；本机开发接登录服务 `tools/vite-auth-dev.mjs`。地址规范（2026-11-12）：网站根目录线上是 `https://3d.feiyikj.cn/baibaoxiang/`（主域名下还有别的项目，百宝箱只用这个子目录），接口一律 `<根>/api/…`（nginx 只按 `/baibaoxiang/api/` 转发），网页里算接口、登录页、分享链接地址统一用 `app/base.ts` 的 `apiUrl()`、`siteUrl()`，不手写 `api/…`、`../api/…`；接口清单写在 `server/auth.mjs` 开头。页面打开后再确认一次还登录着（退出后「后退」、登录过期、被停用时跳登录页）在 `app/login-guard.ts`，首页和新框架入口都调它。数据只在服务器的数据目录（线上 `/var/lib/bbx-api`），有自动备份、坏了自动用备份、后台「设置」能下载备份，做法写在 `server/auth.mjs` 的「数据」一段；接口第一次启动自动建管理员 `admin`（初始密码见那里的注释，上线后要改）。不开 `npm run auth` 时页面照常能用，只是配置清单没有价格、没有登录按钮。线上部署要服务器管理员配一次（nginx + systemd），说明在公司知识库，不在仓库 |
 | 方案库的目录：目录层级、目录 → 3D 场景的对应（跳到哪个场景、哪个方案） | `data/index-tree.json`、`data/index-map.json`（对应规则写在它的「_说明」里） |
 | 新框架：产品页、进场景的流程、公共组件、设计变量 | `app/`（说明见 `app/README.md`） |
 | 各页面入口 html | `build-scenes.mjs`（生成根目录 `index.html`、`products/index.html`、`exhibits/*/index.html`） |

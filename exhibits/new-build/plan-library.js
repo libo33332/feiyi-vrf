@@ -17,9 +17,14 @@ const pct = (v) => `${+v.toFixed(2)}%`;
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const INVESTS = ["小投资", "中投资", "大投资", "非节能需求", "未标注"];
 
-export function mountLibrary(X, { A, retro, campus }) {
+export function mountLibrary(X, { A, retro, campus, lite = false }) {
   const { PLANS, CAM } = A;
   const full = (seq) => !!PLANS[seq];
+  // 轻量打开（2026-11-12：网址带 lib=N 时 main.js 只建 A 楼和第 N 条，别的楼、别的条都不建，见 main.js 的 LITE、lib-a.js 的 only）：
+  //   别的有 3D 的条没建，目录里照样标成 3D（has3D），点它整页打开那一条（?lib=M）；退出方案库、回园区、去别的楼，整页打开完整的 01（?b=楼号 直接进那栋楼）。
+  //   完整的 01（不带 lib）一条都不建，A 楼面板的「方案库」整页打开 ?lib=1
+  const has3D = (seq) => full(seq) || (String(seq) !== "base" && seq in LIB_MODE);
+  const goFull = (q = "") => location.assign(location.pathname + q);
   const S = { seq: null, stage: 1, step: 0, qty: {}, way: {}, tour: { i: 0, t: 0, auto: false } };
   const presentation = () => [6, 8].includes(S.seq) ? INSTALLATION_FLOW : LEGACY_FLOW;
   const savingsRate = (plan) => [6, 8].includes(plan.seq) ? plan.a : plan.c;
@@ -107,15 +112,15 @@ export function mountLibrary(X, { A, retro, campus }) {
     const g = p && groups.find((x) => x.list.includes(p));
     tree.classList.toggle("open", !!S.menu);
     const chips = p
-      ? `<div class="lib-pick-chips"><span>${esc(p.invest)}</span>${savingsRate(p) != null ? `<span class="sv">${presentation().grouped ? "本项预计节能" : "系统约省"} ${pct(savingsRate(p))}</span>` : `<span>不算节能</span>`}${full(p.seq) ? "" : `<span>${p.empty ? "原文待补" : "3D 待做"}</span>`}</div>`
+      ? `<div class="lib-pick-chips"><span>${esc(p.invest)}</span>${savingsRate(p) != null ? `<span class="sv">${presentation().grouped ? "本项预计节能" : "系统约省"} ${pct(savingsRate(p))}</span>` : `<span>不算节能</span>`}${has3D(p.seq) ? "" : `<span>${p.empty ? "原文待补" : "3D 待做"}</span>`}</div>`
       : "";
     const menu = !S.menu ? "" : `<div class="lib-menu">
       ${groups.map((gr) => `<div class="lib-group${OPEN.has(gr.key) ? " open" : ""}">
         <button type="button" class="lib-gname" data-group="${esc(gr.key)}"><i>${OPEN.has(gr.key) ? "▾" : "▸"}</i>${esc(gr.key)}<em>${gr.list.length}</em></button>
         ${OPEN.has(gr.key) ? INVESTS.filter((iv) => gr.list.some((x) => x.invest === iv)).map((iv) => `<div class="lib-invest">${iv}</div>
-          ${gr.list.filter((x) => x.invest === iv).map((x) => `<button type="button" class="lib-item${S.seq === x.seq ? " on" : ""}${full(x.seq) ? "" : " text"}" data-seq="${x.seq}">
+          ${gr.list.filter((x) => x.invest === iv).map((x) => `<button type="button" class="lib-item${S.seq === x.seq ? " on" : ""}${has3D(x.seq) ? "" : " text"}" data-seq="${x.seq}">
             <span class="lib-no">${x.seq}</span><span class="lib-name">${esc(x.name)}</span>
-            <span class="lib-rate">${full(x.seq) ? (savingsRate(x) != null ? `${[6, 8].includes(x.seq) ? "单项 " : ""}${pct(savingsRate(x))}` : "—") : x.empty ? "待补" : "文字"}</span></button>`).join("")}`).join("") : ""}
+            <span class="lib-rate">${has3D(x.seq) ? (savingsRate(x) != null ? `${[6, 8].includes(x.seq) ? "单项 " : ""}${pct(savingsRate(x))}` : "—") : x.empty ? "待补" : "文字"}</span></button>`).join("")}`).join("") : ""}
       </div>`).join("")}
       <p class="lib-foot">标「单项」的百分比为本项设备或系统的预估节能率，其余沿用原方案系统估算值；标「文字」的只有说明，3D 待做。</p></div>`;
     tree.innerHTML = `<div class="lib-pick"><button type="button" class="lib-pick-btn" data-lib-menu aria-expanded="${!!S.menu}" title="${S.menu ? "收起目录" : "换一条方案"}">
@@ -127,7 +132,7 @@ export function mountLibrary(X, { A, retro, campus }) {
   function bomOf(seq) {
     return PLANS[seq].bom(S.qty[seq], wayKey(seq));
   }
-  const bomRows = (seq) => bomOf(seq).map(([n, q, rule]) => `<b>${esc(n)}</b><span class="q">× ${q}</span><span>${esc(rule)}</span>`).join("");
+  const bomRows = (seq) => bomOf(seq).map(([n, q, rule]) => `<b>${esc(n)}</b><span class="q">× ${q}</span><span title="${esc(rule)}">${esc(rule)}</span>`).join("");
   // 巡看：一块里要看好几处（例如 ③ 产品装在三个地方），镜头每隔 hold 秒自己走到下一处；点圆点直接去那一处
   const tourHtml = (st) => (st.tour ? `<div class="lib-tour">${st.tour.map((t, i) => `<button type="button" class="${i === S.tour.i ? "on" : ""}" data-lib-tour="${i}"><i></i>${esc(t.label)}</button>`).join("")}</div>` : "");
   function tourGo(i) {
@@ -147,6 +152,8 @@ export function mountLibrary(X, { A, retro, campus }) {
     const p = INDEX.find((x) => x.seq === S.seq);
     const P = p && PLANS[p.seq];
     panel.classList.toggle("lib-textonly", !!p && !P);
+    // ① 原本状态不列产品卡片（2026-11-13 用户：「原本状态显示要加装的产品会让人误解」——那时候还没装，卡片从 ② 推荐产品起才出）
+    panel.classList.toggle("lib-s1", !!P && S.stage === 1);
     stages.hidden = !P;
     prevBtn.hidden = nextBtn.hidden = !P;
     if (!p) return void (detail.innerHTML = "");
@@ -191,6 +198,16 @@ export function mountLibrary(X, { A, retro, campus }) {
       const fill = i < cur ? 100 : i > cur ? 0 : ks.length > 1 ? flow.grouped ? installationProgress(S.stage, S.step, n) : Math.round((sub / (n + 1)) * 100) : 100;
       return `<button type="button" class="lib-chip${i === cur ? " on" : i < cur ? " done" : ""}" data-lib-stage="${ks[0]}" style="--p:${fill}%"><span>${NUM[i]}</span>${SLOT[i]}</button>`;
     }).join("");
+    requestAnimationFrame(fitBody); // 产品卡片在这之后才换（X.refreshPanel），下一帧再量
+  }
+  // 讲解条放不下（⑤ 台数 + 清单行多、首页窄框）时只让上面的讲解和清单在自己那块里滚，①～⑤ 进度和产品卡片不动。
+  //   11-13 用户截图：原来是整条讲解条滚动、进度那一行单独铺一块不透明的底色挡住滚上来的字，背后 3D 一变颜色（例如绿色主机）那一行就成了一块色差的长方形
+  function fitBody() {
+    detail.style.maxHeight = "";
+    detail.classList.remove("lib-scroll");
+    if (!LIB.open || panel.hasAttribute("data-folded")) return;
+    const over = panel.scrollHeight - panel.clientHeight;
+    if (over > 1) (detail.style.maxHeight = `${Math.max(56, detail.offsetHeight - over)}px`), detail.classList.add("lib-scroll"); // lib-scroll：底边渐隐，看得出下面还有
   }
   // 节能效益：跳过演示 = 演示时间直接拨到结束（LIB.fxDone，计算卡片出来、各条的读数牌是放完的样子），镜头去巡看的最后一处（2026-11-11 用户）；
   //   再放一遍 = 时间拨回 0，巡看从第一处重新自己走（不然跳过以后再放，镜头会停在最后一处）
@@ -251,6 +268,17 @@ export function mountLibrary(X, { A, retro, campus }) {
 
   // ---------- 聚焦：本条方案无关的东西虚化成半透明，标签收起（楼层标签、楼名留着认位置） ----------
   const GHOST = new THREE.MeshBasicMaterial({ color: "#dfe4ea", transparent: true, opacity: 0.13, depthWrite: false });
+  // 虚化发绿 / 发暗（2026-11-12 修）：好几处效果每帧直接改「自己身上的材质」的颜色、透明度（4F 取电指示灯 main.js、parts.js 的 led()、a9 / a10 的进度条……），
+  // 被虚化后那个材质已经换成这一份全场共用的 GHOST，一改整片虚化的东西都跟着变色（01-1、01-2 在 03、04 查到同样的原因）。
+  // 共用一份是为了省内存，所以不复制：GHOST 的颜色、透明度锁住，谁来改都不生效（color.set / copy / lerp 改的是同一个 Color 对象，换成只读的那份）
+  {
+    const FIXED = GHOST.color.clone();
+    const noop = function () { return this; };
+    for (const k of ["set", "setHex", "setRGB", "setHSL", "setStyle", "setScalar", "copy", "lerp", "lerpColors", "multiply", "multiplyScalar", "add", "offsetHSL", "convertSRGBToLinear", "convertLinearToSRGB"]) GHOST.color[k] = noop;
+    Object.defineProperties(GHOST.color, { r: { get: () => FIXED.r, set() {} }, g: { get: () => FIXED.g, set() {} }, b: { get: () => FIXED.b, set() {} } });
+    Object.defineProperty(GHOST, "opacity", { get: () => 0.13, set() {} });
+    Object.defineProperty(GHOST, "color", { value: GHOST.color, writable: false });
+  }
   const ghosted = new Map(), muted = [], hiddenFx = [];
   let ghostKey = null;
   const bb = new THREE.Box3(), cc = new THREE.Vector3();
@@ -443,6 +471,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     X.refreshPanel();
   }
   function select(seq) {
+    if (!full(seq) && has3D(seq)) return goFull(`?lib=${seq}`); // 这一条没建（只建了网址里那一条）：整页打开它
     S.seq = seq;
     playback.reset();
     S.menu = false;
@@ -535,13 +564,16 @@ export function mountLibrary(X, { A, retro, campus }) {
   // 底部面板上沿：右侧园区面板（A 楼 · 水机系统）按它限高，不压住底部面板的「收起」（产品多时底部面板会变成两行）
   const panelTop = () => document.documentElement.style.setProperty("--fs-panel-top", `${Math.round(panel.getBoundingClientRect().top)}px`);
   panelTop();
-  addEventListener("resize", () => (panelTop(), LIB.open && fit()));
+  addEventListener("resize", () => (panelTop(), LIB.open && fit(), fitBody()));
   new ResizeObserver(() => (panelTop(), LIB.open && fit())).observe(panel);
+  { const kitEl = X.$("[data-kit]"); if (kitEl) new ResizeObserver(() => fitBody()).observe(kitEl); } // 产品卡片换行、图片加载完变高时重新量
 
   // ---------- 点击 ----------
   // 捕获阶段：在方案库里点了楼号条 / 楼名（会换楼或回园区），先退出方案库，再让园区照常处理
   document.addEventListener("click", (e) => {
-    if (LIB.open && (e.target.closest(".campus-bar [data-go]") || e.target.closest(".campus-bldtag"))) close({ toA: false });
+    const bld = LIB.open && (e.target.closest(".campus-bar [data-go]") || e.target.closest(".campus-bldtag"));
+    if (bld && lite) return e.stopPropagation(), e.preventDefault(), goFull(bld.dataset.go ? `?b=${bld.dataset.go}` : ""); // 轻量打开时别的楼没建：整页打开完整的 01
+    if (bld) close({ toA: false });
   }, true);
   document.addEventListener("click", (e) => {
     const t = e.target;
@@ -551,8 +583,8 @@ export function mountLibrary(X, { A, retro, campus }) {
     }
     if (S.menu && !tree.contains(t)) (S.menu = false), renderTree(); // 点目录外面：收起目录
     if (t.closest("[data-lib-home]")) return history.back();
-    if (t.closest("[data-lib-close]")) return close();
-    if (t.closest("[data-lib-campus]")) return close({ toA: false }), campus.setFocus(null);
+    if (t.closest("[data-lib-close]")) return lite ? goFull("?b=A") : close();
+    if (t.closest("[data-lib-campus]")) return lite ? goFull() : (close({ toA: false }), campus.setFocus(null));
     if (t.closest("[data-lib-menu]")) return (S.menu = !S.menu), renderTree();
     const g = t.closest("[data-group]");
     if (g) return OPEN.has(g.dataset.group) ? OPEN.delete(g.dataset.group) : OPEN.add(g.dataset.group), renderTree();
@@ -563,7 +595,12 @@ export function mountLibrary(X, { A, retro, campus }) {
     const installStage = t.closest("[data-lib-install-stage]");
     if (installStage) return setStage(Number(installStage.dataset.libInstallStage), { auto: true });
     const wy = t.closest("[data-lib-way]");
-    if (wy) return setWay(Number(wy.dataset.libWay));
+    if (wy) { // 点了 3D 里的装法按钮：嵌在首页时告诉首页（右边交付清单跟着换装法，2026-11-13 和 main 窗口约好的格式）；首页调 setWay 不走这里，不会来回发
+      const i = Number(wy.dataset.libWay);
+      setWay(i);
+      if (window.parent !== window) try { window.parent.postMessage({ type: "bbx-lib-way", seq: S.seq, way: wayI(S.seq), key: wayKey(S.seq) }, location.origin); } catch (err) { console.warn("方案库：装法没能告诉首页", err); }
+      return;
+    }
     if (t.closest("[data-lib-skip]")) return skipFx();
     if (t.closest("[data-lib-replay]")) return replayFx();
     if (t.closest("[data-lib-playback]")) return playback.toggle();
@@ -573,7 +610,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     if (t.closest("[data-lib-back]")) return back();
     if (t.closest("[data-lib-fwd]")) return fwd();
     const go = t.closest("[data-lib-go]");
-    if (go) return close({ toA: false }), campus.setFocus(go.dataset.libGo);
+    if (go) return lite ? goFull(`?b=${go.dataset.libGo}`) : (close({ toA: false }), campus.setFocus(go.dataset.libGo));
   });
   addEventListener("keydown", (e) => {
     if (!LIB.open || e.altKey || e.metaKey || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "")) return;
@@ -601,6 +638,7 @@ export function mountLibrary(X, { A, retro, campus }) {
     const list = detail.querySelector(".lib-bom");
     if (list) list.innerHTML = bomRows(S.seq);
     X.refreshPanel();
+    fitBody();
   }
   detail.addEventListener("focusin", event => {
     if (event.target.closest("[data-lib-qty]")) playback.pause();
@@ -626,6 +664,39 @@ export function mountLibrary(X, { A, retro, campus }) {
     setQty(key, S.qty[S.seq][key] + (b.dataset.libInc ? step : -step), detail.querySelector(`[data-lib-qty="${key}"]`));
   });
 
+  // 牌子让路（2026-11-12 首页嵌着框窄：框约 1100 宽、左栏展开约 800 宽，01-2 走查第 1～5、7、13 条查到柜门「点击开门」、开关电源这类次要牌
+  //   压在主牌、讲解条、节能横条、左上角「← 返回」、右上按钮上，或被框边切成半截）。方案写 tidy: true 才做，没写的条（第 6、8、9、10 条）照旧。
+  //   每 0.25 秒看一遍画面里的牌子：
+  //   - 被框边切到、在左上角「← 返回」那条（16～50 px）或右上按钮上的，收起；
+  //   - 压在讲解条 / 节能横条上的：次要牌（tag-dim 浅色说明、tag-cabinet 柜门提示、tag-floor 楼层）碰到就收，主牌被盖住四分之一以上才收（盖住了本来也看不全）；
+  //   - 次要牌和留下来的主牌叠在一起，收次要牌。
+  //   主牌之间叠、主牌被切，各条方案自己挪位置 / 改镜头（这里收起只是兜底）。收起用行内 visibility（kit 用 display / opacity 开关牌子，互不影响），每次先全部放开再看
+  const minorTag = (el) => el.classList.contains("tag-dim") || el.classList.contains("tag-cabinet") || el.classList.contains("tag-floor");
+  function tidy(on, W, H) {
+    for (const el of document.querySelectorAll(".tag[data-lib-tidy]")) (el.style.visibility = ""), el.removeAttribute("data-lib-tidy");
+    if (!on) return;
+    const rect = (el) => el?.getBoundingClientRect();
+    const ui = [panel, banner.classList.contains("on") && banner].filter(Boolean).map(rect);
+    const top = [X.$(".embed-back"), X.$(".fs-tools"), crumb].map(rect).filter((r) => r?.width);
+    if (document.documentElement.classList.contains("embedded")) top.push({ left: 0, right: 160, top: 14, bottom: 52 }); // 左上角「← 返回」那一条
+    const area = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    const hide = (el) => ((el.style.visibility = "hidden"), el.setAttribute("data-lib-tidy", ""));
+    const keep = [];
+    for (const el of document.querySelectorAll(".tag")) {
+      if (el.style.display === "none" || el.style.opacity === "0" || el.classList.contains("lib-cut")) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || r.right <= 0 || r.left >= W || r.bottom <= 0 || r.top >= H) continue;
+      const minor = minorTag(el), s = r.width * r.height;
+      if (r.left < 0 || r.top < 0 || r.right > W || r.bottom > H || top.some((b) => area(r, b) > 0) || ui.some((b) => area(r, b) > (minor ? 0 : 0.25 * s))) hide(el);
+      else keep.push([el, r, minor, s]);
+    }
+    // 次要牌蹭到主牌（40 平方像素以上）就收；次要牌之间叠，留先排到的那块
+    const kept = [];
+    for (const [el, r, minor] of keep) {
+      if (minor && (keep.some(([e2, r2, m2]) => !m2 && e2 !== el && area(r, r2) > 40) || kept.some((r2) => area(r, r2) > 40))) hide(el);
+      else if (minor) kept.push(r);
+    }
+  }
   // 每帧开关方案库的件；出错只提醒一次，不让整个场景停下（帧循环里抛错会停掉后面所有刷新）
   let warned = false, floorT = 0;
   X.onFrame((dt, r, st) => {
@@ -654,6 +725,7 @@ export function mountLibrary(X, { A, retro, campus }) {
         const topBar = LIB.open ? 64 : (document.querySelector(".campus-bar")?.getBoundingClientRect().bottom ?? 240) + 6; // 场景按钮那一排以上是标题区（方案库里是顶部一行路径）
         if (r.left < 4 || r.right > W - 4 || r.top < topBar || r.bottom > H - 4 || boxes.some((b) => hit(r, b))) el.classList.add("lib-cut");
       }
+      tidy(LIB.open && !!P?.tidy, W, H);
     }
     const tour = LIB.open && P?.v2 && S.stage !== 4 && P.stages[S.stage]?.tour;
     if (tour && S.tour.auto && !document.hidden) {
@@ -672,5 +744,9 @@ export function mountLibrary(X, { A, retro, campus }) {
   });
   X.controls.addEventListener?.("start", () => { playback.pause(); if (presentation().grouped) X.cancelFlight(); if (S.tour) S.tour.auto = false; });
   window.__lib = { open, close, select, setStage, setStep, setWay, tourGo, back, fwd, pausePlayback: playback.pause, S, LIB };
-  return { open, close };
+  function prehide(seq) {
+    setRetro(true);
+    X.setMode(full(seq) ? PLANS[seq].mode : LIB_MODE.base);
+  }
+  return { open, close, prehide };
 }

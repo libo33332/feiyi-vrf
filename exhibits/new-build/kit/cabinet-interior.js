@@ -527,6 +527,27 @@ export const CABINET_LAYOUTS = {
 // 方案库里的 4# 柜（11-10）：方案库里 4# 柜是客户原有的柜子，下排导轨上那 8 个飞奕模块（FQ31 / FQ22 那一排）是园区「改造后」才有的，这里不画，导轨空出来（第 3 条方式一把 FQ24、FQ31 加装在这里）
 CABINET_LAYOUTS['DUTY-4-OLD'] = { ...CABINET_LAYOUTS['DUTY-4'], items: CABINET_LAYOUTS['DUTY-4'].items.filter((it) => it.kind !== 'module') };
 
+// 方案库第 3 条的 4# 柜（2026-11-13 用户：「柜子太大太空了，贴切实际一些，参考我给你的截图，包括布局」，现场照片是一台挂墙的变频器柜）：
+//   800 × 1200（柜深 500，变频器模型深，浅了会顶到门），从上到下：顶上风扇 → 上线槽 → 一根导轨（客户原有的 QF1、QF2 变频器电源开关、X0 控制电源端子、
+//   中间留空给飞奕的空气开关 / 开关电源 / FQ24 / FQ31（plans/a3.js 加装）、客户原有的中间继电器、X2 柜门按钮端子）→ 下线槽 → 两台变频器占满宽度
+//   → X1 动力端子（变频器出线）→ 底线槽、接地排。坐标是图纸毫米、柜子中心为原点；plans/a3.js 按 main.js 给的 DUTY4.lay 取同一套位置
+CABINET_LAYOUTS['DUTY-4-LIB'] = {
+  width: 800, height: 1200,
+  rails: [[380, -335, 335], [-380, -335, 335]],
+  ducts: [490, 250, -480],
+  items: [
+    { kind: 'mcb', x: -296, y: 380, w: 54, h: 80, poles: 3, rating: 'C32' },
+    { kind: 'mcb', x: -238, y: 380, w: 54, h: 80, poles: 3, rating: 'C32' },
+    { ...terminals(-196, 380, 4, 'X0') },
+    ...Array.from({ length: 6 }, (_, index) => ({ kind: 'relay', x: 62 + index * 16, y: 380, w: 15, h: 54 })),
+    { ...terminals(250, 380, 16, 'X2') },
+    { kind: 'vfd', x: -150, y: -33, w: 270, h: 477, model: true },
+    { kind: 'vfd', x: 150, y: -33, w: 270, h: 477, model: true },
+    { ...terminals(0, -380, 12, 'X1'), s: 1.4, wide: 1.3, feed: true },
+    { kind: 'ground', x: -270, y: -545, w: 100, h: 18 },
+  ],
+};
+
 // 柜内器件的进深（图纸毫米，从安装板正面算起）
 const DEPTH = { xfmr: 88, wtee: 34, psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, aiz: 60, fuse: 62, mcb: 70, contactor: 60, tblock: 40, nbar: 12, gbar: 10, firebag: 60, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
 const MODELS = { module: 'FQ2301', fq11: 'FQ11', w01: 'W01p01', fq12: 'FQ12', w01p: 'W01P' };

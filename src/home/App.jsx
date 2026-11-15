@@ -7,8 +7,15 @@
 // 网址（都可以直接发给别人、刷新、前进后退）：
 //   方案库列表：?sys=空调&invest=小投资&cat=<分类的原文行号>&kw=<搜索词>，筛选都记在网址里；
 //   选中方案（中间是 3D）：?node=<原文行号>（是条目就打开它下面第一个方案），列表的筛选也留在网址里；3D 里的「← 返回」或浏览器后退，回到方案列表；
-//   ?tab=ai AI 找方案（?q= 带第一句话）；?tab=products 产品库；?tab=scenes 场景库（&buyer=B）。
+//   ?tab=ai AI 找方案（?q= 带第一句话）；?tab=products 产品库；?tab=scenes 场景库（&buyer=B）；?tab=admin 后台管理（只有管理员，Admin.jsx）。
+//   ?s=<分享码>：客户分享页（ShareView.jsx），只有这一条方案，没有 tab、价格。
+// 登录（2026-11-11）：右上角账号（Account.jsx）；能看哪几个 tab 按账号的角色（接口 server/auth.mjs，后台里改）；价格在配置清单里向接口要。
+//   登录服务没连上（本机没开 npm run auth）时和原来一样，四个 tab 都在，只是没有价格、没有登录按钮。
 import { useEffect, useState } from "react";
+import Account from "./Account.jsx";
+import Admin from "./Admin.jsx";
+import ShareView from "./ShareView.jsx";
+import { useMe } from "./auth.js";
 import Sidebar from "./Sidebar.jsx";
 import logo from "./logo.svg"; // 飞奕方案库 logo（原件 ~/Fy/飞奕logo/飞奕方案库.svg）
 import ProductLibrary from "./ProductLibrary.jsx";
@@ -18,6 +25,8 @@ import Finder from "./Finder.jsx";
 import SchemeList from "./SchemeList.jsx";
 import SceneLibrary from "./SceneLibrary.jsx";
 import RubberSegment from "./RubberSegment.jsx";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
 import { ThemeToggle, useDark } from "./ui.jsx";
 import { ALL, NODE, MAJORS, INVESTS, schemesUnder, investHas, categoryTree } from "./model.js";
 
@@ -46,17 +55,17 @@ function EdgeTab({ side, label, onClick }) {
 // ?node= 是条目就取它下面第一个方案
 const pick = (l) => (NODE[l] && (NODE[l].k === "scheme" || !NODE[l].c) ? l : NODE[l] && schemesUnder(NODE[l])[0]?.l);
 const TABS = [
-  { value: "index", label: "方案库" },
-  { value: "ai", label: "AI 找方案" },
-  { value: "products", label: "产品库" },
-  { value: "scenes", label: "场景库" },
+  { value: "index", label: "方案库", page: "schemes" },
+  { value: "ai", label: "AI 找方案", page: "ai" },
+  { value: "products", label: "产品库", page: "products" },
+  { value: "scenes", label: "场景库", page: "scenes" },
 ];
 // 按网址恢复页面（打开、刷新、后退 / 前进都走这里）
 function readUrl() {
   const u = new URLSearchParams(location.search);
   const cat = Number(u.get("cat"));
   return {
-    tab: TABS.some((t) => t.value === u.get("tab")) ? u.get("tab") : u.get("q") ? "ai" : "index",
+    tab: TABS.some((t) => t.value === u.get("tab")) || u.get("tab") === "admin" ? u.get("tab") : u.get("q") ? "ai" : "index",
     sel: pick(Number(u.get("node"))) ?? null,
     filter: { major: MAJORS.includes(u.get("sys")) ? u.get("sys") : ALL, invest: INVESTS.includes(u.get("invest")) ? u.get("invest") : ALL },
     cat: NODE[cat] ? cat : null,
@@ -65,8 +74,16 @@ function readUrl() {
   };
 }
 const START = readUrl();
+const SHARE = new URLSearchParams(location.search).get("s");
 
 export default function App() {
+  return SHARE ? <ShareView code={SHARE} /> : <Main />;
+}
+
+function Main() {
+  const me = useMe();
+  // 这个账号能看的 tab（角色在后台里设）；没登录、登录服务没开时四个都在（整站要不要登录由服务器拦，不在这里）
+  const tabs = me?.status === "user" ? TABS.filter((t) => me.perms.pages.includes(t.page)) : TABS;
   const [tab, setTab] = useState(START.tab);
   const dark = useDark();
   const [filter, setFilterRaw] = useState(START.filter);
@@ -137,9 +154,15 @@ export default function App() {
     return () => removeEventListener("message", onMsg);
   }, []);
   useEffect(() => {
-    document.body.classList.toggle("overflow-hidden", tab !== "products" && tab !== "scenes" && innerWidth > 900); // 方案库、AI 找方案占满一屏，页面本身不滚：目录、清单各自在框里滚；产品库、场景库整页滚
+    document.body.classList.toggle("overflow-hidden", !["products", "scenes", "admin"].includes(tab) && innerWidth > 900); // 方案库、AI 找方案占满一屏，页面本身不滚：目录、清单各自在框里滚；产品库、场景库、后台整页滚（2026-11-12 后台价格表滚不动，补上 admin）
     scrollTo(0, 0);
   }, [tab]);
+  // 网址里的 tab 这个账号看不了（或不是管理员却开了后台）：换到第一个能看的
+  useEffect(() => {
+    if (!me) return;
+    const ok = tab === "admin" ? me.status === "user" && me.perms.admin : tabs.some((t) => t.value === tab);
+    if (!ok && tabs.length) setTab(tabs[0].value);
+  }, [me, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const setFolded = (side, on) => {
     setFold((f) => ({ ...f, [side]: on }));
     try {
@@ -154,7 +177,7 @@ export default function App() {
         <img src={logo} alt="飞奕方案库" className="block h-7 w-auto dark:invert" /* 深色模式下 logo 反白 */ />
       </button>
       <RubberSegment
-        items={TABS}
+        items={tabs}
         value={tab}
         onChange={(v) => setTab(v)}
         // 选中态黑底白字；深色模式下整页反过来，选中态是白底黑字
@@ -176,10 +199,51 @@ export default function App() {
     </header>
   );
 
+  // 右上角：账号 + 深浅色
+  const corner = (
+    <>
+      <ThemeToggle />
+      <Account me={me} onAdmin={() => setTab("admin")} />
+    </>
+  );
+  if (me?.status === "user" && !tabs.length && tab !== "admin")
+    return (
+      <div className="flex h-screen flex-col">
+        {corner}
+        <p className="m-auto rounded-2xl bg-white px-6 py-5 text-sm text-zinc-600 shadow-sm">这个账号还没有分配能看的页面，请联系管理员。</p>
+      </div>
+    );
+  // 打开 ?tab=admin（刷新、直接输网址）时账号信息还在问接口：问到之前就画后台，不先画方案库再跳成后台
+  //   （2026-11-12 用户：「回方案库」那里闪一下）。问到不是管理员，上面的 effect 换回第一个能看的 tab（接口那边后台本来就只给管理员）
+  if (tab === "admin" && (!me || (me.status === "user" && me.perms.admin)))
+    return (
+      <div className="flex flex-col">
+        {corner}
+        <header className="relative z-20 flex h-14 shrink-0 items-center justify-center px-4">
+          {/* 左上角：logo | 「回方案库」白色小按钮（和右上角账号按钮同一套：白底、细边、轻阴影；2026-11-12 用户要优化原来的灰字「‹ 回方案库」）。
+              整组高 32，上下居中落在整像素上，字不发虚 */}
+          <div className="absolute left-5 top-1/2 flex h-8 -translate-y-1/2 items-center gap-4">
+            <button type="button" title="回方案库" onClick={() => (setTab(tabs[0]?.value ?? "index"), setSel(null))} className="cursor-pointer">
+              <img src={logo} alt="飞奕方案库" className="block h-7 w-auto dark:invert" />
+            </button>
+            <span aria-hidden="true" className="h-5 w-px bg-zinc-300 max-[700px]:hidden" />
+            <button type="button" onClick={() => (setTab(tabs[0]?.value ?? "index"), setSel(null))} className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-white pe-3 ps-2 text-[13px] font-medium text-zinc-600 shadow-sm ring-1 ring-zinc-200 transition-colors hover:text-zinc-900 hover:ring-zinc-300 max-[700px]:hidden">
+              <HugeiconsIcon icon={ArrowLeft01Icon} size={15} strokeWidth={2} aria-hidden="true" />
+              回方案库
+            </button>
+          </div>
+          <b className="text-[15px] text-zinc-900">后台管理</b>
+        </header>
+        <main className="mx-auto mb-24 mt-2 w-[min(1180px,100%-32px)]">
+          <Admin />
+        </main>
+      </div>
+    );
+
   if (tab === "scenes")
     return (
       <div className="flex flex-col">
-        <ThemeToggle />
+        {corner}
         {header}
         <main className="mx-auto mb-24 mt-2 w-[min(1280px,100%-32px)]">
           <SceneLibrary />
@@ -191,7 +255,7 @@ export default function App() {
     return (
       // 三个 tab 外层都用同一种 div、顶栏在同一个位置，切 tab 时 React 复用同一个 RubberSegment，滑块才有动画（外层换成别的元素会重建它，直接跳过去）
       <div className="flex flex-col">
-        <ThemeToggle />
+        {corner}
         {header}
         <main className="mx-auto mb-24 mt-2 w-[min(1180px,100%-32px)]">
           <ProductLibrary />
@@ -203,7 +267,7 @@ export default function App() {
   if (tab === "ai")
     return (
       <div className="flex h-screen flex-col">
-        <ThemeToggle />
+        {corner}
         {header}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <Finder onSelect={(l) => (setTab("index"), setSel(l))} query={query} setQuery={setQuery} start={aiStart} onStarted={() => setAiStart("")} />
@@ -219,7 +283,7 @@ export default function App() {
   // 照后台管理系统的结构：左边整条侧栏（logo + 目录），中间 3D 或方案列表，右边配置清单
   return (
     <div className="flex h-screen flex-col max-[900px]:h-auto">
-    <ThemeToggle />
+    {corner}
     {header}
     <main
       className={
@@ -251,7 +315,7 @@ export default function App() {
           <EdgeTab side="l" label="方案目录" onClick={() => setFoldL(false)} />
         )}
         {fold.r && n && (
-          <EdgeTab side="r" label="配置清单" onClick={() => setFolded("r", false)} />
+          <EdgeTab side="r" label="交付清单" onClick={() => setFolded("r", false)} />
         )}
     </main>
     </div>

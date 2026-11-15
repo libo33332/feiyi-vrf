@@ -15,7 +15,7 @@
 // 本条三维件只给方案 11；温度传感器自己新建一套（位置和总管上第 3、4 条那两支一样），不动共用件。
 // 11-10 口径（用户：「我们只是演示，备用泵就放在那就行，主要就体现 FQ24 每 2 台水泵一个就够了」）：FQ24 个数 = ⌈常用（带变频器）台数 ÷ 2⌉，③ ⑥ 都是 1 个；
 //   牌子、清单照原文写「每 2 台水泵一个」，备用泵照旧摆着（灰色），不专门标注。
-// 11-10 用户口径：装飞奕产品的柜子配 1 个开关电源（ctx.psu，共用部分画；柜里只算吃 24V 的 FQ24，变频器走 380V 不算，用 50W）；柜门每台变频器一个转换开关（照 04 的 pumpStation，ctrl-parts.js）；
+// 11-10 用户口径：装飞奕产品的柜子配 1 个开关电源（ctx.psu，共用部分画；柜里只算吃 24V 的 FQ24，变频器走 380V 不算；11-12 起只用产品库的 75W开关电源）；柜门每台变频器一个转换开关（照 04 的 pumpStation，ctrl-parts.js）；
 //   485 线变细（箱外 ctx.WIRE_R 0.007、柜里 0.004，高亮用光点不加粗）。
 // 数字（50 → 40 Hz、2.5 → 4.5 ℃、30 → 27 kW）都是教学示意，不是实测；27 kW 按原文「水泵自己省 10%」算。
 // 哪一站 / 哪一步出什么牌子，按镜头名（camIn）和这一步装的键（stepIs）判断，不按序号：两种装法的步数、巡看站数不一样。
@@ -130,7 +130,7 @@ export default function planA7(ctx) {
     const g = hideDin(X.din(C5, '变频器', [SX[i], VY], { scale: 1.8, text: ' ', labelAt: [0, 0.5, 0.16] })); // 1.8 倍：宽约 0.2 m、深约 0.31 m，两台之间留得出走线的缝
     tagLib(g, 'oVfd', ME);
     g.userData.libOnly = true;
-    g.userData.label = X.tag(C5.inside, '', [SX[i] + (i ? 0.08 : -0.1), 1.05 - i * 0.1, 0.34], TG); // 牌子放在变频器下面那根线槽前面，两块左右让开、上下错开
+    g.userData.label = X.tag(C5.inside, '', [SX[i] + (i ? 0.08 : -0.1), 1.07 - i * 0.14, 0.34], TG); // 牌子放在变频器下面那根线槽前面，两块左右让开、上下错开（11-12 错开 0.1 → 0.14 m：原来两块贴在一起）
     setTag(g.userData.label, vfdNew(i));
     return g;
   });
@@ -153,7 +153,7 @@ export default function planA7(ctx) {
     item(() => has('oFq') && atC5() && open5(), ME, X.tag(C5.inside, 'FQ24 · 泵 1#、2#', [FQX - 0.08, 0.6, 0.14], TG));
     if (typeof ctx.psu === 'function') {
       try {
-        const ps = ctx.psu(C5.inside, [PSX, RAIL, 0], { watt: 50, key: 'oFq', schemes: ME, to: [[FQX, RAIL - 0.048, 0.03]] });
+        const ps = ctx.psu(C5.inside, [PSX, RAIL, 0], { watt: 75, scale: 1, key: 'oFq', schemes: ME, to: [[FQX, RAIL - 0.048, 0.03]] }); // 75W开关电源，和 FQ24 一样 1 倍
         if (ps?.tag) ps.tag.position.set(0.1, -0.19, 0.08), (psuTags.push([ps.tag, C5])); // 牌子挪到电源下面、FQ24 那块牌的再下面一行（上面是 485 线）
       } catch (err) {
         console.warn('方案库 7：5# 柜里的开关电源没画出来', err);
@@ -174,7 +174,7 @@ export default function planA7(ctx) {
   item(() => stepIs('oSw'), ME, X.tag(C5.g, '柜门每台变频器加一个<b>转换开关</b><br>手动 = 柜门本地控制 · 自动 = FQ24 调频', [1.0, 0.75, 0.4], `${TG} tag-note`));
   // ③ 说明牌、配套原则牌（原文照抄）
   item(() => LIB.stage === 3 && OLD() && camIn('p7oIn') && open5(), ME, X.tag(C5.g, '装进客户原有的 <b>5# 柜</b> · 不另加柜子', [1.2, 1.75, 0.3], `${TG} tag-note`));
-  item(() => has('p7RuleO') && camIn('p7oIn') && open5(), ME, X.tag(C5.g, '<b>变频器 × 2</b> · 常用水泵对应一个<br><b>FQ24 × 1</b> · 每 2 台水泵一个<br><b>开关电源 50W × 1</b> · 每个装 FQ24 的柜子一个（装在 5# 柜里）', [1.45, 1.1, 0.3], `${TG} tag-rule`));
+  item(() => has('p7RuleO') && camIn('p7oIn') && open5(), ME, X.tag(C5.g, '<b>变频器 × 2</b> · 常用水泵对应一个<br><b>FQ24 × 1</b> · 每 2 台水泵一个<br><b>75W开关电源 × 1</b> · 每个装 FQ24 的柜子一个（装在 5# 柜里）', [1.75, 1.1, 0.3], `${TG} tag-rule`)); // 11-12 从 1.45 往北挪：首页嵌着框窄时盖住「2# 泵变频器（新加）」
 
   // =====================================================================================================
   // 方式二「新加变频柜」：配电室里，靠西墙、紧挨 4# 柜南边（和原有 5#、4# 柜一排），门朝东。柜子局部坐标：x → 往北（-z）、y 往上、z → 往东（+x）
@@ -243,11 +243,11 @@ export default function planA7(ctx) {
     g.userData.libOnly = true;
     item(() => has('vfq') && atVc(), ME, X.tag(vc.inside, 'FQ24 · 泵 1#、2#', [-0.2, 0.3, 0.14], TG));
   }
-  // 开关电源 50W（共用部分 ctx.psu 画，跟着 vfq 出）：FQ24 那根导轨右头，红、黑 24V 线接 FQ24 底下；220V 进线（深色）从电源顶上进右边线槽，去断路器那边取电
+  // 75W开关电源（共用部分 ctx.psu 画产品库模型，跟着 vfq 出）：FQ24 那根导轨右头，红、黑 24V 线接 FQ24 底下；220V 进线（深色）从电源顶上进右边线槽，去断路器那边取电
   const PSU_AT = [0.3, 0.44, 0];
   if (typeof ctx.psu === 'function') {
     try {
-      const ps = ctx.psu(vc.inside, PSU_AT, { watt: 50, key: 'vfq', schemes: ME, to: [[-0.19, 0.4, 0.02]] });
+      const ps = ctx.psu(vc.inside, PSU_AT, { watt: 75, scale: 0.9, key: 'vfq', schemes: ME, to: [[-0.19, 0.4, 0.02]] }); // 和柜里的 FQ24 一样 0.9 倍
       if (ps?.tag) (ps.tag.position.y = -0.075), psuTags.push([ps.tag, vc]); // 牌子挪到电源下面（原来在电源顶上，会被右边的配套原则牌压住）
     } catch (err) {
       console.warn('方案库 7：开关电源没画出来', err);
@@ -290,7 +290,7 @@ export default function planA7(ctx) {
   item('vpw', ME, tray(world, { axis: 'z', from: C5TOP[2] - 0.1, to: pwTop[2] + 0.1, y: 3.53, at: C5TOP[0], width: 0.16 }), tray(world, { axis: 'x', from: C5TOP[0] - 0.08, to: pwTop[0] + 0.08, y: 3.53, at: pwTop[2], width: 0.16 }));
   item(() => has('vmo') && stepIs('vmo'), ME, X.tag(world, '电机线：变频器 → 1#、2# 冷冻泵', [(VC.x + CHWP[1].gx) / 2, 3.65, 4.05], `${TG} tag-note`));
   // ③ 配套原则牌（原文照抄）
-  item(() => has('p7Rule') && atVc(), ME, X.tag(vc.g, '<b>变频器 × 2</b> · 常用水泵对应一个<br><b>FQ24 × 1</b> · 每 2 台水泵一个<br><b>开关电源 50W × 1</b> · 每个装 FQ24 的柜子一个', [1.0, 0.8, 0.2], `${TG} tag-rule`));
+  item(() => has('p7Rule') && atVc(), ME, X.tag(vc.g, '<b>变频器 × 2</b> · 常用水泵对应一个<br><b>FQ24 × 1</b> · 每 2 台水泵一个<br><b>75W开关电源 × 1</b> · 每个装 FQ24 的柜子一个', [1.0, 0.8, 0.2], `${TG} tag-rule`));
 
   // =====================================================================================================
   // 两种装法都有的：温度传感器、读数牌、调试
@@ -362,7 +362,7 @@ export default function planA7(ctx) {
   const senDotsO = SENS.map((s, i) => [0, 1, 2].map(() => pulse(SIG, path([...senOut5(s, i), ...senIn5(i).map(I5)]), { color: '#b8ffcf', r: 0.045 })));
   const cmdDots = V485.map((pts) => pulse(vc.g, path(pts.map(([x, y, z]) => [x, y, z + 0.01])), { color: '#b8ffcf', r: 0.014 }));
   const cmdDotsO = O485.map((pts) => pulse(C5.inside, path(pts.map(([x, y, z]) => [x, y, z + 0.01])), { color: '#b8ffcf', r: 0.012 }));
-  const row = mountPumpRow(ctx, { modes: ME, fq31: () => false, vfd: () => true, inCab: () => OLD(), sysZ: PZ - 2.5 });
+  const row = mountPumpRow(ctx, { modes: ME, fq31: () => false, vfd: () => true, inCab: () => OLD(), sysZ: PZ - 3.4 }); // 11-12 从 PZ - 2.5 往后挪：和第 3 条一样拉开前后两排（a3-pumps.js 开头）
 
   // ---------- 镜头（自动取景） ----------
   VIEW.p7pumps = () => ({ box: union(bx(-8.8, 0, PZ - 1.1, -3.9, 3.7, PZ + 1.0), ptBox(sp('CS'), 0.5)), dir: [0.45, 0.5, 1] });
@@ -377,7 +377,7 @@ export default function planA7(ctx) {
   VIEW.p7motor = () => ({ box: union(cabBox(vc, 0.2), bx(VC.x - 0.4, 0, VC.z - 0.8, VC.x + 0.5, 2.4, VC.z + 0.8), bx(-8.4, 0, PZ - 0.9, -4.0, 3.5, 4.2)), dir: [0.12, 0.7, 1], pad: 1.12 }); // 柜子背贴西墙，西边只留一点
   VIEW.p7wires = () => ({ box: union(cabBox(vc, 0.2), ptBox(sp('CS'), 0.4), ptBox(sp('EV'), 0.4), bx(VC.x, 1.4, 0.3, -4.6, 4.0, 3.4)), dir: [0.12, 0.45, 1] });
   // 方式一：5# 柜（柜门朝东、合页在南：往柜里看时从东、略偏北看，开着的门不挡）
-  VIEW.p7oIn = () => ({ box: union(c5box([-0.47, 0.1, -0.32], [0.47, 2.2, 0.33]), ptBox(V(C5, [1.45, 1.1, 0.3]), 0.5)), dir: [1, 0.12, -0.28], pad: 1.03 }); // 整个柜内 + 北边的说明牌
+  VIEW.p7oIn = () => ({ box: union(c5box([-0.47, 0.1, -0.32], [0.47, 2.2, 0.33]), ptBox(V(C5, [1.75, 1.1, 0.3]), 0.5)), dir: [1, 0.12, -0.28], pad: 1.03 }); // 整个柜内 + 北边的说明牌
   VIEW.p7oRow = () => ({ box: union(c5box([-0.45, 0.95, -0.3], [0.42, 1.85, 0.1]), ptBox(V(C5, [1.0, 1.35, 0.3]), 0.28)), dir: [1, 0.12, -0.25], pad: 1.04 }); // 启动器 / 变频器那一排
   VIEW.p7oLow = () => ({ box: union(c5box([-0.45, 0.5, -0.3], [0.42, 1.55, 0.1]), ptBox(V(C5, [1.0, 0.95, 0.3]), 0.28)), dir: [1, 0.12, -0.25], pad: 1.04 }); // 下排导轨（FQ24、开关电源）到变频器底下
   VIEW.p7oDoor = () => ({ box: union(cabBox(C5, 0.15), ptBox(V(C5, [1.0, 1.45, 0.4]), 0.35), ptBox(V(C5, [1.0, 0.75, 0.4]), 0.3)), dir: [1, 0.12, -0.18], pad: 1.04 }); // 柜门正面（门关着）：两个转换开关
@@ -389,9 +389,9 @@ export default function planA7(ctx) {
   const goStep = (cab, cam) => ({ text: `调试：变频器设上下限 30～50 Hz，关上${cab}门，把每台变频器的转换开关从「手动」切到「自动」，FQ24 接管调频，通电试运行（上云怎么走原文没写，待核）`, show: ['vgo'], cam, doors: [] });
   const stage5 = (doors, cabCam, cabLabel) => ({ doors, tour: [{ label: '总管测温差', cam: 'p7pumps', hold: TL.s[0] }, { label: cabLabel, cam: cabCam, hold: TL.s[1] - TL.s[0] }, { label: '水泵转慢', cam: 'p7pumps' }] });
   const hdrStop = { label: '总管上的安装位', cam: 'p7hdr' };
-  const PSU_NOTE = '柜里 1～2 件产品用 50W，按实际供电核定';
   plan = {
     v2: true,
+    tidy: true, // 首页嵌着框窄：次要牌子碰到框边、讲解条、按钮或压着主牌就收起（plan-library.js 的 tidy）
     mode: M,
     item: '水泵',
     fxFlow: 1, // 看效果时水流跟着变慢：tick 里按降频进度改
@@ -422,7 +422,7 @@ export default function planA7(ctx) {
         steps: [
           { text: '打开客户原有的 5# 柜（冷冻泵启动柜），断电，拆掉 1#、2# 泵原来的工频启动器（接触器 + 热继电器）；3# 备用泵的不动', show: ['oRm'], cam: 'p7oRow', doors: ['cab5'] },
           { text: '空出来的位置装 2 台变频器（常用水泵每台一个）：进线接原来的分路开关，出线接原来的电机线', show: ['oVfd'], cam: 'p7oRow', doors: ['cab5'] },
-          { text: '下排空导轨卡上 FQ24 × 1（每 2 台水泵一个，管 1#、2#）和开关电源（50W，接柜里原有的 220V，转 24V，红、黑线接 FQ24）', show: ['oFq'], cam: 'p7oLow', doors: ['cab5'] },
+          { text: '下排空导轨卡上 FQ24 × 1（每 2 台水泵一个，管 1#、2#）和 75W开关电源（接柜里原有的 220V，转 24V，红、黑线接 FQ24）', show: ['oFq'], cam: 'p7oLow', doors: ['cab5'] },
           { text: '接线：FQ24 的 485 线（绿）在柜里手拉手接两台变频器', show: ['o485'], cam: 'p7oLow', doors: ['cab5'] },
           { text: '关上柜门，柜门上每台变频器加一个转换开关（手动 / 停止 / 自动）', show: ['oSw'], cam: 'p7oDoor', doors: [] },
           sensorStep,
@@ -443,7 +443,7 @@ export default function planA7(ctx) {
         steps: [
           { text: '配电室 4# 柜南边的空位（和原有柜子一排），先放一台空的新变频柜（门上贴飞奕标），打开柜门', show: ['vcBox'], cam: 'p7cab', doors: ['vfdc'] },
           { text: '柜里装 2 台变频器（常用水泵每台一个）和进线开关', show: ['vc'], cam: 'p7cab', doors: ['vfdc'] },
-          { text: '柜里导轨卡上 FQ24 × 1（每 2 台水泵一个，管 1#、2#）和开关电源（50W，220V 转 24V，红、黑线接 FQ24）', show: ['vfq'], cam: 'p7cab', doors: ['vfdc'] },
+          { text: '柜里导轨卡上 FQ24 × 1（每 2 台水泵一个，管 1#、2#）和 75W开关电源（220V 转 24V，红、黑线接 FQ24）', show: ['vfq'], cam: 'p7cab', doors: ['vfdc'] },
           { text: '接线：FQ24 的 485 线（绿）在柜里手拉手接两台变频器', show: ['v485'], cam: 'p7cab', doors: ['vfdc'] },
           { text: '从配电室 5# 柜原有冷冻泵回路引电源到新变频柜的进线开关（深色动力电缆）', show: ['vpw'], cam: 'p7feed', doors: ['vfdc'] },
           { text: '两台变频器出线接 1#、2# 冷冻泵电机', show: ['vmo'], cam: 'p7motor', doors: [] },
@@ -467,7 +467,7 @@ export default function planA7(ctx) {
         ['FQ24', nFq, old ? '每 2 台水泵一个（装进原有启动柜）' : '每 2 台水泵一个'],
         ['变频器', duty, old ? '常用水泵对应一个（换掉原有启动柜里的工频启动器）' : '常用水泵对应一个'],
         ['温度传感器', v.systems * 2, '进回水温度 + 变送器：每个水系统一套（进、回各 1 支）'],
-        ['开关电源 50W', nFq, old ? `每个装了 FQ24 的原有启动柜 1 个（${PSU_NOTE}）` : `每个装 FQ24 的柜子 1 个（${PSU_NOTE}）`],
+        ['75W开关电源', nFq, old ? '每个装了 FQ24 的原有启动柜一个' : '每个装了 FQ24 的柜子一个'],
       ];
     },
   };

@@ -21,7 +21,7 @@ export const PLANS = [
    "c": 2.5,
    "devices": [
     {
-     "name": "W01L",
+     "name": "W01P",
      "rule": "每台主机一个"
     }
    ],
@@ -45,7 +45,7 @@ export const PLANS = [
    "c": 5.0,
    "devices": [
     {
-     "name": "W01L",
+     "name": "W01P",
      "rule": "每台主机一个"
     },
     {
@@ -105,7 +105,7 @@ export const PLANS = [
    "c": 8.0,
    "devices": [
     {
-     "name": "W01L",
+     "name": "W01P",
      "rule": "每台主机一个"
     },
     {
@@ -145,7 +145,7 @@ export const PLANS = [
      "rule": "每个项目每800个点一个"
     },
     {
-     "name": "W01L",
+     "name": "W01P",
      "rule": "每台主机一个"
     },
     {
@@ -391,7 +391,7 @@ export const PLANS = [
    "c": 2.5,
    "devices": [
     {
-     "name": "W01L",
+     "name": "W01P",
      "rule": "每台主机一个"
     }
    ],
@@ -415,7 +415,7 @@ export const PLANS = [
    "c": 5.0,
    "devices": [
     {
-     "name": "W01L",
+     "name": "W01P",
      "rule": "每台主机一个"
     },
     {
@@ -495,7 +495,7 @@ export const PLANS = [
    "c": 8.0,
    "devices": [
     {
-     "name": "W01L",
+     "name": "W01P",
      "rule": "每台主机一个"
     },
     {
@@ -531,7 +531,7 @@ export const PLANS = [
    "c": 12.0,
    "devices": [
     {
-     "name": "W01L",
+     "name": "W01P",
      "rule": "每台主机一个"
     },
     {
@@ -599,7 +599,7 @@ export const PLANS = [
    "c": 2.5,
    "devices": [
     {
-     "name": "W01L",
+     "name": "W01P",
      "rule": ""
     },
     {

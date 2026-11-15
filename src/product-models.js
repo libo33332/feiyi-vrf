@@ -785,13 +785,17 @@ function recon(id, { rotY = 0 } = {}) {
 }
 
 // GLB 模型：放到底面，长边缩到 length 毫米；rotX / rotY / rotZ 把正面转到 +z（order 是转动顺序，默认 XYZ）；back：背面落在 z = 0（导轨产品装进柜里贴着安装板）
-function glb(url, length, { rotY = 0, rotX = 0, rotZ = 0, order = "XYZ", back = false } = {}) {
+// twoSided：带贴图的面两面都画（有的模型铭牌贴图那一面法线朝里，单面材质从正面看会被剔掉，只剩后面的底板；建模软件里默认两面显示，模型师看不出来）
+function glb(url, length, { rotY = 0, rotX = 0, rotZ = 0, order = "XYZ", back = false, twoSided = false } = {}) {
   return () => {
     const g = new THREE.Group();
     g.userData.ready = loadModel(url).then((model) => {
       // 有些 SolidWorks 导出的材质全标成 BLEND，实际不透明：按不透明画，否则排序错乱、外壳看着是透的
       model.traverse((o) => {
-        for (const m of [].concat(o.material ?? [])) if (m.transparent && m.opacity >= 0.99) Object.assign(m, { transparent: false, depthWrite: true, alphaTest: m.map ? 0.5 : 0 });
+        for (const m of [].concat(o.material ?? [])) {
+          if (m.transparent && m.opacity >= 0.99) Object.assign(m, { transparent: false, depthWrite: true, alphaTest: m.map ? 0.5 : 0 });
+          if (twoSided && m.map) m.side = THREE.DoubleSide;
+        }
       });
       const holder = fit(model, length);
       holder.rotation.set(rotX, rotY, rotZ, order);
@@ -862,7 +866,7 @@ function f16g() {
 const H = Math.PI / 2, P = (id) => `product/${id.replace(/\//g, "_")}.glb`;
 const BUILDERS = {
   "W01G": glb(P("W01G"), 135, { rotY: H, back: true }),
-  "W01L": glb(P("W01G"), 135, { rotY: H, back: true }), // 4G 版水机控制器，外观和 W01G 一样，借用它的模型（11-09 用户）
+  "W01P": glb(P("W01G"), 135, { rotY: H, back: true }), // 4G 版水机控制器，外观和 W01G 一样，借用它的模型（11-09 用户）
   "W03G": glb(P("W03G"), 108, { back: true }), // W03 手册 108×90×68 mm
   "F18G": glb(P("F18G"), 86, { rotY: Math.PI }),
   "F16G": f16g,
@@ -893,7 +897,10 @@ const BUILDERS = {
   "4G开关": glb(P("4G开关"), 79.5, { back: true }), // 11-05 用户给的空开模型（原文件是米，原尺寸）
   "热量表": glb("heatmeter.glb", 200),
   "变频器": glb(P("变频器"), 193, { back: true }), // 11-06 用户给的模型（第二版，深色外壳；原文件是米，原尺寸 110×193×175 mm）
-  "电表": glb(P("电表"), 103.5, { back: true }), // 11-05 用户给的模型，长边沿用原来的 103.5 mm
+  "电表": glb(P("电表"), 103.5, { back: true }), // 11-13 换成用户给的 DTSU1710-G 三相导轨电能表（原来是 11-05 那个像可编程继电器的模型）；没查到外形尺寸，长边沿用原来的 103.5 mm。
+  //   旧模型竖着（宽 82、高 103.5、深 71 mm），新模型横着（宽 103.5、高 84、深 62 mm）：11 多联机配电柜里按「82 mm 宽」排的电表现在更挤（第二排两块之间只剩约 4 mm，第三排总电表压到端子排右端一点）
+  "模拟量采集模块": glb(P("模拟量采集模块"), 123, { back: true }), // 11-13 用户给的模型（铭牌 I-7018）；厂家规格书 123 × 72 × 35 mm
+  "模拟量输入模块": glb(P("模拟量输入模块"), 128, { back: true, twoSided: true }), // 11-13 用户给的模型（原文件名「usb模拟量输入模块」，用户说正确名称不带 USB）；没查到尺寸，长边按同厂 8 路 485 版 128 mm 估算。正面铭牌贴图那块「平面」法线朝里，单面画不出来，开 twoSided（模型文件没改）
   // 11-05 第三方配套换成用户给的模型：原文件单位是米的用原尺寸（压力传感器、流量计、电动阀、手阀）
   "温度传感器": glb(P("温度传感器"), 260), // 11-06 用户给的模型：带接线盒的插入式温度传感器（原尺寸）
   "风道温度传感器": glb(P("风道温度传感器"), 245, { rotY: Math.PI, back: true }), // 原文件是米，原尺寸；正面在 -z，转半圈

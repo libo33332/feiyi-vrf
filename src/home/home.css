@@ -42,3 +42,16 @@
   --color-blue-50: #1a2440; --color-blue-200: #2e4a8a;
   --color-amber-50: #3a2e12; --color-amber-800: #f5d48a;
 }
+
+/* 后台的下拉（React Bits GlideSelect，app/ui/reactbits/ 里原样不改，这里从外面调外观，2026-11-12）：
+   触发按钮和工具条的输入框一样（高 36、灰底、圆角 8、占满给它的宽度）；.quiet 是表格里就地改的，平时透明、鼠标移上去才有底色；
+   颜色都用上面的主题变量，深色模式跟着变 */
+.bbx-glide { display: inline-block; vertical-align: middle; }
+.bbx-glide .glide-select__trigger:not(:disabled) { width: 100%; height: 36px; justify-content: space-between; padding: 0 10px 0 12px; border-radius: 8px; background: var(--color-zinc-100); font-weight: 400; }
+.bbx-glide .glide-select__trigger:not(:disabled):hover,
+.bbx-glide .glide-select__trigger:not(:disabled)[aria-expanded="true"] { background: var(--color-zinc-200); }
+.bbx-glide .glide-select__trigger:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-brand) 40%, transparent); }
+.bbx-glide.quiet .glide-select__trigger:not(:disabled) { height: 32px; padding: 0 8px; border-radius: 6px; background: transparent; }
+.bbx-glide.quiet .glide-select__trigger:not(:disabled):hover,
+.bbx-glide.quiet .glide-select__trigger:not(:disabled)[aria-expanded="true"] { background: var(--color-zinc-100); }
+.bbx-glide .glide-select__menu { box-shadow: 0 8px 24px rgb(0 0 0 / 0.12), 0 0 0 1px var(--color-zinc-200); }

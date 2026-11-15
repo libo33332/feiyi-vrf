@@ -558,3 +558,24 @@ body.lib-open .lib-nest .it i { background: #7ea6d6; }
 @keyframes lib-veil-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes lib-veil-creep { to { transform: translateX(-70%); } }
 @media (prefers-reduced-motion: reduce) { .lib-veil-box { animation: none; } .lib-veil-bar .creep { animation: none; transform: translateX(-70%); } .lib-veil-bar .real { transition: none; } }
+
+/* 嵌在首页里框窄（左栏展开时约 800 宽）：⑤ 配套数量的台数框折成两行、清单 6～7 行，讲解条超过 48vh，最下面的清单和 ①～⑤ 进度被切掉（2026-11-12 01-2 在 04 查到，01 第 4、5、7 条同样）。
+   窄框里讲解条还是 48vh（11-12 改回：58vh 时 ⑤ 三维只剩上面约 200 px，主机一排的牌子顶到框顶；①～⑤ 进度贴底、内容多了在讲解条里滚，不用再加高），
+   字和间距收一点、清单说明只占一行（多的省略号，鼠标停上去看全文）；放不下就在讲解条里滚动，①～⑤ 进度贴在讲解条底边一直看得见 */
+@media (max-width: 900px) {
+  body.lib-open .fs-panel { max-height: 48vh; padding: 12px 16px; row-gap: 8px; }
+  body.lib-open .lib-pbody .lib-say { font-size: 15px; line-height: 1.5; }
+  body.lib-open .lib-pbody .lib-calc { margin-top: 6px; gap: 6px 16px; }
+  body.lib-open .lib-pbody .lib-bom { margin-top: 6px; gap: 2px 10px; }
+  body.lib-open .lib-pbody .lib-bom > span:not(.q) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+/* 任何宽度：讲解条内容超过最大高度（例如第 5 条 ⑤ 有 5 项台数、7 行清单）就在讲解条里滚动，①～⑤ 进度贴在底边一直看得见。
+   讲解条底边的留白挪进进度这一行（不然滚上去的清单会从进度下面那条留白里露出来）；进度这一行用实色底，盖住滚到下面的字 */
+body.lib-open .fs-panel { padding-bottom: 0; }
+/* 11-13 改：进度这一行原来 sticky + 不透明底色挡住滚上来的字，背后 3D 一变色就是一块色差（用户截图）。现在讲解条不整体滚，
+   放不下时只让上面那块（.lib-pbody，plan-library.js 的 fitBody 按差多少给它限高）自己滚，进度这一行不铺底色 */
+body.lib-open .fs-panel > .lib-stages { padding: 8px 0 16px; background: none; box-shadow: none; }
+body.lib-open .fs-panel > .lib-pbody { overflow-y: auto; overscroll-behavior: contain; }
+body.lib-open .fs-panel > .lib-pbody.lib-scroll { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); padding-bottom: 14px; }
+body.lib-open .fs-panel.lib-s1 > .kit { display: none; } /* ① 原本状态不列要加装的产品（11-13 用户：会让人误解） */
+@media (max-width: 900px) { body.lib-open .fs-panel > .lib-stages { padding-bottom: 12px; } }

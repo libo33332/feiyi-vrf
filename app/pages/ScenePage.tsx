@@ -34,7 +34,9 @@ const STORAGE = import.meta.glob("../../exhibits/new-build/storage-main.js");
 //   - html 加 embedded：藏掉顶部 tab 和左右换场景的箭头（scene-shell.css）；
 //   - 「返回」交给首页（回方案列表）：外壳的「← 返回」和场景里的 history.back()（01 方案库的「‹」）都改成给首页发消息（src/home/App.jsx 收）；
 //   - 场景里的链接（产品详情……）在整页打开，不在这个小框里打开。
+//   - 嵌在客户分享页里（网址带 s=<分享码>，src/home/ShareView.jsx，2026-11-11）：客户只能看这一页，所以不放「← 返回」，场景里的链接（产品详情等）都不跳。
 const EMBED = window.self !== window.top;
+const SHARE = EMBED && new URLSearchParams(location.search).has("s");
 const tellHome = (what: string) => window.parent.postMessage({ bbx: what }, location.origin);
 if (EMBED) {
   document.documentElement.classList.add("embedded");
@@ -42,6 +44,7 @@ if (EMBED) {
   base.target = "_top";
   document.head.append(base);
   history.back = () => tellHome("back");
+  if (SHARE) document.addEventListener("click", (e) => (e.target as Element).closest?.("a[href]") && e.preventDefault(), true);
   syncScale();
 }
 
@@ -154,7 +157,7 @@ export default function ScenePage() {
     style.dataset.scene = slug;
     style.textContent = css + "\n" + SHELL_CSS; // 统一样式放在场景样式后面，优先生效
     document.head.append(style);
-    if (EMBED) embedBack(); // 样式挂上以后再放，免得先闪一下没样式的链接
+    if (EMBED && !SHARE) embedBack(); // 样式挂上以后再放，免得先闪一下没样式的链接
     document.title = `${entry.name} · 飞奕百宝箱`;
     if (!running) {
       running = slug;

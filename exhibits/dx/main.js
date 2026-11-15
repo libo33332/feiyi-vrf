@@ -32,6 +32,10 @@ import { M as MAT, REFRIG, CABLE, DRAIN, outdoorUnit, duct, pipe, block, box, cy
 import { w03Model, psuModel, W03_T, PSU_T } from "./w03.js";
 import w03Thumb from "./w03.png";
 import { weatherFx, mistFx } from "./weather.js";
+// 方案库（网址带 lib=N）：底部讲解条照 11 号多联机复制（plan-library.js），每条方案写在 plans/dN.js；不带 lib 就是原来的场景
+import { mountLibrary, LIB } from "./plan-library.js";
+import plan1 from "./plans/d1.js";
+import plan2 from "./plans/d2.js";
 
 // 方案名、卖给谁读 data/scenarios.json（矩阵）；产品在本场景把矩阵里的 B25LG 换成 W03G（用户 2026-11-05 要求；矩阵本身没改，要改矩阵找主理人）：
 //   方案 1 W03G + 4G温湿度；方案 2 W03G + FQ12 + 4G温湿度
@@ -1102,7 +1106,7 @@ function along(Lk, u) {
 }
 // 发射点：4G 温湿度天线顶上、FQ12 控制箱顶上；W03G 不发 4G：网线在电箱顶上进墙的地方（库房网络）当上云的起点（NETP），这条弧线不画电波
 const SENP = [SNX - 0.051, SNY + 0.176, SNZ + 0.014], FQP = [FQX, 1.32, Z0 + 0.12];
-const L_S2C = link([SENP, CLOUD_AT], { kind: "cloud", wireless: true, wave: true, show: (m) => m === 1 && SIM.online }); // 演示里 W03G 上线（第 ⑤ 章）才有云平台
+const L_S2C = link([SENP, CLOUD_AT], { kind: "cloud", wireless: true, wave: true, show: (m) => m === 1 && SIM.online && !sens.userData.only }); // 演示里 W03G 上线（第 ⑤ 章）才有云平台
 const L_W2C = link([NETP, CLOUD_AT], { kind: "cloud", wireless: true, lift: 0.5, show: (m) => m === 1 && SIM.online });
 const L_NET = link(NET_PATH, { kind: "cloud", cable: netC, show: () => false }); // W03G WAN →（网线）→ 后墙网络口，只跑光点
 const L_S2F = link([SENP, FQP], { kind: "local", wireless: true, lift: 0.25, show: (m) => m === 2 });
@@ -1214,6 +1218,7 @@ function control(st, rd, who) {
   else pulse(L_F2B, { color: C_LOCAL, dur: 0.7, hold: true, onArrive: bus });
 }
 function report(st) {
+  if (sens.userData.only) return; // 4G 温湿度还没装（演示前两章、方案库「传感器联动」原本状态）：没有读数可报
   if (!SIM.online) return; // 演示里 W03G 还没装好上线：没人按读数管，机组照墙上原线控器的设定跑
   const rd = reading();
   if (st.mode === 2) return control(st, rd, "fq");
@@ -1323,7 +1328,7 @@ function step(dt, st) {
     const first = SIM.season < 0;
     SIM.mode = st.mode;
     enterSeason(st, first ? "进场 · " : "换方案 · ");
-    if (st.mode === 1) cap("W03G 已经装好在运行；想看它解决什么问题，点底部「▶ 演示」", { hold: 4.5 });
+    if (st.mode === 1 && !LIB.open && !new URLSearchParams(location.search).has("lib")) cap("W03G 已经装好在运行；想看它解决什么问题，点底部「▶ 演示」", { hold: 4.5 });
   }
   else if (st.season !== SIM.season) enterSeason(st, "天气换成");
   if (st.door !== SIM.door) st.door ? openDoor(st, "手动开门拣货") : closeDoor(st);
@@ -1337,7 +1342,8 @@ function step(dt, st) {
     }
   }
   // 演示时时钟由这一步定（停着、快进到某个时刻、或者快进到拉回范围）；平时每秒走 SPEED 分钟
-  const ck = story.running ? story.clock() : { rate: SPEED, until: Infinity };
+  // 方案库里不播的时候时钟停着：画面就是这一块该有的样子，不自己往下演
+  const ck = story.running ? story.clock() : LIB.open ? null : { rate: SPEED, until: Infinity };
   SIM.fast = !!ck && ck.rate > SPEED;
   if (!st.play || !ck || PULSES.some((e) => e.hold)) return;
   let dm = Math.min(ck.rate * Math.max(0, dt), ck.until - SIM.t);
@@ -1669,7 +1675,9 @@ const overview = () => X.flyTo(VIEW0.pos, VIEW0.target);
 const polyLen = (pts, n = pts.length) => pts.slice(1, n).reduce((sum, q, i) => sum + new THREE.Vector3(...q).distanceTo(new THREE.Vector3(...pts[i])), 0);
 const BUS_OUT = polyLen(busSheath, 4) / polyLen(busSheath);
 bus.dur = 2.4; // 安装第 4 步：线沿吊顶、墙面慢慢长到电箱
-const boxOn = () => !story.running || story.ch >= 3; // 第 ① ② 章还没装电箱
+// 第 ① ② 章还没装电箱；方案库停在「原本状态」（LIBV.pre）时也还没装
+const LIBV = { pre: false };
+const boxOn = () => (story.running ? story.ch >= 3 : !LIBV.pre);
 const showW03 = (on) => {
   if (on) delete w03.userData.only;
   else w03.userData.only = [];
@@ -1740,6 +1748,12 @@ function prep(ch) {
   setRoom(RAIN, EVE, 16.0, 55, WALL);
   if (ch >= 2 && ch <= 4) runTo(NIGHT); // 第 ② ～ ④ 章接着第 ① 章的那一夜（湿度已经超了）
   if (ch === 5) overview(); // 其余各章的镜头由每一步的 view 定
+  if (ch >= 6) {
+    setRoom(0, EVE, 16.0, 55, { tm: "cool", hm: "none", Ts: 17 });
+    SIM.online = true;
+    SIM.lastSeen = SIM.t;
+    showSens(false);
+  }
 }
 // view：这一步镜头看哪里。播放、点「上一步」、点章节跳过来都一样：往前找这一章里最近一个写了 view 的步骤（第 ⑤ 章上线那步由 goOnline 自己拉回全景）
 const CHAPTERS = [
@@ -1773,7 +1787,22 @@ const CHAPTERS = [
     { d: 2.0, text: "换到冬季：云平台自动改成加温 + 加湿，不用人去墙上改", go: toWinter, clock: [[8, () => SIM.settled]], end: () => (SIM.season === WINTER || toWinter(), runUntil(() => SIM.settled)) },
     { d: 0.5, text: "演示完了：底部可以自己换天气、模拟断网" },
   ] },
+  // ---- 下面两章只给方案库第 2 条「传感器联动」（?lib=2，原文 288）用：整段「▶ 演示」只放上面 5 章（DEMO_N） ----
+  // 前提：集中控制已经做好（W03G 装好、上线，原文备注「正常集中控制」）；原本状态墙上没有温湿度传感器，推荐产品装上 4G 温湿度
+  { name: "没有传感器", lib: true, steps: [
+    { d: 1.8, view: V.all, text: "集中控制已经接上：W03G 在线，平台能远程开关机、改温度", go: () => flash(w03Tag.element) },
+    { d: 1.8, view: V.wall, text: "但墙上没有温湿度传感器：平台不知道货架区实际多少度", go: () => flash(wcTag.element) },
+    { d: 2.2, view: V.all, text: "机组只按吊顶里自己测的回风控：回风比货架区高约 1 ℃，货架区常被冷过头", go: () => flash(retTag.element), clock: [[30, EVE + 60]] },
+    { d: 1.8, text: "没人值守时也照样按回风开着，开多开少全凭设定，浪费看不见" },
+  ] },
+  { name: "装 4G 温湿度", lib: true, steps: [
+    { d: 1.8, view: V.wall, text: "后墙装上飞奕 4G 温湿度，挨着原线控器，测货架区实际温湿度", go: () => (showSens(true), flash(sensTag.element)), end: () => showSens(true) },
+    { d: 2.0, text: "内置 4G，不用布线：读数每 5 分钟报上云平台", go: () => pulse(L_S2C, { dur: 1.4, onArrive: () => flash(cloudTag.element) }) },
+    { d: 2.6, view: V.all, text: "云平台按货架区实际温湿度，经 W03G 联动空调：到了就停、偏了再开", go: () => pulse(L_W2C, { reverse: true, dur: 1.0, onArrive: () => pulse(L_BUS, { dur: 1.0 }) }), clock: [[30, EVE + 120]] },
+    { d: 1.6, text: "节能在减少浪费：不再冷过头，没人时不白开" },
+  ] },
 ];
+const DEMO_N = CHAPTERS.filter((c) => !c.lib).reduce((n, c) => n + c.steps.length, 0); // 整段演示的步数（前 5 章）
 const FLAT = CHAPTERS.flatMap((c, ci) => c.steps.map((x, si) => ({ ...x, ch: ci + 1, si })));
 const firstOf = (ch) => FLAT.findIndex((x) => x.ch === ch);
 const story = (window.__story = {
@@ -1782,6 +1811,7 @@ const story = (window.__story = {
   k: -1,
   t: 0,
   ready: false,
+  lib: null, // 方案库在放哪一段：{ from, to, title }（FLAT 里第几步到第几步）；null 是整段演示
   auto: false, // 自动播放：这一步放完停一会儿自动下一步；关着时等观众点「下一步」
   hold: 0,
   start() {
@@ -1816,13 +1846,13 @@ const story = (window.__story = {
   },
   // 下一步：这一步还没放完就直接摆成做完的样子
   next() {
-    if (!this.running) return;
+    if (!this.running || (this.lib && this.k >= this.lib.to)) return; // 方案库只放这一块的那几步，到头就停在那里
     if (!this.ready) FLAT[this.k].end?.(), PULSES.splice(0).forEach(killPulse);
-    if (this.k + 1 >= FLAT.length) return this.stop();
+    if (!this.lib && this.k + 1 >= DEMO_N) return this.stop(); // 方案库的段落到 lib.to 就停（上面已经挡住），不走这里
     this.play(this.k + 1);
   },
   prev() {
-    if (this.running && this.k > 0) this.goto(this.k - 1);
+    if (this.running && this.k > (this.lib ? this.lib.from : 0)) this.goto(this.k - 1);
   },
   // 演示结束（或点「结束演示」、切到方案 2）：回到装好、上线的状态，时钟照常走，天气停在当时那一种
   stop() {
@@ -1876,11 +1906,19 @@ function guideDraw() {
   const n = story.running && FLAT[story.k];
   guide.classList.toggle("on", !!n);
   if (!n) return (guideKey = "");
-  const key = `${story.k}|${story.ready}|${story.auto}`;
+  const key = `${story.k}|${story.ready}|${story.auto}|${story.lib?.from}`;
   if (key === guideKey) return;
   guideKey = key;
-  const last = story.k === FLAT.length - 1;
-  guide.innerHTML = `<span class="cap-n">${n.ch}</span><div class="g-txt"><small>第 ${n.ch} 章 · ${CHAPTERS[n.ch - 1].name}<i>${story.k + 1} / ${FLAT.length}</i></small><span>${n.text}</span></div>
+  const last = story.k === DEMO_N - 1;
+  // 方案库：写「原本状态 · 第 i / n 步」，放到最后一步「下一步」变灰（不出「结束演示」）
+  const L = story.lib;
+  if (L) {
+    const i = story.k - L.from, end = story.k >= L.to;
+    guide.innerHTML = `<span class="cap-n">${i + 1}</span><div class="g-txt"><small>${L.title} · 第 ${i + 1} / ${L.to - L.from + 1} 步</small><span>${n.text}</span></div>
+      <div class="g-btns"><button type="button" data-g="prev" ${i ? "" : "disabled"}>‹ 上一步</button><button type="button" data-g="next" ${end ? "disabled" : ""} class="${story.ready && !story.auto && !end ? "ready" : ""}">${end ? "放完了" : "下一步 ›"}</button></div>`;
+    return;
+  }
+  guide.innerHTML = `<span class="cap-n">${n.ch}</span><div class="g-txt"><small>第 ${n.ch} 章 · ${CHAPTERS[n.ch - 1].name}<i>${story.k + 1} / ${DEMO_N}</i></small><span>${n.text}</span></div>
     <div class="g-btns"><button type="button" data-g="auto" class="g-auto ${story.auto ? "on" : ""}" title="${story.auto ? "暂停自动播放" : "自动播放"}">${story.auto ? `${I_PAUSE}暂停` : `${I_PLAY}自动播放`}</button><button type="button" data-g="prev" ${story.k ? "" : "disabled"}>‹ 上一步</button><button type="button" data-g="next" class="${story.ready && !story.auto ? "ready" : ""}">${last ? "结束演示" : "下一步 ›"}</button></div>`;
 }
 guide.addEventListener("click", (e) => {
@@ -1890,7 +1928,7 @@ guide.addEventListener("click", (e) => {
   if (b?.dataset.g === "auto") (story.auto = !story.auto), (story.hold = 0), guideDraw();
 });
 // 右侧演示卡片（第 ① ～ ④ 章替换看板；第 ⑤ 章换回看板，上面加章节条、下面加「结束演示」）：顶上的章节条点哪章跳哪章
-const chipsHtml = () => `<div class="st-chips">${CHAPTERS.map((c, i) => `<button type="button" data-st="${i + 1}" class="${i + 1 === story.ch ? "on" : i + 1 < story.ch ? "done" : ""}"><b>${i + 1}</b>${c.name}</button>`).join("")}</div>`;
+const chipsHtml = () => `<div class="st-chips">${CHAPTERS.filter((c) => !c.lib).map((c, i) => `<button type="button" data-st="${i + 1}" class="${i + 1 === story.ch ? "on" : i + 1 < story.ch ? "done" : ""}"><b>${i + 1}</b>${c.name}</button>`).join("")}</div>`;
 const endBtn = `<button type="button" class="st-end" data-st="end">结束演示</button>`;
 const stEl = document.createElement("aside");
 stEl.className = "dx-board dx-story";
@@ -2122,6 +2160,263 @@ onFrame((dt, r, st) => {
   updateCap(dt);
   document.body.classList.toggle("show-ids", st.ids && numbered);
 });
+// ---------- 方案库（网址带 lib=N，见 plan-library.js、plans/d1.js；不带 lib 就是原来的场景）----------
+// 照 11 号多联机（vrf ?lib=2）：底部换成讲解条，进到一块先停在这块的画面，点进度条上这一块才播；
+//   ① 原本状态播演示第 ① 章「原来」，③ 推荐产品播第 ③ 章「W03G」→ 第 ④ 章「安装」→ 第 ⑤ 章「效果」前 3 步（引导框讲每一步，放完停在最后一步）；
+//   ⑥ 配套数量按主机台数加减机组（libRow）。场景自己的面板（右上看板、演示卡片、特写框）在方案库里藏掉（fullscreen.css 末尾）
+const LIB_N = Number(new URLSearchParams(location.search).get("lib"));
+const LIB_CAM = { all: () => fly(V.all), w3: () => fly(V.w3), box: () => fly(V.box), wall: () => fly(V.wall) };
+// 每条方案点哪一块播哪几步（按方案名认）
+const LIB_PLAY = {
+  集中控制: { 1: { from: firstOf(1), to: firstOf(2) - 1, title: "原本状态" }, 3: { from: firstOf(3), to: firstOf(5) + 2, title: "推荐产品" } },
+  传感器联动: { 1: { from: firstOf(6), to: firstOf(7) - 1, title: "原本状态" }, 3: { from: firstOf(7), to: FLAT.length - 1, title: "推荐产品" } },
+};
+// 装好、上线的样子（和演示结束时一样）
+function libInstalled() {
+  story.lib = null;
+  story.running = true; // stop() 只在演示开着时才收，借它摆成装好的样子
+  story.stop();
+  X.state.cloud = SIM.cloud = true;
+}
+let libKey = "";
+function libScene(L) {
+  const on = L.open && !!L.plan;
+  const key = on ? `${L.plan.name}|${L.stage}` : "";
+  if (key !== libKey) {
+    libKey = key;
+    story.lib = null;
+    story.auto = false;
+    story.running = false;
+    const sensor = on && L.plan.name === "传感器联动";
+    LIBV.pre = on && !sensor && L.stage === 1;
+    if (sensor) prep(6); //                     集中控制已经装好、上线，墙上还没有 4G 温湿度（原本状态、推荐产品点了再装）
+    else if (on && L.stage === 1) prep(1); //  原来：还没装电箱、W03G，回南天傍晚
+    else if (on && L.stage === 3) prep(3); //  W03G 浮在电箱前面，等点了再装
+    else libInstalled();
+    guideDraw();
+  }
+  libRow(on && L.stage === 6 ? L.qty.units : 0);
+}
+function libPlay(L) {
+  const r = LIB_PLAY[L.plan?.name]?.[L.stage];
+  if (!r) return;
+  LIBV.pre = false;
+  story.lib = r;
+  story.auto = true; // 一步放完停 1.6 秒自动下一步；引导框上也能自己点上一步 / 下一步
+  story.goto(r.from);
+}
+
+// ---------- 方案库 ⑥ 配套数量：每 1 个机组一个 W03G（一拖一：一台内机 + 一台屋面外机算一个机组） ----------
+// 填几台，库房里就画几台（最多 4 台：原来那台 + 3 台新的）。新机组的内机挂在原内机前面一排的吊顶里（原来那排有送风管），
+//   外机在屋面它正上方，后墙上的 W03G 电箱正对货架之间的通道（从前面看得见）；内机 → 电箱一根通讯线（黑护套）。
+//   点 + 新机组的内机、外机、电箱落下来闪一下蓝光，然后 W03G 放大 3.5 倍在电箱前摆一摆亮相、边缩小边飞进电箱导轨（照 11 号 A02 / A03FG）；点 − 收掉的缩回去。镜头不跟着加减动。
+//   超过 4 台的只在清单和标签上算，库房里不画。都是示意，不进场景原来的计算。
+const SLOT_X = [-0.1, -1.95, -3.75], UZ2 = -1.72, DRAWN = 1 + SLOT_X.length;
+const ROW = { shown: 0, slots: [], fx: [], fly: [], view: false };
+window.__dxRow = ROW; // 调试用
+const setVis = (o, v) => o && o.traverse((x) => (x.visible = v));
+const showTag = (t, on) => t && ((t.userData.hidden = !on), (t.userData.noId = true)); // 标签显不显示归场景框架每帧管，只能用 userData.hidden
+const stripTags = (g) => { const t = []; g.traverse((o) => o.isCSS2DObject && t.push(o)); t.forEach((o) => (o.element.remove(), o.removeFromParent())); g.traverse((o) => (o.userData.focus = null)); return g; };
+// 复制造型：userData 里有点击聚焦的记录（互相引用），three 复制时会 JSON 化报错——先拿掉，复制完再放回去
+function cloneBare(g) {
+  const saved = [];
+  g.traverse((o) => (saved.push([o, o.userData]), (o.userData = {})));
+  const c = g.clone(true);
+  for (const [o, u] of saved) o.userData = u;
+  return c;
+}
+let UNIT_T = null;
+function makeSlot(i) {
+  const x = SLOT_X[i], s = { lines: new THREE.Group() };
+  world.add(s.lines);
+  s.unit = stripTags((UNIT_T ??= stripTags(cloneBare(unit))).clone(true));
+  s.unit.position.set(x, UY, UZ2);
+  world.add(s.unit);
+  s.odu = new THREE.Group();
+  s.odu.position.set(x, H, ODZ);
+  world.add(s.odu);
+  block(s.odu, [-0.55, 0, -0.35], [0.55, 0.099, 0.35], MAT.conc);
+  s.rotors = outdoorUnit(s.odu, [0, 0.1, 0], { w: 0.95, h: 0.78, d: 0.36, fans: 1 }).rotors;
+  // 冷媒管：从机身东头往上穿屋面，到外机东侧
+  const px = x + 0.5, pz = UZ2 - 0.2;
+  pipe(s.lines, [[px, UY + 0.29, pz], [px, H + 0.28, pz], [px, H + 0.28, ODZ], [x + 0.47, H + 0.28, ODZ]], 0.022, REFRIG);
+  pipe(s.lines, [[px + 0.06, UY + 0.29, pz], [px + 0.06, H + 0.2, pz], [px + 0.06, H + 0.2, ODZ + 0.08], [x + 0.47, H + 0.2, ODZ + 0.08]], 0.013, REFRIG);
+  block(s.lines, [px - 0.08, H - SLAB - 0.01, pz - 0.08], [px + 0.14, H + 0.04, pz + 0.08], MAT.conc); // 穿屋面套管
+  // 后墙上的电箱（门开着）+ W03G + 导轨电源
+  s.box = cabinet({ at: [x, WBY, Z0 + 0.1], w: WBW, h: WBH, d: WBD, plate: ["空调控制", "电箱"], name: "W03G 电箱", rails: [W_AT[1] + 45 * WK - 0.015] });
+  X.toggle(s.box, true);
+  s.box.tag.userData.hidden = s.box.tag.userData.noId = true;
+  s.box.tag.visible = false;
+  const wm = w03Model();
+  wm.g.scale.setScalar(WK);
+  s.w = new THREE.Group();
+  s.w.position.set(...W_AT);
+  s.w.add(wm.g);
+  s.box.inside.add(s.w);
+  try {
+    for (const k of ["pwr", "run", "net"]) setLed(wm.leds[k], "#2fbf71", true);
+    wm.lcd(["空调通道 · 1 台", "通讯正常", "网络 已连接"], true);
+  } catch (err) { console.warn("方案库 ⑥：W03G 指示灯 / 屏幕没画上，已跳过：", err); }
+  const ps = psuModel();
+  ps.g.position.set(...P_AT);
+  ps.g.scale.setScalar(WK);
+  s.box.inside.add(ps.g);
+  // 通讯线：内机东头底下 → 吊顶里往后到后墙 → 沿墙到电箱左上角 → 顺墙下到箱顶
+  cable(s.lines, [[x + 0.6, UY - 0.035, UZ2], [x + 0.6, UY - 0.035, Z0 + 0.015], [x - 0.175, UY - 0.035, Z0 + 0.015], [x - 0.175, WBY + WBH + 0.05, Z0 + 0.015], [x - 0.175, WBY + WBH + 0.05, Z0 + 0.06]], { r: 0.0045, bend: 0.03 });
+  s.tag = tag(world, "", [x, CEIL - 0.28, UZ2 + 0.4], "tag tag-main");
+  showTag(s.tag, false);
+  for (const o of [s.unit, s.odu, s.box.g, s.lines]) setVis(o, false);
+  return s;
+}
+const tag1 = tag(world, `<b>1</b> 机组 · W03G × 1`, [UX + 0.35, CEIL - 0.55, UZ + 0.45], "tag tag-main"); // 让开内机自己的「恒温恒湿内机」标签
+const rowTag = tag(world, "", [-1.1, H + 0.15, ZS + 0.1], "tag tag-main"); // 屋面前沿（太高会顶到右上角的工具条）
+const gwFlash = tag(world, "", [0, 0, 0], "tag tag-main tag-gwnew");
+[tag1, rowTag, gwFlash].forEach((t) => showTag(t, false));
+// 出现 / 收起：从上面 0.6 m 落下、放大到位，蓝光框闪一下；收起时缩回去（照 11 号 rowPop）
+const POP_M = new THREE.MeshBasicMaterial({ color: "#2a9bff", transparent: true, opacity: 0, depthWrite: false });
+function rowPop(g, inOut, { glow, drop = 0.6, dur = 0.55, pulses = 1, peak = 0.45 } = {}) {
+  let f = ROW.fx.find((x) => x.g === g);
+  if (!f) {
+    f = { g, base: g.position.y, s0: g.scale.x };
+    f.halo = new THREE.Mesh(new THREE.BoxGeometry(...glow.map((v) => v / f.s0)), POP_M.clone());
+    f.halo.position.y = glow[1] / 2 / f.s0;
+    g.add(f.halo);
+    ROW.fx.push(f);
+  }
+  Object.assign(f, { t: 0, dir: inOut, drop, dur, pulses, peak });
+  if (inOut) setVis(g, true);
+}
+function popTick(dt) {
+  for (const f of ROW.fx) {
+    if (f.t == null) continue;
+    f.t = Math.min(1, f.t + dt / (f.dir ? f.dur : 0.3));
+    const kt = f.dir ? Math.min(1, f.t * Math.max(1, f.dur / 0.55)) : f.t;
+    const k = f.dir ? 1 - (1 - kt) ** 3 : 1 - kt;
+    f.g.scale.setScalar(f.s0 * Math.max(0.01, k));
+    f.g.position.y = f.base + (f.dir ? (1 - k) * f.drop : 0);
+    f.halo.material.opacity = f.dir ? f.peak * Math.max(0, Math.sin(f.t * Math.PI * 2 * f.pulses)) : 0;
+    if (f.t >= 1) {
+      f.t = null;
+      f.halo.material.opacity = 0;
+      f.g.position.y = f.base;
+      f.g.scale.setScalar(f.s0);
+      if (!f.dir) setVis(f.g, false);
+    }
+  }
+  // W03G 放大飞入：先在电箱前上方摆一摆亮相 0.9 秒，再 0.9 秒边缩小边飞进导轨；到了真的那个才出现、闪三下蓝光
+  for (const f of [...ROW.fly]) {
+    f.t += dt;
+    const HOLD = 0.9, GO = 0.9;
+    if (f.t < HOLD) {
+      const k = Math.min(1, f.t / 0.25);
+      f.m.scale.setScalar(WK * f.mag * (0.6 + 0.4 * (1 - (1 - k) ** 3)));
+      f.m.rotation.y = 0.5 * Math.sin(f.t * 5) * (1 - f.t / HOLD); // 正面朝镜头左右摆一摆（转到背面是一块黑的）
+      f.m.position.copy(f.from).add(new THREE.Vector3(0, 0.03 * Math.sin(f.t * 6), 0));
+    } else {
+      const k = Math.min(1, (f.t - HOLD) / GO), e = k * k * (3 - 2 * k);
+      f.m.rotation.y = 0;
+      f.m.position.lerpVectors(f.from, f.to, e);
+      f.m.scale.setScalar(WK * (f.mag + (1 - f.mag) * e));
+    }
+    gwFlash.position.copy(f.m.position).add(new THREE.Vector3(0, 0.12 * (f.m.scale.x / WK) * 0.9 + 0.1, 0));
+    if (f.t >= HOLD + GO) {
+      f.m.removeFromParent();
+      ROW.fly.splice(ROW.fly.indexOf(f), 1);
+      setVis(f.real, true);
+      rowPop(f.real, true, { glow: [0.2, 0.2, 0.14], drop: 0, dur: 1.2, pulses: 3, peak: 0.85 });
+      showTag(gwFlash, false);
+    }
+  }
+}
+// 飞的那个 W03G：造型原点在底边背面，套一层让它绕机身中心转；落点是电箱里那个 W03G 的机身中心
+function w03Fly(real, text) {
+  w03FlyStop();
+  real.visible = false;
+  real.parent.updateMatrixWorld(true);
+  const to = real.parent.localToWorld(real.position.clone().add(new THREE.Vector3(...W_MID)));
+  const toCam = camera.position.clone().sub(to).setY(0).normalize();
+  const from = to.clone().addScaledVector(toCam, 0.9).add(new THREE.Vector3(0, 0.55, 0)); // 电箱前上方、朝镜头这边
+  const m = new THREE.Group(), g = w03Model().g;
+  g.position.set(...W_MID.map((v) => -v / WK));
+  m.add(g);
+  world.add(m);
+  m.position.copy(from);
+  gwFlash.element.innerHTML = text;
+  showTag(gwFlash, true);
+  ROW.fly.push({ m, real, from, to, mag: 3.5, t: 0 }); // W03G 本身就放大了 1.8 倍，再大就成一大块了
+}
+function w03FlyStop() {
+  for (const f of ROW.fly) (f.m.removeFromParent(), setVis(f.real, true));
+  ROW.fly.length = 0;
+  showTag(gwFlash, false);
+}
+function libRow(n) {
+  if (n === ROW.shown) return;
+  const prev = ROW.shown;
+  ROW.shown = n;
+  try {
+    const on = n > 0, anim = on && prev > 0; // 刚进 ⑥ 直接摆好，之后每次加减才有动画
+    const drawn = Math.min(n, DRAWN), was = Math.min(prev, DRAWN);
+    if (!on) w03FlyStop();
+    SLOT_X.forEach((x, i) => {
+      const no = i + 2, want = no <= drawn, had = no <= was;
+      if (!want && !ROW.slots[i]) return;
+      const s = (ROW.slots[i] ??= makeSlot(i));
+      if (want) {
+        s.tag.element.innerHTML = `<b>${no}</b> 新增机组 · W03G × 1`;
+        s.tag.element.style.background = "#0151A4";
+        s.tag.element.style.color = "#fff";
+        setVis(s.lines, true);
+        showTag(s.tag, true);
+        if (anim && !had) {
+          rowPop(s.unit, true, { glow: [1.35, 0.4, 0.82] });
+          rowPop(s.odu, true, { glow: [1.2, 1.0, 0.8] });
+          rowPop(s.box.g, true, { glow: [0.5, 0.6, 0.26] });
+          if (no === drawn) w03Fly(s.w, `+1 W03G · 第 ${n} 个`); // 新加的最后一台：W03G 放大飞进电箱
+        } else for (const o of [s.unit, s.odu, s.box.g]) if (ROW.fx.find((f) => f.g === o)?.t == null) setVis(o, true);
+      } else {
+        setVis(s.lines, false);
+        showTag(s.tag, false);
+        for (const o of [s.unit, s.odu, s.box.g]) anim && had ? rowPop(o, false) : setVis(o, false);
+      }
+    });
+    showTag(tag1, on);
+    showTag(rowTag, on);
+    if (!on) return void (ROW.view = false);
+    const d = n - prev;
+    rowTag.element.innerHTML = `主机 <b>${n} 台</b> · W03G <b>× ${n}</b>（每 1 个机组一个）${anim && d ? ` <span style="color:${d > 0 ? "#16a34a" : "#dc2626"}">${d > 0 ? "+" : "−"}${Math.abs(d)} 台</span>` : ""}${n > DRAWN ? `<br><small>库房里画了 ${DRAWN} 台，其余 ${n - DRAWN} 台一样每台一个 W03G</small>` : ""}`;
+    // 镜头：刚进 ⑥ 时一次框住 4 个机组的位置（吊顶里的内机、屋面外机、后墙电箱），之后加减不动
+    if (!ROW.view) {
+      ROW.view = true;
+      const v = frame([-1.1, 2.2, -2.3], [0.12, 0.62, 1], 13.5);
+      X.flyTo(v.pos, v.target);
+    }
+  } catch (err) {
+    console.warn("方案库 ⑥：加减机组、W03G 出错，已跳过：", err);
+  }
+}
+// 底部产品小卡：点 W03G 镜头飞到墙上电箱（「原本状态」还没装，看全景）；右上角 ↗ 还是去产品页
+document.querySelector("[data-kit]")?.addEventListener("click", (e) => {
+  if (!LIB.open || e.target.closest("a")) return;
+  const card = e.target.closest(".pcard[data-product]");
+  if (!card) return;
+  if (card.dataset.product === "4G温湿度") return fly(V.wall);
+  fly(boxOn() && w03.visible ? V.box : V.all);
+});
+var LIBUI = mountLibrary({ PLANS: { 1: plan1, 2: plan2 }, fly: (k) => LIB_CAM[k]?.(), onChange: libScene, onPlay: libPlay });
+// 场景框架重画底部面板（换天气、跳章时 X.sync）会把产品小卡换回方案的卡片：方案库开着就再画回讲解条的小卡
+{
+  const sync = X.sync;
+  X.sync = () => (sync(), LIB.open && LIBUI.renderKit());
+}
+// 等第一帧跑完（场景先按默认方案、天气摆好）再打开方案库第 N 条，免得进场的初始化把方案库摆的样子盖掉
+let libBoot = LIB_N;
+onFrame((dt) => {
+  if (libBoot) (LIBUI.open(libBoot), (libBoot = 0));
+  popTick(dt);
+  for (const s of ROW.slots) if (s?.odu.visible) s.rotors.forEach((rt) => (rt.axis === "z" ? (rt.rotation.z += odu.v * dt) : (rt.rotation.y += odu.v * dt)));
+});
+
 X.flowing("dx", () => LIVE && (SIM.R.cool || SIM.R.dry));
 X.flowing("drain", () => LIVE && (SIM.R.cool || SIM.R.dry));
 X.flowing("hum", () => LIVE && SIM.R.hum);

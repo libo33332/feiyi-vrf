@@ -312,7 +312,8 @@ export default function planA13(ctx) {
   VIEW.p13req = () => ({ box: union(ptBox(req.position.toArray(), 1.3), bx(RK.x - 0.5, 0, RK.z - 0.3, RK.x + 0.5, 1.0, RK.z + 0.3)), dir: [0.2, 0.2, 1] });
   VIEW.p13site = () => ({ box: union(bx(RK.x - 0.6, 0, RK.z - 0.4, RK.x + 0.6, RK.h + 0.45, RK.z + 0.6), O.rkBox(0.1)), dir: [0.3, 0.3, 1] }); // 预留位 + 旁边客户原有的弱电机柜
   VIEW.p13wall = () => ({ box: union(ebBox(0.6), ptBox([EB.x - 0.3, EB.y + 0.55, EB.z], 0.3)), dir: [-1, 0.3, 0.45] });
-  VIEW.p13dev = () => ({ box: union(cabBox(c1, 0.4), cabBox(c2, 0.4), DUTY4 ? cabBox(DUTY4, 0.4) : N.rkBox()), dir: [0.35, 0.6, 1] });
+  // 11-12：两块牌子挂在柜顶、左右居中，柜子在画面边上时牌子一半出框（首页嵌着框窄），所以牌子周围各留 1.2 m 一起框进来
+  VIEW.p13dev = () => ({ box: union(cabBox(c1, 0.4), cabBox(c2, 0.4), DUTY4 ? cabBox(DUTY4, 0.4) : N.rkBox(), ptBox(topOf(c1), 1.2), ...(DUTY4 ? [ptBox(topOf(DUTY4), 1.2)] : [])), dir: [0.35, 0.6, 1] });
   VIEW.p13qty = () => (OLD() ? VIEW.p13oIn() : VIEW.p13in()); // ⑥：看现在这种装法的那台机柜（改台数时重新取景也用它）
   VIEW.p13duty = () => ({ box: DUTY4 ? union(cabBox(DUTY4, 0.8), ptBox([topOf(DUTY4)[0] + 0.3, topOf(DUTY4)[1] + 0.8, topOf(DUTY4)[2]], 0.3)) : N.rkBox(), dir: [1, 0.4, 0.55] });
 
@@ -332,6 +333,7 @@ export default function planA13(ctx) {
   const RULE = '原文没写配套原则，先按每个项目 1';
   plan = {
     v2: true,
+    tidy: true, // 首页嵌着框窄：次要牌子碰到框边、讲解条、按钮或压着主牌就收起（plan-library.js 的 tidy）
     mode: M,
     item: '本地系统',
     cloudAt: CLOUD,

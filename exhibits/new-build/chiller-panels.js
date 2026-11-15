@@ -1,5 +1,5 @@
 // （2026-11-09 从 08 能效检测 exhibits/efficiency/chiller-panels.js 复制过来：01 A 楼主机也画上自己的控制柜、配电柜（用户：参考 08 把主机的配电柜、控制柜画出来）。
-//   改动：controlDoor 返回屏幕贴片，方案库改出水温度时重画屏幕；W01G_AT 也给 W01L 用（外观一样）。）
+//   改动：controlDoor 返回屏幕贴片，方案库改出水温度时重画屏幕；W01G_AT 也给 W01P 用（外观一样）。）
 // 冷机自带的两个柜子：柜门（合页、把手、显示屏、警示牌）和柜内布置。能开门的柜体、开门动画用 kit 的 cabinet()。
 // 控制柜参考冷水机组控制柜实拍：左上原厂主控板（CPU、插槽、红色数码管、一列指示灯、右边绿色 485 通讯端子）、右上电流模块板、
 // 开关电源、白色插接端子，中间横竖线槽，下面 I/O 板（继电器、端子条）、端子排、两只蓝色空开、接地铜排，主控板到 I/O 板一根彩色排线，左边一根粗黑电缆。
@@ -86,15 +86,9 @@ export function controlPanel(g, { w, h, d, zp }) {
   for (let j = 0; j < 4; j++) P.tube([[0.108, 0.335 + j * 0.006, zc + 0.006], [0.116, 0.335 + j * 0.006, zc + 0.008], [0.116, 0.395, zp + 0.018]], 0.0011, WIRES[j], { bend: 0.004 });
   const cmLed = led(g, [0.09, 0.372, zc + 0.0007], "#ff3b2f", { round: true, size: [0.0032] });
 
-  // 开关电源（DC 24V，原厂给控制板供电；W01G 不从这里取电）
-  P.block([-0.012, 0.212, zp], [0.056, 0.288, zp + 0.045], "#c4c8cb", "metal");
-  for (let i = 0; i < 8; i++) P.box([0.022, 0.222 + i * 0.0062, zp + 0.0452], [0.05, 0.0018, 0.0006], "#6d7377");
-  P.block([-0.008, 0.28, zp + 0.03], [0.052, 0.288, zp + 0.045], "#2b2f33");
-  screws(P, [-0.002, 0.01, 0.022, 0.034, 0.046], 0.284, zp + 0.0456);
-  const psuLed = led(g, [0.046, 0.236, zp + 0.0456], "#52f07a", { round: true, size: [0.003] });
-  decal(g, 0.028, 0.008, [0.012, 0.236, zp + 0.0456], (c, W, H) => {
-    c.fillStyle = "#24292d"; c.font = `bold ${H * 0.8}px ${FONT}`; c.textBaseline = "middle"; c.fillText("DC 24V", 2, H / 2);
-  }, { px: 128 });
+  // 原厂 DC 24V 开关电源（代码画的灰盒子）2026-11-13 用户定删掉：这个位置空着，01 方案库装 W01P 时在这里装产品库的 30W开关电源（lib-a.js）。
+  //   psuLed 留一个空函数（chiller-cabs.js 还会调），factoryPsu 返回 null
+  const psuLed = () => {};
   // 白色插接端子（照片上电流模块板下面那几只）
   for (let i = 0; i < 3; i++) {
     P.box([0.088, 0.225 + i * 0.024, zp + 0.012], [0.04, 0.018, 0.024], "#eef0f1");
@@ -140,9 +134,12 @@ export function controlPanel(g, { w, h, d, zp }) {
   const K = new Kit(g);
   const port = W01G_PORT(zp);
   K.part((A) => rail(A, [0.128, 0.205], W01G_AT.y + 0.088, zp), { phase: "rail", from: [0, 0, 0.1] });
-  // 485 通讯线（深色，和图例「通讯线」同色）：W01G 底下绿色端子 → 中间线槽盖上 → 竖线槽盖上 → 主控板 485 口
+  // 485 通讯线（深色，和图例「通讯线」同色；01 方案库里换成绿色）：W01G 底下绿色端子 → 往右出来 → 贴右边往上 → 顶上线槽往左 → 竖线槽（最左一道）往下 → 主控板 485 口
+  //   2026-11-13 改：原来走中间横线槽，正好从开关电源底下过，和方案库新画的 220V 进线（电源底下进）交叉；用户截图「这根绿色信号传输线应该需要更新」。
+  //   现在走顶上线槽，和 24V 线同槽但在最上一道、竖线槽里在最左一道，三根线互不交叉；线细一号、拐角半径 4 mm（和方案库的细导线一个样）
   const [rx, ry, rz] = port.rs485;
-  const w485 = K.wire([[rx, ry, rz], [rx, 0.206, rz], [rx, 0.19, zp + 0.033], [-0.043, 0.19, zp + 0.033], [-0.043, 0.325, zp + 0.033], [-0.058, 0.325, zb + 0.006], [-0.065, 0.325, zb + 0.006]], 0.0026, "#2b2f33", { phase: "w485", bend: 0.012 });
+  const zl = zp + 0.036, yb = ry - 0.007;
+  const w485 = K.wire([[rx, ry, rz], [rx, yb, rz], [0.19, yb, rz], [0.19, yb, zl], [0.19, 0.417, zl], [-0.05, 0.417, zl], [-0.05, 0.325, zl], [-0.05, 0.325, zb + 0.006], [-0.065, 0.325, zb + 0.006]], 0.0016, "#2b2f33", { phase: "w485", bend: 0.004, seg: 8 });
   // 4G 天线线（黑色）：W01G 前面天线座 → 右边贴柜壁上去 → 柜顶穿线孔 → 柜顶吸盘天线
   const [sx, sy, sz] = port.sma;
   const ant = [0.15, h + 0.02, -0.035];
@@ -156,7 +153,7 @@ export function controlPanel(g, { w, h, d, zp }) {
   const antennaTip = new THREE.Object3D();
   antennaTip.position.set(...tip);
   K.root.add(antennaTip);
-  return { rs485: w485.path, boardLeds, cmLed, psuLed, antennaTip, addon: K.root, kit: K, labelAt: { board: [-0.131, 0.402, zb + 0.03], port: [-0.069, 0.352, zb + 0.03], antenna: [tip[0], tip[1] + 0.05, tip[2]] } };
+  return { rs485: w485.path, boardLeds, cmLed, psuLed, factoryPsu: null, antennaTip, addon: K.root, kit: K, labelAt: { board: [-0.131, 0.402, zb + 0.03], port: [-0.069, 0.352, zb + 0.03], antenna: [tip[0], tip[1] + 0.05, tip[2]] } };
 }
 
 // 吸盘天线：圆底座 + 粗根 + 弹簧圈 + 细鞭，返回天线顶的坐标
