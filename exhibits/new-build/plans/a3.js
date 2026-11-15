@@ -246,7 +246,7 @@ export default function planA3(ctx) {
     item(hasDoor, B6, ...H.inner, ...H.door);
     item(() => hasDoor() && DUTY4.t > 0.97, B6, ...H.loop);
     // 门背面那一步的牌子（两种装法共用）
-    item(() => hasDoor() && camIn('p3door3'), B6, (oParts.doorTag = X.tag(DUTY4.pivot, '线穿过门软管到门背面，照接线图接到触点块：<br><b class="lib-blue">蓝线</b> → 各自的「工频 / 变频」旋钮、启动按钮<br><b class="lib-red">红线</b> → 这台泵的「本地 / 飞奕」旋钮', [0.775, 0.6, -0.02], `${TG} tag-note`)));
+    item(() => hasDoor() && camIn('p3door3'), B6, (oParts.doorTag = X.tag(DUTY4.pivot, '线穿过门软管到门背面，照接线图接到触点块：<br><b class="lib-blue">蓝线</b> → 各自的「工频 / 变频」旋钮、启动按钮<br><b class="lib-red">红线</b> → 这台泵的「本地 / 飞奕」旋钮', [0.37, L.ductLow - 0.047, -0.02], `${TG} tag-note`))); // 那一排线的上方、两组按钮中间
   }
   // 温度传感器的 485 线：总管 → 顶板 → 4# 柜顶（北半边 x 0.2 进线，让开柜顶天线和方式二的 485 线）→ 上线槽 → FQ31 顶上
   const OIN = { CS: 0.2, EV: 0.212 };
@@ -464,7 +464,7 @@ export default function planA3(ctx) {
   // 过门 + 门背面：柜门开着（约 112°），门里面朝北偏东；从门里面那一侧看，沿侧板的软管、过门那一段余量、门背面一排线和两组按钮一屏
   VIEW.p3door3 = () => {
     const o = V(DUTY4, [0, 0, 0]), n = V(DUTY4, [-Math.sin(-1.95), 0, -Math.cos(-1.95)]);
-    return { box: union(...[[0.13, 0.455], [0.13, 0.76], [0.62, 0.455], [0.62, 0.76]].map(([u, y]) => ptBox(V(DUTY4, doorPt(u, y)), 0.01))), dir: [n[0] - o[0], 0.2, n[2] - o[2]], pad: 1.0 };
+    return { box: union(...[[0, 0.455], [0, 0.845], [0.64, 0.455], [0.64, 0.845]].map(([u, y]) => ptBox(V(DUTY4, doorPt(u, y)), 0.01))), dir: [n[0] - o[0], 0.2, n[2] - o[2]], pad: 1.0 }; // 从门轴（过门软管）框到 2# 泵那组按钮，上面留出说明牌的位置；首页嵌着时框更大、镜头更近，也要框得住
   };
   VIEW.p3oVfd = () => ({ box: union(ptBox(V(DUTY4, [OX.fq24, L.rail, ZP]), 0.08), ptBox(V(DUTY4, [VX[0], PY485, PZ485]), 0.1), ptBox(V(DUTY4, [VX[1], PY485, PZ485]), 0.1), ptBox(V(DUTY4, [L.sideX, (L.ductUp + PY485) / 2, ZW]), 0.06)), dir: [1, 0.15, 0.08] }); // 方式一：FQ24 → 两台变频器的 485 线
   VIEW.p3hdr = () => ({ box: union(ptBox(sp('CS'), 0.7), ptBox(sp('EV'), 0.7), ptBox(ruleAt(), 0.35)), dir: [0.45, 0.55, 1], pad: 1.25 });
