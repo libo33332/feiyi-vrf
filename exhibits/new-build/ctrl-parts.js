@@ -103,9 +103,13 @@ export function pumpStation(parent, [x, y, z], name) {
   const run = lamp(XL, "#37d26b"), fault = lamp(XR, "#e8392b");
   // 门背面：每个旋钮、按钮、指示灯后面一只触点块（真实按钮都是前面一个头、门后面卡一块触点），接线接在触点块后面的螺钉上（11-13 用户：门上的接线没体现出来）。
   //   门板 0.02 厚：这块面板 z = 0 是门外表面，门里面在 z = −0.02，触点块从 −0.02 伸到 −0.046，螺钉在 −0.047
-  const CB = mat("#e6e7e3", { rough: 0.5 }), CS = mat("#8d949a", { rough: 0.35, metal: 0.6 });
-  for (const [px, py] of [[XL, R1], [XR, R1], [XL, R2], [XR, R2], [XL, R3], [XR, R3]]) {
-    block(g, [px - 0.012, py - 0.016, -0.046], [px + 0.012, py + 0.016, -0.02], CB);
+  //   11-15（用户：门背面的接线「表现的形式比较差」）：触点块做成真的样子——贴着门板一圈深灰的卡座，后面卡一块带颜色的触点（常开绿、常闭红，指示灯是白色灯座），
+  //   外形尺寸、螺钉位置、pins 都没变（a3.js / fq24-ctl.js 的线照旧接在螺钉上）
+  const CH = mat("#3a3f44", { rough: 0.5 }), CS = mat("#b9a26a", { rough: 0.35, metal: 0.7 });
+  const CM = { no: mat("#2f9e57", { rough: 0.5 }), nc: mat("#cf3a32", { rough: 0.5 }), lamp: mat("#e6e7e3", { rough: 0.5 }) };
+  for (const [px, py, kind] of [[XL, R1, "no"], [XR, R1, "no"], [XL, R2, "no"], [XR, R2, "nc"], [XL, R3, "lamp"], [XR, R3, "lamp"]]) {
+    block(g, [px - 0.012, py - 0.016, -0.03], [px + 0.012, py + 0.016, -0.02], CH); // 卡座
+    block(g, [px - 0.0105, py - 0.0145, -0.046], [px + 0.0105, py + 0.0145, -0.03], CM[kind]); // 触点
     for (const dy of [-0.008, 0.008]) cyl(g, 0.0028, 0.002, [px, py + dy, -0.047], CS, { axis: "z", segments: 10 });
   }
   const BACK = -0.047;
