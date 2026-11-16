@@ -377,6 +377,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .tag.tag-rule b { color: #fff; }
 .tag.tag-note { text-align: left; line-height: 1.5; font-weight: 400; }
 .tag .lib-wx { color: #ffd56a; font-weight: 600; }
+/* 牌子里说到红线、蓝线时用线的颜色（第 3 条 FQ24 柜门按钮接线，深底牌子上用亮一点的红、蓝） */
+.tag b.lib-red { color: #ff8a80; }
+.tag b.lib-blue { color: #8ec1ff; }
 /* 第 1 条画面里的牌子 */
 .tag.tag-warn { background: #fff4d9; color: #8a5a00; border-color: #f0c26a !important; }
 .tag.tag-warn b { color: #c2410c; }
