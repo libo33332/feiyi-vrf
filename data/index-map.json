@@ -66,7 +66,7 @@
   "347": ["plate-hx", 0, "lib=3"],
   "355": ["floor-heat", 0, "lib=1"],
   "364": ["plate-hx", 0, "lib=4"],
-  "371": ["fans", 2],
+  "371": ["plate-hx", 0, "lib=12"],
   "374": ["plate-hx", 3],
   "376": ["plate-hx", 0, "lib=5"],
   "382": ["plate-hx", 0, "lib=6"],
