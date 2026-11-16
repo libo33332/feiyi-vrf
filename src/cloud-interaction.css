@@ -1,0 +1,26 @@
+.cloud-interaction[hidden], .cloud-interaction [hidden] { display: none !important; }
+.cloud-interaction { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+.cloud-interaction > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.cloud-console { position: absolute; top: 76px; right: 18px; width: 292px; padding: 12px 14px 11px; border: 1px solid rgba(255,255,255,.88); border-radius: 16px; color: #405363; background: linear-gradient(130deg,rgba(255,255,255,.76),rgba(234,242,248,.42)); box-shadow: 0 5px 20px rgba(45,67,84,.07), inset 0 1px 0 #fff; backdrop-filter: blur(12px) saturate(1.1); -webkit-backdrop-filter: blur(12px) saturate(1.1); pointer-events: auto; font: 11px/1.5 ui-sans-serif,system-ui,"PingFang SC",sans-serif; }
+.cloud-console header { display: flex; align-items: center; gap: 7px; }
+.cloud-console header svg { width: 23px; height: 23px; flex: none; color: #568fb4; }
+.cloud-console header strong { font-size: 12px; font-weight: 600; }
+.cloud-console header small { margin-left: auto; font-size: 10px; color: #738692; }
+.cloud-console button { border: 0; border-radius: 5px; padding: 2px 5px; background: transparent; color: #57788e; cursor: pointer; font: inherit; font-size: 15px; }
+.cloud-console button:hover, .cloud-console button:focus-visible { background: rgba(255,255,255,.8); outline: 1px solid #a7bfce; }
+.cloud-route { margin-top: 4px; color: #70818d; font-size: 10px; overflow-wrap: anywhere; }
+.cloud-status { display: flex; align-items: center; gap: 6px; margin: 9px 0 3px; font-size: 11px; font-weight: 600; }
+.cloud-status::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--cloud-accent,#538db1); }
+.cloud-detail { margin: 0; min-height: 32px; font-size: 11px; }
+.cloud-phases { display: flex; gap: 7px; margin-top: 9px; }
+.cloud-phases span { flex: 1; padding-top: 4px; border-top: 2px solid #dce5e9; color: #8a99a2; font-size: 9px; text-align: center; }
+.cloud-phases span[data-reached="true"] { border-color: var(--cloud-accent,#538db1); color: #526b7b; }
+.cloud-console[data-offline="true"] header svg { color: #a27e51; }
+@media (max-width: 760px) {
+  .cloud-console { width: 246px; right: 12px; top: 184px; padding: 9px 11px; }
+  .cloud-detail { min-height: 30px; }
+}
+@media (max-height: 580px) {
+  .cloud-console { top: 64px; width: 252px; padding: 7px 10px; }
+  .cloud-detail, .cloud-route { display: none; }
+}
