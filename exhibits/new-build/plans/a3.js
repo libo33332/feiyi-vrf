@@ -236,7 +236,14 @@ export default function planA3(ctx) {
   // 485（柜里，半径 0.004）：FQ24 顶上「下行」口 → 往上进上线槽 → 往右到右边竖线槽 → 下来接两台变频器（tail485）
   const O485 = [[OX.fq24 - 0.004, FT, ZP + 0.03], [OX.fq24 - 0.004, L.ductUp, ZP + 0.03], ...tail485];
   if (DUTY4) item('o485', B6, thin(DUTY4.g, O485, GREEN, 0.0018), trace485(OX.fq24 - 0.004));
-  if (DUTY4) item(() => (has('o485') && (stepIs('o485') || (LIB.stage === 5 && camIn('p3oLink')))) || (has('pbw') && stepIs('pbw')), B6, (oParts.traceTag = X.tag(DUTY4.g, '绿色虚线：485 线在线槽里的走向', [L.sideX, (L.ductLow + PY485) / 2, ZC + 0.02], 'tag tag-dim tag-lib')));
+  // 说明牌放在柜子右侧板外面、右边竖线槽半腰那么高，牌子左边对着这个点往右排（11-16：原来放在竖线槽上，从远处看正好压在 2# 变频器正面上；
+  //   放柜里右上角又和 FQ24 的名字牌挨着，被自动收起）；只在接 485 那一步出
+  const TRACE_AT = [CW / 2 + 0.03, (L.ductUp + PY485) / 2, ZC + 0.02];
+  if (DUTY4) {
+    oParts.traceTag = X.tag(DUTY4.g, '← 绿色虚线：485 线在线槽里的走向', TRACE_AT, 'tag tag-dim tag-lib');
+    oParts.traceTag.center.set(0, 0.5);
+    item(() => (has('o485') && stepIs('o485')) || (has('pbw') && stepIs('pbw')), B6, oParts.traceTag);
+  }
   // 过门软管 + 门背面的线、门背面每个件的小标签（两种装法共用，fq24-ctl.js）：线从左边竖线槽出来穿黑色波纹软管，沿侧板到门轴，留一段下垂的余量过门，
   //   到门背面贴着门板排成一排，分到每台泵那组按钮的触点块上。过门那一段是按门开到位画的，门没开到位时先收着
   const hasDoor = () => has('octlDoor') || has('nctlDoor');
@@ -466,7 +473,7 @@ export default function planA3(ctx) {
     const o = V(DUTY4, [0, 0, 0]), n = V(DUTY4, [-Math.sin(-1.95), 0, -Math.cos(-1.95)]);
     return { box: union(...[[0, 0.455], [0, 0.845], [0.64, 0.455], [0.64, 0.845]].map(([u, y]) => ptBox(V(DUTY4, doorPt(u, y)), 0.01))), dir: [n[0] - o[0], 0.2, n[2] - o[2]], pad: 1.0 }; // 从门轴（过门软管）框到 2# 泵那组按钮，上面留出说明牌的位置；首页嵌着时框更大、镜头更近，也要框得住
   };
-  VIEW.p3oVfd = () => ({ box: union(ptBox(V(DUTY4, [OX.fq24, L.rail, ZP]), 0.08), ptBox(V(DUTY4, [VX[0], PY485, PZ485]), 0.1), ptBox(V(DUTY4, [VX[1], PY485, PZ485]), 0.1), ptBox(V(DUTY4, [L.sideX, (L.ductUp + PY485) / 2, ZW]), 0.06)), dir: [1, 0.15, 0.08] }); // 方式一：FQ24 → 两台变频器的 485 线
+  VIEW.p3oVfd = () => ({ box: union(ptBox(V(DUTY4, [OX.fq24, L.rail, ZP]), 0.08), ptBox(V(DUTY4, [VX[0], PY485, PZ485]), 0.1), ptBox(V(DUTY4, [VX[1], PY485, PZ485]), 0.1), ptBox(V(DUTY4, [L.sideX, (L.ductUp + PY485) / 2, ZW]), 0.06)), dir: [1, 0.15, 0.08] }); // 方式一：FQ24 → 两台变频器的 485 线（右上角那块「绿色虚线」说明牌不算进取景：算进去镜头就退到 4.5 m 以外，FQ24、FQ31 的名字牌不出了）
   VIEW.p3hdr = () => ({ box: union(ptBox(sp('CS'), 0.7), ptBox(sp('EV'), 0.7), ptBox(ruleAt(), 0.35)), dir: [0.45, 0.55, 1], pad: 1.25 });
   VIEW.p3sCS = () => ({ box: ptBox(sp('CS'), 0.9), dir: [0.3, 0.45, 1] });
   VIEW.p3sEV = () => ({ box: ptBox(sp('EV'), 0.9), dir: [0.3, 0.45, 1] });
@@ -654,6 +661,9 @@ export default function planA3(ctx) {
     if (on && DUTY4 && DUTY4.t < 0.85) for (const k of ['spotTag', 'psuTag', 'brkTag', 'pwTag', 'ctlTag', 'doorTag', 'traceTag', 'noteTag', 'ruleTag', 'cmdTag']) if (oParts[k]) oParts[k].userData.hidden = true;
     // 方式二：飞奕箱里的牌子，箱门没开时也收起
     if (on && pbox.t < 0.85) for (const k of ['psuTag', 'brkTag', 'x2Tag', 'boxCtlTag']) if (nParts[k]) nParts[k].userData.hidden = true;
+    // 浅色的小牌（开关电源、空气开关、X2 的名字）只在凑近看的那几步出：整柜、几个柜子一屏的远景里它们正好压在变频器、箱子正面上，看着脏（11-16）
+    if (on && oParts.psuTag && !camIn('p3oIn', 'p3oIn4', 'p3oPow', 'p3oCtl')) oParts.psuTag.userData.hidden = true;
+    if (on && !camIn('p3box', 'p3boxIn', 'p3nBoxCtl')) for (const k of ['psuTag', 'brkTag', 'x2Tag']) if (nParts[k]) nParts[k].userData.hidden = true;
     // 云平台图标和「云平台：…」牌：挪到这种装法的云上
     { const cv = old ? CVO : CVN;
       if (cloudIcon.position.distanceToSquared(cv) > 1e-6) cloudIcon.position.copy(cv), cloudSay.position.set(cv.x, cv.y + 0.65, cv.z); }
