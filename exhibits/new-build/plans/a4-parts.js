@@ -261,7 +261,7 @@ export function pumpRow(ctx, { modes, inCab = () => true, sysZ = 5.1, detail = (
       const single = 2 * j + 2 > m; // 这个柜只管一台泵
       for (const o of st.oc?.west ?? []) o.visible = !single;
       st.tag.userData.hidden = !(on && full && st.s > 0.9);
-      st.tag.position.y = (cab ? CAB.h : BXH) + 0.75 + (nst > 2 ? (j % 2) * 0.45 : 0); // 3 个以上相邻的高低错开
+      st.tag.position.y = CAB.h + 1.0 + (nst > 2 ? (j % 2) * 0.45 : 0); // 两种装法同一个高度（飞奕箱矮，按箱顶算会压着泵号牌）；3 个以上相邻的高低错开
       const pumps = single ? `${2 * j + 1}#` : `${2 * j + 1}#、${2 * j + 2}#`;
       // 两行都压在 150 像素以内：⑥ 讲解条占了大半屏，镜头被高度卡住，相邻两个柜在画面上只隔一百七八十像素
       //   3 个柜以上（5 台泵起）间距更小，缩成一行「FQ24 × 1 · 泵 n#、m#」（柜里装什么看讲解条和清单）
@@ -280,7 +280,7 @@ export function pumpRow(ctx, { modes, inCab = () => true, sysZ = 5.1, detail = (
   }
   const box = () => {
     const x = xs(n()), m = n();
-    return new THREE.Box3(new V3(Math.min(Math.min(...x) - 0.7, stX(m, Math.ceil(m / 2) - 1) - 0.5), 0, PZ - 0.9), new V3(Math.max(...x) + 0.7, 2.3, PZ + 0.9));
+    return new THREE.Box3(new V3(Math.min(Math.min(...x) - 0.7, stX(m, Math.ceil(m / 2) - 1) - 0.5), 0, PZ - 0.9), new V3(Math.max(...x) + 0.7, 2.9, PZ + 0.9)); // 高度留到柜 / 箱的牌子
   };
   const sysBox = () => new THREE.Box3(new V3(sysX(nSys() - 1) - 1.0, 0, sysZ - 0.7), new V3(sysX(0) + 1.0, 2.5, sysZ + 0.7));
   return { tick, box, sysBox, n, nSt };
