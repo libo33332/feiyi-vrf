@@ -40,7 +40,10 @@ export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -
     const parts = [ch.g, C.cc.g, C.pc.g];
     const sig = `${parts.reduce((n, o) => n + meshCount(o), 0)}${ROW.cab ? "" : "-noW01P"}`;
     if (ROW.slots && ROW.sig === sig) return; // 模型都加载完了、复制过了
-    if (ROW.slots) for (const sl of ROW.slots) ROWG.remove(sl.g);
+    // 丢掉旧的一排之前先把每台的上云飞线、电波收掉：飞线不在 sl.g 里（在 SIG 组里），旧的一排丢掉以后没人再更新它，线和光点就一直停在半空。
+    //   2026-11-16 01-1 查到：在「配套数量」里直接从方式一切到方式二（inCab 变了、这里重建），之后镜头凑近主机时，停着的光点就是一个浅蓝色大圆片（第 1、2、4 条都会）。
+    //   dt 给 10 秒：亮度一下落到 0，线和光点就都藏了
+    if (ROW.slots) for (const sl of ROW.slots) (sl.ln(10, 0, X.camera), sl.wv(10, 0, X.camera), ROWG.remove(sl.g));
     ROW.sig = sig;
     const O = new V3(ch.gx, 0, CHL_Z), wp = new V3(), wq = new THREE.Quaternion();
     const tip = C.ctl.antennaTip.getWorldPosition(new V3()).sub(O);
