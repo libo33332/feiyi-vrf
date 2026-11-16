@@ -45,7 +45,7 @@ export { THREE, COLORS, mat, box, block, cyl, label, flow };
 
 // views：每个方案一个默认镜头 { 1: { pos, target }, 2: {...} }；给了就在切方案时把镜头飞过去，「回到默认视角」也回到当前方案的镜头
 // localProducts：本场景自带、公共产品库（data/products.json）里还没有的型号 { 型号: { name, role, thumb, build } }——卡片缩略图、点击说明、造型都从这里取，
-//   不进 PRODUCTS、不链产品详情页（11-05 曾用它放 W03；11-09 起场景里用产品库的 W03G，现在没有用到）
+//   不进 PRODUCTS、不链产品详情页（11-05 曾用它放 W03；11-09 起用产品库的 W03G，11-16 换成产品库的 W01P，现在没有用到）
 // roles：本场景对某个型号的点击说明，盖过产品库里的 role（产品库的说明是通用的，场景里要讲它在这里干什么）{ 型号: "说明" }
 export function createExhibit({ modes, state, solve, view, views = null, inputs = [], baseline = null, baselineLabel = "比方案 01", legend = [], localProducts = {}, roles = {} }) {
   const host = document.querySelector(".stage");
@@ -130,7 +130,7 @@ export function createExhibit({ modes, state, solve, view, views = null, inputs 
       let node = hit.object;
       let shown = true;
       while (node && !node.userData.focus) (shown &&= node.visible), (node = node.parent);
-      for (let up = node; up && shown; up = up.parent) shown &&= up.visible; // 藏起来的东西点不到（照 10：演示前两章电箱、W03G 还没装）
+      for (let up = node; up && shown; up = up.parent) shown &&= up.visible; // 藏起来的东西点不到（照 10：演示前两章电箱、W01P 还没装）
       if (node && shown) return node.userData.focus.toggleOnly ? node.userData.focus.action() : focusOn(node.userData.focus);
     }
   });
