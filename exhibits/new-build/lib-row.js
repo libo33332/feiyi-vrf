@@ -3,7 +3,7 @@
 // 按 LIB.rowN 台排开：1 台在 1# 的位置，2 台正好在原来两台的位置，3 台以上在机房里均匀排开（x -5.2～-16.4），最多 8 台；新加的从上面落下来，减掉的缩回去。
 // 每台头上一块「n# 主机 · W01P × 1」，天线连到云平台。
 // 用法：const row = mountRow(ctx, { modes: [4] })；每帧 row.tick(dt, mode)；镜头 VIEW.row = row.view；方案这一块写 row: true、cloudAt: row.cloud。
-// inCab：W01P 在不在主机控制柜里（默认在）。第 4 条方式二「新加飞奕箱」W01P 装在飞奕集控箱里，传 () => false：复制的柜子里不放 W01P、导轨、天线，牌子只写「n# 主机」，不连云。
+// inCab：W01P 在不在主机控制柜里（默认在）。第 1、2、4 条方式二「新加飞奕箱」W01P 装在主机旁边的飞奕箱里（plans/a1-box.js），传 () => false：复制的柜子里不放 W01P、导轨、天线，牌子只写「n# 主机」，不连云。
 import { THREE } from "./kit/exhibit-kit.js";
 import { block, M as MAT } from "./kit/equipment.js";
 import { waves, link, BLUE } from "./signals.js";

@@ -32,7 +32,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
   const playback = createInstallationPlayback(S, LIB, { enabled: () => [6, 8].includes(S.seq), plan: () => PLANS[S.seq], setStep, advance: fwd, refresh: refreshPlayback, isMoving: () => X.isFlying(), finish: () => setStage(presentation().afterInstallation) });
   const transitions = createInstallationTransitions(X, { state: S, library: LIB, enabled: () => presentation().grouped });
 
-  // 装法（11-10 用户：小投资第 3、4 条各演示两种装法——方式一「原有柜子里加装」、方式二「新加飞奕箱」，过程都要演示出来）：
+  // 装法（11-10 用户：小投资第 3、4 条各演示两种装法——方式一「原有柜子里加装」、方式二「新加飞奕箱」，过程都要演示出来；之后第 1、2 条和中投资以后各条也照这个写）：
   //   方案写 ways: [{ key, name, steps, stages: { 2: {...}, ... }, fx }]，不写顶层 steps。选中的装法把 steps、fx 换上，
   //   stages[n] 在原来的基础上浅合并（原地改同一个对象：lib-a / lib-row 读 LIB.plan.stages、方案 tick 里改 plan.stages[6].cloudAt 都照旧有效）。
   //   当前装法的 key 放在 LIB.way，bom(v, way) 第二个参数也是它。②～⑥ 右侧面板、④ 中上方引导框里能切换，④ 切换后从第 1 步重新装。

@@ -135,7 +135,7 @@ export function buildLibA(X, ctx0) {
   const psuTags = [];
   // io（2026-11-13 用户截图指出接线不对，核了产品库两款模型：顶上是 24V 输出端子「−V +V」，底下是 220V 输入端子「N L」）：
   //   "real"：照模型，220V 的 N（蓝）、L（棕）从底下进，24V 的 −V（黑）、+V（红）从顶上出，往上、横着、再往下接到 to（to 给产品顶上的电源端子）；
-  //   "legacy"（默认，原来的画法，进出线是反的）：第 4、5、7、8 条还在用，它们自己手画的 220V 进线接在电源顶上，细化那几条时改成 real 再一起改进线
+  //   "legacy"（默认，原来的画法，进出线是反的）：第 5、7、8 条还在用（第 3、4 条 11-13～11-16 已改成 real），它们自己手画的 220V 进线接在电源顶上，细化那几条时改成 real 再一起改进线
   const clean = (pts) => pts.filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1], p[2] - a[i - 1][2]) > 1e-4);
   function psu(parent, [x, y, z], { watt = 75, scale = null, key = null, schemes = ANY_S, to = [], size = null, label = true, io = "legacy" } = {}) {
     const D = PSU_DIM[watt === 30 ? 30 : 75], k = scale ?? (size ? size[1] / D.h : 1);
@@ -182,7 +182,7 @@ export function buildLibA(X, ctx0) {
   // ---------- 30W开关电源（产品库模型，2026-11-12 用户定：每台主机一个 W01P + 一个 30W 导轨电源给它供电）----------
   // 用产品库的模型（X.din），不自己画。两种装法：
   //   - 主机控制柜（柜里只有 W01P）：原来画的「开关电源 50W」原地换成它（见下面 W01），220V 进线、到 W01P 的红黑 24V 线照旧；
-  //   - 箱子里还有别的产品（第 4 条方式二飞奕集控箱、第 5 条方式二机房群控柜）：每个 W01P 左边、同一根导轨上一个 30W，红黑 24V 短线接 W01P 顶上；
+  //   - 箱子里还有别的产品（第 5 条方式二机房群控柜；第 1、2、4 条方式二主机旁的小箱见 plans/a1-box.js）：每个 W01P 左边、同一根导轨上一个 30W，红黑 24V 短线接 W01P 顶上；
   //     箱子原来的 50W / 120W 留给别的产品。
   // psu30(柜, [电源中心 x, 电源底边 y], { scale, key, schemes, to: [W01P 中心 x, W01P 顶 y], label })：柜子坐标同 din（安装板 z = 0）；
   //   key：电源、线跟着这个步骤键出现（不传就只跟着柜子）；label：false 不出牌子。返回 { g, objs }（objs：线）
@@ -342,7 +342,7 @@ export function buildLibA(X, ctx0) {
     const wv = waves(w.cc.g, w.ctl.antennaTip.position.toArray(), { size: 0.3 });
     const l = link(SIG, w.ctl.antennaTip, CLOUDV, { color: BLUE, lift: 0.8, dots: 4, speed: 0.45, opacity: 0.85, near: 0.03, far: 0.12 });
     updates.push((dt, camera, mode) => {
-      const on = LIB.open && W_S.includes(mode) && LIB.installed.has("cloud") && LIB.installed.has(`ant${w.n}`) && !LIB.plan?.stages?.[LIB.stage]?.hideUplink ? 1 : 0; // 柜顶装了天线才上云（第 4 条方式二 W01P 装在新加的飞奕集控箱里，主机柜顶没有天线）
+      const on = LIB.open && W_S.includes(mode) && LIB.installed.has("cloud") && LIB.installed.has(`ant${w.n}`) && !LIB.plan?.stages?.[LIB.stage]?.hideUplink ? 1 : 0; // 柜顶装了天线才上云（第 1、2、4 条方式二 W01P 装在主机旁的飞奕箱里，主机柜顶没有天线）
       wv(dt, on, camera);
       l(dt, on, camera);
     });
