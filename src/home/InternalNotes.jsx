@@ -11,6 +11,8 @@
 //   - 保底措施：一句醒目的提示；保底追加投资：普通一行；
 //   - 没填的项只占一行淡色小字。头部五个小圆点表示哪几项填了（填了是那一项的颜色）。
 //   字段键不认识（以后接口加了新字段）：照普通一行显示，灰色。
+// 高度（2026-11-16 自查轮）：展开时先按内容高度来，最多占右栏 62%；交付清单（Cart.jsx）至少留 38%，两张卡加起来放不下时这一张先缩、里面滚动。
+//   原来固定上限 45%：1540 × 900 下第 8 条五项只露出 319 / 476 px，要滚；现在第 8、12 条在 1540 × 900 下不用滚（内容少的方案这一张就按内容高，清单多占）
 import { useState } from "react";
 import { useNotes } from "./auth.js";
 
@@ -65,7 +67,7 @@ function Assess({ text }) {
       {rows.length > 0 && (
         <ul className="m-0 grid list-none overflow-hidden rounded-lg bg-zinc-50 p-0">
           {rows.map(([s, [label, v]], i) => (
-            <li key={i} className="flex items-center gap-2.5 border-b border-zinc-100 px-2.5 py-[5px] last:border-0">
+            <li key={i} className="flex items-center gap-2.5 border-b border-zinc-100 px-2.5 py-1 last:border-0">
               <span className="min-w-0 flex-1 break-words text-[12.5px] leading-snug text-zinc-700">{label}</span>
               <b className={"min-w-9 shrink-0 rounded-md px-1.5 py-px text-center font-mono text-[13px] font-semibold tabular-nums " + (v === "0" || v === "0%" ? "bg-zinc-200 text-zinc-500" : "bg-brand text-[#fff]")} title={s}>
                 {v === "0" ? "0" : v}
@@ -141,7 +143,7 @@ export default function InternalNotes({ l }) {
   const has = (k) => !!f[k]?.trim();
   const filled = data.fields.filter(([k]) => has(k)).length;
   return (
-    <section data-ui="internal-notes" className={"flex shrink-0 flex-col overflow-hidden rounded-[10px] bg-white shadow-sm " + (open ? "max-h-[45%] max-[900px]:max-h-none" : "")}>
+    <section data-ui="internal-notes" className={"flex flex-col overflow-hidden rounded-[10px] bg-white shadow-sm " + (open ? "min-h-[120px] shrink max-h-[62%] max-[900px]:max-h-none" : "shrink-0")}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full cursor-pointer items-center gap-2 px-3.5 py-3 text-left">
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-zinc-500">
           <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
@@ -167,15 +169,15 @@ export default function InternalNotes({ l }) {
                 const look = LOOK[k] ?? PLAIN;
                 if (!has(k))
                   return (
-                    <p key={k} data-note={k} className="m-0 flex items-center gap-2 border-t border-zinc-100 py-2 text-xs text-zinc-400 first:border-0">
+                    <p key={k} data-note={k} className="m-0 flex items-center gap-2 border-t border-zinc-100 py-1.5 text-xs text-zinc-400 first:border-0">
                       <span className="grid size-5 shrink-0 place-items-center rounded-md bg-zinc-100"><Icon k={k} className="opacity-60" /></span>
                       <span className="min-w-0 truncate">{name}</span>
                       <span className="ml-auto shrink-0">未填</span>
                     </p>
                   );
                 return (
-                  <div key={k} data-note={k} className="border-t border-zinc-100 py-2.5 first:border-0 first:pt-1">
-                    <div className={"mb-1.5 flex items-center gap-2 text-[12.5px] font-semibold " + look.tone}>
+                  <div key={k} data-note={k} className="border-t border-zinc-100 py-2 first:border-0 first:pt-0.5">
+                    <div className={"mb-1 flex items-center gap-2 text-[12.5px] font-semibold " + look.tone}>
                       <span className={"grid size-5 shrink-0 place-items-center rounded-md " + look.soft}>
                         <Icon k={k} />
                       </span>

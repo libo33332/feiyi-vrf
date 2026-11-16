@@ -125,7 +125,7 @@ export default function Cart({ l, onFold, share }) {
     addEventListener("message", onMsg);
     return () => removeEventListener("message", onMsg);
   }, [sizes]);
-  const card = "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] bg-white shadow-sm max-[900px]:max-h-[60vh]";
+  const card = "flex min-h-[38%] flex-1 flex-col overflow-hidden rounded-[10px] bg-white shadow-sm max-[900px]:min-h-0 max-[900px]:max-h-[60vh]"; // min-h 38%：下面「内部参考」展开时清单至少留这么高（InternalNotes.jsx）
   const head = (
     <div className="flex items-center justify-between gap-2 px-3.5 pb-2.5 pt-3.5">{/* 深浅色按钮已经在顶栏那一行，不用再给它留位置，收起按钮贴右边 */}
       <b className="text-[15px] text-zinc-900">交付清单</b>
