@@ -1656,7 +1656,7 @@ function roomPopHtml(i) {
   return `<header class="rp-h"><div><small>${u.f + 1}F · ${room}</small><h3>${u.no} ${u.name.split(" · ").slice(1).join(" · ") || ""}</h3></div><i class="rp-st" style="--c:${GLOW_C[st]}">${GLOW_N[st]}</i><button type="button" class="rp-x" data-act="pop-close" aria-label="关闭">×</button></header>
     <div class="dt-box"><div><span>空调位置</span><b>多联机大厦 · ${FLOOR_CN[u.f]} · ${room}</b></div><div><span>所属系统</span><b>${oduName(o)}${onRoof(o) ? "（屋面）" : ""} · A03FG X${u.f + 1}Y${u.f + 1}</b></div>
     <div><span>空调品牌</span><b>模拟器 · 天花机 2.8 kW</b></div></div>
-    ${(() => { const h = houseOf(u); return `<div class="rp-bill"><div><small>计费户</small><b>${h.name}</b></div><div><small>本月</small><b>${h.month.toFixed(0)} kWh</b></div><div><small>电费</small><b>${h.monthCost.toFixed(0)} 元</b></div></div>`; })()}
+    ${(() => { const h = houseOf(u); return `<div class="rp-bill"><div><small>计量户</small><b>${h.name}</b></div><div><small>本月</small><b>${h.month.toFixed(0)} kWh</b></div><div><small>今日</small><b>${h.today.toFixed(1)} kWh</b></div></div>`; })()}
     ${row(u)}`;
 }
 // 点开：先定位到点中的卡片旁边，再加 .open 触发过渡（透明度 + 轻微位移 + 缩放）
@@ -2010,7 +2010,7 @@ const STRATEGIES = [
   { name: "定时启停", rule: "按上下班时间自动开关机，下班忘关的空调统一关掉；上班前按室外温度自动选择制冷或制热", acts: [["sched-on", "模拟 08:30 上班开机"], ["sched-off", "模拟 18:30 下班关机"]] },
   { name: "节能限温 + 锁遥控器", rule: "平台限定制冷不低于 26 ℃、制热不高于 20 ℃；锁定遥控器后现场改不了，避免温度被调得过低", acts: [["limit", "节能限温"], ["lock", "锁遥控器"]] },
   { name: "高温预警", rule: "夏季室外温度过高时冷凝器散热变差、冷凝压力上升：平台按压力和排气温度提前预警，系统继续运行；预警设备和所在房间以 #FE6264 闪烁，推送到右侧消息，可选稍后处理或已处理", acts: [["fault-random", "模拟一条预警"], ["fault-clear", "处理全部预警"]] },
-  { name: "分户计费", rule: "多联机只装一块外机总电表：A03FG 采集每台内机的开机时长和负荷，把外机电量按实际耗电分摊到各户，再按峰平谷电价算电费，月底自动出账单；在左侧数据看板看各户账单", acts: [["bill-open", "打开分户账单"]] },
+  { name: "分户计费", rule: "多联机只装一块外机总电表：A03FG 采集每台内机的开机时长和负荷，把外机电量按实际耗电分摊到各户；左侧数据看板展示各户用电记录", acts: [["bill-open", "打开分户用电记录"]] },
   { name: "天气联动", rule: "平台接入天气数据：晴天高温提前降温、雨天转除湿、20～26 ℃ 转送风、下雪或低于 14 ℃ 转制热；在右侧面板切换天气看效果", acts: [["wx-link", "天气联动"]] },
 ];
 const ACT_ON = { limit: () => S.limit, lock: () => S.lock, "wx-link": () => S.wxLink };
@@ -2156,18 +2156,16 @@ function shopBars() {
   }).join("");
   return `<svg class="chart" viewBox="0 0 ${W} ${S.shops.length * rowH + 6}" role="img" aria-label="商铺今日用电">${rows}</svg>`;
 }
-// 分户计费：按楼层分组，每户本月空调电量和电费；表头显示当前电价时段
 function billCard() {
   const tf = tariffAt(S.clock), F = S.billFloor ?? 0;
-  const hs = S.houses.filter((h) => h.f === F), mx = Math.max(...hs.map((h) => h.monthCost), 1);
-  const total = S.houses.reduce((a, h) => a + h.monthCost, 0);
-  return `<section class="dc bill"><h3>分户计费<small>本月合计 ${total.toFixed(0)} 元</small></h3>
-    <div class="bill-tf"><span class="tf tf-${tf.name}">${tf.name}时</span> 当前电价 <b>${tf.price.toFixed(2)}</b> 元/kWh <small>峰 1.18 · 平 0.72 · 谷 0.38（示意）</small></div>
+  const hs = S.houses.filter((h) => h.f === F);
+  const total = S.houses.reduce((sum, house) => sum + house.month, 0);
+  return `<section class="dc bill"><h3>分户用电记录<small>本月合计 ${total.toFixed(0)} kWh</small></h3>
+    <div class="bill-tf"><span class="tf tf-${tf.name}">${tf.name}时</span> 当前运行时段</div>
     <nav class="bill-tabs">${FLOORS.map((fl, f) => `<button data-act="bill-floor" data-v="${f}" aria-pressed="${f === F}">${f + 1}F${fl.co.length ? "" : ""}</button>`).join("")}</nav>
-    <table class="bill-t"><thead><tr><th>户</th><th>本月 kWh</th><th>本月电费</th></tr></thead><tbody>${hs.map((h) => `
-      <tr><td><b>${h.name}</b><small>今日 ${h.today.toFixed(1)} kWh · ${h.todayCost.toFixed(1)} 元</small></td><td>${h.month.toFixed(0)}</td>
-      <td><span class="bill-bar"><i style="width:${((h.monthCost / mx) * 100).toFixed(0)}%"></i></span>${h.monthCost.toFixed(0)} 元</td></tr>`).join("")}</tbody></table>
-    <p class="bill-note">外机总电表电量按各内机实际耗电分摊到户，A03FG 实时采集，月底自动出账单</p></section>`;
+    <table class="bill-t"><thead><tr><th>户</th><th>本月 kWh</th></tr></thead><tbody>${hs.map((house) => `
+      <tr><td><b>${house.name}</b><small>今日 ${house.today.toFixed(1)} kWh</small></td><td>${house.month.toFixed(0)}</td></tr>`).join("")}</tbody></table>
+    <p class="bill-note">外机总电表电量按各内机实际耗电分摊到户，A03FG 实时采集</p></section>`;
 }
 const dashEl = $("[data-dash]"), tipEl = $("[data-tipbox]");
 let hoverK = null;
@@ -2247,7 +2245,7 @@ demoBtn.className = "demo-btn";
 demoBtn.innerHTML = "▶ 播放演示";
 const demoWrap = document.createElement("span");
 demoWrap.className = "demo-wrap";
-demoWrap.innerHTML = `<span class="demo-menu"><button type="button" data-demo="warn">⚠ 预警动画</button><button type="button" data-demo="bill">¥ 分户计费动画</button></span>`;
+demoWrap.innerHTML = `<span class="demo-menu"><button type="button" data-demo="warn">⚠ 预警动画</button><button type="button" data-demo="bill">分户计量动画</button></span>`;
 demoWrap.prepend(demoBtn);
 $(".fs-tools").prepend(demoWrap);
 const cap = document.createElement("div");
@@ -2688,12 +2686,11 @@ async function playBill(from = 0, { until = null } = {}) {
     document.body.classList.remove("gw-closeup");
     uplink.set(true);
     fly(c3, c3.clone().add(new THREE.Vector3(0.5, 6, 13.5)));
-    const tf = tariffAt(S.clock);
-    const rows = () => billBadges.map((b) => `<tr><td><b>${b.u.no}</b> ${b.u.name}</td><td>${b.u.on ? (MODES[b.u.mode] + (b.u.mode !== "fan" ? ` ${b.u.set} ℃` : "")) : "关闭"}</td><td>${b.kwh.toFixed(2)} kWh</td><td><b>${(b.kwh * tf.price).toFixed(2)} 元</b></td></tr>`).join("");
-    caption("② 上云 · 效果", "飞奕云平台按房间出电费账单", `<p class="dc-note">A02SG 经 4G 上云，账单显示在右侧「分户计费 · 云端账单」：每户按自己实际用的电单独收费，不再平摊</p>`);
-    S.billDemo = () => `<section class="cc demo-billcard"><header class="cc-h"><h3>分户计费 · 云端账单<small>2F 原点设计 205～208</small></h3></header>
-      <table class="dc-bill"><thead><tr><th>房间</th><th>状态</th><th>电量</th><th>电费</th></tr></thead><tbody>${rows()}</tbody></table>
-      <p class="note">${tf.name}时电价 ${tf.price.toFixed(2)} 元/kWh（示意）· 2F-B 外机里的 ${GW_SWAP.on ? "S75G" : "A02SG"} 采集 → 飞奕云平台按房间计费</p></section>`;
+    const rows = () => billBadges.map((record) => `<tr><td><b>${record.u.no}</b> ${record.u.name}</td><td>${record.u.on ? (MODES[record.u.mode] + (record.u.mode !== "fan" ? ` ${record.u.set} ℃` : "")) : "关闭"}</td><td>${record.kwh.toFixed(2)} kWh</td></tr>`).join("");
+    caption("② 上云 · 效果", "飞奕云平台汇总各房间用电记录", `<p class="dc-note">记录显示在右侧「分户计量 · 云端记录」，每个房间的用电量单独汇总</p>`);
+    S.billDemo = () => `<section class="cc demo-billcard"><header class="cc-h"><h3>分户计量 · 云端记录<small>2F 原点设计 205～208</small></h3></header>
+      <table class="dc-bill"><thead><tr><th>房间</th><th>状态</th><th>电量</th></tr></thead><tbody>${rows()}</tbody></table>
+      <p class="note">2F-B 外机里的 ${GW_SWAP.on ? "S75G" : "A02SG"} 采集 → 飞奕云平台按房间汇总电量</p></section>`;
     setSide("vp", true);
     for (let n = 0; n < 12; n++) {
       render();

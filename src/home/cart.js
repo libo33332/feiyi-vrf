@@ -2,7 +2,7 @@
 // 数量按原文的配套规则算（「每2台水泵一个」= 水泵台数 ÷ 2 向上取整），也可以手动改。
 // 单价不在网页里（2026-11-11 起，免得谁都能在网页文件里看到全部价格）：登录后由接口按账号折扣算好给过来（auth.js 的 usePrices），这里只拿来乘。
 //   data/prices.json 是模拟价，只在接口第一次启动时导入服务器的数据库，网页不再引它。
-import { SCHEMES, rateOf, selfRateOf } from "./model.js";
+import { SCHEMES, rateOf, selfRateOf, installationEquipmentOf } from "./model.js";
 
 export { rateOf, selfRateOf };
 
@@ -20,28 +20,30 @@ export function parseRule(text) {
   return { base: "", per: 1 };
 }
 export const UNIT = (base) => (/点/.test(base) ? "个" : /系统|项目|分区|房间|区域|会议室|支管|组空|BA|温控器/.test(base) ? "个" : "台");
-export const yuan = (v) => "¥" + v.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
 
 // 方案（原文行号 l）的清单：原文把用量写进设备名括号里的（「电动阀（每台一个）」），用括号里的当规则
 // 「进回水温度+变送器 · 每个水系统一套」按支算：一套 = 进水、回水各 1 支，数量 ×2（2026-11-11 用户：和 3D 里画的、标的一致）
 const SETS = [[/^进回水温度/, 2, "进、回水各 1 支"]];
 // 一行清单。calc（只有 ways 里的设备写）：{ n } 固定个数、{ base, per } 每几个配一个、{ max: [[按什么, 每几个], …] } 取最多的那个；不写就按配套规则的文字算
 // wayKey：有两种装法的方案，手动改的数按装法分开记（key 是价格键，mk 是手动数量的键）
-function itemOf(d, wayKey) {
+function itemOf(d, wayKey, line) {
   const rule = d.use || d.raw?.match(/[（(](.*?)[）)]/)?.[1] || "";
   const [, mult = 1, tip = ""] = SETS.find(([re]) => re.test(d.raw || d.name)) ?? [];
   const c = d.calc;
   const calc = !c ? parseRule(rule) : c.max ? { base: "", per: 1, max: c.max } : c.base ? { base: c.base, per: c.per || 1 } : { base: "", per: 1, fix: c.n ?? 1 };
-  const key = d.id || d.name;
-  return { ...d, key, mk: wayKey ? `${wayKey}:${key}` : key, way: wayKey || "", rule, ...calc, mult, tip };
+  if (Number(line) === 59 && calc.base === "阀门") calc.base = "分区支管";
+  if (Number(line) === 221 && calc.base === "原风机") calc.base = "风机";
+  const key = d.origin ? `installation:${d.name}` : d.id || d.name;
+  return { ...d, key, mk: wayKey ? `${wayKey}:${key}` : key, way: wayKey || "", rule, ...calc, mult, tip: d.tip || tip };
 }
 // way：第几种装法（0 起；没有 ways 的方案不管它）。bases 是两种装法合起来的项目规模，换装法时左边填的数不变
 export function cartOf(l, way = 0) {
   const s = SCHEMES[l];
   const ways = s?.ways || null;
   const w = ways ? ways[Math.max(0, Math.min(way, ways.length - 1))] : null;
-  const items = (w ? w.devices : s?.devices || []).map((d) => itemOf(d, w?.key));
-  const all = ways ? ways.flatMap((x) => x.devices.map((d) => itemOf(d, x.key))) : items;
+  const equipment = installationEquipmentOf(l);
+  const items = [...(w ? w.devices : s?.devices || []), ...equipment].map((device) => itemOf(device, w?.key, l));
+  const all = ways ? ways.flatMap((way) => [...way.devices, ...equipment].map((device) => itemOf(device, way.key, l))) : items;
   const bases = [...new Set(all.flatMap((x) => [x.base, ...(x.max || []).map(([b]) => b)]).filter(Boolean))];
   return { scheme: s, items, notes: s?.notes || [], bases, ways };
 }
@@ -72,7 +74,7 @@ const KEY = (l) => `bbx-cart:v2:${l}`;
 // 打开一条方案时「项目规模」先填什么（2026-11-14 合并 10 号风管机方案库时按 PR #50 的说明加；没列到的照旧：点位数 800、其余 1）：
 //   点位数：按这一条的配套规则「每个项目每 N 个点一个」填 N，一打开正好配 1 个（FQ11 每 800 点还是 800；FQ12 每 200 点填 200，现在是 228、309 两条）
 //   主备机轮换（306、309）：至少 2 台风管机才谈得上轮换，3D 配套数量也从 2 台起，右边跟它一致
-const START = { 306: { 风管机: 2 }, 309: { 风管机: 2 } };
+const START = { 242: { 房间: 4 }, 306: { 风管机: 2 }, 309: { 风管机: 2 } };
 export function startOf(l) {
   const d = { ...START[l] };
   for (const x of cartOf(l).items) if (/点/.test(x.base)) d[x.base] = Math.min(d[x.base] ?? Infinity, x.per);

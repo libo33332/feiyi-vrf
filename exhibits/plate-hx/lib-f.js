@@ -9,6 +9,7 @@ import { waves, link, pulse, BLUE, GREEN } from "./signals.js";
 import { sprite, drawCloud } from "./lib-icons.js";
 import buildPumps, { PUMP_METAS_OF } from "./plans/pumps.js";
 import buildAshp, { ASHP_META } from "./plans/ashp.js";
+import buildFan, { FAN_META } from "./plans/fan.js";
 
 // 15 号分到的 11 条（《11.11 3D场景分工》表第 52～65 行里「14 供暖场景」那几行；原文行号 → lib=N 见 plan-index.js）。
 //   [序号 lib=N, 方案号, kind, 热源, 名字]；方案号接在场景原来的 5 个方案后面（6～16），要连号
@@ -25,10 +26,11 @@ const PUMP_METAS = PUMP_METAS_OF([
   [11, 16, "fixed", "ground", "水地源热泵 · 定频增加变频器"],
 ]);
 const AMETA = ASHP_META(4, 9);
+const FMETA = FAN_META(12, 17); // 原文 371 送排风联动（2026-11-13 从 13 号风机控制换到这里，主理人同意）
 
 // 方案文件：一个文件可以管几条方案（三维建一份，几条共用；例如 plans/zone.js 管「集水器分区增加电动阀控制」锅炉 / 市政 / 水地源三条）。
 //   文件返回 { plans: { 序号: 方案 }, regions: { 序号: 聚焦范围 }, tick }。序号 = 网址 lib=N；方案号（mode）接在场景原来的 3 个方案后面，要连号。
-const GROUPS = [[(ctx) => buildPumps(ctx, PUMP_METAS), PUMP_METAS], [(ctx) => buildAshp(ctx, AMETA), [AMETA]]];
+const GROUPS = [[(ctx) => buildPumps(ctx, PUMP_METAS), PUMP_METAS], [(ctx) => buildAshp(ctx, AMETA), [AMETA]], [(ctx) => buildFan(ctx, FMETA), [FMETA]]]; // 送排风放最后：它每帧写 LIBFLOW.boilerOff，要在 ashp 之后
 const METAS = GROUPS.flatMap(([, metas]) => metas);
 export const LIB_MODE = Object.fromEntries(METAS.map((m) => [m.seq, m.mode]));
 export const LIB_MODES = METAS.map((m) => ({ id: m.mode, name: m.name, products: m.products, hidden: true, lib: true })).sort((a, b) => a.id - b.id);
@@ -96,7 +98,24 @@ export function buildLibF(X, ctx0) {
   const door = (name, cab) => ((DOORS[name] = cab), cab);
 
   // ---------- 读进各条方案 ----------
-  const ctx = { ...ctx0, X, THREE, LIB, box, door, DOORS, item, anim, psu, PSU, updates, WIRE_R, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, sprite, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE };
+  // ---------- 线接在设备上（2026-11-16 用户建议：线不手写长度，按设备落位后的实际外框连） ----------
+  // wireTo(父组, [设备...], route, 半径, 颜色)：route([外框...]) 拿到各设备在父组坐标里的外框（THREE.Box3），返回折线点（线的两头按外框算，接到设备上）；
+  //   模型是陆续加载的，外框都有了才画（最多等约 10 秒，测不到就跳过并提示）。返回一个组，用 item() 管显示。
+  const _wb = new THREE.Box3(), _wm = new THREE.Matrix4();
+  const boxInParent = (parent, o) => { o.updateWorldMatrix(true, true); _wb.setFromObject(o); if (_wb.isEmpty()) return null; parent.updateWorldMatrix(true, false); return _wb.clone().applyMatrix4(_wm.copy(parent.matrixWorld).invert()); };
+  function wireTo(parent, objs, route, r, color) {
+    const g = new THREE.Group();
+    parent.add(g);
+    let tries = 0;
+    const build = () => {
+      const bs = objs.map((o) => boxInParent(parent, o));
+      if (bs.some((b) => !b)) return void (++tries < 600 ? requestAnimationFrame(build) : console.warn("方案库：线要接的设备外框没测到，跳过", objs));
+      pipe(g, route(bs), r, color);
+    };
+    requestAnimationFrame(build);
+    return g;
+  }
+  const ctx = { ...ctx0, X, THREE, LIB, box, door, DOORS, item, anim, psu, PSU, wireTo, updates, WIRE_R, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, sprite, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   for (const [make, metas] of GROUPS) {
     try {
