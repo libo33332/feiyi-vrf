@@ -476,11 +476,62 @@ heatSrc("boiler", BOILER_LIGHT);
   for (const y of [yb + 0.25, yt - 0.25]) for (const z of [z0 - 0.07, z1 + 0.07]) cyl(HX, 0.018, x1 - x0 + 0.3, [(x0 + x1) / 2, y, z], MAT.steel, { axis: "x", segments: 10 }); // 夹紧螺栓
   // 一次侧（市政管网）：后墙进来 → 换热器背面。深红供、深橙回
   const P_S = "#a8322a", P_R = "#b9702c";
-  const ps = pipe(world, [[BX + 0.6, 1.55, Z0], [BX + 0.6, 1.55, z0]], R, P_S, { circuit: "city" });
-  const pr = pipe(world, [[BX + 1.05, 0.55, z0], [BX + 1.05, 0.55, Z0]], R, P_R, { circuit: "city" });
+  //   热力入口（11-13 用户：市政的都照 15 号那样，该有的东西都带着）：一次网从室外地下管沟过来、穿后墙进 B1，
+  //   供水上依次 入口关断阀 → 除污器 → 市政来水电动调节阀（客户原有），回水上 热量表（按热量 / 流量计费）→ 入口关断阀
+  const XS_ = BX + 0.6, XR_ = BX + 1.05, YS_ = 1.55, YR_ = 0.55, ZO = Z0 - 0.6; // 供 / 回水管的 x、标高；ZO 室外那一头
+  const IN = group(); // 热力入口这一套（阀、除污器、热量表、牌子都挂在这里，跟着热源一起显示 / 藏起）
+  const ps = pipe(world, [[XS_, YS_, ZO], [XS_, YS_, z0]], R, P_S, { circuit: "city" });
+  const pr = pipe(world, [[XR_, YR_, z0], [XR_, YR_, ZO]], R, P_R, { circuit: "city" });
   X.flowing("city", (r) => r.on);
+  for (const [x, y] of [[XS_, YS_], [XR_, YR_]]) cyl(IN, R * 1.6, 0.3, [x, y, Z0], MAT.steel, { axis: "z", segments: 20 }); // 穿墙套管
+  const inTags = [];
+  const v = (at, name) => { const g = valve(at, "z", name, { indicator: false, parent: IN }); inTags.push(g.userData.tag); return g; };
+  v([XS_, YS_, Z0 + 0.3], "入口关断阀（供）");
+  v([XR_, YR_, Z0 + 0.3], "入口关断阀（回）");
+  { // 除污器：立式罐，拦住一次网里的杂质
+    const dirt = group(IN), DZ = Z0 + 0.72;
+    const yb = 0.42, yt = YS_ + 0.22; // 立式直通除污器：罐体从离地 0.42 m 到管子上方，进出口在罐体上部、管子从侧面接进来（11-13 用户：要着地）
+    cyl(dirt, 0.17, yt - yb, [XS_, (yt + yb) / 2, DZ], MAT.steel, { segments: 24 });
+    ball(dirt, 0.17, [XS_, yt, DZ], MAT.steel); // 顶上封头
+    ball(dirt, 0.17, [XS_, yb, DZ], MAT.steel); // 底下封头
+    cyl(dirt, 0.03, 0.18, [XS_, 0.17, DZ], MAT.steel, { segments: 10 }); // 底部排污管
+    block(dirt, [XS_ - 0.04, 0.07, DZ - 0.04], [XS_ + 0.04, 0.13, DZ + 0.04], MAT.dark); // 排污阀（定期打开放掉沉下来的泥沙）
+    block(dirt, [XS_ - 0.01, 0.13, DZ - 0.07], [XS_ + 0.01, 0.15, DZ + 0.07], mat("#d8322b", { rough: 0.5 })); // 排污阀手柄
+    for (const a of [0.5, 2.6, 4.7]) { // 三条支腿落地 + 地脚板
+      const lx = XS_ + 0.15 * Math.cos(a), lz = DZ + 0.15 * Math.sin(a);
+      cyl(dirt, 0.015, yb + 0.05, [lx, (yb + 0.05) / 2, lz], MAT.steel, { segments: 8 });
+      block(dirt, [lx - 0.04, 0, lz - 0.04], [lx + 0.04, 0.012, lz + 0.04], MAT.steel);
+    }
+    const t = label(IN, "除污器", [XS_ - 0.35, YS_ + 0.82, DZ], "tag tag-near");
+    inTags.push(t);
+    focusable(dirt, { dir: [0.3, 0.3, 1], dist: 1.6, tag: t });
+  }
+  { // 市政来水电动调节阀（客户原有，开大 / 关小 → 市政来水流量；这一条方案不动它）
+    const { g, top } = valveBody("电动阀", "z", R, false);
+    g.position.set(XS_, YS_, z0 - 0.3);
+    IN.add(g);
+    const t = tag(g, "市政来水调节阀（客户原有）", [0.25, top + 0.42, 0], "tag tag-near");
+    inTags.push(t);
+    focusable(g, { dir: [0.3, 0.3, 1], dist: 1.6, tag: t });
+  }
+  { // 热量表：装在回水上，按热量 / 流量计费（产品库「热量表」造型：管道沿模型局部 x，转 90° 顺着这里沿 z 走的回水管）
+    const hm = group(IN), hs = (R * 1.9) / 0.058;
+    hm.position.set(XR_, YR_, Z0 + 0.75);
+    hm.rotation.y = Math.PI / 2;
+    const m = X.product("热量表", hs);
+    m.position.set(-0.01 * hs, -0.058 * hs, -0.005 * hs);
+    hm.add(m);
+    const t = tag(IN, "热量表 · 按热量计费", [XR_ + 0.45, YR_ - 0.25, Z0 + 0.75], "tag tag-near");
+    inTags.push(t);
+    focusable(hm, { dir: [0.3, 0.4, 1], dist: 1.6, tag: t });
+  }
+  // 室外：后墙外的地下管沟（盖板在室外地面 GRADE）
+  const OUT = group();
+  block(OUT, [XS_ - 0.5, GRADE - 0.02, Z0 - 1.3], [XR_ + 0.5, GRADE + 0.08, Z0 - 0.25], mat("#b8b2a6", { rough: 0.9 })); // 管沟盖板
+  OUT.userData.lib = [5]; // 方案库第 2 条（方案号 5）才有：在聚焦范围外面，标成方案库的件免得被虚化
+  inTags.push(label(world, "市政热网管沟（室外地下）", [(XS_ + XR_) / 2, GRADE + 0.4, Z0 - 0.8], "tag tag-dim"), tag(world, "热力入口 · 市政热网", [XS_ - 0.2, 2.45, Z0 + 0.5], "tag tag-main"));
   const tHx = tag(world, "板式换热器 · 市政热力换热（客户原有）", [BX + 0.8, yt + 0.35, BZ + 0.3], "tag tag-near");
-  heatSrc("city", HX, ps, pr, tHx,
+  heatSrc("city", HX, ps, pr, tHx, IN, OUT, ...inTags,
     label(world, "市政一次网 · 供水 → 换热器", [BX + 0.1, 1.85, -2.65], "tag tag-dim"),
     label(world, "市政一次网 · 回水 → 管网", [BX + 0.6, 0.25, -2.65], "tag tag-dim"));
 }

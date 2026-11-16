@@ -580,3 +580,117 @@ body:not(.panel-open) .fs-panel .modes{padding-right:60px}
 .fs-panel[data-folded] .modes{flex-wrap:nowrap;align-items:center}
 .play{flex:none;white-space:nowrap}
 .demo-cap{bottom:150px}
+
+/* ---------- 方案库「播放条」（2026-11-11 照 01 new-build/kit/fullscreen.css「播放条」一节复制，只要底部讲解条和节能横条；分体机 2026-11-12 再从 11 多联机复制）。只在 body.lib-open（网址带 lib=N）生效 ---------- */
+.lib-pbody, .lib-round, .lib-banner { display: none; }
+body.lib-open .fs-panel > .modes, body.lib-open .fs-panel > .controls, body.lib-open .fs-panel > .fs-fold, body.lib-open .fs-panel > .legend, body.lib-open .fs-arrow { display: none !important; }
+body.lib-open .fs-panel { left: 50% !important; right: auto !important; transform: translateX(-50%) !important; display: grid; overflow: auto;
+  bottom: 20px; width: min(980px, calc(100% - 48px)); max-height: 48vh; padding: 16px 20px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-areas: "prev body next" "prev kit next" "prev stages next"; column-gap: 18px; row-gap: 12px; align-items: center;
+  background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 16px; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 12px 32px -8px rgba(24, 24, 27, 0.2); }
+body.lib-open .fs-panel > .lib-pbody { display: block; grid-area: body; min-width: 0; }
+body.lib-open .fs-panel > .kit { grid-area: kit; justify-content: flex-start; gap: 6px; }
+body.lib-open .fs-panel > .kit:empty { display: none; }
+body.lib-open .fs-panel > .lib-stages { grid-area: stages; }
+body.lib-open .fs-panel > .lib-round { display: grid; }
+body.lib-open .fs-panel > .lib-round[hidden] { display: none; }
+.lib-prev { grid-area: prev; }
+.lib-next { grid-area: next; }
+.lib-round { place-items: center; width: 44px; height: 44px; padding: 0 0 2px; border: 0; border-radius: 50%; font: inherit; font-size: 24px; line-height: 1; cursor: pointer; transition: background 0.15s, opacity 0.15s; }
+.lib-prev { background: rgba(24, 24, 27, 0.06); color: #3f3f46; }
+.lib-prev:hover:not(:disabled) { background: rgba(24, 24, 27, 0.12); }
+.lib-next { background: #18181b; color: #fff; }
+.lib-next:hover:not(:disabled) { background: #000; }
+.lib-round:disabled { opacity: 0.28; cursor: default; }
+.lib-eye { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; font-size: 12.5px; color: #71717a; }
+.lib-pbody .lib-say { margin: 4px 0 0; font-size: 17px; line-height: 1.6; color: #18181b; }
+.lib-pbody .lib-ways { display: inline-flex; gap: 2px; margin: 0; padding: 3px; border-radius: 10px; background: rgba(24, 24, 27, 0.06); }
+.lib-pbody .lib-ways button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: #52525b; font: inherit; font-size: 12.5px; cursor: pointer; }
+.lib-pbody .lib-ways button b { color: inherit; font-size: 12px; font-weight: 600; }
+.lib-pbody .lib-ways button:hover { color: #18181b; }
+.lib-pbody .lib-ways button.on { background: #fff; color: #18181b; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.14); }
+.lib-pbody .lib-calc { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; }
+.lib-pbody .lib-qrow { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #3f3f46; }
+.lib-pbody .lib-stepper { display: inline-flex; align-items: stretch; height: 26px; overflow: hidden; border: 1px solid rgba(24, 24, 27, 0.12); border-radius: 8px; background: #fff; }
+.lib-pbody .lib-stepper button { width: 26px; border: 0; background: transparent; color: #18181b; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.lib-pbody .lib-stepper button:hover { background: rgba(24, 24, 27, 0.06); }
+.lib-pbody .lib-stepper input { width: 34px; padding: 0; border: 0; border-left: 1px solid #e3e8f0; border-right: 1px solid #e3e8f0; background: transparent; color: #1b2430; font: inherit; font-weight: 600; text-align: center; outline: none; }
+.lib-pbody .lib-stepper:focus-within { border-color: #18181b; }
+.lib-pbody .lib-bom { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 12px; margin-top: 10px; font-size: 12.5px; color: #71717a; }
+.lib-pbody .lib-bom b { color: #18181b; white-space: nowrap; }
+.lib-pbody .lib-bom .q { color: #0151a4; font-weight: 600; white-space: nowrap; }
+/* ①～⑥ 进度：六段，当前这段黑、看过的灰；④ 按装到第几步填一截 */
+body.lib-open .lib-stages { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 0; }
+body.lib-open .lib-stages[hidden] { display: none; }
+body.lib-open .lib-chip { display: block; padding: 0; border: 0; border-radius: 0; background: none; color: #a1a1aa; font: inherit; font-size: 12.5px; text-align: left; white-space: nowrap; cursor: pointer; }
+body.lib-open .lib-chip::before { content: ""; display: block; height: 4px; margin-bottom: 6px; border-radius: 4px; background: linear-gradient(to right, var(--fill, #18181b) var(--p, 0%), #e4e4e7 var(--p, 0%)); }
+body.lib-open .lib-chip span { margin-right: 4px; color: inherit; }
+body.lib-open .lib-chip:hover { color: #18181b; }
+body.lib-open .lib-chip.done { color: #52525b; --fill: #a1a1aa; }
+body.lib-open .lib-chip.on { color: #18181b; font-weight: 600; }
+/* 产品卡片：横着的小卡（图 + 型号 + 数量） */
+body.lib-open .fs-panel .pcard { flex-direction: row; width: auto; max-width: 190px; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.08); }
+body.lib-open .fs-panel .pcard:hover { background: #fafafa; box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.2); }
+body.lib-open .fs-panel .pcard img { width: 36px; height: 36px; border-radius: 8px; }
+body.lib-open .fs-panel .pcard span { max-width: 104px; font-size: 12.5px; font-weight: 600; color: #18181b; }
+body.lib-open .fs-panel .pcard .lib-qty { position: static; order: 3; padding: 0; background: none; color: #0151a4; font-style: normal; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+body.lib-open .fs-panel .pcard a { top: -2px; right: 0; }
+/* ⑤ 节能横条：在讲解条上面 */
+body.lib-open .lib-banner { position: fixed; left: 50%; bottom: calc(100vh - var(--fs-panel-top, 700px) + 12px); z-index: 31; transform: translate(-50%, 10px); display: flex; align-items: center; gap: 18px;
+  width: min(820px, calc(100vw - 120px)); padding: 12px 18px; color: #1b2430; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity 0.4s, transform 0.4s;
+  background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 16px; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 12px 32px -8px rgba(24, 24, 27, 0.2); }
+body.lib-open .lib-banner.on { opacity: 1; transform: translate(-50%, 0); }
+.lib-nest { flex: 0 0 46%; display: grid; gap: 4px; }
+.lib-nest > div { position: relative; height: 18px; border-radius: 4px; background: #eef2f7; }
+.lib-nest i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: #c4ceda; }
+.lib-nest .ac i { background: #9fc4ec; }
+.lib-nest .it i { background: #7ea6d6; }
+.lib-nest .sv i { background: #0151a4; }
+.lib-nest span { position: absolute; right: 6px; top: 0; line-height: 18px; font-size: 11px; color: #3b4656; white-space: nowrap; }
+.lib-nest .sv span { color: #0151a4; font-weight: 600; }
+.lib-eqn { flex: 1; display: grid; gap: 6px; }
+.lib-eqn > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.lib-banner b { font-size: 21px; color: #0151A4; }
+.lib-banner .lib-eqn i { font-style: normal; font-size: 18px; color: #6b7686; }
+.lib-banner .hl b { color: #0151a4; font-size: 25px; }
+.lib-banner small { color: #6b7686; font-size: 11px; line-height: 1.45; }
+.is-thumb .lib-banner { display: none !important; }
+
+/* 分体机方案库另加的（2026-11-12）：场景自己的大标题、数据看板、控制面板、两侧展开按钮在方案库里藏掉 */
+body.lib-open .hd, body.lib-open .hd-date, body.lib-open .dash, body.lib-open .vp, body.lib-open .side-tab { display: none !important; }
+/* 方案库里演示字幕摆在讲解条上面 */
+body.lib-open .demo-cap { bottom: calc(100vh - var(--fs-panel-top, 700px) + 12px); }
+/* ③ 节能效益：讲解条里一排日程动画步骤，点哪一步看哪一步 */
+.lib-pbody .lib-dsteps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.lib-pbody .lib-dsteps button { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: rgba(24, 24, 27, 0.05); color: #52606f; font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.lib-pbody .lib-dsteps button span { color: #9aa3af; }
+.lib-pbody .lib-dsteps button:hover { background: #e7eff9; color: #0151a4; }
+.lib-pbody .lib-dsteps button.done { color: #3d5f87; }
+.lib-pbody .lib-dsteps button.done span { color: #7ea6d6; }
+.lib-pbody .lib-dsteps button.on { background: #0151a4; color: #fff; font-weight: 600; }
+.lib-pbody .lib-dsteps button.on span { color: #cfe0ff; }
+/* 方案库里的提示牌：warn 没人关 / 要注意，info 讲解 */
+.tag-pop.warn span { background: #d9480f; }
+.tag-pop.info span { background: #0151a4; font-size: 13px; }
+
+/* 日程动画步骤条（2026-11-12 用户：动画拆成步骤，想看哪一步点哪一步）：场景里演示时字幕上面一排 ①～⑨ + 完成，当前步品牌蓝，看过的灰蓝 */
+.demo-steps{position:fixed;left:50%;bottom:208px;z-index:9;transform:translate(-50%,10px);display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:6px;background:rgba(255,255,255,.96);border-radius:14px;box-shadow:0 0 0 1px var(--line),0 14px 36px rgba(27,42,65,.16);opacity:0;pointer-events:none;transition:opacity .3s,transform .35s}
+.demo-steps.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.demo-steps button{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border:0;border-radius:9px;background:none;color:#52606f;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+.demo-steps button span{font-size:14px;color:#9aa3af}
+.demo-steps button:hover{background:#f0f5fb;color:#0151A4}
+.demo-steps button.done{color:#3d5f87}
+.demo-steps button.done span{color:#7ea6d6}
+.demo-steps button.on{background:#0151A4;color:#fff;font-weight:600}
+.demo-steps button.on span{color:#cfe0ff}
+.is-thumb .demo-steps{display:none}
+
+/* 方案库里手机日程页挪到左边、讲解条上面，不压住讲解条和字幕 */
+body.lib-open .demo-sched{left:24%;top:calc(var(--fs-panel-top,700px) / 2 + 20px)}
+
+/* 配套数量：装好的 FD02G 头上一块小牌（品牌蓝底 + 呼吸点），镜头远也看得见 */
+.tag-fdq{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:10px;background:#0151A4;color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em;box-shadow:0 0 0 2px rgba(0,229,255,.35),0 4px 12px rgba(1,81,164,.35);pointer-events:none}
+.tag-fdq i{width:6px;height:6px;border-radius:50%;background:#00e5ff;box-shadow:0 0 6px #00e5ff;animation:fdq 1.4s ease-in-out infinite}
+@keyframes fdq{50%{opacity:.25}}

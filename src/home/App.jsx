@@ -315,7 +315,7 @@ function Main() {
           <EdgeTab side="l" label="方案目录" onClick={() => setFoldL(false)} />
         )}
         {fold.r && n && (
-          <EdgeTab side="r" label="配置清单" onClick={() => setFolded("r", false)} />
+          <EdgeTab side="r" label="交付清单" onClick={() => setFolded("r", false)} />
         )}
     </main>
     </div>

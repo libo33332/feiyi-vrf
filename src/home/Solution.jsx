@@ -17,7 +17,7 @@ export function SolutionView({ n, onBack, onScenes, fold, share }) {
       <div className={wrap}>
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-2xl bg-white px-6 text-center dark:bg-[#232328]">
           <b className="text-lg text-zinc-900">{n.t}</b>
-          <p className="m-0 text-sm text-zinc-500">这个方案还没有对应的 3D 演示，配什么产品看右边的配置清单。</p>
+          <p className="m-0 text-sm text-zinc-500">这个方案还没有对应的 3D 演示，配什么产品看右边的交付清单。</p>
           {!share && <div className="mt-1 flex gap-2">
             <button type="button" onClick={onBack} className="cursor-pointer rounded-lg bg-zinc-900 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-black">
               ‹ 全部方案
