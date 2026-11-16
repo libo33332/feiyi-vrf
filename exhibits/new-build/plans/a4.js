@@ -30,7 +30,7 @@ import { mountRow } from '../lib-row.js';
 import { mountRooms } from './a2-rooms.js';
 import { mountBoxes } from './a1-box.js';
 import { wtee, doorScreen, pumpRow, PUMP_MAX, SYS_MAX } from './a4-parts.js';
-import { lcd } from './a7-parts.js';
+import { lcd, labelHider } from './a7-parts.js';
 import { plugDrops, plugCaption, x2Terminals, x2Tail, X2_TOP, doorLabels, doorHarness, cableRun, ductTrace, CT_R, CT_B } from './fq24-ctl.js';
 import { pipe } from '../kit/equipment.js';
 import { Parts } from '../parts.js';
@@ -227,7 +227,11 @@ export default function planA4(ctx) {
   // 485（方式一）：FQ24 顶上「下行」口 → 往上进上线槽 → 往右到右边竖线槽 → 下来接两台变频器
   const O485 = [[OX.fq24 - 0.004, FT, ZW], [OX.fq24 - 0.004, L.ductUp, ZW], ...tail485];
   item('q4w', B, g485(DUTY4.g, O485, 0.0018), trace485(OX.fq24 - 0.004));
-  item(() => has('q4w') && stepIs('q4w'), B, d4tag(X.tag(DUTY4.g, '绿色虚线：485 线在线槽里的走向', [L.sideX - 0.1, L.ductUp + 0.05, ZC + 0.02], 'tag tag-dim tag-lib'))); // 右上角、上线槽上方（不压变频器）；只在接 485 那一步的近景出
+  // 说明牌照第 3 条（a3.js 的 TRACE_AT，11-16 大脑定）：放在柜子右侧板外面、右边竖线槽半腰那么高，牌子左边对着这个点往右排；只在接 485 那一步出。
+  //   放竖线槽上会压住 2# 变频器正面，放柜里右上角会和 FQ24 的名字牌挨着被自动收起；也不算进这一步的取景（算进去镜头退到 4.5 m 以外，FQ24 的名字牌就不出了）
+  { const t = d4tag(X.tag(DUTY4.g, '← 绿色虚线：485 线在线槽里的走向', [CW / 2 + 0.03, (L.ductUp + PY485) / 2, ZC + 0.02], 'tag tag-dim tag-lib'));
+    t.center.set(0, 0.5);
+    item(() => (has('q4w') && stepIs('q4w')) || (has('pbw') && stepIs('pbw')), B, t); }
   // 柜门按钮的线（柜里，fq24-ctl.js）：8 根线从 4 个插板直着往下进下线槽（在线槽里走到左边竖线槽，看不见），线槽盖上贴一条插板名、红蓝虚线标走向
   item('q4c', B, ...plugDrops(ctx, DUTY4.g, [OX.fq24, OX.rail - 0.051 + 0.008, ZP + 0.036], L.ductLow + 0.008), plugCaption(DUTY4.g, [OX.fq24, L.ductLow, ZP + 0.0493]),
     ductTrace(DUTY4.g, [[OX.fq24 - 0.046, L.ductLow, ZC], [-L.sideX + 0.014, L.ductLow, ZC]], [CT_R, CT_B]));
@@ -536,6 +540,8 @@ export default function planA4(ctx) {
   // 箱外的控制线：比线低一点的地方往上看（从上面看，线被飞奕箱的箱底挡住）。第 3 条从东南边看；本条飞奕箱南边还挂着原有集控箱，太偏南它会挡在前面，所以只偏南一点
   VIEW.a4nCab = () => ({ box: box3([AX0, nParts.YC - 0.2, SOUTH - 0.06], [AX0 + 0.24, nParts.W0.y + 0.2, PB.z + 0.27]), dir: [1, -0.1, 0.35], pad: 1.0 });
   VIEW.a4link = () => ({ box: box3([AX0, DUTY4.g.position.y + L.vfdBot - 0.05, DUTY4.g.position.z - CW / 2 - 0.05], [AX0 + 0.5, PBWY + 0.1, PB.z + 0.3]), dir: [1, 0.3, -0.1], pad: 1.0 }); // 飞奕箱、箱顶到 4# 柜顶的 485 线、4# 柜里两台变频器的 485 口
+  // ⑤ 用的同一个取景，镜头压低：⑤ 讲解条和节能横条占了大半屏，镜头要退到十米外才框得下，照 a4link 的俯角会升到 B1 顶板上面、隔着虚化的楼板往下看（11-16 查到）
+  VIEW.a4link5 = () => ({ ...VIEW.a4link(), dir: [1, 0.12, -0.1] });
   VIEW.a4up2 = () => ({ box: union(chlBox(0), chlBox(1), cabBox(FBS[0], 0.4), cabBox(FBS[1], 0.4), roomsBox(), ptBox(CLOUD2, 0.9)), dir: S_DIR });
   // ⑤
   VIEW.a4fxup = () => ({ box: union(roomsBox(), ptBox(CLOUD2, 0.9)), dir: S_DIR }); // 客房 → 云平台
@@ -641,7 +647,7 @@ export default function planA4(ctx) {
           keys: [P('b1'), P('i1'), P('p1'), P('w1'), WB_KEY(1), P('a1'), P('b2'), P('i2'), P('p2'), P('w2'), WB_KEY(2), P('a2'), 'pbBox', 'a4pb', 'a4ppw', 'pbw', 'a4nb', 'a4nc', 'q4d', 'tCS', 'tEV', 'tCSw', 'tEVw', 'r1', 'r1p', 'r2', 'r2p', 'rrule', 'rrec'],
           doors: [P('1'), P('2')], cam: P('all'),
           tour: [{ label: '主机飞奕箱 × 2', cam: P('all'), hold: 3.6 }, { label: '1# 飞奕箱', cam: P('rec'), hold: 3.6 }, { label: '主机柜只走线', cam: P('c1'), hold: 3.2 }, { label: '4# 柜旁飞奕箱', cam: 'a4box', hold: 3.4 }, { label: '客房 4G 温湿度', cam: 'a4rm3', hold: 3.0 }, { label: '总管温度传感器', cam: 'a4hdr' }] },
-        5: { tour: tour5('a4fxchl2', 'a4link') },
+        5: { tour: tour5('a4fxchl2', 'a4link5') },
         6: { say: '点 − / + 改台数，画面和清单跟着变；每台主机旁一个飞奕箱，每 2 台泵一个飞奕箱。', hide: [...HIDE6, 'pbBox', 'a4pb', 'a4ppw', 'pbw', 'a4nb', 'a4nc', 'tCSw', 'tEVw'], doors: [] },
       } },
     ],
@@ -690,7 +696,7 @@ export default function planA4(ctx) {
   const MY_DOORS = { c1, c2, duty4: DUTY4, pbox, ddc: DDC, [P('1')]: FBS[0], [P('2')]: FBS[1] };
   const DOORS_AT = {
     in1: ['c1'], rec1: ['c1', 'c2'], a4vfd: ['duty4'], a4vfdO: ['duty4'], a4q4rec: ['duty4'], a4door3: ['duty4'], a4q4w: ['duty4'],
-    [P('all')]: [P('1'), P('2')], [P('rec')]: [P('1'), P('2')], [P('c1')]: ['c1'], a4box: ['pbox'], a4link: ['pbox', 'duty4'], a4fxchl2: [P('1')],
+    [P('all')]: [P('1'), P('2')], [P('rec')]: [P('1'), P('2')], [P('c1')]: ['c1'], a4box: ['pbox'], a4link: ['pbox', 'duty4'], a4link5: ['pbox', 'duty4'], a4fxchl2: [P('1')],
   };
   // 镜头在配电室这边（从东往西看 4# 柜、飞奕箱）时，镜头要退到 2# 主机那么远才框得下，这一带的水管正好横在镜头前面：冷冻水供、回水总管（照第 3 条），
   //   还有 2# 主机的几根支管（x −15.3～−14.7；本条保留区里有主机，它们没被虚化）。这几站先收起
@@ -701,12 +707,15 @@ export default function planA4(ctx) {
   //   镜头正好退到 2# 主机旁边、1# 主机头顶上，它们的一角露在画面右下（11-16 大脑走查）。这几站里主机不是要看的东西，先收起
   const chlAll = [0, 1].flatMap((i) => [CHLS[i]?.g, CHLS[i]?.plinth, W01[i]?.cc.g, W01[i]?.C?.pc?.g]).filter(Boolean);
   let hidC = false;
+  // 总管收起时，它们的名字牌（main.js 的「冷冻水供水总管」「冷冻水回水总管」灰字）也收起，不然飘在半空（只还原自己收起的）
+  const hdrNames = labelHider(world, (t) => /^冷冻水(供|回)水总管$/.test(t.trim()));
   const findPipes = () => {
     const S = window.__scene, all = S?.PIPES ?? [];
     const A = new Set(all.filter((e) => e.r >= 0.1 && e.points.some((q) => q.y < 3.4) && e.points.some((q) => q.x < -13.6)).map((e) => e.mesh));
-    const Bs = new Set(all.filter((e) => e.r > 0.05 && e.r < 0.1 && e.points.some((q) => q.x > -18.6 && q.x < -13.6 && q.y < 3.4)).map((e) => e.mesh));
+    // 支管：两台主机的进出水支管都算（x 到 −6：⑤ 方式二看飞奕箱那一站镜头退到 1# 主机东边，1# 的支管就在镜头前，11-16 首页宽度查到）
+    const Bs = new Set(all.filter((e) => e.r > 0.05 && e.r < 0.1 && e.points.some((q) => q.x > -18.6 && q.x < -6 && q.y < 3.4)).map((e) => e.mesh));
     // 管子的弯头、堵头是另外的小网格（球、圆柱），不在 PIPES 里：总管上的按颜色和高度找，配电室门口这一带的按位置找（只找小件，不碰 2# 主机本体：它在 z 0.4 以北）
-    const colA = new Set([...A].map((m) => (m.userData.preGhost ?? m.material)?.color?.getHex?.())), bb = new THREE.Box3(), c = new V3(), sz = new V3();
+    const colA = new Set([...A].map((m) => (m.userData.preGhost ?? m.material)?.color?.getHex?.())), colB = new Set([...Bs].map((m) => (m.userData.preGhost ?? m.material)?.color?.getHex?.())), bb = new THREE.Box3(), c = new V3(), sz = new V3();
     let bld = null;
     S?.scene?.traverse((o) => { if (!bld && o.name === '楼 A') bld = o; });
     bld?.updateMatrixWorld(true);
@@ -716,12 +725,12 @@ export default function planA4(ctx) {
       bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).getCenter(c);
       if (bb.getSize(sz).length() > 1.2) return;
       if (colA.has((o.userData.preGhost ?? o.material)?.color?.getHex?.()) && c.y > 2.6 && c.y < 3.3 && c.x < -3) A.add(o);
-      else if (c.x > -18.6 && c.x < -13.4 && c.z > 0.45 && c.z < 3.8 && c.y > 0.2 && c.y < 3.5) Bs.add(o);
+      else if (c.x > -18.6 && c.x < -6 && c.z > 0.45 && c.z < 3.8 && c.y > 0.2 && c.y < 3.5 && colB.has((o.userData.preGhost ?? o.material)?.color?.getHex?.())) Bs.add(o); // 支管的弯头（同颜色的小件）
     });
     (pipesA = [...A]), (pipesB = [...Bs]);
   };
   const CHL_CAMS = ['a4chl', 'in1', 'in1w', 'rec1', 'a4wt', 'top1', 'in2', 'a4fxdn', 'a4fxchl', 'a4fxchl2', ...['spot', 'box', 'in', '485a', 'ant', '2', 'all', 'rec', 'c1'].map(P)];
-  const DUTY_CAMS = ['a4ddc', 'a4door2', 'a4vfd', 'a4vfdO', 'a4spot', 'a4q4', 'a4q4rec', 'a4q4p', 'a4q4w', 'a4q4c', 'a4door3', 'a4door', 'a4box', 'a4hang', 'a4boxIn', 'a4nBoxCtl', 'a4nCab', 'a4link'];
+  const DUTY_CAMS = ['a4ddc', 'a4door2', 'a4vfd', 'a4vfdO', 'a4spot', 'a4q4', 'a4q4rec', 'a4q4p', 'a4q4w', 'a4q4c', 'a4door3', 'a4door', 'a4box', 'a4hang', 'a4boxIn', 'a4nBoxCtl', 'a4nCab', 'a4link', 'a4link5'];
   const atDuty = () => LIB.stage !== 6 && camIn(...DUTY_CAMS);
   let T = 0, lastFx = 0, lastSeg = -1, lastCam = null, knobU = 0, wasOn = false, lastWay6 = null;
   function tick(dt, mode) {
@@ -799,7 +808,7 @@ export default function planA4(ctx) {
     if (on && DUTY4.t < 0.85) for (const tg of d4Tags) tg.userData.hidden = true;
     if (on && pbox.t < 0.85) for (const tg of pbTags) tg.userData.hidden = true;
     // 浅色的次要牌只在近景出（11-16 大脑走查：看整柜、几个柜子一屏时它们压在变频器正面、柜门上）
-    if (on && q75.tag && !camIn('a4q4', 'a4q4p')) q75.tag.userData.hidden = true;
+    if (on && q75.tag && !camIn('a4q4', 'a4q4p', 'a4q4c')) q75.tag.userData.hidden = true;
     if (on && !camIn('a4boxIn', 'a4nBoxCtl')) for (const tg of pbDim) tg.userData.hidden = true;
     // 柜子自己的「点击开门」牌：飞奕箱没挂上（方式一、方式二挂箱以前）、⑥ 时收起（用 pieceVis，不动 hidden，免得和虚化互相踩）
     //   只在镜头对着配电室时出：镜头在主机那边拉近时，配电室在正后方，这几块牌会隔着墙露出来
@@ -823,6 +832,7 @@ export default function planA4(ctx) {
       if (offB || hidB) for (const m of pipesB) m.visible = !offB;
       (hidA = offA), (hidB = offB);
     }
+    hdrNames(offA);
     if (atCab || hidC) {
       for (const o of chlAll) o.visible = !atCab;
       hidC = atCab;
