@@ -31,7 +31,7 @@ const KINDS = {
 export const PUMP_METAS_OF = (list) => list.map(([seq, mode, kind, heat, name]) => ({ seq, mode, kind, heat, name, products: KINDS[kind].products }));
 
 export default function buildPumps(ctx, METAS) {
-  const { X, THREE, LIB, world, item, anim, door, psu, SIG, CLOUDV, VIEW, V, box, ptBox, union, sprite, drawCloud, link, waves, pulse, BLUE, ORANGE, GREEN, SITE, LIBFLOW } = ctx;
+  const { X, THREE, LIB, world, item, anim, door, psu, wireTo, SIG, CLOUDV, VIEW, V, box, ptBox, union, sprite, drawCloud, link, waves, pulse, BLUE, ORANGE, GREEN, SITE, LIBFLOW } = ctx;
   const WR = ctx.WIRE_R ?? 0.007;
   const V3 = THREE.Vector3;
   const box3 = (a, b) => new THREE.Box3(new V3(...a), new V3(...b));
@@ -264,7 +264,8 @@ export default function buildPumps(ctx, METAS) {
   }
   if (S.valve) for (const [way, top, cond] of [["old", ccTop, isOld], ["new", nbTop, isNew]]) vcPts[way] = wireItem(viaTray(top(0.02), S.valve.at, 3, { downTo: S.valve.at[1] }), "vc", () => cond() && kindIs("valve"), CORD);
   // 220V：方式一 CC 里原有断路器下口 → 开关电源；方式二 CC → NB 一小段套管（深色）
-  const pwOld = pipe(I, [[-0.13, 0.82, 0.04], [-0.13, 0.75, 0.04], [-0.33, 0.75, 0.04], [-0.33, 0.24, 0.04]], 0.004, "#2b2f33");
+  // 220V（方式一）：断路器下口 → 开关电源顶上（按电源落位后的外框接；原来手写 x -0.33，电源在 -0.3，差一截没接上，11-16）
+  const pwOld = wireTo(I, [fits.vfd.old.psu.g], ([b]) => { const cx = (b.min.x + b.max.x) / 2; return [[-0.13, 0.82, 0.04], [-0.13, 0.75, 0.04], [cx, 0.75, 0.04], [cx, b.max.y - 0.004, 0.04]]; }, 0.004, "#2b2f33");
   item(() => (stage6() || has("pw")) && isOld(), MS, pwOld);
   const SIDE = Math.sign(S.nb.x - S.cc.x) || 1; // 新箱子在原有柜子的哪一边（+1 东 / -1 西）
   const pwNew = pipe(world, [[S.cc.x + SIDE * (CCD.w / 2 - 0.02), S.cc.y + 0.75, WZ + 0.08], [S.nb.x - SIDE * (NBD.w / 2 - 0.02), S.cc.y + 0.75, WZ + 0.08]], 0.012, "#4a4f55");

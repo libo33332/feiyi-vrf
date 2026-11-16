@@ -1096,6 +1096,8 @@ const SITE = {
   b1: [[-8, 0, -3.05], [8, 3.9, 3]], pumpsBox: [[1.2, 0, 0.2], [5.7, 2.0, 1.8]],
   roof: { y: ROOF, ashp: ASHP, unitsAt: [[-1.4, -1.4], [-4.8, -1.4], [6.0, -1.0]], boxAt: [0.4, -2.55], feedX: -0.7 },
   H_S, H_R,
+  // 方案库「送排风联动」（plans/fan.js）：锅炉电控箱运行信号出线口、送风机（后墙低处）、排风机和可燃气体探测器（后墙高处）、风机配电箱（客户原有）、新加飞奕箱
+  fan: { boilSig: [BX + 0.55, 1.55, BZ + 0.69], sf: [-3.6, 0.75], pf: [-6.7, 3.0], det: [-7.45, 3.25], ob: [-2.4, 1.1], nb: [-1.6, 1.2] },
 };
 const A_LIB = buildLibF(X, { world, SITE, LIBFLOW });
 const LIBUI = mountLibrary(X, { A: A_LIB, retro: RETRO, title: "供暖场景" });
