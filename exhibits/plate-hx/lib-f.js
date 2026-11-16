@@ -98,7 +98,24 @@ export function buildLibF(X, ctx0) {
   const door = (name, cab) => ((DOORS[name] = cab), cab);
 
   // ---------- 读进各条方案 ----------
-  const ctx = { ...ctx0, X, THREE, LIB, box, door, DOORS, item, anim, psu, PSU, updates, WIRE_R, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, sprite, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE };
+  // ---------- 线接在设备上（2026-11-16 用户建议：线不手写长度，按设备落位后的实际外框连） ----------
+  // wireTo(父组, [设备...], route, 半径, 颜色)：route([外框...]) 拿到各设备在父组坐标里的外框（THREE.Box3），返回折线点（线的两头按外框算，接到设备上）；
+  //   模型是陆续加载的，外框都有了才画（最多等约 10 秒，测不到就跳过并提示）。返回一个组，用 item() 管显示。
+  const _wb = new THREE.Box3(), _wm = new THREE.Matrix4();
+  const boxInParent = (parent, o) => { o.updateWorldMatrix(true, true); _wb.setFromObject(o); if (_wb.isEmpty()) return null; parent.updateWorldMatrix(true, false); return _wb.clone().applyMatrix4(_wm.copy(parent.matrixWorld).invert()); };
+  function wireTo(parent, objs, route, r, color) {
+    const g = new THREE.Group();
+    parent.add(g);
+    let tries = 0;
+    const build = () => {
+      const bs = objs.map((o) => boxInParent(parent, o));
+      if (bs.some((b) => !b)) return void (++tries < 600 ? requestAnimationFrame(build) : console.warn("方案库：线要接的设备外框没测到，跳过", objs));
+      pipe(g, route(bs), r, color);
+    };
+    requestAnimationFrame(build);
+    return g;
+  }
+  const ctx = { ...ctx0, X, THREE, LIB, box, door, DOORS, item, anim, psu, PSU, wireTo, updates, WIRE_R, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, sprite, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   for (const [make, metas] of GROUPS) {
     try {

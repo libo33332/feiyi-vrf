@@ -17,7 +17,7 @@ import { INSTALL_EASE } from "../lib-f.js";
 export const FAN_META = (seq, mode) => ({ seq, mode, heat: "boiler", name: "锅炉 · 送排风联动", products: ["FQ23S"] });
 
 export default function buildFan(ctx, meta) {
-  const { X, THREE, LIB, world, item, anim, door, psu, SIG, VIEW, box, ptBox, union, pulse, GREEN, ORANGE, SITE, LIBFLOW, WIRE_R } = ctx;
+  const { X, THREE, LIB, world, item, anim, door, psu, wireTo, SIG, VIEW, box, ptBox, union, pulse, GREEN, ORANGE, SITE, LIBFLOW, WIRE_R } = ctx;
   const V3 = THREE.Vector3;
   const box3 = (a, b) => new THREE.Box3(new V3(...a), new V3(...b));
   const M = meta.mode, MS = [M];
@@ -169,7 +169,8 @@ export default function buildFan(ctx, meta) {
   const outOld = [0, 1].map((j) => wire([[FITS.old.items[j].position.x, 0.17, 0.05], [FITS.old.items[j].position.x, 0.26, 0.05], [STARTER_X[j], 0.26, 0.05], [STARTER_X[j], STARTER_Y, 0.05]], "out", isOld, GREEN, I));
   const outNewPts = wire(toBox(nbTop(0.12), 2, obTop(0.2)), "out", isNew);
   // 220V：方式一 OB 里断路器下口 → 开关电源；方式二 OB → NB 一小段套管
-  const pwOld = pipe(I, [[-0.1, 0.64, 0.04], [-0.1, 0.6, 0.04], [-0.27, 0.6, 0.04], [-0.27, 0.22, 0.04]], 0.004, "#2b2f33");
+  // 220V（方式一）：断路器下口 → 开关电源顶上的进线端子（按电源落位后的外框接，11-16 用户：原来手写的位置差一截没接上）
+  const pwOld = wireTo(I, [FITS.old.psu.g], ([b]) => { const cx = (b.min.x + b.max.x) / 2; return [[-0.1, 0.64, 0.04], [-0.1, 0.6, 0.04], [cx, 0.6, 0.04], [cx, b.max.y - 0.004, 0.04]]; }, 0.004, "#2b2f33");
   pwOld.userData.lib = MS;
   item(() => (stage6() || has("pw")) && isOld(), MS, pwOld);
   const pwNew = pipe(world, [[F.ob[0] + OBD.w / 2 - 0.02, F.ob[1] + 0.55, WZ + 0.08], [F.nb[0] - NBD.w / 2 + 0.02, F.ob[1] + 0.55, WZ + 0.08]], 0.012, "#4a4f55");
