@@ -989,7 +989,7 @@ function meterCabinet(n, z, kind, pumps) {
   g.userData.lift = 0.12;
   g.userData.cabinet = cab;
   cab.products.add("电表");
-  g.add(meterRow(3));
+  g.add(meterRow(3, { bottom: -0.11 })); // 表底落在原来那块表的底边：柜里的电压线、互感器线、485 线都是接到这个高度的
   g.userData.label = FRESH(tag(g, `原有电表 × 3 · ${kind}（485 接 FQ31）`, [0, 0.19, 0.08]));
   const fq = new THREE.Group();
   fq.position.set(...inner.fqAt, 0.008);
@@ -1145,7 +1145,7 @@ world.add(BASIN_G);
   g.userData.lift = 0.12;
   g.userData.cabinet = cab;
   cab.products.add("电表");
-  g.add(meterRow(1));
+  g.add(meterRow(1, { bottom: -0.11 }));
   g.userData.label = FRESH(tag(g, "原有电表 · 冷却塔风机（485 接 FQ31）", [0, 0.19, 0.08]));
   const fq = new THREE.Group();
   fq.position.set(...inner.fqAt, 0.008);

@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { modelUrl } from '../../../src/scene-kit.js';
+import { liteProduct } from '../product-lite.js';
 
 // 照搬自外滩源项目（waitanyuan-realistic/src/cabinet-interior.js），只改了模型路径和集水井箱的模块（FQ24）
 
@@ -60,9 +61,9 @@ export const CABINET_LAYOUTS = {
     ducts: [420, 170, -70, -310, -440],
     items: [
       ...modules(-204, 31, 289, ['FQ31', 'KZ', 'NO', 'NC', 'YY', 'YY', 'YY', 'II', 'IO', 'FQ31']),
-      { kind: 'ai6', x: 138, y: 291, w: 90, h: 128 },
+      { kind: 'ai6', x: 142, y: 291, w: 96, h: 96 },
       ...modules(-204, 31, 53, ['KZ', 'NO', 'NC', 'YY', 'YY', 'II', 'IO', 'FQ31']),
-      { kind: 'ai6', x: 82, y: 53, w: 80, h: 124 },
+      { kind: 'ai6', x: 79, y: 53, w: 96, h: 96 },
       terminals(155, 53, 8, 'X1'), terminals(195, 53, 4, 'X2'),
       { kind: 'rcd', x: -184, y: -191, w: 65, h: 98 },
       { kind: 'filter', x: -112, y: -191, w: 55, h: 72 },
@@ -195,7 +196,7 @@ export const CABINET_LAYOUTS = {
     items: [
       { kind: 'psu', x: -235, y: 230, w: 40, h: 126 },
       ...modules(-190, 31, 230, ['FQ31', 'KZ', 'NO', 'NC', 'YY', 'YY', 'YY', 'II', 'IO', 'FQ31']),
-      { kind: 'ai6', x: 160, y: 230, w: 80, h: 124 },
+      { kind: 'ai6', x: 160, y: 230, w: 96, h: 96 },
       { kind: 'rcd', x: -235, y: 20, w: 63, h: 94 },
       { kind: 'filter', x: -170, y: 20, w: 42, h: 72 },
       ...modules(-120, 31, 20, ['KZ', 'NO', 'NC', 'YY', 'YY', 'YY', 'II', 'IO', 'FQ31']),
@@ -463,10 +464,10 @@ export const CABINET_LAYOUTS = {
     ducts: [315, 110, -110, -300],
     items: [
       // 上排（照现场照片，从左到右）：FQ31-TX、FQ22-KZ、FQ22-GN-II(2) × 2（4~20mA 输入）、FQ22-GN-IO(2) × 2（4~20mA 输出）、FQ31-TX，
-      // 右边两台中盛 6 路模拟量输入模块
+      // 右边两台中盛模拟量输入模块（11-14 起用产品库的模型）
       ...modules(-255, 32, 220, ['FQ31', 'KZ', 'II', 'II', 'IO', 'IO', 'FQ31']),
-      { kind: 'aiz', x: 75, y: 220, w: 80, h: 112 },
-      { kind: 'aiz', x: 165, y: 220, w: 80, h: 112 },
+      { kind: 'aiz', x: 68, y: 220, w: 96, h: 96 },
+      { kind: 'aiz', x: 172, y: 220, w: 96, h: 96 },
       { kind: 'rcd', x: -235, y: 0, w: 63, h: 94 },
       { kind: 'filter', x: -168, y: 0, w: 55, h: 72 },
       { kind: 'psu', x: -112, y: 0, w: 40, h: 126 },
@@ -873,18 +874,19 @@ export function buildCabinetInterior(size, key, environmentMap) {
         leads(spread(9, x - w * 0.4, w * 0.1), y, h * 0.49, back + d * 0.8 + 3);
         break;
       }
-      case 'ai6': {
-        // 6 路模拟量输入模块：浅灰壳、上下两排绿色插拔端子、状态灯
-        box(x, y, back, w * 0.75, h * 0.66, d, '#d9dcde');
-        for (const side of [-1, 1]) {
-          box(x, y + side * h * 0.4, back, w, h * 0.2, d * 0.7, '#cfd2d4');
-          box(x, y + side * h * 0.4, back + d * 0.7, w * 0.9, h * 0.12, 6, '#2fa14a');
-          for (let index = 0; index < 9; index++) disc(x - w * 0.4 + index * w * 0.1, y + side * h * 0.4, back + d * 0.7 + 6.4, 1.5, 1, '#c9a13b');
-        }
-        // 6 路通道灯：接了传感器的前 4 路慢闪采样，后 2 路空着不亮
-        for (let index = 0; index < 6; index++) led(x - w * 0.25 + index * w * 0.1, y + h * 0.22, back + d + 0.4, 1.5, '#52f07a', index < 4 ? 1 : 3);
-        label('6路模拟量输入', x, y - 2, back + d + 0.2, w * 0.66, 10, '#24292d');
-        leads(spread(6, x - w * 0.4, w * 0.1), y, h * 0.46, back + d * 0.7 + 3);
+      case 'ai6':
+      case 'aiz': {
+        // 2026-11-14 用户：换成产品库的「模拟量输入模块」模型（中盛科技，和产品页是同一个）。
+        // 原来两种都是代码画的：ai6 照图纸画的 6 路模块，aiz 照现场照片画的同一家的模块。
+        // 模型等比缩到图上的外框（w × h）里、背面贴导轨；离镜头 5 米以外只画一个盒子，走近了才加载真模型（../product-lite.js）。
+        const AI = [128, 123.1, 44.6]; // 产品库里这款的宽、高、深（毫米，11-14 量的）；产品库换了尺寸不一样的模型要跟着改
+        const model = liteProduct('模拟量输入模块', { size: AI, far: 5, anchor: 'center', fit: [w * k, h * k] });
+        model.position.set(x * k, y * k, back * k);
+        group.add(model);
+        // 引线：上排 7 组端子，下排右边 1 组（电源、第 8 路），位置按上面的外形估
+        const fitted = Math.min(w / AI[0], h / AI[1]), mw = AI[0] * fitted, mh = AI[1] * fitted;
+        leads(spread(7, x - mw * 0.31, mw * 0.103), y, mh * 0.5 - 2, back + 28 * fitted, [1]);
+        leads(spread(2, x + mw * 0.2, mw * 0.1), y, mh * 0.5 - 2, back + 28 * fitted, [-1]);
         break;
       }
       case 'fuse': {
@@ -958,33 +960,6 @@ export function buildCabinetInterior(size, key, environmentMap) {
         box(x - w * 0.05, y + h * 0.3, plateFront, w * 0.85, h * 0.25, 64, '#e3e2dc', 'plastic');
         label('阻火包-250型', x, y + h * 0.05, plateFront + 60.4, w * 0.5, 13, '#d34a4a');
         label('执行标准：GB23864-2023', x, y - h * 0.22, plateFront + 60.4, w * 0.55, 7, '#d34a4a');
-        break;
-      }
-      case 'aiz': {
-        // 中盛科技模拟量输入模块（按现场照片）：米白色导轨壳，四角挂耳带安装孔；正面黑色铭牌（金色圆标、「模拟量输入模块」、
-        // 量程勾选格、上下 AI± 端子标注）；上下各一排 9 位绿色插拔端子，下沿透出绿色电源灯
-        const ivory = '#e4e0d2';
-        box(x, y, back, w * 0.82, h * 0.7, d, ivory);
-        for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-          box(x + sx * w * 0.41, y + sy * h * 0.3, back, w * 0.18, h * 0.12, d * 0.55, ivory);
-          disc(x + sx * w * 0.43, y + sy * h * 0.3, back + d * 0.55 + 0.2, 3.2, 1, '#2b2f33');
-        }
-        box(x, y + h * 0.02, back + d, w * 0.62, h * 0.5, 0.6, '#1e2124');
-        disc(x, y + h * 0.13, back + d + 0.7, 7, 0.5, '#c9962e');
-        disc(x, y + h * 0.13, back + d + 0.9, 4.5, 0.5, '#1e2124');
-        label('中盛科技', x, y + h * 0.04, back + d + 0.8, w * 0.42, 7, '#d6a43c');
-        label('模拟量输入模块', x, y - h * 0.02, back + d + 0.8, w * 0.5, 6, '#e7e9ea');
-        for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) box(x - w * 0.22 + col * w * 0.2, y - h * 0.09 - row * 5, back + d + 0.6, 2.5, 2.5, 0.4, row === 1 && col === 2 ? '#d98a52' : '#d9dcde');
-        for (const side of [-1, 1]) {
-          for (let index = 0; index < 4; index++) box(x - w * 0.22 + index * w * 0.145, y + side * h * 0.2, back + d + 0.6, w * 0.12, 4, 0.4, '#5d6166');
-          box(x, y + side * h * 0.43, back, w * 0.74, h * 0.15, d * 0.8, '#3fa24c');
-          for (let index = 0; index < 9; index++) {
-            disc(x - w * 0.32 + index * w * 0.08, y + side * h * 0.43, back + d * 0.8 + 0.3, 2.4, 1, '#c9a13b');
-            box(x - w * 0.32 + index * w * 0.08, y + side * h * 0.43 - side * 5.5, back + d * 0.8, 3, 1.6, 0.6, '#2c7a36');
-          }
-        }
-        led(x - w * 0.28, y - h * 0.33, back + d * 0.82, 2.2, '#52f07a', 0);
-        leads(spread(9, x - w * 0.32, w * 0.08), y, h * 0.5, back + d * 0.8 - 2);
         break;
       }
       case 'jci': {

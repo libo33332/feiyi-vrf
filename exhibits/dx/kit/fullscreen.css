@@ -123,7 +123,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .db-find{margin-top:6px;padding:6px 8px;background:#f4f6f8;border-radius:6px;font-size:11px;line-height:1.5}
 .db-find b{display:block;color:var(--strong)}
 .db-note{margin-top:6px;font-size:10px;color:var(--muted);text-align:right}
-/* 左侧画中画：检修口里 W03G 小配电箱的安装特写（画面由主画布按这个框的位置画进去，框本身透明） */
+/* 左侧画中画：检修口里 W01P 小配电箱的安装特写（画面由主画布按这个框的位置画进去，框本身透明） */
 .dx-pip{position:fixed;left:18px;top:134px;width:340px;height:214px;z-index:30;border-radius:8px;box-shadow:0 0 0 1.5px #1f65ff,0 6px 18px rgba(0,0,0,.16);cursor:zoom-in;overflow:hidden}
 .dx-pip[hidden]{display:none}
 .dx-pip footer{position:absolute;left:6px;bottom:5px;font-size:10.5px;padding:2px 6px;border-radius:4px;background:rgba(31,31,35,.86);color:#cfd3d6}
@@ -175,7 +175,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .dx-pip .pl.up{transform:translate(-50%,calc(-100% - 20px))}
 .dx-pip .pl.lo2{transform:translate(-50%,24px)}
 /* ---------- 09 第五版（2026-11-04）：B25LG 照 10 号改；讲师演示用，按钮和看板精简 ---------- */
-/* 面板按钮：只写「点了会怎样」；动作按钮（看 W03G 怎么装）蓝字 */
+/* 面板按钮：只写「点了会怎样」；动作按钮（看 W01P 怎么装）蓝字 */
 .room.act{color:#1f65ff;font-weight:600}
 .room.solo b,.room.solo[aria-pressed="false"] b{margin-left:0;color:var(--strong)}
 [data-press="cloud"][aria-pressed="false"]{background:#fdecea}
@@ -393,7 +393,7 @@ body.lib-open .lib-banner{display:block;width:min(720px,calc(100vw - 120px));pad
 /* ---------- 09 方案库（?lib=N）：场景自己的面板藏掉（右上看板、演示卡片、左上特写框），引导框留着讲这一步（不要自动播放开关、不显示整段演示的步数） ---------- */
 body.lib-open .dx-board, body.lib-open .dx-pip { display: none !important; }
 body.lib-open .dx-guide .g-txt small i, body.lib-open .dx-guide [data-g="auto"] { display: none; }
-/* 底部讲解条右上角：两条方案切换（集中控制 W03G + 4G温湿度 / 传感器联动 4G温湿度），选中用品牌蓝 */
+/* 底部讲解条右上角：两条方案切换（集中控制 W01P + 4G温湿度 / 传感器联动 4G温湿度），选中用品牌蓝 */
 body.lib-open .lib-pbody .lib-plans button.on { background: #0151a4; color: #fff; }
 body.lib-open .lib-pbody .lib-plans button b { margin-right: 2px; }
 body.lib-open .lib-pbody .lib-plans .lib-plans-h { align-self: center; padding: 0 6px 0 4px; font-size: 12.5px; font-weight: 600; color: #18181b; }

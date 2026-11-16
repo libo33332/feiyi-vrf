@@ -11,11 +11,12 @@
 //   场景时钟 1 秒 = 10 分钟。
 // F 楼（09 直膨机控制，按 09 重做）：三层三个恒温恒湿场景，每层一台风管送风式恒温恒湿直膨机，前面板剖开看四段（照 09）：
 //   表冷段（盘管，降温 / 除湿时变蓝、滴冷凝水）→ 电加热段（三根加热管，加温 / 再热时发红）→ 加湿段（电极加湿罐，加湿时冒蒸汽）→ 风机段（叶轮转），
-//   送风颜色按主要动作（降温蓝、加温橙、加湿青、除湿紫，照 09）；后墙电箱里 W03G（一根通讯线接内机电控盒）+ 24V 导轨电源（也给 4G 温湿度供电）、4G 温湿度（后墙上不画线控器：11-06 用户说那个就是 F16G，删掉）；
-//   1F 电箱里多装一台 FQ12，485 串三层 W03G（11-06 用户：不要两个箱子，一个小箱子就够了）。
+//   送风颜色按主要动作（降温蓝、加温橙、加湿青、除湿紫，照 09）；后墙电箱里 W01P（一根 485 通讯线接内机电控盒）+ 给它供电的 30W开关电源 + 24V 导轨电源（给 4G 温湿度供电）、
+//   4G 温湿度（后墙上不画线控器：11-06 用户说那个就是 F16G，删掉）；1F 电箱里多装一台 FQ12，485 串三层 W01P（11-06 用户：不要两个箱子，一个小箱子就够了）。
 //   四种天气（照 09）：梅雨季 28 ℃ / 90%（下大雨）、夏季干热 34 ℃ / 15%、冬季 2 ℃ / 45%（下雪）、回南天 18 ℃ / 95%（毛毛雨）；
 //   1F 医药阴凉库（GSP / 药典「阴凉处」≤ 20 ℃，35–75%）、2F 档案库（JGJ 25-2010 纸质档案库 14–24 ℃，45–60%）、3F 精密仪器室（20 ± 2 ℃，50 ± 10%，教学示意）。
-//   09 场景里用的是 W03（本地画的示意造型）；这里用公共产品库里的 W03G（模型师给的模型，尺寸按 W03 手册 108 mm），两者是否同一产品待核。
+//   产品：原来是 W03G（11-05 起，和 09 一样）；2026-11-16 用户：用到 W03G 的地方都换成 W01P，每个 W01P 配一个产品库的 30W开关电源（和 09 同一天一起改）。
+//   W01P 暂无手册，接直膨机的端口、和 FQ12 怎么接待核。
 // 坐标：每栋楼一个组，组内 z 同 B / C 楼（-3～3），整组往后挪到 z = DEF_ROW.DZ；楼的东面、前面剖开（同 B / C 楼）。
 import { THREE } from "./kit/exhibit-kit.js";
 import { M as MAT, REFRIG, CABLE, building, officeDesk, outdoorUnit, duct, block, box, cyl, ball, mat, label, pipe } from "./kit/equipment.js";
@@ -466,15 +467,33 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
     const odu = outdoorUnit(FG, [ox, RF + 0.1, -1.5], { w: 1.0, h: 0.75, d: 0.38 });
     X.running(odu.g, () => true);
     // 后墙：空调控制电箱（门开着）、4G 温湿度
-    //   电箱里 W03G + 一个 24V 导轨电源（W03G 资料写 DC12～24V 电源），4G 温湿度也从这个电源取 24V（11-06 用户：4G 温湿度除了能效检测用电池款，其他都要 24V 供电）
-    //   1F 电箱里再装 FQ12，不另挂箱子（11-06 用户：「不要两个箱子，一个小箱子就够了」）；1F 箱子宽 4 厘米，W03G 往左挪
+    //   电箱里 W01P + 给它供电的 30W开关电源（11-16 用户：每个 W01P 配一个），再加一个 24V 导轨电源给 4G 温湿度供电（11-06 用户：4G 温湿度除了能效检测用电池款，其他都要 24V 供电）
+    //   1F 电箱里再装 FQ12，不另挂箱子（11-06 用户：「不要两个箱子，一个小箱子就够了」）；1F 箱子宽 4 厘米
+    //   W01P、30W开关电源都是产品库模型，放大 1.5 倍（W01P 深 86 mm，再大就伸出 0.18 米深的电箱了），机身正中卡在导轨上（导轨 y 0.17～0.2，中线 0.185）
     const first = k === 0, BW = first ? 0.46 : 0.42, PX = first ? [0.095, 0.16] : [0.085, 0.15];
-    const box_ = cabinet({ parent: FG, fly: true, at: [9.4, y + 1.0, -2.9], w: BW, h: 0.5, d: 0.18, plate: ["空调控制", "电箱"], name: first ? "1F 电箱（W03G + FQ12）" : `${k + 1}F W03G 电箱`, near: true, rails: [0.17] });
+    const box_ = cabinet({ parent: FG, fly: true, at: [9.4, y + 1.0, -2.9], w: BW, h: 0.5, d: 0.18, plate: ["空调控制", "电箱"], name: first ? "1F 电箱（W01P + FQ12）" : `${k + 1}F W01P 电箱`, near: true, rails: [0.17] });
     X.toggle(box_, true);
-    din(box_, "W03G", [first ? -0.1 : -0.05, 0.12], { scale: 1.8, text: first ? "W03G 中央空调智能控制器" : "W03G", labelAt: [0.05, 0.3, 0.17] });
-    if (first) din(box_, "FQ12", [0.04, 0.12], { scale: 1.4, text: "FQ12 · 本地闭环（485 → 三层 W03G）", labelAt: [0.06, -0.08, 0.12] });
+    const WS = 1.5, WK = 0.001 * WS, RC = 0.185, WX = first ? -0.13 : -0.1, PX30 = WX + 0.07; // W01P、30W开关电源中心 x（相对电箱）
+    const WB = RC - 67.5 * WK, PB = RC - 45 * WK; // W01P、30W开关电源底边
+    din(box_, "W01P", [WX, WB], { scale: WS, text: first ? "W01P 水机控制器" : "W01P", labelAt: [0.02, 0.29, 0.17] });
+    const p30 = din(box_, "30W开关电源", [PX30, PB], { scale: WS, text: "30W开关电源 · 给 W01P 供 24V", labelAt: [0.02, -0.035, 0.12] });
+    if (p30.userData.label) p30.userData.label.element.className = "tag tag-dim";
+    if (first) din(box_, "FQ12", [0.04, 0.12], { scale: 1.4, text: "FQ12 · 本地闭环（485 → 三层 W01P）", labelAt: [0.06, -0.08, 0.12] });
     psu24(box_.inside, PX);
-    wire(FG, [[UX1 + 0.06, UB + 0.04, -2.4], [UX1 + 0.06, y + 2.4, -2.4], [UX1 + 0.06, y + 2.4, -2.95], [9.3, y + 2.4, -2.95], [9.3, y + 1.5, -2.95]]); // 内机电控盒 → W03G 空调口 X1 Y1（一根 2 芯通讯线）
+    // 箱里的线（电箱安装板坐标，产品背面贴导轨 z = 0.012；端子位置是 11-16 对产品库模型打射线量的，同 09 和 14 / 15 / 16）：
+    //   24V：30W开关电源顶上 +V（红，x 4.9）、−V（黑，x −4.9），压线片 y 81、进线孔 z 23.5 → W01P 顶上电源插头（两孔前后排：x 3，z 18 / 23，孔底 y 133）：
+    //     红线远、走高一层接后孔，黑线近、走低一层接前孔，不交叉（哪个孔是正极待核）；
+    //   220V：30W开关电源底下 N（x −4.9）、L（4.9）往下一点，护套线从箱背后进墙（墙里暗敷，不画）；
+    //   内机来的 485 通讯线从箱顶进来，沿左边往下、绕到 W01P 底下，从下往上插进底下绿色端子（进线孔 x 3、z 22，底面 y≈12）；W01P 和 FQ12 之间的 485 总线在下面 F_BUS
+    {
+      const I = box_.inside, top = PB + 81 * WK, wTop = WB + 133 * WK, zP = 0.012 + 23.5 * WK, wx = WX + 3 * WK;
+      pipe(I, [[PX30 + 4.9 * WK, top, zP], [PX30 + 4.9 * WK, wTop + 0.026, zP], [wx, wTop + 0.026, zP], [wx, wTop + 0.026, 0.012 + 18 * WK], [wx, wTop, 0.012 + 18 * WK]], 0.0012, "#d8322b");
+      pipe(I, [[PX30 - 4.9 * WK, top, zP], [PX30 - 4.9 * WK, wTop + 0.014, zP], [wx, wTop + 0.014, zP], [wx, wTop + 0.014, 0.012 + 23 * WK], [wx, wTop, 0.012 + 23 * WK]], 0.0012, "#1d1f22");
+      for (const [dx, col] of [[4.9, "#2f6fd6"], [-4.9, "#2b2d30"]]) pipe(I, [[PX30 + dx * WK, PB + 3.5 * WK, zP], [PX30 + dx * WK, PB - 0.018, zP], [PX30, PB - 0.018, zP]], 0.0012, col);
+      pipe(I, [[PX30, PB - 0.018, zP], [PX30, PB - 0.018, -0.02]], 0.0034, SHEATH);
+      pipe(I, [[WX - 0.035, 0.5, 0.01], [WX - 0.035, 0.06, 0.01], [wx - 0.002, 0.06, 0.01], [wx - 0.002, 0.06, 0.012 + 22 * WK], [wx - 0.002, WB + 12 * WK, 0.012 + 22 * WK]], 0.004, CABLE);
+    }
+    wire(FG, [[UX1 + 0.06, UB + 0.04, -2.4], [UX1 + 0.06, y + 2.4, -2.4], [UX1 + 0.06, y + 2.4, -2.95], [9.4 + WX - 0.035, y + 2.4, -2.95], [9.4 + WX - 0.035, y + 1.5, -2.95]]); // 内机电控盒 → 电箱顶 → W01P 底下 485 端子（一根 2 芯通讯线，箱里那段在上面）
     const s = piece("4G温湿度", FG);
     s.position.set(8.3, y + 1.6, -2.92);
     s.add(X.product("4G温湿度", 2));
@@ -492,17 +511,22 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
     // 机组一直在运行，不挂「运行 / 停机」变色（那个会复制材质，盘管变蓝、加热管发红就改不到了）
     Object.assign(room, { U, coilM, heatM, drops, steam, wheel, segX, UB, UT, wv: waves(FG, [8.3, y + 1.78, -2.88], { size: 0.32 }), link: link(LINKS, s, F_CLOUD, { color: BLUE, lift: 0.8, dots: 3, speed: 0.5 }) });
   });
-  // 485 总线：1F 电箱里 FQ12 底下出线，箱内并到 1F W03G；往东出箱，沿墙竖着串到 2F、3F 的 W03G 电箱（从电箱东侧进）；FQ12 每次轮询，线上有绿色光点跑过去
+  // 485 总线：1F 电箱里 FQ12 底下出线，箱内绕到 1F W01P 底下、从下往上插进 485 端子；往东出箱，沿墙竖着串到 2F、3F 的 W01P 电箱（从电箱东侧进，
+  //   箱里沿底下往西走到 W01P 底下，同样插进 485 端子；W01P 哪两位接 FQ12 待核）；FQ12 每次轮询，线上有绿色光点跑过去
+  //   W01P 的位置、底边和上面电箱里一样：1F 中心 x 9.27、2F / 3F 9.3，底边比电箱底高 0.084 米；485 端子进线孔在 x +4.5 mm、底面往上 18 mm、离安装板 0.06 米（模型 z 32）
   const F_BUS = (() => {
-    const y = FLOORS[0] + FLF, Z = -2.94, yb = y + 1.07;
+    const y = FLOORS[0] + FLF, Z = -2.94, yb = y + 1.07, WIN = 0.084 + 12 * 0.0015, ZW = -2.96 + 0.012 + 32 * 0.0015;
     const fq = [[9.44, y + 1.12, Z], [9.44, yb, Z]]; // FQ12 底边 → 往下
-    const in1 = [...fq, [9.3, yb, Z], [9.3, y + 1.12, Z]]; // 箱内 → 1F W03G 底边
-    wire(FG, in1, 0.006);
+    const up = (x, yy) => [[x, yy + 1.07, Z], [x, yy + 1.07, ZW], [x, yy + 1.0 + WIN, ZW]]; // 到 W01P 底下 → 往前 → 往上插进 485 端子
+    const in1 = [...fq, ...up(9.27 + 0.006, y)]; // 箱内 → 1F W01P 底下
+    wire(FG, in1, 0.004);
     wire(FG, [[9.44, yb, Z], [9.75, yb, Z], [9.75, FLOORS[2] + FLF + 1.25, Z]]);
     return FLOORS.slice(0, 3).map((yy, k) => {
       if (!k) return pulse(FG, curveOf(in1), { color: GREEN, r: 0.012 });
-      const pts = [...fq, [9.75, yb, Z], [9.75, yy + FLF + 1.25, Z], [9.61, yy + FLF + 1.25, Z]];
-      wire(FG, pts.slice(-2));
+      const Y = yy + FLF, inK = [[9.61, Y + 1.25, Z], [9.58, Y + 1.25, Z], [9.58, Y + 1.07, Z], ...up(9.3 + 0.006, Y)]; // 箱东侧进来 → 往下 → 沿底下往西到 W01P 底下
+      wire(FG, [[9.75, Y + 1.25, Z], [9.61, Y + 1.25, Z]]);
+      wire(FG, inK, 0.004);
+      const pts = [...fq, [9.75, yb, Z], [9.75, Y + 1.25, Z], ...inK];
       return pulse(FG, curveOf(pts), { color: GREEN, r: 0.025 });
     });
   })();
@@ -565,7 +589,7 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
       fFlash = 3;
       fPoll = 0;
       const lines = F_ROOMS.map((r) => `${r.name.slice(5)}：${actText(r.acts)}`).join("　");
-      say(`<b>${S.name} · 室外 ${S.out}</b>4G 温湿度把读数报上云，FQ12 在现场经 485 下发给三层 W03G：${lines}`, 6, 2);
+      say(`<b>${S.name} · 室外 ${S.out}</b>4G 温湿度把读数报上云，FQ12 在现场经 485 下发给三层 W01P：${lines}`, 6, 2);
     }
   };
   applySeason(false);
@@ -638,7 +662,7 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
     const fShow = shown(FG);
     WX(dt, SEASONS[FS.season].wx, fShow);
     fFlash = Math.max(0, fFlash - dt);
-    fPoll = (fPoll + dt) % 4; // FQ12 每 4 秒（场景里）轮询一次三层 W03G
+    fPoll = (fPoll + dt) % 4; // FQ12 每 4 秒（场景里）轮询一次三层 W01P
     F_BUS.forEach((p, k) => p(fShow ? (fPoll - k * 0.25 >= 0 && fPoll - k * 0.25 <= 1 ? fPoll - k * 0.25 : null) : null));
     F_ROOMS.forEach((room) => {
       const a = new Set(room.acts);
@@ -709,12 +733,12 @@ export function mountEast(X, { FLOORS, GRADE, dropWall }) {
     },
     {
       id: "F", label: LBL_F, title: "F 楼 · 直膨机",
-      sys: "照 09 直膨机控制：每层一台风管送风式恒温恒湿直膨机，前面板剖开看四段（表冷 · 电加热 · 加湿 · 风机）；每层电箱里 W03G 一根通讯线接内机电控盒，箱里 24V 电源同时给 4G 温湿度供电，温湿度报上云；1F 电箱里 FQ12 本地闭环，485 串三层 W03G。点天气看三间房各自怎么调。",
+      sys: "照 09 直膨机控制：每层一台风管送风式恒温恒湿直膨机，前面板剖开看四段（表冷 · 电加热 · 加湿 · 风机）；每层电箱里 W01P 一根 485 通讯线接内机电控盒、配一个 30W开关电源供电，箱里另一个 24V 电源给 4G 温湿度供电，温湿度报上云；1F 电箱里 FQ12 本地闭环，485 串三层 W01P。点天气看三间房各自怎么调。",
       ops: [
         SEASON_OPS.slice(0, 2),
         SEASON_OPS.slice(2, 4),
         ...F_ROOMS.map((room, k) => [`看 ${room.name} 的机组四段`, fly(FG, [7.6, FLOORS[k] + 2.2, -0.9], [8.2, FLOORS[k] + 2.8, -2.4])]),
-        ["看 1F 电箱（W03G + FQ12）和 4G 温湿度供电", fly(FG, [9.3, FLOORS[0] + 1.97, 1.4], [9.05, FLOORS[0] + 1.55, -2.9])],
+        ["看 1F 电箱（W01P + FQ12）和 4G 温湿度供电", fly(FG, [9.3, FLOORS[0] + 1.97, 1.4], [9.05, FLOORS[0] + 1.55, -2.9])],
       ],
       rows: () => [["室外", `${SEASONS[FS.season].name} · ${SEASONS[FS.season].out}`], ...F_ROOMS.map((room, k) => {
         const [T, RH] = roomRead(room, k);
