@@ -22,6 +22,8 @@ import { mountCampus } from "./campus.js";
 import { buildLibA, LIB_MODES, LIB } from "./lib-a.js";
 import { buildCabinetInterior } from "./kit/cabinet-interior.js";
 import { mountLibrary } from "./plan-library.js";
+import { mountEquipmentNameplates } from '../../src/equipment-nameplates.js';
+import { mountCloudInteraction } from '../../src/cloud-interaction.js';
 import { hotelRoom } from "./plans/room-kit.js"; // 酒店客房（11-09 01-1：原来的 guestRoom 只有一张床和一个床头柜，太简陋）
 import { buildChillerCabs } from "./chiller-cabs.js";
 import feiyiLogo from "../../src/assets/feiyi-logo.svg?inline"; // 加载遮罩上的飞奕标识（和控制柜门上的是同一个文件）。?inline：直接嵌在代码里，遮罩一出来标识就在，不用再等一次下载
@@ -1324,8 +1326,9 @@ onFrame((dt, r, st) => {
     if (!F.card) return;
     if (!F.fitted) F.fitted = F.fitScreen();
     F.card.card.position.y = -0.035 + (1 - CARD.t) * 0.09; // 插到底：槽口上露出约 3 厘米；拔出：整张卡悬在槽口上方
-    F.card.lamp.material.emissiveIntensity = CARD.in ? 1.5 : 0; // 取电指示灯：插卡就亮（得电），不等空调开；拔卡灭成暗灰
-    if (F.card.lampOn !== CARD.in) F.card.lamp.material.color.set(CARD.in ? "#3fd27a" : "#4a4f52"), (F.card.lampOn = CARD.in);
+    const cardLampMaterial = F.card.lamp.userData.preGhost ?? F.card.lamp.material;
+    cardLampMaterial.emissiveIntensity = CARD.in ? 1.5 : 0;
+    if (F.card.lampOn !== CARD.in) cardLampMaterial.color.set(CARD.in ? "#3fd27a" : "#4a4f52"), (F.card.lampOn = CARD.in);
     const scr = !CARD.in ? 0 : on ? 2 : 1;
     if (F.lit !== scr) F.screen(scr), (F.lit = scr);
   });
@@ -1395,6 +1398,8 @@ const CAMPUS = mountCampus(X, {
 });
 LIBUI = mountLibrary(X, { A: A_LIB, retro: RETRO, campus: CAMPUS, lite: LITE });
 if (LITE) LIBUI.prehide(LIB_SEQ);
+mountEquipmentNameplates(X, { library: LIB, enabled: () => [10, 12].includes(LIB.plan?.mode) });
+mountCloudInteraction(X, { library: LIB, anchors: () => LIB.plan?.cloudAnchors?.() });
 X.start();
 // 网址带 lib=N：模型都加载完（连续 0.3 秒没有新的开始加载；最多等 10 秒）→ 进 A 楼、打开方案库第 N 条、镜头直接到位 → 下一帧淡出遮罩
 if (LIB_VEIL) {

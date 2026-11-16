@@ -1,13 +1,8 @@
-// 每个方案的交付清单（像购物车；2026-11-13 用户：原来叫「配置清单」，云平台、小程序和设备一起交付，改叫交付清单），页面右栏：上面填项目规模（主机几台、水泵几台……），中间是配套清单（图、名称、配套规则、数量），下面是合计。
-// 计算（配套规则、数量、合计）在 cart.js。单价不在网页里（2026-11-11 起）：登录后向接口要，已按这个账号的折扣算好（auth.js 的 usePrices）；
-//   看不到价的（没登录、角色不看价、客户分享页）价格和合计都不显示。
-// 能发分享链接的账号，标题右边有「分享给客户」：把这一条方案和现在填好的数量发给客户（客户不用登录，只看这一条，没有价格）。
-// share：客户打开分享链接时（ShareView.jsx）传进来的数量，这时清单只读、没有价格、没有收起和分享按钮，产品名不能点。
 import { useEffect, useMemo, useRef, useState } from "react";
-import { cartOf, selfRateOf, UNIT, yuan, scaleOf, autoQty, priceOf, totalOf, loadCart, saveCart } from "./cart.js";
+import { cartOf, selfRateOf, UNIT, scaleOf, autoQty, loadCart, saveCart } from "./cart.js";
 import RubberSegment from "./RubberSegment.jsx";
 import { Btn, Counter, RateTag } from "./ui.jsx";
-import { api, loginHref, useMe, usePrices, pricesOn } from "./auth.js";
+import { api, useMe } from "./auth.js";
 import { siteUrl } from "../../app/base.ts";
 import { Modal } from "./Account.jsx";
 import { NODE, SCENE_OF, sceneHref } from "./model.js";
@@ -15,8 +10,7 @@ import { NODE, SCENE_OF, sceneHref } from "./model.js";
 // 中间的 3D 跟着这里的「项目规模」加减（2026-11-11 用户：01 第 ⑥ 块的台数、清单和这里重复，合成一张，只留这里）。
 // 列在这里的方案（原文行号）才把数字发给中间的 3D（app/pages/ScenePage.tsx 收）；改了数字，3D 翻到第 ⑥ 块，按这里的数画；3D 自己第 ⑥ 块的台数、清单就藏掉。
 // 先试第 2 条「主机+室内温度计」（12），同一天用户要求小投资 4 条都这样：8 单控主机+天气预报、12、18 单控水泵已有变频器、24 主机+已有变频器+室内温度计（01 方案库第 1～4 条）
-// 2026-11-14 合并 09～12 号方案库时按各 PR 说明加：249、273（11 多联机 lib=1、2，「外机系统」）、284（09 直膨机 lib=1，「主机」）、295、306、309（10 风管机 lib=1、3、4，「主机」「风管机」「点位数」）、316、321（12 分体机 lib=1、2，「主机」）
-const SYNC_3D = new Set([8, 12, 18, 24, 249, 273, 284, 295, 306, 309, 316, 321]);
+const SYNC_3D = new Set([8, 12, 18, 24, 47, 59, 78, 143, 155, 161, 169, 185, 191, 195, 201, 206, 214, 221, 228, 237, 242, 263, 249, 273, 284, 295, 306, 309, 316, 321]);
 
 // 有两种装法的方案（data/index-tree.json 里写了 ways，现在是 8、18）：清单上方「方式一 / 方式二」切换，和中间 3D 的装法按钮联动（2026-11-13 用户）。
 //   这里 → 3D：调 01 对外留的 window.__lib.setWay(0 / 1)（exhibits/new-build/plan-library.js），3D 打开时（want-scale）也同步一次；
@@ -74,8 +68,6 @@ export default function Cart({ l, onFold, share }) {
   const [way, setWay] = useState(() => (share ? (Number.isInteger(share.way) ? share.way : 0) : loadCart(l).way));
   const { scheme: s, items, bases, ways } = useMemo(() => cartOf(l, way), [l, way]);
   const me = useMe();
-  const prices = usePrices();
-  const showPrice = !share && prices && typeof prices === "object";
   const [sharing, setSharing] = useState(false);
   // 换方案时 App 按方案重建这个组件（key），规模和手动数量从本次浏览记下的接着用（没有就是默认值）；改了就记下，看完 3D 回来还在
   //   客户分享页：用发链接的人当时填的数，不记、不能改
@@ -160,10 +152,9 @@ export default function Cart({ l, onFold, share }) {
     const drop = items.filter((x) => (x.base === b || x.max?.some(([m]) => m === b)) && x.mk in manual).map((x) => x.mk);
     if (drop.length) setManual(Object.fromEntries(Object.entries(manual).filter(([k]) => !drop.includes(k))));
   };
-  const qty = (x) => manual[x.mk] ?? autoQty(x, scale);
-  const unit = (x) => priceOf(x, prices);
-  const total = totalOf(items, qty, prices);
-  const num = (v) => <span className="w-10 text-center text-[15px] font-semibold text-zinc-900">{v}</span>; // 客户分享页：只读的数
+  const bundle = items.find(item => !item.origin && item.raw?.startsWith("蒸发冷配套设备"));
+  const qty = (x) => x.bundle && bundle ? manual[bundle.mk] ?? autoQty(bundle, scale) : manual[x.mk] ?? autoQty(x, scale);
+  const num = (value) => <span className="w-10 text-center text-[15px] font-semibold text-zinc-900">{value}</span>;
 
   return (
     <div className={card}>
@@ -202,28 +193,26 @@ export default function Cart({ l, onFold, share }) {
           ))}
         </div>
       )}
-      {/* 清单一行照购物车：大图 | 名称、配套规则标签、价格 + 数量 */}
       <ul className="m-0 flex-1 list-none overflow-auto px-3.5 py-1">
         {items.map((x) => {
           const link = x.id && !share; // 客户分享页进不了产品页，名字和图不能点
           const Img = link ? "a" : "span";
-          const count = share ? <span className="text-[13px] text-zinc-500">× {num(qty(x))}</span> : <Counter value={qty(x)} onChange={(v) => setManual({ ...manual, [x.mk]: v })} />;
+          const count = x.indicative ? <span className="text-xs text-zinc-500">{x.indicative}</span> : share || x.bundle ? <span className="text-sm font-semibold text-zinc-700">× {qty(x)}</span> : <Counter value={qty(x)} onChange={(value) => setManual({ ...manual, [x.mk]: value })} />;
           // 两种装法清单里产品库没有的（空气开关、标准箱 / 飞奕箱、飞奕云平台、小程序）：先做没有图的文字卡，要不要补图由用户 / 主理人定
           if (x.way && !x.img)
             return (
-              <li key={x.mk} data-ui="item" className="flex items-center gap-3 py-3">
+              <li key={x.mk} data-ui="item" data-equipment={x.name} className="flex items-center gap-3 py-3">
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <b className="text-base leading-snug text-zinc-900">{x.name}</b>
                   <span className="self-start rounded-[5px] bg-zinc-100 px-2 text-xs leading-relaxed text-zinc-600">{x.rule || "按项目配置"}{x.tip && `（${x.tip}）`}</span>
-                  {showPrice && (unit(x) ? <span className="pt-1 text-lg font-bold leading-none text-brand"><i className="mr-px text-xs not-italic">¥</i>{unit(x)}</span> : <em className="pt-1 text-[13px] not-italic text-zinc-500">暂无报价</em>)}
                 </div>
                 {count}
               </li>
             );
           return (
-            <li key={x.mk} data-ui="item" className="grid grid-cols-[96px_1fr] gap-3 py-3">
+            <li key={x.mk} data-ui="item" data-equipment={x.name} className="grid grid-cols-[96px_1fr] gap-3 py-3">
               <Img className="block size-24 overflow-hidden rounded-[10px] bg-zinc-100 [a&]:hover:ring-2 [a&]:hover:ring-zinc-400" {...(link && { href: `products/?id=${encodeURIComponent(x.id)}`, title: `查看 ${x.id} 详情` })}>
-                {x.img && <img src={x.img} alt="" className="block size-full object-cover" />}
+                {x.img ? <img src={x.img} alt="" className="block size-full object-cover" /> : <span className="grid size-full place-items-center px-2 text-center text-xs text-zinc-500">{x.name}</span>}
               </Img>
               <div className="flex min-w-0 flex-col gap-0.5">
                 {link ? (
@@ -231,18 +220,9 @@ export default function Cart({ l, onFold, share }) {
                 ) : (
                   <b className="text-base leading-snug text-zinc-900">{x.name}</b>
                 )}
+                {x.origin && <span className="text-xs font-medium text-brand">{x.origin}</span>}
                 <span className="self-start rounded-[5px] bg-zinc-100 px-2 text-xs leading-relaxed text-zinc-600">{x.rule || "按项目配置"}{x.tip && `（${x.tip}）`}</span>
-                <div className="mt-auto flex items-center justify-between pt-1.5">
-                  <span className="text-lg font-bold leading-none text-brand">
-                    {!showPrice ? null : unit(x) ? (
-                      <>
-                        <i className="mr-px text-xs not-italic">¥</i>
-                        {unit(x)}
-                      </>
-                    ) : (
-                      <em className="text-[13px] font-normal not-italic text-zinc-500">暂无报价</em>
-                    )}
-                  </span>
+                <div className="mt-auto flex items-center justify-end pt-1.5">
                   {count}
                 </div>
               </div>
@@ -253,17 +233,11 @@ export default function Cart({ l, onFold, share }) {
       {s.notes.map((t, i) => (
         <p key={i} className="mx-3.5 mt-1.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">{t}</p>
       ))}
-      <div data-ui="total" className="flex flex-col items-end gap-1.5 border-t border-zinc-100 px-3.5 pb-3.5 pt-3 text-[13px] text-zinc-500">
-        {showPrice ? (
-          <span>
-            合计 <b className="text-2xl text-brand">{yuan(total)}</b>
-          </span>
-        ) : (
-          !share && pricesOn(me) && me?.status === "anon" && <a href={loginHref()} className="text-[13px] text-brand no-underline hover:underline">登录后显示价格 ›</a>
-        )}
-        {/* 节能率报这一项自己省多少（原文「5%*50%」的 5%），不是乘了占比以后的系统省（2026-11-11 用户） */}
-        {selfRateOf(l) && <RateTag rate={selfRateOf(l)} />}
-      </div>
+      {selfRateOf(l) && (
+        <div data-ui="benefits" className="flex flex-col items-end gap-1.5 border-t border-zinc-100 px-3.5 pb-3.5 pt-3 text-[13px] text-zinc-500">
+          {Number(l) === 185 ? <span className="text-xs">原方案估算 {selfRateOf(l)} · 更换后实测核定</span> : <RateTag rate={selfRateOf(l)} />}
+        </div>
+      )}
     </div>
   );
 }

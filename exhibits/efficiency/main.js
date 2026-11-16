@@ -2099,7 +2099,7 @@ function makeTour(mode) {
       exit: () => (INST.burst = false),
       tick: () => (INST.day = DEMO.t < 6 ? 0 : Math.min(7, 1 + Math.floor(((DEMO.t - 6) / 4.4) * 7))) }),
     step({ dur: 8, text: m2 ? "出结果：冷量用热量表实测（±5%）· 机房能效 2.86 · 节能空间约 43%（看右上角）" : "出结果：冷量按主机数据估算（±15%）· 机房能效约 2.86 · 节能空间约 43%（看右上角）",
-      sub: [[0, "机房能效"], [1.8, "节能空间"], [3.4, "年省电费 · 减碳"]],
+      sub: [[0, "机房能效"], [1.8, "节能空间"], [3.4, "年节电量 · 减碳"]],
       enter: () => ((INST.phase = "done"), (INST.day = 7), boardTab("result")),
       at: [[0.3, () => boardHi([EB.eer.closest(".eb-hero")])], [1.8, () => boardHi([EB.k1.closest(".eb-kpi")])], [3.4, () => boardHi([EB.k2.closest(".eb-kpi"), EB.k3.closest(".eb-kpi")])], [6.0, () => boardHi([])]],
       exit: () => boardHi([]) }),
@@ -2337,7 +2337,7 @@ board.innerHTML = `
       <div class="eb-src" data-eb="src"></div>
       <div class="eb-kpis">
         <div class="eb-kpi"><b data-eb="k1"></b><span>节能空间</span></div>
-        <div class="eb-kpi"><b data-eb="k2"></b><span>年省电费</span></div>
+        <div class="eb-kpi"><b data-eb="k2"></b><span>年节电量</span></div>
         <div class="eb-kpi"><b data-eb="k3"></b><span>年减碳</span></div>
       </div>
       <div class="eb-sub"><span>用电构成</span><i data-eb="kw"></i></div>
@@ -2359,8 +2359,7 @@ function boardTab(name) {
 board.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => boardTab(b.dataset.tab)));
 const EB = Object.fromEntries([...board.querySelectorAll("[data-eb]")].map((el) => [el.dataset.eb, el]));
 const PARTS = [["主机", "chillerKw", "#35b56e"], ["冷冻泵", "chwpKw", "#2f7fe0"], ["冷却泵", "cwpKw", "#1fb5a8"], ["冷却塔", "towerKw", "#7a5af0"]];
-// 收益估算（教学示意）：机房按满负荷当量每年运行 2000 小时；电价按 1 元/kWh；电网排放因子按 0.57 kg CO₂/kWh（全国电网平均，取整）
-const YEAR_H = 2000, PRICE = 1, CO2 = 0.57;
+const YEAR_H = 2000, CO2 = 0.57;
 let boardKey = "", boardDone = true, boardCount = null;
 function updateBoard(r, st) {
   if (boardCount) {
@@ -2394,12 +2393,12 @@ function updateBoard(r, st) {
   EB.stack.innerHTML = PARTS.map(([n, k, c]) => `<i style="flex:${r[k]};background:${c}" title="${n} ${fmt(r[k], 0)} kW · ${fmt((r[k] / r.plantKw) * 100, 0)}%"></i>`).join("");
   EB.legend.innerHTML = PARTS.map(([n, k, c]) => `<span><i style="background:${c}"></i>${n}<b>${fmt((r[k] / r.plantKw) * 100, 0)}%</b></span>`).join("");
   EB.find.innerHTML = `<b>!</b>冷冻水温差只有 ${fmt(DT, 1)} ℃（设计 5 ℃），水泵定频全开`;
-  EB.note.textContent = `教学示意 · 收益按每年 ${YEAR_H} h、${PRICE} 元/kWh、${CO2} kg CO₂/kWh 估算`;
+  EB.note.textContent = `教学示意 · 节电与减碳按每年 ${YEAR_H} h、${CO2} kg CO₂/kWh 估算`;
   const saveKwh = r.plantKw * YEAR_H * r.saving;
   const nums = (f) => {
     EB.eer.textContent = fmt(r.eer * f, 2);
     EB.k1.innerHTML = `${fmt(r.saving * 100 * f, 0)}<small>%</small>`;
-    EB.k2.innerHTML = `${fmt(((saveKwh * PRICE) / 1e4) * f, 1)}<small>万元</small>`;
+    EB.k2.innerHTML = `${fmt((saveKwh / 1e4) * f, 1)}<small>万 kWh</small>`;
     EB.k3.innerHTML = `${fmt(((saveKwh * CO2) / 1000) * f, 0)}<small>t</small>`;
   };
   boardCount = countUp ? { t0: performance.now(), nums } : null;

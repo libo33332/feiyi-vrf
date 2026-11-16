@@ -13,18 +13,24 @@ export function publicProduct(id, scale = 1) {
 }
 
 export function productReady(model) {
+  const loadingError = error => new Error("公共产品未载入：" + model.userData.publicProduct, { cause: error });
+  if (model.userData.ready) return model.userData.ready.then(() => model, error => { throw loadingError(error); });
   if (model.children.length) return Promise.resolve(model);
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
+    function cleanup() {
       model.removeEventListener("loaded", loaded);
-      reject(new Error("公共产品未载入：" + model.userData.publicProduct));
-    }, 30000);
+      model.removeEventListener("error", failed);
+    }
     function loaded() {
-      clearTimeout(timeout);
-      model.removeEventListener("loaded", loaded);
+      cleanup();
       resolve(model);
     }
+    function failed(event) {
+      cleanup();
+      reject(loadingError(event.error));
+    }
     model.addEventListener("loaded", loaded);
+    model.addEventListener("error", failed);
   });
 }
 

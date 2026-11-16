@@ -504,7 +504,10 @@ export function buildLibA(X, ctx0) {
     // 加装件：这一步正在装的按时间长出来（装回去时 0.4 秒收回），别的直接摆好
     for (const a of ANIMS) {
       const target = LIB.open && a.schemes.includes(mode) && LIB.installed.has(a.key) ? 1 : 0;
-      a.u = !LIB.anim.has(a.key) ? target : target > a.u ? Math.min(1, a.u + dt / a.dur) : Math.max(target, a.u - dt / 0.4);
+      const animationDelta = LIB.stage === 4 && LIB.installPaused && [10, 12].includes(mode) ? 0 : dt;
+      const synchronized = LIB.open && LIB.stage === 4 && [10, 12].includes(mode) && LIB.anim.has(a.key) && target;
+      const duration = synchronized && mode === 10 ? (P.steps[window.__lib?.S.step ?? 0].duration ?? 3) * .85 : a.dur;
+      a.u = synchronized ? Math.min(1, (LIB.installElapsed ?? 0) / duration) : !LIB.anim.has(a.key) ? target : target > a.u ? Math.min(1, a.u + animationDelta / a.dur) : Math.max(target, a.u - animationDelta / 0.4);
       if (a.u !== a.shown) a.set(a.u), (a.shown = a.u);
     }
     // 云平台位置、大小
@@ -516,7 +519,7 @@ export function buildLibA(X, ctx0) {
     PORT.opacity = 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(T * 5)); // 485 口闪
     // ⑤ 效果计时（画面为主的方案）
     const fxOn = LIB.open && LIB.fx && !!P?.v2;
-    if (fxOn) LIB.fxT += dt;
+    if (fxOn && !LIB.presentationMoving) LIB.fxT += dt;
     LIB.fxDone = fxOn && LIB.fxT >= (P.fx?.dur ?? 3.4);
     // quiet：这一块收起主机名、柜子「点击开门」这几块牌子，免得和天气卡片、功率、指令牌叠在一起
     { const quiet = LIB.open && !!st?.quiet;

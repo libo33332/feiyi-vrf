@@ -91,6 +91,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
 
   // ---------- 点击聚焦 ----------
   let flight = null;
+  document.addEventListener("visibilitychange", () => { if (flight) flight.lastTime = performance.now(); });
   function focusOn(entry, { done, skipAction = false } = {}) {
     const bounds = new THREE.Box3().setFromObject(entry.root);
     const centre = bounds.getCenter(new THREE.Vector3());
@@ -534,7 +535,9 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     flow.speed.value = result.flowSpeed ?? 1;
     flow.time.value += dt * 0.9 * (result.flowSpeed ?? 1);
     if (flight) {
-      flight.t = Math.min(1, flight.t + dt / 1.1);
+      const flightDelta = document.hidden || flight.paused?.() ? 0 : flight.lastTime == null ? dt : Math.max(0, (now - flight.lastTime) / 1000);
+      flight.lastTime = now;
+      flight.t = Math.min(1, flight.t + flightDelta / (flight.duration ?? 1.1));
       const e = flight.t < 0.5 ? 4 * flight.t ** 3 : 1 - (-2 * flight.t + 2) ** 3 / 2;
       camera.position.lerpVectors(flight.fromPos, flight.toPos, e);
       controls.target.lerpVectors(flight.fromTarget, flight.toTarget, e);
@@ -555,8 +558,9 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     window.__scene = { THREE, scene, camera, controls, state: st, setMode, focusOn, FOCUS, pieces, world, modes, PIPES };
   };
   // 镜头飞到指定位置（场景自己的演示动画用）
-  const flyTo = (pos, target) => (flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...pos), toTarget: new THREE.Vector3(...target) });
-  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, flyTo, state: st, start, $, setCardFilter: (fn) => ((cardFilter = fn), syncPanel()), setMode, modes, onPanel: (fn) => panelHooks.push(fn), refreshPanel: () => syncPanel(), camera, controls };
+  const flyTo = (pos, target, options = {}) => (flight = { t: 0, lastTime: performance.now(), ...options, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...pos), toTarget: new THREE.Vector3(...target) });
+  const cancelFlight = () => { flight = null; };
+  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, flyTo, isFlying: () => !!flight, cancelFlight, state: st, start, $, setCardFilter: (fn) => ((cardFilter = fn), syncPanel()), setMode, modes, onPanel: (fn) => panelHooks.push(fn), refreshPanel: () => syncPanel(), camera, controls };
 }
 
 // 平滑跟随
