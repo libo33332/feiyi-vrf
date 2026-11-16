@@ -596,7 +596,7 @@ function Prices({ d, act, edit, setEdit }) {
         .map((id) => {
           const to = productIdOf(id);
           const p = PRODUCT_GROUPS.flatMap((g) => g.list).find((x) => x.id === to);
-          return { id, name: id, img: thumbOf(to), orphan: p && used.has(to) ? `配置清单里按「${p.third ? p.name : p.id}」的价算` : "没有方案用到" };
+          return { id, name: id, img: thumbOf(to), orphan: p && used.has(to) ? `交付清单里按「${p.third ? p.name : p.id}」的价算` : "没有方案用到" };
         }),
     });
     return out;

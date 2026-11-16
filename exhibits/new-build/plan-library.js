@@ -151,6 +151,8 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     const p = INDEX.find((x) => x.seq === S.seq);
     const P = p && PLANS[p.seq];
     panel.classList.toggle("lib-textonly", !!p && !P);
+    // ① 原本状态不列产品卡片（2026-11-13 用户：「原本状态显示要加装的产品会让人误解」——那时候还没装，卡片从 ② 推荐产品起才出）
+    panel.classList.toggle("lib-s1", !!P && S.stage === 1);
     stages.hidden = !P;
     prevBtn.hidden = nextBtn.hidden = !P;
     if (!p) return void (detail.innerHTML = "");
@@ -189,6 +191,16 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
       const fill = i < cur ? 100 : i > cur ? 0 : ks.length > 1 ? Math.round((sub / (n + 1)) * 100) : 100;
       return `<button type="button" class="lib-chip${i === cur ? " on" : i < cur ? " done" : ""}" data-lib-stage="${ks[0]}" style="--p:${fill}%"><span>${NUM[i]}</span>${SLOT[i]}</button>`;
     }).join("");
+    requestAnimationFrame(fitBody); // 产品卡片在这之后才换（X.refreshPanel），下一帧再量
+  }
+  // 讲解条放不下（⑤ 台数 + 清单行多、首页窄框）时只让上面的讲解和清单在自己那块里滚，①～⑤ 进度和产品卡片不动。
+  //   11-13 用户截图：原来是整条讲解条滚动、进度那一行单独铺一块不透明的底色挡住滚上来的字，背后 3D 一变颜色（例如绿色主机）那一行就成了一块色差的长方形
+  function fitBody() {
+    detail.style.maxHeight = "";
+    detail.classList.remove("lib-scroll");
+    if (!LIB.open || panel.hasAttribute("data-folded")) return;
+    const over = panel.scrollHeight - panel.clientHeight;
+    if (over > 1) (detail.style.maxHeight = `${Math.max(56, detail.offsetHeight - over)}px`), detail.classList.add("lib-scroll"); // lib-scroll：底边渐隐，看得出下面还有
   }
   // 节能效益：跳过演示 = 演示时间直接拨到结束（LIB.fxDone，计算卡片出来、各条的读数牌是放完的样子），镜头去巡看的最后一处（2026-11-11 用户）；
   //   再放一遍 = 时间拨回 0，巡看从第一处重新自己走（不然跳过以后再放，镜头会停在最后一处）
@@ -509,8 +521,9 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
   // 底部面板上沿：右侧园区面板（A 楼 · 水机系统）按它限高，不压住底部面板的「收起」（产品多时底部面板会变成两行）
   const panelTop = () => document.documentElement.style.setProperty("--fs-panel-top", `${Math.round(panel.getBoundingClientRect().top)}px`);
   panelTop();
-  addEventListener("resize", () => (panelTop(), LIB.open && fit()));
+  addEventListener("resize", () => (panelTop(), LIB.open && fit(), fitBody()));
   new ResizeObserver(() => (panelTop(), LIB.open && fit())).observe(panel);
+  { const kitEl = X.$("[data-kit]"); if (kitEl) new ResizeObserver(() => fitBody()).observe(kitEl); } // 产品卡片换行、图片加载完变高时重新量
 
   // ---------- 点击 ----------
   // 捕获阶段：在方案库里点了楼号条 / 楼名（会换楼或回园区），先退出方案库，再让园区照常处理
@@ -533,7 +546,12 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     const st = t.closest("[data-lib-stage]");
     if (st && !st.disabled) return setStage(Number(st.dataset.libStage));
     const wy = t.closest("[data-lib-way]");
-    if (wy) return setWay(Number(wy.dataset.libWay));
+    if (wy) { // 点了 3D 里的装法按钮：嵌在首页时告诉首页（右边交付清单跟着换装法，2026-11-13 和 main 窗口约好的格式）；首页调 setWay 不走这里，不会来回发
+      const i = Number(wy.dataset.libWay);
+      setWay(i);
+      if (window.parent !== window) try { window.parent.postMessage({ type: "bbx-lib-way", seq: S.seq, way: wayI(S.seq), key: wayKey(S.seq) }, location.origin); } catch (err) { console.warn("方案库：装法没能告诉首页", err); }
+      return;
+    }
     if (t.closest("[data-lib-skip]")) return skipFx();
     if (t.closest("[data-lib-replay]")) return replayFx();
     const td = t.closest("[data-lib-tour]");
@@ -568,6 +586,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     const list = detail.querySelector(".lib-bom");
     if (list) list.innerHTML = bomRows(S.seq);
     X.refreshPanel();
+    fitBody();
   }
   detail.addEventListener("input", (e) => {
     const inp = e.target.closest("[data-lib-qty]");

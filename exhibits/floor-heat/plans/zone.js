@@ -73,7 +73,7 @@ export default function buildZone(ctx) {
   const WZ = BOX.z - BOX.d / 2 + 0.03 + ZW; // 线在后墙线槽里的 z
   const TRY = F1 + 2.15; // 1F 箱顶上那段线槽的标高（箱顶 F1 + 2.05）
   const XC = (k) => 6.19 + 0.012 * k, XS = (k) => 6.255 + 0.012 * k; // 西头竖着那段线槽里：控制线、信号线
-  const CLOUD8 = [9.6, F1 + 2.7, -1.2]; // 云平台：房子东边外面、1F 设备间旁（上云的蓝线短）
+  const CLOUD8 = [10.2, F1 + 2.0, 0.6]; // 11-13 用户：云平台放到楼东边外面、半空，大小跟着镜头远近 // 云平台：房子东边外面、1F 设备间旁（上云的蓝线短）
   const CLOUD6 = [9.9, F1 + 3.2, -1.2];
   const CORD = "#1e2124", RED = "#d8322b", BLK = "#1d1f22", DOT = "#b8ffcf";
   const nAll = () => (stage6() ? Math.max(1, Math.round(LIB.qty?.zones ?? N)) : N); // ⑥ 填的分区数
@@ -277,7 +277,7 @@ export default function buildZone(ctx) {
   // ⑤ 节能效益时间线（秒；2026-11-13 用户嫌快，5.8 → 13.6 秒）：① 各路 → 云平台 0～6（光点 1.0～3.0，云平台说话 3.4，下发 4.4～5.8）
   //   ② 次卧关阀 6～11，镜头 7.1 到位后：FQ71A → 阀 7.3～8.9，阀 9.0～10.6 转到关，10.2 这一路停水 ③ 2F 次卧 11 起，镜头 12.1 到位，12.3 出结论
   const TL = { s: [6.0, 11.0], sig: [1.0, 3.0], say: 3.4, dn: [4.4, 5.8], cmd: [7.3, 8.9], shut: [9.0, 10.6], stop: 10.2, note: 12.3, dur: 13.6 };
-  item(() => LIB.fx && LIB.fxT > TL.say && tour0(), MS, X.tag(SIG, `2F 次卧回水 <b>43.5 ℃</b>：几乎不降温，没在用热 → 关掉这一路`, [CLOUD8[0], CLOUD8[1] + 0.6, CLOUD8[2]], `${TG} tag-cmd`));
+  const cloudSay = item(() => LIB.fx && LIB.fxT > TL.say && tour0(), MS, X.tag(SIG, `2F 次卧回水 <b>43.5 ℃</b>：几乎不降温，没在用热 → 关掉这一路`, [CLOUD8[0], CLOUD8[1] + 0.6, CLOUD8[2]], `${TG} tag-cmd`));
   const tNote = item(() => LIB.fx && LIB.fxT > TL.note, MS, T("", [2.6, F2 + 1.5, 0.4], `${TG} tag-note`)); // 文字按热源（tick 里 setH）
 
   // ---------- 上云（蓝）、下发（橙）：从装 FQ71A 的那个箱子的箱顶出发；通讯光点：信号线（温度 → FQ71A）、控制线（FQ71A → 次卧电动阀） ----------
@@ -324,6 +324,7 @@ export default function buildZone(ctx) {
   const recBox = (cab, x) => union(bx(x, 0.12), ptBox(V(cab, [REC[0], 0.4, REC[2]]), 0.15));
   const S_DIR = [0.3, 0.24, 1];
   VIEW.f1house = () => ({ box: LIB.plan?.heat === "ground" ? box3([-8, -1.8, -4.1], [8, F2 + 3.1, 3]) : box3([-8, 0, -3], [8, F2 + 3.1, 3]), dir: [0.22, 0.3, 1] }); // 整栋楼：B1 热源、两层房间（水地源热泵：连后墙外的地埋管一起框进来）
+  VIEW.f1inlet = () => ({ box: box3([-5.3, 0.2, -3.2], [-3.4, 2.4, -1.4]), dir: [-0.8, 0.22, 0.55] }); // 市政：热力入口（关断阀、除污器、调节阀、热量表）和板换，从西南前方看（东边看会被板换挡住）
   VIEW.f1field = () => ({ box: box3([-6.0, -1.8, -4.2], [-2.6, 4.5, -1.6]), dir: [-0.55, 0.35, -0.75] }); // 水地源热泵：从东北后方往下看机组背面、穿墙的两根管和地埋管
   VIEW.f1mf = () => ({ box: allBox(), dir: S_DIR });
   VIEW.f1mf1 = () => ({ box: union(mfBox(F1), bx(PX)), dir: S_DIR });
@@ -368,7 +369,7 @@ export default function buildZone(ctx) {
     },
     stages: {
       1: { say: `4 个房间的地暖一直全开：2F 次卧用不上热，那一路照样走热水，${H.waste}。`, keys: ["feel", "nosee", "boil"], doors: [], cam: "f1house", quiet: true,
-        tour: [{ label: "整栋楼", cam: "f1house", hold: 3.4 }, ...(meta.heat === "ground" ? [{ label: "热泵机组 · 室外地埋管", cam: "f1field", hold: 3.6 }] : []), { label: "两层的分集水器", cam: "f1mf" }] }, // 水地源热泵：加一站看地源（11-13 用户）
+        tour: [{ label: "整栋楼", cam: "f1house", hold: 3.4 }, ...(meta.heat === "ground" ? [{ label: "热泵机组 · 室外地埋管", cam: "f1field", hold: 3.6 }] : meta.heat === "city" ? [{ label: "热力入口 · 板式换热器", cam: "f1inlet", hold: 3.6 }] : []), { label: "两层的分集水器", cam: "f1mf" }] }, // 水地源热泵：加一站看地源（11-13 用户）
       2: { keys: ["pre", "cut"], doors: [], cam: "f1mf", quiet: true },
       3: { keys: [], doors: [], cam: "f1mf", quiet: true },
       4: { say: "跟着「下一步」一步步装。", cloudScale: 1.6, quiet: true },
@@ -531,8 +532,11 @@ export default function buildZone(ctx) {
     FBX.tag.userData.pieceVis = !on;
     if (on && PBX.t < 0.85) hide(tSpot, true), hide(tPwO, true); // 箱里的牌子，门没开时收起
     cloud.position.copy(CLOUDV);
-    const s = st?.cloudScale ?? 1;
-    cloud.scale.set(0.7 * s, 0.42 * s, 1);
+    const SCN = st?.cloudScale ?? 1;
+    // 云平台大小跟着镜头远近（11-13 用户：大场景镜头下云太小、看不出在楼外面）：离得越远放得越大，屏幕上大致一样大；近景不小于这一块写的 cloudScale
+    const csc = Math.max(SCN, 0.13 * X.camera.position.distanceTo(CLOUDV));
+    cloud.scale.set(0.7 * csc, 0.42 * csc, 1);
+    cloudSay.position.set(CLOUDV.x, CLOUDV.y + 0.21 * csc + 0.3, CLOUDV.z);
   }
   // 保留区域：B1 热源、水箱、泵，两层设备间（分集水器、立管、箱子）
   const region = [box(-6.7, 0, -3.05, 3.4, 3.7, 1.6), ...FLOORS.map((F) => box(6.12, F - 0.02, -3.05, 8.05, F + 3.0, -1.6))];
