@@ -210,6 +210,10 @@ export function pumpRow(ctx, { modes, inCab = () => true, sysZ = 5.1, detail = (
     });
   }
   const S = { slots: [], st: [], sys: [], frames: 0, hid: false, built: false };
+  // 汇总牌：这一排东头（1# 泵东边，画面右边空着的地方），牌子左边对着锚点往东伸。镜头没拉近这一排时只出这一块：
+  //   ⑥ 讲解条占了大半屏，全景里一台泵只有二十来像素宽，每台泵、每个柜各出一块牌会和主机一排的牌叠成一团（11-15 走查）
+  const sum = X.tag(G, '', [X0 + 0.75, 0.75, PZ], 'tag tag-main tag-lib tag-rule');
+  sum.center.set(0, 0.5);
   function tick(dt, mode) {
     const want = LIB.open && modes.includes(mode) && LIB.stage === 6;
     S.frames = want ? S.frames + 1 : 0;
@@ -237,9 +241,9 @@ export function pumpRow(ctx, { modes, inCab = () => true, sysZ = 5.1, detail = (
       sl.s += ((on ? 1 : 0) - sl.s) * k2;
       sl.g.visible = sl.s > 0.02;
       sl.g.position.set(sl.x, (1 - sl.s) * 1.3, PZ);
-      sl.tag.userData.hidden = !(on && sl.s > 0.9);
-      html(sl.tag, m >= 6 || !full ? `<b>${k + 1}#</b>` : `<b>${k + 1}#</b> 变频`); // 6 台以上间距小、或者镜头没拉近这一排，牌子只写泵号（11-12 首页嵌着框窄）
-      sl.tag.position.y = full ? 1.35 + (k % 2) * 0.25 : 1.3;
+      sl.tag.userData.hidden = !(on && full && sl.s > 0.9);
+      html(sl.tag, m >= 6 ? `<b>${k + 1}#</b>` : `<b>${k + 1}#</b> 变频`); // 6 台以上间距小，牌子只写泵号（11-12 首页嵌着框窄）
+      sl.tag.position.y = 1.35 + (k % 2) * 0.25;
       // 485 示意线：从泵接到自己那个柜 / 箱（双数号泵的柜在西边，单数号的在东边）
       const dx = (k % 2 === 0 ? -1 : 1) * (GAP(m) / 2 - (cab ? CAB.w : 0.34) / 2);
       sl.wire.scale.x = Math.abs(dx);
@@ -256,12 +260,15 @@ export function pumpRow(ctx, { modes, inCab = () => true, sysZ = 5.1, detail = (
       if (st.nb) st.nb.g.visible = !cab;
       const single = 2 * j + 2 > m; // 这个柜只管一台泵
       for (const o of st.oc?.west ?? []) o.visible = !single;
-      st.tag.userData.hidden = !(on && st.s > 0.9);
-      st.tag.position.set(full ? 0 : 0.5, !full ? 2.15 : (cab ? CAB.h : BXH) + 0.75 + (nst > 2 ? (j % 2) * 0.45 : 0), 0); // 短牌往东挪半米、放低：不压后面一排主机的牌；3 个以上相邻的高低错开
+      st.tag.userData.hidden = !(on && full && st.s > 0.9);
+      st.tag.position.y = (cab ? CAB.h : BXH) + 0.75 + (nst > 2 ? (j % 2) * 0.45 : 0); // 3 个以上相邻的高低错开
       const pumps = single ? `${2 * j + 1}#` : `${2 * j + 1}#、${2 * j + 2}#`;
-      // 全牌两行都压在 150 像素以内：⑥ 讲解条占了大半屏，镜头被高度卡住，相邻两个柜在画面上只隔一百七八十像素
-      html(st.tag, !full ? `<b>FQ24 × 1</b>` : cab ? `<b>原有变频柜</b> · 泵 ${pumps}<br>加装 FQ24 + 75W开关电源` : `<b>飞奕箱</b> · 泵 ${pumps}<br>空开 + 75W开关电源 + FQ24`);
+      // 两行都压在 150 像素以内：⑥ 讲解条占了大半屏，镜头被高度卡住，相邻两个柜在画面上只隔一百七八十像素
+      //   3 个柜以上（5 台泵起）间距更小，缩成一行「FQ24 × 1 · 泵 n#、m#」（柜里装什么看讲解条和清单）
+      html(st.tag, nst > 2 ? `<b>FQ24 × 1</b> · 泵 ${pumps}` : cab ? `<b>原有变频柜</b> · 泵 ${pumps}<br>加装 FQ24 + 75W开关电源` : `<b>飞奕箱</b> · 泵 ${pumps}<br>空开 + 75W开关电源 + FQ24`);
     });
+    sum.userData.hidden = !(live && !full);
+    if (live && !full) html(sum, cab ? `<b>原有变频柜 × ${nst}</b> · 每 2 台泵一个<br>加装 FQ24 + 75W开关电源` : `<b>飞奕箱 × ${nst}</b> · 每 2 台泵一个<br>空气开关 + 75W开关电源 + FQ24`);
     S.sys.forEach((sl, s) => {
       const on = live && s < ns;
       sl.g.visible = on;

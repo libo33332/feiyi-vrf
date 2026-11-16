@@ -36,7 +36,7 @@ import { pipe } from '../kit/equipment.js';
 import { Parts } from '../parts.js';
 
 export const META = { mode: 7, name: '水冷机组 · 主机 + 已有变频器 + 室内温度计', products: ['W01P', '30W开关电源', '4G温湿度', 'FQ24', '温度传感器'] }; // 30W开关电源：每台主机一个，给 W01P 供电（11-12 用户定）
-const PRE = 'fy'; // 主机飞奕箱（a1-box.js）的步骤键 / 柜门名 / 镜头名前缀
+const PRE = 'a4fy'; // 主机飞奕箱（a1-box.js）的步骤键 / 柜门名 / 镜头名前缀（VIEW、柜门是各条共用的一张表：第 1 条用 fy、第 2 条用 b2fy，打开本条时第 2 条也会建）
 
 export default function planA4(ctx) {
   const { X, THREE, LIB, world, item, c1, c2, CLOUDV, SIG, W01, cabBox, ptBox, union, chlBox, link, pulse, ORANGE, GREEN, BLUE, VIEW, KW_AT, ROOMS, HDR, AX0, Z, CHWP, CHLS, CHL_Z, DUTY4, FLOORS, V, door, pbox, duty4Sw = [], tagLib, box: rbox } = ctx;
@@ -263,7 +263,9 @@ export default function planA4(ctx) {
     oRuns.push(run);
     item(k === 'CS' ? 'q4cs' : 'q4ev', B, run, pipe(G, pts.slice(3), WR, GREEN), g485(DUTY4.g, oIn(k), 0.0018));
   }
-  const senDotsO = senKeys.map((k) => pulse(SIG, path([...oOut(k), ...oIn(k).map((p) => V(DUTY4, p))]), { color: DOT, r: 0.035 }));
+  const senDotsO = senKeys.map((k) => pulse(SIG, path([...oOut(k), ...oIn(k).map((p) => V(DUTY4, p))]), { color: DOT, r: 0.035 })); // ④ 拉线那一步：从总管一路跑到 FQ24
+  // ⑤ 镜头在柜里，顶板那一段收着（见 tick）：光点只跑从柜顶进来到 FQ24 这一段，小一号
+  const senDotsO5 = senKeys.map((k) => pulse(SIG, path([oOut(k)[3], ...oIn(k).map((p) => V(DUTY4, p))]), { color: DOT, r: 0.012 }));
   const o485Dot = pulse(SIG, path(O485.map((p) => V(DUTY4, p))), { color: DOT, r: 0.02 }); // 方式一：柜里的短线，光点小一号
 
   // =====================================================================================================
@@ -274,7 +276,8 @@ export default function planA4(ctx) {
   //     北侧板进来的（主控板 485）→ 沿箱顶下面、24V 线上面往南 → WTEE 和 W01P 中间下来 → WTEE；
   //     箱顶北半边进来的原有集控 485（深色）→ 在它上面一道并排往南 → 同一个空当里靠 WTEE 那一道下来 → WTEE；WTEE → 往下、往北 → W01P 底下的 485 端子。
   // =====================================================================================================
-  const boxes = mountBoxes(ctx, { M, isNew, pre: PRE, fxDown: TL.dn, fxHand: [1e9, 1e9 + 1] }); // 485 光点本条自己画（经 WTEE）
+  //   ⑤ 橙色下发线照本条的时间线（TL.dn）；485 光点本条自己画（经 WTEE），a1-box.js 那个不放；⑥「飞奕箱 × n」牌挂在 1# 主机脚下（本条 ⑥ 是远景，放箱子旁边会把 1# 主机盖住）
+  const boxes = mountBoxes(ctx, { M, isNew, pre: PRE, fxDown: TL.dn, fxHand: [1e9, 1e9 + 1], rowTag: 'under' });
   const FBS = [boxes.FB1, boxes.FB2];
   const BOX = { W: 0.3, H: 0.4, R: 0.13, K: 1.2, WP_X: -0.03, Y485: 0.33 }; // 照 a1-box.js 的尺寸（它改了这里跟着改）
   const NB485 = FBS.map((FB, i) => {
@@ -400,6 +403,7 @@ export default function planA4(ctx) {
     item('a4nc', B, ...outside, G4, ductTrace(DUTY4.g, [[-L.sideX, YC - DUTY4.g.position.y + 0.004, ZC], [-L.sideX, L.ductLow - 0.014, ZC]], [CT_R, CT_B])); // 进柜后在左边竖线槽里往上走到过门软管的出口
     item(() => has('a4nc') && stepIs('a4nc'), B, X.tag(world, '上面灰色这根：<b>8 芯控制线</b>，飞奕箱 X2 → 顺墙（管卡固定）→ 4# 柜南侧板进柜<br>下面黑色那根：220V 电源线，从 4# 柜引到飞奕箱', [XW + 0.05, YC - 0.17, (W0.z + SOUTH) / 2 + 0.05], `${TG} tag-note`));
     // 温度传感器线进箱（箱顶 x ±0.05 进来，lib-a.js 的箱外线到箱顶为止）→ FQ24 顶上（接法待核）
+    //   （下面 nIn 是同一条路，给 ⑤ 的光点用）
     item('tCSw', B, Object.assign(BI([[0.05, 0.46, 0.02], [0.05, 0.44, 0.02], [NBX.fq24 + 0.012, 0.44, 0.02], [NBX.fq24 + 0.012, FTB, 0.02]], GREEN, 0.0018), { material: W485 }));
     item('tEVw', B, Object.assign(BI([[-0.05, 0.46, 0.02], [-0.05, 0.447, 0.02], [NBX.fq24 + 0.022, 0.447, 0.02], [NBX.fq24 + 0.022, FTB, 0.02]], GREEN, 0.0018), { material: W485 }));
   }
@@ -408,7 +412,13 @@ export default function planA4(ctx) {
   item(() => LIB.stage === 3 && isNew() && camIn('a4box'), B, X.tag(pbox.g, '<b>FQ24 × 1</b> · 每 2 台水泵一个（管冷冻泵 1#、2#）<br><b>空气开关 + 75W开关电源</b> · 每个飞奕箱各一个', [0.55, 0.3, 0.12], `${TG} tag-rule`));
   // 方式二的通讯光点：温度读数沿 lib-a.js 那两根线跑回飞奕箱；FQ24 → 4# 柜变频器（箱外那段和 lib-a.js 的 pbw 线同一条路）
   const senPts = (k) => { const e = HDR[k].exit, dz = k === 'CS' ? -0.05 : 0.05; return [[e[0], e[1], e[2]], [e[0], 3.55, e[2]], [e[0], 3.55, PB.z + dz], [AX0 + 0.06, 3.55, PB.z + dz], [AX0 + 0.06, 1.91, PB.z + dz]]; };
-  const senDotsN = senKeys.map((k) => pulse(SIG, path(senPts(k)), { color: DOT, r: 0.035 }));
+  const senDotsN = senKeys.map((k) => pulse(SIG, path(senPts(k)), { color: DOT, r: 0.035 })); // ④ 拉线那一步
+  // 镜头在配电室这边时顶板上那两根线收着（见 tick），箱顶换成两小段接头；⑤ 光点只跑 接头 → 箱里 → FQ24 这一段
+  const STUB_Y = 2.45, nIn = { CS: [[0.05, 0.46, 0.02], [0.05, 0.44, 0.02], [NBX.fq24 + 0.012, 0.44, 0.02], [NBX.fq24 + 0.012, NBX.R - 0.051 + 0.104, 0.02]], EV: [[-0.05, 0.46, 0.02], [-0.05, 0.447, 0.02], [NBX.fq24 + 0.022, 0.447, 0.02], [NBX.fq24 + 0.022, NBX.R - 0.051 + 0.104, 0.02]] };
+  const stubPts = (k) => { const q = senPts(k)[4]; return [[q[0], STUB_Y, q[2]], q]; };
+  let hideRunN = false;
+  item(() => has('tCSw') && hideRunN, B, ...senKeys.map((k) => pipe(G, stubPts(k), WR, GREEN)));
+  const senDotsN5 = senKeys.map((k) => pulse(SIG, path([...stubPts(k), ...nIn[k].map((q) => V(pbox, [q[0], q[1], q[2] + pbox.inside.position.z]))]), { color: DOT, r: 0.012 }));
   const D4T = V(DUTY4, [0.3, CHT, -CD / 2 + 0.13]), PBWY = Math.max(2.36, D4T[1] + 0.16) - (DUTY4.lay ? 0.25 : 0);
   const pbwPts = [[AX0 + 0.16, 1.91, PB.z - 0.12], [AX0 + 0.16, PBWY, PB.z - 0.12], [AX0 + 0.16, PBWY, D4T[2]], [D4T[0], PBWY, D4T[2]], D4T, ...[[0.3, L.ductUp, -CD / 2 + 0.13], [0.3, L.ductUp, ZW], ...tail485].map((q) => V(DUTY4, q))]
     .filter((q, i, a) => !i || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1], q[2] - a[i - 1][2]) > 1e-4);
@@ -456,7 +466,10 @@ export default function planA4(ctx) {
   item(() => seg5(3) && isNew() && ft() >= TL.cmd, B, X.tag(c1.g, '飞奕箱 W01P → WTEE → 主控板：出水设定 <b>7 → 9 ℃</b>', CMD_AT, `${TG} tag-cmd`));
   item(() => seg5(3) && ft() < TL.kw, B, X.tag(c1.g, '1# 主机功率 <b>168 kW</b>', KW5, TG));
   item(() => seg5(3) && ft() >= TL.kw, B, X.tag(c1.g, '1# 主机功率 <b>151 kW ↓ 约 10%</b>', KW5, `${TG} tag-cmd`));
+  const SENS5 = '总管温度传感器 → FQ24：供回水温差 <b>2.5 ℃</b>，偏小';
+  item(() => seg5(4) && isOld() && ft() < TL.vfd[0], B, d4tag(X.tag(DUTY4.g, SENS5, [OX.fq24 + 0.1, L.rail + 0.2, L.vfdFront], `${TG} tag-warn`)));
   item(() => seg5(4) && isOld() && ft() >= TL.vfd[0], B, d4tag(X.tag(DUTY4.g, '<b>FQ24 → 变频器</b>：按供回水温差降到 <b>40 Hz</b>', [OX.fq24 + 0.1, L.rail + 0.2, L.vfdFront], `${TG} tag-cmd`)));
+  item(() => seg5(4) && isNew() && ft() < TL.vfd[0], B, X.tag(pbox.g, SENS5, [0, 0.62, 0.14], `${TG} tag-warn`));
   item(() => seg5(4) && isNew() && ft() >= TL.vfd[0], B, X.tag(pbox.g, '<b>FQ24 → 变频器</b>：按供回水温差降到 <b>40 Hz</b>', [0, 0.62, 0.14], `${TG} tag-cmd`));
 
   // ---------- 下发、上云 ----------
@@ -466,7 +479,20 @@ export default function planA4(ctx) {
   // ---------- ⑥：主机一排（方式二每台旁边一个飞奕箱，a1-box.js 自己画）、典型房间一排、水泵和水系统 ----------
   const rooms = mountRooms(ctx, { modes: B, count: () => LIB.qty?.rooms ?? 2 });
   const row = mountRow(ctx, { modes: B, inCab: isOld }); // 方式二：复制的主机柜里不放 W01P（W01P 在飞奕箱里）；排法用默认的（a1-box.js 的一排箱子照默认排法摆）
-  const prow = pumpRow(ctx, { modes: B, inCab: isOld, detail: () => LIB.qtyKey === 'pumps' || LIB.qtyKey === 'systems' }); // 平时短牌，改水泵 / 水系统数（镜头拉近这一排）时出全牌
+  const detail6 = () => LIB.qtyKey === 'pumps' || LIB.qtyKey === 'systems'; // 正在改水泵 / 水系统数：镜头拉近水泵一排
+  const prow = pumpRow(ctx, { modes: B, inCab: isOld, detail: detail6 }); // 平时水泵一排只出一块汇总牌，镜头拉近这一排时出每台泵、每个柜的牌
+  // 主机飞奕箱那块「飞奕箱 × n · 每台主机一个」牌（a1-box.js 里的，挂在 1# 主机脚下）：镜头拉近水泵一排时它正好落在泵和柜子的牌中间，这时先收起。
+  //   a1-box.js 没把它交出来，这里按结构找（它自己那个不归楼的组里唯一一块配套牌）；找不到就照原样显示，只是牌子会叠
+  let boxRowTag, boxRowWarned = false;
+  const findBoxRowTag = () => {
+    for (const g of world.children) {
+      if (g === G || !g.userData.campusSkip || !g.userData.lib?.includes(M)) continue;
+      const t = g.children.find((c) => c.isCSS2DObject && c.element.classList.contains('tag-rule'));
+      if (t) return t;
+    }
+    if (!boxRowWarned) console.warn('方案库 4：没找到主机飞奕箱的「飞奕箱 × n」牌（a1-box.js 改了？），⑥ 改水泵台数时它不会收起'), (boxRowWarned = true);
+    return null;
+  };
 
   // =====================================================================================================
   // 镜头（自动取景）。柜门朝东、合页在南：往柜里看时从东、略偏北看，开着的门不挡
@@ -517,7 +543,10 @@ export default function planA4(ctx) {
   // 主机一排的范围照 lib-row.js 的排法自己算（它的 view() 还把它默认的云位置框进去，本条的云不在那里）
   const chlBox6 = () => {
     const n = Math.max(1, Math.min(8, LIB.rowN ?? 2)), xs = n === 1 ? [CHLS[0].gx] : n === 2 ? CHLS.map((c) => c.gx) : [-5.2, -16.4];
-    return box3([Math.min(...xs) - 1.3, 0, CHL_Z - 1.75], [Math.max(...xs) + 1.3, n >= 5 ? 3.7 : 3.2, CHL_Z + 1.5]);
+    const b = box3([Math.min(...xs) - 1.3, 0, CHL_Z - 1.75], [Math.max(...xs) + 1.3, n >= 5 ? 3.7 : 3.2, CHL_Z + 1.5]);
+    // 方式二：「飞奕箱 × n」牌挂在 1# 主机脚下，在这一排的最下沿之外；框往下多留一截，不然牌子落到讲解条后面被收起（照第 2 条的 rowViewB）
+    if (isNew()) b.expandByPoint(new V3(b.max.x, b.min.y - b.getSize(new V3()).length() * 0.07, b.max.z));
+    return b;
   };
   VIEW.a4row6 = () => ({ box: union(chlBox6(), prow.box(), prow.sysBox(), ptBox(CLOUD6, 0.45)), dir: [0.2, 0.3, 1] });
   VIEW.a4chl6 = () => ({ box: union(chlBox6(), ptBox(CLOUD6, 0.45)), dir: [0.2, 0.42, 1] });
@@ -745,9 +774,11 @@ export default function planA4(ctx) {
     // 温度读数 → FQ24；FQ24 → 变频器（④ 接 485 那一步起来回跑，⑤ 按时间线单程）
     const kS = fx && t > TL.sens[0] && t < TL.sens[1] ? (t - TL.sens[0]) / (TL.sens[1] - TL.sens[0]) : null;
     const wired = on && (stepIs('q4cs') || stepIs('tCSw')), wS = (T % 2.6) / 2.2;
-    const sU = kS ?? (wired && wS <= 1 ? wS : null);
-    senDotsO.forEach((p) => p(on && old ? sU : null));
-    senDotsN.forEach((p) => p(on && !old ? sU : null));
+    const wU = wired && wS <= 1 ? wS : null;
+    senDotsO.forEach((p) => p(on && old ? wU : null));
+    senDotsN.forEach((p) => p(on && !old ? wU : null));
+    senDotsO5.forEach((p) => p(on && old ? kS : null));
+    senDotsN5.forEach((p) => p(on && !old ? kS : null));
     const kV = fx && t > TL.vfd[0] && t < TL.vfd[1] ? (t - TL.vfd[0]) / (TL.vfd[1] - TL.vfd[0]) : null;
     const vU = kV ?? (on && st === 4 && (stepIs('q4w') || stepIs('pbw')) ? uu : null);
     o485Dot(on && old ? vU : null);
@@ -772,7 +803,8 @@ export default function planA4(ctx) {
     const atCab = on && atDuty();
     if (on && old && atCab) for (const o of oRuns) o.visible = false;
     runObjs ??= window.__libA?.ITEMS.filter((it) => (it.key === 'tCSw' || it.key === 'tEVw') && it.schemes !== B && it.objs[0]?.geometry?.attributes?.along).flatMap((it) => it.objs) ?? null;
-    if (on && !old && atCab && has('tCSw')) for (const o of runObjs ?? []) o.visible = false;
+    hideRunN = on && !old && atCab && has('tCSw');
+    if (hideRunN) for (const o of runObjs ?? []) o.visible = false;
     const offA = atCab || (on && st !== 6 && camIn(...CHL_CAMS)), offB = atCab;
     if (offA || offB || hidA || hidB) {
       if (!pipesA) findPipes();
@@ -782,6 +814,7 @@ export default function planA4(ctx) {
     }
     // 方式二：主机飞奕箱（不是方式二时它自己收掉）
     boxes.tick(dt, mode, { fx, fxT: LIB.fxT });
+    if (row6 && !old && detail6() && (boxRowTag ??= findBoxRowTag())) boxRowTag.userData.hidden = true;
     // ⑥ 一排一排
     row.tick(dt, mode);
     rooms.tick(dt, st === 6 && LIB.qtyKey !== 'rooms' ? -1 : mode); // 一排典型房间只在改房间数时出现
