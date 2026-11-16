@@ -207,7 +207,7 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
   function buildRow() {
     const src = FB1.g, sig = String(meshCount(src));
     if (RS.slots && RS.sig === sig) return;
-    if (RS.slots) for (const sl of RS.slots) ROWG.remove(sl.g);
+    if (RS.slots) for (const sl of RS.slots) (sl.up(10, 0, X.camera), sl.wv(10, 0, X.camera), ROWG.remove(sl.g)); // 先把旧一排的上云飞线、电波收掉再丢（飞线在 SIG 组里，不收就停在半空，见 lib-row.js 的 build）
     RS.sig = sig;
     RS.slots = Array.from({ length: ROW_MAX }, (_, k) => {
       const map = new Map(), cl = cloneVisual(src, map);
