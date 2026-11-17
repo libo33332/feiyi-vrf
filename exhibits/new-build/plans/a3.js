@@ -495,7 +495,7 @@ export default function planA3(ctx) {
   item(() => inCloud(), B6, cloudIcon);
   const cloudSay = X.tag(SIG, '楼外 · 飞奕云平台｜温差小，水送多了 → 可以降频', [CLOUD[0], CLOUD[1] + 0.65, CLOUD[2]], `${TG} tag-cmd`); // tick 里按装法挪到那种装法的云上；和云图标同进同出（全显示云收起，它也收）
   item(() => inCloud() && LIB.fxT > TL.say, B6, cloudSay);
-  const knobTag = DUTY4 && item(() => has('knobOn') && LIB.stage === 4, B6, X.tag(DUTY4.g, loc(`${PD} · 4# 柜门`, '<b>「本地 / 飞奕」旋钮 → 飞奕</b>：FQ24 先存好变频器原参数再接管'), [0, 0.84, CD / 2 + 0.12], `${TG} tag-note`));
+  const knobTag = DUTY4 && item(() => has('knobOn') && stepIs('knobOn'), B6, X.tag(DUTY4.g, loc(`${PD} · 4# 柜门`, '<b>「本地 / 飞奕」旋钮 → 飞奕</b>：FQ24 先存好变频器原参数再接管'), [0, 0.84, CD / 2 + 0.12], `${TG} tag-note`));
   // ④ 这一步的高亮（fq24-ctl.js 的 knobFocus：两个旋钮外沿橙圈脉动 → 转到飞奕 → 「飞奕」挡位字亮，柜门别的按钮变淡）+ 牌子拉橙色箭头落到两个旋钮上（fx-guide.js，和 ③ 一个样子）
   const knobHL = knobFocus(ctx, duty4Sw);
   const knobAt = () => LIB.stage === 4 && stepIs('knobOn');
@@ -533,8 +533,8 @@ export default function planA3(ctx) {
     down: link(SIG, cv, from, { color: ORANGE, lift: lift * 0.6, dots: 4, speed: 0.6, opacity: 1, near: 0.05, far: 0.2 }), // 云平台 → FQ31（橙色：下发）
   });
   // ④ 装天线、装温度传感器这两步原来画面上没有牌（镜头离得远，产品自己的名字牌 12 米内才出）：补一块说在哪、干嘛用（11-17 用户：标签描述增加位置指引）
-  item(() => has('oant') && stepIs('oant'), B6, X.tag(world, loc(`${PD} · 4# 柜顶`, '<b>4G 吸盘天线</b>：接 FQ31，读数经 4G 送上飞奕云平台'), [OANT.x, OANT.y + 0.12, OANT.z], TG));
-  item(() => has('pant') && stepIs('pant'), B6, X.tag(world, loc(`${PD} · 飞奕箱顶`, '<b>4G 吸盘天线</b>：接 FQ31，读数经 4G 送上飞奕云平台'), [ANT.x, ANT.y + 0.12, ANT.z], TG));
+  item(() => has('oant') && stepIs('oant'), B6, X.tag(world, loc(`${PD} · 4# 柜顶`, '<b>4G 吸盘天线</b>：接 FQ31'), [OANT.x, OANT.y + 0.12, OANT.z], TG));
+  item(() => has('pant') && stepIs('pant'), B6, X.tag(world, loc(`${PD} · 飞奕箱顶`, '<b>4G 吸盘天线</b>：接 FQ31'), [ANT.x, ANT.y + 0.12, ANT.z], TG));
   item(() => stepIs('tCS'), B6, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管各一支`, '<b>温度传感器</b>（485 输出）：测供回水温差，接 FQ31'), mid(), TG));
   const upN = mkUp(ANT, CVN, 0.8), upO = mkUp(OANT, CVO, 0.5);
   // ③ 分步演示用的上云（第 3 步）、下发（第 4 步全局段）：全局里看得见的大点，一趟约 0.87 秒（TL.dotSpeed 1.15，照第 2 条），④ 照旧用上面那两根
@@ -590,7 +590,7 @@ export default function planA3(ctx) {
   let runObjs = null, hideRun = false;
   const stubs = [-0.05, 0.05].map((dz) => pipe(world, [[AX0 + 0.06, 1.91, PB.z + dz], [AX0 + 0.06, 2.5, PB.z + dz]], WR, GREEN));
   item(() => has('tCSw') && hideRun, B6, ...stubs);
-  item(() => has('tCSw') && hideRun && LIB.stage !== 5 && !stepIs('pant'), B6, X.tag(world, loc(`${PD} · 西墙`, '温度传感器的 485 线（来自机房供 / 回水总管）'), [AX0 + 0.06, 2.62, PB.z], `${TG} tag-note`)); // 上云那一步、⑤ 云平台那一站不出：会压在云图标上
+  item(() => has('tCSw') && hideRun && LIB.stage !== 5 && !stepIs('cloud'), B6, X.tag(world, loc(`${PD} · 西墙`, '温度传感器的 485 线（来自机房供 / 回水总管）'), [AX0 + 0.06, 2.62, PB.z], `${TG} tag-note`)); // 上云那一步、⑤ 云平台那一站不出：会压在云图标上
 
   // ---------- 镜头（自动取景） ----------
   VIEW.p3pumps = () => ({ box: union(bx(-8.8, 0, PZ - 1.1, -3.9, 3.7, PZ + 1.0), ptBox(sp('CS'), 0.5)), dir: [0.45, 0.5, 1] });
@@ -634,16 +634,32 @@ export default function planA3(ctx) {
   VIEW.p3oLink = () => ({ box: union(ptBox(V(DUTY4, [OX.fq24, OX.rail, ZP]), 0.08), ptBox(V(DUTY4, [OX.fq24 + 0.1, DB - 0.06, L.vfdFront]), 0.03), ptBox(V(DUTY4, [VX[0], PY485 + 0.1, PZ485]), 0.14), ptBox(V(DUTY4, [VX[1], PY485 + 0.1, PZ485]), 0.14), ptBox(V(DUTY4, [0, L.vfdTop + 0.045, L.vfdFront]), 0.08)), dir: [1, 0.15, 0.08] }); // 方式一 ⑤：同一个柜里 FQ24 → 变频器（连变频器上的读数牌）
   VIEW.p3wires = () => ({ box: union(cabBox(pbox, 0.2), ptBox(sp('CS'), 0.4), ptBox(sp('EV'), 0.4), bx(-20.2, 1.4, -1.1, -4.6, 4.2, 3.4)), dir: [0.12, 0.32, 1] }); // 从南边略高处看：顶板上那段线横着穿过画面
   VIEW.p3oWires = () => ({ box: union(cabBox(DUTY4, 0.2), ptBox(sp('CS'), 0.4), ptBox(sp('EV'), 0.4), bx(-20.2, 1.4, -0.4, -4.6, 4.2, 3.4)), dir: [0.12, 0.32, 1] });
-  VIEW.p3fx = () => ({ box: union(cabBox(pbox, 0.15), ptBox([CLOUD[0], CLOUD[1] + 0.5, CLOUD[2]], 0.7)), dir: [1, 0.3, -0.3] });
-  VIEW.p3oFx = () => ({ box: union(ptBox(V(DUTY4, [OX.fq24 - 0.03, OX.rail, ZP]), 0.13), ptBox(OANT.toArray(), 0.15), ptBox([OCLOUD[0], OCLOUD[1] + 0.35, OCLOUD[2]], 0.55)), dir: [1, 0.25, 0.05] }); // 方式一：4# 柜里那四件、柜顶天线 + 云平台
+  // ④ 装天线那一步（11-17 晚起只接 FQ31，云挪到楼外、在最后一步才出）：方式二飞奕箱连箱顶天线；方式一 4# 柜里那三件 + 柜顶天线
+  VIEW.p3fx = () => ({ box: union(cabBox(pbox, 0.15), ptBox(ANT.toArray(), 0.2)), dir: [1, 0.3, -0.3] });
+  VIEW.p3oFx = () => ({ box: union(ptBox(V(DUTY4, [OX.fq24 - 0.03, OX.rail, ZP]), 0.13), ptBox(OANT.toArray(), 0.15)), dir: [1, 0.25, 0.05] });
+  // ④ 最后一步「2 处都装好」（照 a4.js 的 a4up：框这种装法的天线和楼外的云）：从东边、略高处看，西墙外的云在天线后面（云、飞线不被墙挡）
+  VIEW.p3up = () => ({ box: union(cabBox(pbox, 0.25), ptBox(ANT.toArray(), 0.2), ptBox(CLOUD, 0.9)), dir: [1, 0.35, 0.3] });
+  VIEW.p3upO = () => ({ box: union(cabBox(DUTY4, 0.15), ptBox(OANT.toArray(), 0.2), ptBox(OCLOUD, 0.9)), dir: [1, 0.35, 0.3] });
+  // ④ 第 1 步总览「要装 2 处」：配电室 4# 柜（方式二连飞奕箱）+ 机房冷冻水总管两支传感器 + 两块编号牌，不框云（④ 第 1 步云还没装，照 a2.js 的 b2inst0）
+  VIEW.p3inst0 = () => ({ box: union(cabBox(DUTY4, 0.2), ...(OLD() ? [] : [cabBox(pbox, 0.2)]), ptBox(sp('CS'), 0.6), ptBox(sp('EV'), 0.6), ptBox(OLD() ? CAB_TOP : BOX_TOP3, 0.3), ptBox(HDR_TOP, 0.3)), dir: [0.45, 0.62, 1], pad: 1.06 });
   VIEW.p3row = row.view;
 
   const doorStop = { label: '4# 柜门 · 每台变频器一组按钮', cam: 'p3door2', hold: 3.2 };
   const hdrStop = { label: '总管上的安装位', cam: 'p3hdr' };
   const sensorSteps = [
-    { text: '冷冻水供水、回水总管各装一支温度传感器（进回水温度 + 变送器，一个水系统一套）', show: ['tCS', 'tEV'], cam: 'p3hdr', at: 'B1 机房', doors: [] },
+    { text: '冷冻水供水、回水总管各装一支温度传感器（进回水温度 + 变送器，一个水系统一套）', show: ['tCS', 'tEV'], cam: 'p3hdr', at: 'B1 机房', doors: [], phase: '总管装温度传感器' },
   ];
-  const knobStep = (cab) => ({ text: `${cab}两个「本地 / 飞奕」旋钮打到「飞奕」：FQ24 存好变频器原参数后接管调频；打回「本地」照旧用柜门按钮`, show: ['knobOn'], cam: 'p3door', at: 'B1 配电室', doors: [] });
+  // ---------- ④ 预设与安装（2026-11-17 晚照第 2 条 a2.js：第 1 步总览「要装 2 处」，之后每步开头「第 N 处｜」，最后「2 处都装好」上云） ----------
+  //   第 1 处 = 配电室（方式一 4# 柜下部，方式二 4# 柜旁的飞奕箱；方式二 4# 柜只进线、拨旋钮，不单算一处），第 2 处 = 机房冷冻水总管（两支温度传感器，传感器的线算这一处）。
+  //   装的顺序不改，最后回第 1 处装天线、拨旋钮（只回跳这一次）
+  const ovOn = () => LIB.stage === 4 && LIB.plan?.mode === M && LIB.anim?.has('p3ov');
+  item(() => ovOn() && OLD(), B6, X.tag(world, loc(`${PD} · 4# 柜下部`, '<b>①</b> FQ24 + FQ31 + 75W开关电源'), CAB_TOP, `${TG} tag-note`));
+  item(() => ovOn() && !OLD(), B6, X.tag(world, loc(`${PD} · 4# 柜旁的飞奕箱`, '<b>①</b> FQ24 + FQ31 + 75W开关电源'), BOX_TOP3, `${TG} tag-note`));
+  item(() => ovOn(), B6, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管`, '<b>②</b> 温度传感器 × 2'), HDR_TOP, `${TG} tag-note`));
+  const OV_STEP = (way) => ({ text: way === 'new' ? '这一条要装 2 处：B1 配电室挂飞奕箱装 FQ24、FQ31 和电源，冷冻水总管装两支温度传感器；一步步看' : '这一条要装 2 处：B1 配电室 4# 柜里加 FQ24、FQ31 和电源，冷冻水总管装两支温度传感器；一步步看',
+    show: ['p3ov'], cam: 'p3inst0', doors: [], phase: '先看全局：要装 2 处' });
+  const siteStep = (n, st) => ({ ...st, text: `第 ${n} 处｜${st.text}` }); // 全角竖线：plan-library.js 安装进度卡的正则只认全角
+  const knobStep = (cab) => ({ text: `${cab}两个「本地 / 飞奕」旋钮打到「飞奕」：FQ24 存好变频器原参数后接管调频；打回「本地」照旧用柜门按钮`, show: ['knobOn'], cam: 'p3door', at: 'B1 配电室', doors: [], phase: '旋钮打到「飞奕」' });
   plan = {
     v2: true,
     wide: 'p3wide', // 全局镜头（④ 换地方先看全局、③ 演示的全局段都用这一个；plan-library.js 的 installWide / wideOf，11-17）
@@ -678,15 +694,17 @@ export default function planA3(ctx) {
           6: { say: '点 − / + 改水泵台数、水系统个数：每 2 台泵的变频柜里装一套，温度传感器、清单跟着变。', hide: ['o24', 'opw', 'o485', 'octl', 'octlDoor', 'tCS', 'tEV', 'otw', 'oant', 'cloud', 'knobOn'] },
         },
         steps: [
-          { text: '打开 4# 变频器柜，下面导轨左头依次卡上 75W开关电源、FQ31、FQ24（每 2 台泵一个），不另加箱子', show: ['o24'], cam: 'p3oIn4', at: 'B1 配电室', doors: ['duty4'] },
-          { text: '接电：柜里原有 X0 端子引 220V 到 75W开关电源，电源出 24V（红 +、黑 −）接 FQ31 和 FQ24 顶上 DC24V', show: ['opw'], cam: 'p3oPow', at: 'B1 配电室', doors: ['duty4'] },
-          { text: '接 485：FQ24 顶上「下行」Y X 经线槽手拉手接 2#、1# 变频器；「上行」P1 P2 接 FQ31', show: ['o485'], cam: 'p3oVfd', at: 'B1 配电室', doors: ['duty4'], hand: true },
-          { text: '接柜门按钮：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线沿线槽走到左边，准备过门', show: ['octl'], cam: 'p3oCtl', at: 'B1 配电室', doors: ['duty4'] },
-          { text: '线穿过门软管接到门背面：蓝线接「工频 / 变频」旋钮和启动按钮，红线接「本地 / 飞奕」旋钮', show: ['octlDoor'], cam: 'p3door3', at: 'B1 配电室', doors: ['duty4'] },
-          ...sensorSteps,
-          { text: '两支温度传感器的 485 线沿顶板拉进 4# 柜接 FQ31，供回水温度由它送上云', show: ['otw'], cam: 'p3oWires', at: 'B1 配电室', pt: () => V(DUTY4, [0, CH, 0]), doors: ['duty4'] },
-          { text: '4# 柜顶装 4G 天线接 FQ31；通电后 FQ31 经 4G 连到飞奕云平台，小程序上能看、能控', show: ['oant', 'cloud'], cam: 'p3oFx', at: 'B1 配电室', doors: ['duty4'] },
-          knobStep('关上 4# 柜门，'),
+          OV_STEP('old'),
+          siteStep(1, { text: '打开 4# 变频器柜，下面导轨左头依次卡上 75W开关电源、FQ31、FQ24（每 2 台泵一个），不另加箱子', show: ['o24'], cam: 'p3oIn4', at: 'B1 配电室', doors: ['duty4'], phase: '卡装电源、FQ31、FQ24' }),
+          siteStep(1, { text: '接电：柜里原有 X0 端子引 220V 到 75W开关电源，电源出 24V（红 +、黑 −）接 FQ31 和 FQ24 顶上 DC24V', show: ['opw'], cam: 'p3oPow', at: 'B1 配电室', doors: ['duty4'], phase: '接电 220V → 24V' }),
+          siteStep(1, { text: '接 485：FQ24 顶上「下行」Y X 经线槽手拉手接 2#、1# 变频器；「上行」P1 P2 接 FQ31', show: ['o485'], cam: 'p3oVfd', at: 'B1 配电室', doors: ['duty4'], hand: true, phase: '接 485 线' }),
+          siteStep(1, { text: '接柜门按钮：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线沿线槽走到左边，准备过门', show: ['octl'], cam: 'p3oCtl', at: 'B1 配电室', doors: ['duty4'], phase: 'FQ24 插板出线' }),
+          siteStep(1, { text: '线穿过门软管接到门背面：蓝线接「工频 / 变频」旋钮和启动按钮，红线接「本地 / 飞奕」旋钮', show: ['octlDoor'], cam: 'p3door3', at: 'B1 配电室', doors: ['duty4'], phase: '过门接柜门按钮' }),
+          ...sensorSteps.map((st) => siteStep(2, st)),
+          siteStep(2, { text: '两支温度传感器的 485 线沿顶板拉进 4# 柜，接 FQ31', show: ['otw'], cam: 'p3oWires', at: 'B1 配电室', pt: () => V(DUTY4, [0, CH, 0]), doors: ['duty4'], phase: '传感器线拉进 4# 柜' }),
+          siteStep(1, { text: '4# 柜顶装 4G 吸盘天线，天线线引进柜里接 FQ31', show: ['oant'], cam: 'p3oFx', at: 'B1 配电室', doors: ['duty4'], phase: '装 4G 天线' }),
+          siteStep(1, knobStep('关上 4# 柜门，')),
+          { text: '2 处都装好：FQ31 经 4G 连到飞奕云平台，FQ24 按温差调冷冻泵，小程序上能看、能控', show: ['cloud'], cam: 'p3upO', at: '楼外 · 飞奕云平台', pt: OCLOUD, doors: [], phase: '通电上云' },
         ],
         fx: fx3Way('old', '温差只有 2.5 ℃ → 4# 柜里的 FQ31 把读数送上云平台 → 云平台判断水量过大，下发 → 同一个柜里的 FQ24 经 485 把冷冻泵 1#、2# 的变频器从 50 Hz 降到 40 Hz → 两台泵转慢，温差回到约 4.5 ℃（数字是示意）'),
       },
@@ -700,17 +718,19 @@ export default function planA3(ctx) {
           6: { say: '点 − / + 改水泵台数、水系统个数：水泵、飞奕箱、温度传感器跟着加减，清单跟着变。', hide: ['pb', 'pbBox', 'ppw', 'pbw', 'nctlBox', 'nctl', 'nctlDoor', 'tCS', 'tEV', 'tCSw', 'tEVw', 'pant', 'cloud', 'knobOn'] },
         },
         steps: [
-          { text: '配电室西墙、4# 柜南边的预留位挂一个新的飞奕箱（门上贴飞奕标），先挂空箱子', show: ['pbBox'], cam: 'p3box', at: 'B1 配电室', doors: ['pbox'] },
-          { text: '箱里上面导轨卡上空气开关、75W开关电源、FQ24（每 2 台泵一个）、FQ31，下面导轨装端子 X2', show: ['pb'], cam: 'p3boxIn', at: 'B1 配电室', doors: ['pbox'] },
-          { text: '接电：220V 从 4# 柜引进箱底空气开关、接 75W开关电源，电源出 24V（红 +、黑 −）接 FQ24 顶上 DC24V 和 FQ31', show: ['ppw'], cam: 'p3boxIn', at: 'B1 配电室', doors: ['pbox'] },
-          { text: '接 485：FQ24 顶上「下行」Y X 从箱顶拉进 4# 柜，手拉手接 2#、1# 变频器；「上行」P1 P2 接 FQ31', show: ['pbw'], cam: 'p3link', at: 'B1 配电室', doors: ['pbox', 'duty4'], hand: true },
-          { text: '接柜门按钮（箱里）：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线接到端子 X2，并成一根 8 芯控制线出箱', show: ['nctlBox'], cam: 'p3nBoxCtl', at: 'B1 配电室', doors: ['pbox'] },
-          { text: '拉控制线：8 芯线出箱后顺墙往北、用管卡固定，从 4# 柜南侧板的格兰头进柜', show: ['nctl'], cam: 'p3nCab', at: 'B1 配电室', doors: [] },
-          { text: '线穿过门软管接到门背面：蓝线接「工频 / 变频」旋钮和启动按钮，红线接「本地 / 飞奕」旋钮', show: ['nctlDoor'], cam: 'p3door3', at: 'B1 配电室', doors: ['duty4'] },
-          ...sensorSteps,
-          { text: '两支温度传感器的 485 线沿顶板拉回飞奕箱，接 FQ31', show: ['tCSw', 'tEVw'], cam: 'p3wires', at: 'B1 配电室', pt: () => V(pbox, [0, 0.46, 0]), doors: ['pbox'] },
-          { text: '箱顶装 4G 天线，通电上云：FQ31 经 4G 连到飞奕云平台，飞奕小程序上也能看、能控', show: ['pant', 'cloud'], cam: 'p3fx', at: 'B1 配电室', doors: ['pbox'] },
-          knobStep('关上 4# 柜门，'),
+          OV_STEP('new'),
+          siteStep(1, { text: '配电室西墙、4# 柜南边的预留位挂一个新的飞奕箱（门上贴飞奕标），先挂空箱子', show: ['pbBox'], cam: 'p3box', at: 'B1 配电室', doors: ['pbox'], phase: '挂飞奕箱' }),
+          siteStep(1, { text: '箱里上面导轨卡上空气开关、75W开关电源、FQ24（每 2 台泵一个）、FQ31，下面导轨装端子 X2', show: ['pb'], cam: 'p3boxIn', at: 'B1 配电室', doors: ['pbox'], phase: '箱里卡装产品' }),
+          siteStep(1, { text: '接电：220V 从 4# 柜引进箱底空气开关、接 75W开关电源，电源出 24V（红 +、黑 −）接 FQ24、FQ31 的 DC24V', show: ['ppw'], cam: 'p3boxIn', at: 'B1 配电室', doors: ['pbox'], phase: '接电 220V → 24V' }),
+          siteStep(1, { text: '接 485：FQ24 顶上「下行」Y X 从箱顶拉进 4# 柜，手拉手接 2#、1# 变频器；「上行」P1 P2 接 FQ31', show: ['pbw'], cam: 'p3link', at: 'B1 配电室', doors: ['pbox', 'duty4'], hand: true, phase: '接 485 线' }),
+          siteStep(1, { text: '接柜门按钮（箱里）：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线接到端子 X2，并成一根 8 芯控制线出箱', show: ['nctlBox'], cam: 'p3nBoxCtl', at: 'B1 配电室', doors: ['pbox'], phase: '箱里接 X2 控制线' }),
+          siteStep(1, { text: '拉控制线：8 芯线出箱后顺墙往北、用管卡固定，从 4# 柜南侧板的格兰头进柜', show: ['nctl'], cam: 'p3nCab', at: 'B1 配电室', doors: [], phase: '拉控制线进 4# 柜' }),
+          siteStep(1, { text: '线穿过门软管接到门背面：蓝线接「工频 / 变频」旋钮和启动按钮，红线接「本地 / 飞奕」旋钮', show: ['nctlDoor'], cam: 'p3door3', at: 'B1 配电室', doors: ['duty4'], phase: '过门接柜门按钮' }),
+          ...sensorSteps.map((st) => siteStep(2, st)),
+          siteStep(2, { text: '两支温度传感器的 485 线沿顶板拉回飞奕箱，接 FQ31', show: ['tCSw', 'tEVw'], cam: 'p3wires', at: 'B1 配电室', pt: () => V(pbox, [0, 0.46, 0]), doors: ['pbox'], phase: '传感器线拉回飞奕箱' }),
+          siteStep(1, { text: '箱顶装 4G 吸盘天线，天线线引进箱里接 FQ31', show: ['pant'], cam: 'p3fx', at: 'B1 配电室', doors: ['pbox'], phase: '装 4G 天线' }),
+          siteStep(1, knobStep('关上 4# 柜门，')),
+          { text: '2 处都装好：FQ31 经 4G 连到飞奕云平台，FQ24 按温差调冷冻泵，小程序上能看、能控', show: ['cloud'], cam: 'p3up', at: '楼外 · 飞奕云平台', pt: CLOUD, doors: [], phase: '通电上云' },
         ],
         fx: fx3Way('new', '温差只有 2.5 ℃ → 飞奕箱里的 FQ31 把读数送上云平台 → 云平台判断水量过大，下发 → FQ24 经 485 把冷冻泵 1#、2# 的变频器从 50 Hz 降到 40 Hz → 两台泵转慢，温差回到约 4.5 ℃（数字是示意）'),
       },
@@ -745,8 +765,8 @@ export default function planA3(ctx) {
   // 冷冻水供、回水总管（main.js 画的整根粗管，一头在保留区里所以不虚化）：镜头在配电室、控制箱这边时正好横在镜头前面，这几站先收起
   let mains = null, mainsHid = false;
   const findMains = () => (window.__scene?.PIPES ?? []).filter((e) => (e.color === SUP || e.color === RET) && e.r > 0.1 && e.points.some((p) => p.x < -15) && e.points.some((p) => p.x > -9)).map((e) => e.mesh);
-  const atDuty = () => (LIB.stage !== 6 && camIn('p3duty', 'p3door2', 'p3box', 'p3boxIn', 'p3link', 'p3fx', 'p3door', 'p3vfdO', 'p3spot', 'p3oIn', 'p3oIn4', 'p3oPow', 'p3oCtl', 'p3nBoxCtl', 'p3nCab', 'p3door3', 'p3oVfd', 'p3oFx', 'p3oLink'));
-  const atCabO = () => camIn('p3oIn', 'p3oIn4', 'p3oPow', 'p3oCtl', 'p3door3', 'p3oVfd', 'p3oFx', 'p3oLink', 'p3door'); // 方式一：镜头在 4# 柜前
+  const atDuty = () => (LIB.stage !== 6 && camIn('p3duty', 'p3door2', 'p3box', 'p3boxIn', 'p3link', 'p3fx', 'p3door', 'p3vfdO', 'p3spot', 'p3oIn', 'p3oIn4', 'p3oPow', 'p3oCtl', 'p3nBoxCtl', 'p3nCab', 'p3door3', 'p3oVfd', 'p3oFx', 'p3oLink', 'p3up', 'p3upO'));
+  const atCabO = () => camIn('p3oIn', 'p3oIn4', 'p3oPow', 'p3oCtl', 'p3door3', 'p3oVfd', 'p3oFx', 'p3oLink', 'p3door', 'p3upO'); // 方式一：镜头在 4# 柜前
   let T = 0, doorOpen = null, lastSeg3 = null;
   function tick(dt, mode) {
     knobGuide.tick(dt); // ④ 旋钮那一步的箭头
@@ -785,7 +805,7 @@ export default function planA3(ctx) {
     // 顶板那两根线（方式二）：镜头贴近就收起（lib-a.js 的共用件在共用部分每帧先开好，这里本条再关掉，只在本条生效）
     runObjs ??= window.__libA?.ITEMS.filter((it) => (it.key === 'tCSw' || it.key === 'tEVw') && it.objs[0]?.geometry?.attributes?.along && !MINE.has(it.objs[0])).flatMap((it) => it.objs) ?? null; // 园区会把它们挪进「楼 A」组，按管子找、排除本条箱内那两根
     // 镜头在柜子这边（从东往西看）时，这两根线正好朝镜头伸过来、斜着劈开画面，也收起
-    const atCab = onBox() || camIn('p3nCab', 'p3door3') || stepIs('pant') || (LIB.stage === 5 && (inCloud() || inLink()));
+    const atCab = onBox() || camIn('p3nCab', 'p3door3') || stepIs('pant') || stepIs('cloud') || (LIB.stage === 5 && (inCloud() || inLink()));
     hideRun = on && has('tCSw') && (nearRun() || atCab);
     if (hideRun) for (const o of runObjs ?? []) o.visible = false;
     if (old && atCabO()) for (const o of oRuns) o.visible = false;
@@ -833,8 +853,8 @@ export default function planA3(ctx) {
     const v485 = (f, i) => f(fx ? (t > TL.vfd[0] && t < TL.vfd[1] + 0.05 ? Math.min(1.24, (1.24 * (t - TL.vfd[0])) / (TL.vfd[1] - TL.vfd[0])) - i * 0.12 : null) : hand && i === 0 ? u : null);
     pbwDots.forEach((f, i) => (old || !on ? f(null) : v485(f, i)));
     o485Dots.forEach((f, i) => (old ? v485(f, i) : f(null)));
-    // 上云（蓝）和下发（橙）：④ 接电上云那一步（upN / upO）、③ 第 3 步前半（fxN / fxO，点慢一倍）才画；从这种装法的天线出发
-    const upOn = on && LIB.stage === 4 && has('cloud') && (stepIs('pant') || stepIs('oant')) ? 1 : 0;
+    // 上云（蓝）和下发（橙）：④ 最后「2 处都装好」那一步（upN / upO）、③ 第 3 步前半（fxN / fxO，点慢一倍）才画；从这种装法的天线出发
+    const upOn = on && LIB.stage === 4 && has('cloud') && stepIs('cloud') ? 1 : 0; // ④ 最后一步「2 处都装好」才上云（天线那步只接 FQ31，不显示云）
     const fxUp = inSpan(LIB, M, TL.up) ? 1 : 0, fxDn = inSpan(LIB, M, TL.dn) ? 1 : 0;
     for (const [L, S2, mine] of [[upN, fxN, !old], [upO, fxO, old]]) {
       L.wv(dt, mine ? Math.max(upOn, fxUp) : 0, X.camera);
