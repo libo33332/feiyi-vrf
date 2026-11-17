@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { cartOf, selfRateOf, UNIT, scaleOf, autoQty, loadCart, saveCart } from "./cart.js";
-import RubberSegment from "./RubberSegment.jsx";
+import { cartOf, pickOf, selfRateOf, UNIT, scaleOf, autoQty, loadCart, saveCart } from "./cart.js";
 import { Btn, Counter, RateTag } from "./ui.jsx";
 import { api, useMe } from "./auth.js";
 import { siteUrl } from "../../app/base.ts";
@@ -16,10 +15,23 @@ const SYNC_3D = new Set([8, 12, 18, 24, 47, 59, 78, 143, 155, 161, 169, 185, 191
 //   这里 → 3D：调 01 对外留的 window.__lib.setWay(0 / 1)（exhibits/new-build/plan-library.js），3D 打开时（want-scale）也同步一次；
 //   3D → 这里：01 的装法按钮被点时发 { type: "bbx-lib-way", seq, way, key }（seq 是 01 方案库第几条，key 是 old / new），按 key 对，对不上按 way。
 const WAY_NO = ["方式一", "方式二", "方式三"];
+// 选型（2026-11-16，12、24 两条的「室内温度计」：4G低功耗（电池）/ 4G温湿度（插电），默认电池款；data/index-tree.json 的 pick）：装法切换下面同样一条切换，
+//   和 3D 联动照装法：这里 → 3D 调 __lib.setPick(i)；3D → 这里收 { type: "bbx-lib-pick", seq, pick, key }（key 是 battery / wired，对不上按 pick）。选了什么记在本次浏览里、分享链接也带上
 const libSeqOf = (l) => (SCENE_OF[l]?.slug === "new-build" ? Number(SCENE_OF[l].extra?.match(/(?:^|&)lib=(\d+)/)?.[1]) || null : null);
+// 2026-11-17 用户：清单顶上的装法 / 温度计切换和 3D 底部那组重复了，只留 3D 底部那组；这里换成一行灰字显示现在选的（不能点），3D 里切了跟着变（下面的联动照旧）。
+//   清单收起时这个组件不在（App.jsx），3D 里切了收不到：重新展开时先看 3D 现在选的是哪个（3D 已经载好、是这一条时），没有再用本次浏览记下的
+function libNow(l, k) {
+  try {
+    const seq = libSeqOf(l), S = document.querySelector("main iframe")?.contentWindow?.__lib?.S;
+    if (seq && S?.seq === seq && Number.isInteger(S[k]?.[seq])) return S[k][seq];
+  } catch {
+    /* 3D 还没载好 */
+  }
+  return null;
+}
 
 // 分享给客户：先说清楚客户能看到什么，点「生成链接」才真的发出（发出的链接在后台「分享链接」里能看到、能作废）
-function ShareDialog({ l, scale, manual, way, onClose }) {
+function ShareDialog({ l, scale, manual, way, pick, onClose }) {
   const [res, setRes] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,7 +39,7 @@ function ShareDialog({ l, scale, manual, way, onClose }) {
     setBusy(true);
     try {
       const sc = SCENE_OF[l];
-      setRes(await api("share", { node: l, slug: sc?.slug ?? null, q: sc ? sceneHref(sc).split("?")[1] ?? "" : "", title: NODE[l]?.t ?? "", cart: { scale, manual, way } }));
+      setRes(await api("share", { node: l, slug: sc?.slug ?? null, q: sc ? sceneHref(sc).split("?")[1] ?? "" : "", title: NODE[l]?.t ?? "", cart: { scale, manual, way, pick } }));
     } catch (e) {
       setMsg(e.message);
     } finally {
@@ -65,20 +77,23 @@ function ShareDialog({ l, scale, manual, way, onClose }) {
 }
 
 export default function Cart({ l, onFold, share }) {
-  const [way, setWay] = useState(() => (share ? (Number.isInteger(share.way) ? share.way : 0) : loadCart(l).way));
-  const { scheme: s, items, bases, ways } = useMemo(() => cartOf(l, way), [l, way]);
+  const [way, setWay] = useState(() => (share ? (Number.isInteger(share.way) ? share.way : 0) : libNow(l, "way") ?? loadCart(l).way));
+  const [pick, setPick] = useState(() => (share ? (Number.isInteger(share.pick) ? share.pick : 0) : libNow(l, "pick") ?? loadCart(l).pick));
+  const pk = pickOf(l);
+  const { scheme: s, items, bases, ways } = useMemo(() => cartOf(l, way, pick), [l, way, pick]);
   const me = useMe();
   const [sharing, setSharing] = useState(false);
   // 换方案时 App 按方案重建这个组件（key），规模和手动数量从本次浏览记下的接着用（没有就是默认值）；改了就记下，看完 3D 回来还在
   //   客户分享页：用发链接的人当时填的数，不记、不能改
   const [scale, setScale] = useState(() => (share ? share.scale || {} : loadCart(l).scale));
   const [manual, setManual] = useState(() => (share ? share.manual || {} : loadCart(l).manual));
-  useEffect(() => void (!share && saveCart(l, { scale, manual, way })), [l, scale, manual, way, share]);
+  useEffect(() => void (!share && saveCart(l, { scale, manual, way, pick })), [l, scale, manual, way, pick, share]);
   // 装法和中间 3D 联动（见上面 WAY_NO 那段）。fromFrame：这次是 3D 那边点的，不用再告诉 3D
   const fromFrame = useRef(false);
+  const userWay = useRef(false); // 这次是在这里点的（不是刚打开同步）：3D 按「用户切换」的规则走——停在这一块这一步、镜头飞到有差别的地方（plan-library.js 的 setWay）
   const wayNow = useRef(way);
   wayNow.current = way;
-  const seq = ways ? libSeqOf(l) : null;
+  const seq = ways || pk ? libSeqOf(l) : null;
   useEffect(() => {
     if (!ways || !seq) return;
     const frame = () => document.querySelector("main iframe")?.contentWindow;
@@ -107,11 +122,51 @@ export default function Cart({ l, onFold, share }) {
     if (fromFrame.current) return void (fromFrame.current = false);
     try {
       const lib = document.querySelector("main iframe")?.contentWindow?.__lib;
-      if (lib?.S?.seq === seq) lib.setWay?.(way);
+      if (lib?.S?.seq === seq) lib.setWay?.(way, { user: userWay.current });
     } catch {
       /* 同上 */
     }
+    userWay.current = false;
   }, [way, ways, seq]);
+  // 选型和中间 3D 联动（同上面装法的做法）
+  const fromFramePick = useRef(false);
+  const userPick = useRef(false); // 这次是在这里点的：3D 镜头飞到客房后墙看换的是哪一款（plan-library.js 的 setPick fly）
+  const pickNow = useRef(pick);
+  pickNow.current = pick;
+  useEffect(() => {
+    if (!pk || !seq) return;
+    const frame = () => document.querySelector("main iframe")?.contentWindow;
+    const tell = (i) => {
+      try {
+        const lib = frame()?.__lib;
+        if (lib?.S?.seq === seq) lib.setPick?.(i);
+      } catch {
+        /* 3D 还没载好：等它来要（want-scale）时再同步 */
+      }
+    };
+    const onMsg = (e) => {
+      if (e.origin !== location.origin || e.source !== frame()) return;
+      if (e.data?.bbx === "want-scale") tell(pickNow.current);
+      if (e.data?.type === "bbx-lib-pick" && e.data.seq === seq) {
+        const i = pk.opts.findIndex((o) => o.key === e.data.key);
+        const v = i >= 0 ? i : Number.isInteger(e.data.pick) && pk.opts[e.data.pick] ? e.data.pick : -1;
+        if (v >= 0 && v !== pickNow.current) ((fromFramePick.current = true), setPick(v));
+      }
+    };
+    addEventListener("message", onMsg);
+    return () => removeEventListener("message", onMsg);
+  }, [pk, seq]);
+  useEffect(() => {
+    if (!pk || !seq) return;
+    if (fromFramePick.current) return void (fromFramePick.current = false);
+    try {
+      const lib = document.querySelector("main iframe")?.contentWindow?.__lib;
+      if (lib?.S?.seq === seq) lib.setPick?.(pick, { fly: userPick.current });
+    } catch {
+      /* 同上 */
+    }
+    userPick.current = false;
+  }, [pick, pk, seq]);
   // 发给中间 3D 的数字：刚打开这个方案、3D 搭好来要（want-scale）时只同步数字；之后在这里改了数字才让 3D 翻到第 ⑥ 块
   const sizes = JSON.stringify(SYNC_3D.has(l) ? Object.fromEntries(bases.map((b) => [b, scaleOf(scale, b)])) : null);
   const sent = useRef(sizes);
@@ -125,7 +180,7 @@ export default function Cart({ l, onFold, share }) {
     addEventListener("message", onMsg);
     return () => removeEventListener("message", onMsg);
   }, [sizes]);
-  const card = "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] bg-white shadow-sm max-[900px]:max-h-[60vh]";
+  const card = "flex min-h-[38%] flex-1 flex-col overflow-hidden rounded-[10px] bg-white shadow-sm max-[900px]:min-h-0 max-[900px]:max-h-[60vh]"; // min-h 38%：下面「内部参考」展开时清单至少留这么高（InternalNotes.jsx）
   const head = (
     <div className="flex items-center justify-between gap-2 px-3.5 pb-2.5 pt-3.5">{/* 深浅色按钮已经在顶栏那一行，不用再给它留位置，收起按钮贴右边 */}
       <b className="text-[15px] text-zinc-900">交付清单</b>
@@ -133,7 +188,7 @@ export default function Cart({ l, onFold, share }) {
         {!share && me?.status === "user" && me.perms.canShare && <Btn onClick={() => setSharing(true)}>分享给客户</Btn>}
         {onFold && <Btn onClick={onFold}>收起 ›</Btn>}
       </span>
-      {sharing && <ShareDialog l={l} scale={scale} manual={manual} way={ways ? way : undefined} onClose={() => setSharing(false)} />}
+      {sharing && <ShareDialog l={l} scale={scale} manual={manual} way={ways ? way : undefined} pick={pk ? pick : undefined} onClose={() => setSharing(false)} />}
     </div>
   );
   if (!items.length && !s?.notes.length)
@@ -159,25 +214,11 @@ export default function Cart({ l, onFold, share }) {
   return (
     <div className={card}>
       {head}
-      {/* 两种装法：清单上方切换，和 3D 里的装法按钮一样叫「方式一 / 方式二」（客户分享页也能切，看两种装法各要什么） */}
-      {ways && (
-        <div data-ui="ways" className="mx-3.5 mb-2">
-          <RubberSegment
-            items={ways.map((w, i) => ({ value: i, label: <><b className="font-semibold">{WAY_NO[i]}</b>&nbsp;{w.name}</> }))}
-            value={Math.min(way, ways.length - 1)}
-            onChange={setWay}
-            size="md"
-            radius={8}
-            inset={2}
-            draggable={false}
-            trackColor="var(--color-zinc-100)"
-            thumbColor="var(--color-white)"
-            textColor="var(--color-zinc-600)"
-            activeTextColor="var(--color-zinc-900)"
-            className="w-full"
-            aria-label="装法"
-          />
-        </div>
+      {/* 两种装法、室内温度计：切换只在 3D 底部（11-17 用户），这里一行灰字显示现在选的，不能点 */}
+      {(ways || pk) && (
+        <p data-ui="choice" className="mx-3.5 mb-2 mt-0 truncate text-xs text-zinc-500" title="在中间 3D 底部切换">
+          {[ways && `${WAY_NO[Math.min(way, ways.length - 1)]} ${ways[Math.min(way, ways.length - 1)].name}`, pk && pk.opts[Math.min(pick, pk.opts.length - 1)]?.name].filter(Boolean).join(" · ")}
+        </p>
       )}
       {/* 项目规模速算：清单卡片里再套一张浅底卡片（无描边），一行一项，左边名称（单位）、右边计数器 */}
       {bases.length > 0 && (

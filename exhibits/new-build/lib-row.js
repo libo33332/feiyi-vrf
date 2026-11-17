@@ -103,7 +103,10 @@ export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -
     const lv = n >= 5 ? 3 : 2, dy = n >= 5 ? 0.8 : 1.1;
     ROW.slots.forEach((sl, k) => {
       sl.tag.position.y = sl.y0 + (k % lv) * dy;
-      const txt = `<b>${k + 1}#${n >= 5 ? "" : " 主机"}</b>${ROW.cab ? " · W01P × 1" : n >= 5 ? " 主机" : ""}`;
+      // 2 台时（默认）：1# 牌往右排、2# 往左排（1# 在东边、画面右边）。远景里一高一低差得不多，两块牌左右叠在一起（11-17 01-1 互查第 2 条 ⑤）；3 台以上照旧居中
+      { const cx = n === 2 ? (k === 0 ? 0 : k === 1 ? 1 : 0.5) : 0.5; if (sl.tag.center.x !== cx) sl.tag.center.x = cx; }
+      const txt0 = `<b>${k + 1}#${n >= 5 ? "" : " 主机"}</b>${ROW.cab ? " · W01P × 1" : n >= 5 ? " 主机" : ""}`;
+      const txt = n < 5 && [4, 5, 6, 7].includes(mode) ? `<span class="lib-loc" style="opacity:.72">B1 机房${ROW.cab ? " · 主机控制柜下部" : ""}</span><br>${txt0}` : txt0; // 小投资第 1～4 条先写在哪（11-17 用户：标签描述增加位置指引；plans/loc-tag.js 的格式）
       if (sl.tag.element.innerHTML !== txt) sl.tag.element.innerHTML = txt;
       const on = live && k < n;
       if (on && sl.s < 0.02) sl.x = xs[k]; // 新加的一台：直接在自己的位置落下来

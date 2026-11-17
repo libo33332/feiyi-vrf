@@ -1,7 +1,9 @@
 // 照搬自外滩源项目（waitanyuan-realistic/src/hvac-renderer.js）的传感器、电表建模：按实物照片建的程序模型，
-// 各零件带顶点色，合并成一个网格。makeSensor / buildSensor / electricMeters / roundedSlab 原样拷过来，只把输出接到本项目的网格上。
+// 各零件带顶点色，合并成一个网格。makeSensor / buildSensor 原样拷过来，只把输出接到本项目的网格上。
+// 电表 2026-11-14 起不再用这里画的（原来的 electricMeters / roundedSlab 已删），换成产品库的模型，见文件末尾的 meterRow。
 import * as THREE from "three";
-import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { liteProduct } from "./product-lite.js";
 
 const UP = new THREE.Vector3(0, 1, 0);
 const STEEL = "#d4d9dd", BRASS = "#c9a13b", BLACK = "#1b1d20";
@@ -260,111 +262,6 @@ function buildSensor(parts, device) {
   return [0.04, 0.05, 0];
 }
 
-function roundedSlab(parts, w, h, depth, radius, position, color, intensity = 1.2) {
-  const shape = new THREE.Shape(), x = -w / 2, y = -h / 2, r = Math.min(radius, w / 2, h / 2);
-  shape.moveTo(x + r, y); shape.lineTo(x + w - r, y); shape.quadraticCurveTo(x + w, y, x + w, y + r); shape.lineTo(x + w, y + h - r); shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  shape.lineTo(x + r, y + h); shape.quadraticCurveTo(x, y + h, x, y + h - r); shape.lineTo(x, y + r); shape.quadraticCurveTo(x, y, x + r, y);
-  // 倒角向内收（bevelOffset 为负），外形尺寸仍是 w×h×depth；转成带索引的几何体，才能和方块件合并
-  const bevel = Math.min(0.0025, depth * 0.25, r * 0.5);
-  const extruded = new THREE.ExtrudeGeometry(shape, { depth: depth - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 4 });
-  extruded.translate(0, 0, bevel);extruded.clearGroups();
-  const geometry = mergeVertices(extruded);extruded.dispose();
-  part(parts, geometry, color, position, null, intensity);
-}
-let meterFaces = null;
-function meterFaceMaterials() {
-  if (meterFaces) return meterFaces;
-  const font = (size, weight = '') => `${weight} ${size}px "PingFang SC","Microsoft YaHei",sans-serif`;
-  const make = (width, height, draw) => {
-    const canvas = document.createElement('canvas');canvas.width = width;canvas.height = height;
-    draw(canvas.getContext('2d'));
-    const texture = new THREE.CanvasTexture(canvas);texture.colorSpace = THREE.SRGBColorSpace;texture.anisotropy = 8;
-    const material = new THREE.MeshStandardMaterial({ map: texture, transparent: true, roughness: 0.5, envMapIntensity: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
-    
-    return material;
-  };
-  // 显示区（宽:高 = 0.78:0.33 的电表高度比例，按 780×330 画）
-  const display = make(780, 330, g => {
-    g.fillStyle = '#3b4046';g.font = font(30, '600');g.textBaseline = 'middle';g.fillText('三相四线智能电能表', 34, 34);
-    // 液晶屏：灰绿底、深色段码读数
-    g.fillStyle = '#9aa294';g.beginPath();g.roundRect(30, 62, 470, 180, 6);g.fill();
-    g.fillStyle = '#b7c0ae';g.beginPath();g.roundRect(36, 68, 458, 168, 4);g.fill();
-    g.fillStyle = '#2b3128';g.font = 'italic 600 44px "DIN Alternate","Helvetica Neue",Arial,sans-serif';g.fillText('03', 52, 108);
-    g.font = font(20);g.fillText('平', 300, 102);
-    g.font = 'italic 600 92px "DIN Alternate","Helvetica Neue",Arial,sans-serif';g.fillText('H 000030', 46, 176);
-    g.font = font(22);g.fillText('表号', 52, 222);
-    g.fillStyle = '#5b6066';g.font = font(18);g.fillText('DL/T50-2009号', 560, 96);g.fillText('HB/T1208-2010', 560, 124);
-    g.fillStyle = '#3b4046';g.font = font(24);g.textAlign = 'center';
-    for (const [text, x] of [['有功', 70], ['无功', 170], ['红外', 360], ['报警', 560]]) g.fillText(text, x, 270);
-  });
-  // 铭牌（透明罩下的灰色铭牌：参数表格和厂名）
-  const plate = make(760, 220, g => {
-    g.fillStyle = '#c4c7c9';g.fillRect(0, 0, 760, 220);
-    g.strokeStyle = '#5c6166';g.lineWidth = 2;g.strokeRect(30, 26, 700, 74);
-    g.beginPath();g.moveTo(30, 63);g.lineTo(730, 63);for (const x of [300, 560]) { g.moveTo(x, 26);g.lineTo(x, 100); }g.stroke();
-    g.fillStyle = '#3b4046';g.font = font(21);g.textAlign = 'center';g.textBaseline = 'middle';
-    [['3X220/380V', 165, 45], ['3X1.5/(6)A', 430, 45], ['50Hz', 645, 45], ['6400imp/kWh', 165, 82], ['6400imp/kvarh', 430, 82], ['2023年', 645, 82]].forEach(([text, x, y]) => g.fillText(text, x, y));
-    g.font = font(38, '500');g.fillText('上海电表', 380, 160);
-  });
-  meterFaces = { display, plate };
-  return meterFaces;
-}
-function meterDecal(parent, material, width, height, position) {
-  const geometry = new THREE.PlaneGeometry(width, height);
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(...position);mesh.userData.decal = true;mesh.renderOrder = 23;
-  parent.add(mesh);
-}
-function electricMeters(target, count, cx, cy, z, parent = null) {
-  const w = 0.15, h = 0.22, d = 0.06, pitch = 0.19, boxes = [];
-  const white = '#eef0f0', grey = '#a4a8ab', panel = '#dfe2e3', brass = '#b38c3c', steel = '#b7bcc0';
-  const top = h / 2, upperBottom = -0.026, coverTop = -0.029;  // 上壳到铭牌底、下部端子盖（相对电表中心）
-  for (let index = 0; index < count; index++) {
-    const x = cx + (index - (count - 1) / 2) * pitch;
-    const at = (dx, dy, dz) => [x + dx, cy + dy, z + dz];
-    // 上壳：后部灰色底壳（两侧、顶面看得到），前部白色面壳
-    const upperH = top - upperBottom, upperY = (top + upperBottom) / 2;
-    box(target, [w - 0.004, upperH - 0.004, d * 0.62], at(0, upperY - 0.002, d * 0.31), grey, 1.05);
-    roundedSlab(target, w, upperH, d * 0.4, 0.008, at(0, upperY, d * 0.6), white, 1.2);
-    // 顶部两角的螺钉耳
-    for (const side of [-1, 1]) {
-      roundedSlab(target, 0.022, 0.026, 0.006, 0.006, at(side * (w / 2 - 0.006), top - 0.006, d - 0.004), white, 1.2);
-      cylinder(target, 0.0042, 0.003, at(side * (w / 2 - 0.009), top - 0.008, d + 0.0035), brass, 'z', 1.3, 12);
-      box(target, [0.0055, 0.0012, 0.0008], at(side * (w / 2 - 0.009), top - 0.008, d + 0.0052), '#5e4a1e', 1);
-      box(target, [0.0012, 0.0055, 0.0008], at(side * (w / 2 - 0.009), top - 0.008, d + 0.0052), '#5e4a1e', 1);
-    }
-    // 显示区：内凹的浅灰圆角面板，贴图画液晶、文字；右侧胶囊按键、三颗指示灯和红外口
-    const displayY = top - 0.009 - 0.0363, displayW = w * 0.78;
-    roundedSlab(target, displayW, 0.0726, 0.002, 0.007, at(0.004, displayY, d), panel, 1.15);
-    if (parent) meterDecal(parent, meterFaceMaterials().display, displayW, 0.0726 * 0.98, at(0.004, displayY, d + 0.0022));
-    roundedSlab(target, 0.0125, 0.024, 0.004, 0.006, at(0.004 + displayW * 0.38, displayY + 0.004, d + 0.002), '#f6f7f7', 1.25);
-    box(target, [0.0118, 0.0008, 0.0006], at(0.004 + displayW * 0.38, displayY + 0.004, d + 0.0062), '#a3a8ac', 1);
-    for (const fx of [70, 170, 560]) cylinder(target, 0.0016, 0.0016, at(0.004 - displayW / 2 + displayW * fx / 780, displayY - 0.0363 + 0.0055, d + 0.0026), '#7a1a1a', 'z', 1.3, 10);
-    roundedSlab(target, 0.011, 0.0042, 0.0016, 0.002, at(0.004 - displayW / 2 + displayW * 360 / 780, displayY - 0.0363 + 0.0055, d + 0.0018), '#3a0d0d', 1.2);
-    // 铭牌：灰色铭牌外罩一层透明罩（用略亮的边框表示），左侧两组铰链、右侧铅封螺钉
-    const plateTop = top - 0.088, plateBottom = upperBottom + 0.003, plateY = (plateTop + plateBottom) / 2, plateH = plateTop - plateBottom, plateW = w * 0.78;
-    roundedSlab(target, plateW + 0.006, plateH + 0.004, 0.0035, 0.002, at(0.006, plateY, d), '#d7dadb', 1.2);
-    if (parent) meterDecal(parent, meterFaceMaterials().plate, plateW, plateH, at(0.006, plateY, d + 0.0037));
-    for (const y of [plateY + plateH * 0.28, plateY - plateH * 0.28]) for (const dy of [-0.0045, 0.0045]) cylinder(target, 0.0028, 0.0075, at(-w / 2 + 0.008, y + dy, d + 0.0005), steel, 'y', 1.3, 10);
-    box(target, [0.006, 0.012, 0.004], at(w / 2 - 0.004, plateY + 0.004, d + 0.0005), steel, 1.25);
-    cylinder(target, 0.0025, 0.003, at(w / 2 - 0.004, plateY + 0.004, d + 0.003), brass, 'z', 1.3, 10);
-    // 下部端子盖：比上壳前凸，顶边一道横向圆弧檐，下沿略收；檐下两只螺钉耳
-    const coverH = coverTop + top, coverY = (coverTop - top) / 2, coverD = d * 1.12;
-    box(target, [w - 0.004, coverH - 0.004, d * 0.5], at(0, coverY, d * 0.25), white, 1.12);
-    roundedSlab(target, w, coverH, coverD - d * 0.4, 0.01, at(0, coverY, d * 0.4), white, 1.18);
-    cylinder(target, 0.005, w - 0.01, at(0, coverTop - 0.012, coverD - 0.003), '#f2f3f3', 'x', 1.15, 16);
-    roundedSlab(target, w * 0.94, coverH * 0.5, 0.006, 0.01, at(0, coverY - coverH * 0.2, coverD - 0.004), '#e6e8e8', 1.15);
-    for (const side of [-1, 1]) {
-      roundedSlab(target, 0.016, 0.024, 0.004, 0.005, at(side * w * 0.34, coverTop - 0.032, coverD + 0.0005), white, 1.2);
-      cylinder(target, 0.0038, 0.003, at(side * w * 0.34, coverTop - 0.036, coverD + 0.0055), brass, 'z', 1.3, 12);
-      box(target, [0.005, 0.0011, 0.0008], at(side * w * 0.34, coverTop - 0.036, coverD + 0.0072), '#5e4a1e', 1);
-      box(target, [0.0011, 0.005, 0.0008], at(side * w * 0.34, coverTop - 0.036, coverD + 0.0072), '#5e4a1e', 1);
-    }
-    boxes.push(new THREE.Box3(new THREE.Vector3(x - w / 2, cy - h / 2, z), new THREE.Vector3(x + w / 2, cy + h / 2, z + coverD)));
-  }
-  return boxes;
-}
-
 // 一个传感器：device 同外滩源的设备数据（sensorKind、mount、pipeRadius、flowStyle、drop、pipeBelow、pipeAbove、bends）。
 // 返回 { g, exit }：g 的原点在安装面、+y 背离安装面（挂墙的 +z 背离墙面；side 贴装的局部 y 顺着设备长边、+z 为朝外法线），exit 为信号线出线口（局部坐标）
 export function sensorModel(device) {
@@ -375,11 +272,23 @@ export function sensorModel(device) {
   return { g, exit };
 }
 
-// 一排电表（贴柜门外）：原点在排中心、+z 朝外。返回组
-export function meterRow(count) {
-  const parts = [], g = new THREE.Group();
-  electricMeters(parts, count, 0, 0, 0, g);
+// 一排电表（贴在柜门外，或装在柜里的安装板上）：原点在排中心、+z 朝外。返回组
+// 2026-11-14 用户：换成产品库的电表模型（「电表」DTSU1710-G 三相导轨电能表，和产品页是同一块）；原来是照外滩源现场画的挂墙表（宽 150、高 220 mm）。
+// 新表是导轨表、比原来矮：放大到和原来一样宽（1.45 倍，间距还是 190 mm），背后加一段导轨。
+// 离镜头 7 米以外只画一个盒子，走近了才加载真模型（product-lite.js）。
+// bottom：表底落在这个高度（柜里从下面接线上来的用，例如 -0.11 是原来那块表的底边）；不传就上下居中在原点
+const METER_SIZE = [103.5, 84.3, 62.2]; // 产品库里这块表的宽、高、深（毫米，11-14 量的）；产品库换了尺寸不一样的模型要跟着改
+const METER_K = 1.45, METER_PITCH = 0.19, METER_H = METER_SIZE[1] * 0.001 * METER_K, RAIL_T = 0.006;
+export function meterRow(count, { bottom } = {}) {
+  const parts = [], g = new THREE.Group(), y0 = bottom ?? -METER_H / 2;
+  box(parts, [(count - 1) * METER_PITCH + 0.19, 0.035, RAIL_T], [0, y0 + METER_H / 2, RAIL_T / 2], "#b7bcc0", 1.2);
   g.add(toMesh(parts));
+  for (let i = 0; i < count; i++) {
+    const m = liteProduct("电表", { size: METER_SIZE, far: 7 });
+    m.scale.setScalar(0.001 * METER_K);
+    m.position.set((i - (count - 1) / 2) * METER_PITCH, y0, RAIL_T);
+    g.add(m);
+  }
   return g;
 }
 

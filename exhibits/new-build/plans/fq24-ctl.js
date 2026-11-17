@@ -27,6 +27,22 @@ export const CTL = PLUGS.flatMap((p, s) => [
   { s, pump: p.pump, pin: s < 2 ? 'vf' : 'start', col: CT_B, dx: WDX },
 ]);
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
+
+// ---------- FQ24 顶上的接线口（2026-11-17 照接线图；产品库 fqWide 同一天把端子改成和丝印对齐，见 src/product-models.js）----------
+//   相对 FQ24 产品原点（底面中心、背面贴安装面），1 倍模型、单位米：
+//     「+ −」DC24V、「P1 P2」上行 HBS：绿色 2 位螺钉端子，进线孔在顶面（y 0.099、z 0.013）；「Y X − +」下行：黑色 4 针插头（顶面 y 0.095、z 0.014）
+//   接线图：24V 红 / 黑接 DC24V「+ −」；去两台变频器的 485 接下行「Y X」；上行 HBS「P1 P2」接 FQ31（第 3 条，示意）
+export const FQ24_TOP = { '+': [-0.0285, 0.099, 0.013], '-': [-0.0235, 0.099, 0.013], P1: [-0.0155, 0.099, 0.013], P2: [-0.0105, 0.099, 0.013], Y: [-0.00475, 0.095, 0.014], X: [-0.00225, 0.095, 0.014] };
+// 某个口在父组里的坐标：o = FQ24 原点在父组里的 [x, y, z]，k 放大倍数；线头往孔里伸 1.5 mm（看着是插进去的，不悬空）
+export const fq24Port = (o, name, k = 1) => { const p = FQ24_TOP[name]; return [o[0] + p[0] * k, o[1] + (p[1] - 0.0015) * k, o[2] + p[2] * k]; };
+// 一股双芯（485 的 Y X、上行 HBS 的 P1 P2）：缆从上面竖直下来，到两个孔正中上方 up 处分成两根芯，各自往旁边一点再竖直插进孔。
+//   返回 { mid: 分叉点（缆接到这里）, cores: [芯, 芯] }；芯是细线（r 1.1 mm），颜色和缆一样
+export function fq24Pair(ctx, parent, o, [a, b], { k = 1, up = 0.004, color = '#35c46a', r = 0.0011 } = {}) {
+  const pa = fq24Port(o, a, k), pb = fq24Port(o, b, k);
+  const y = Math.max(pa[1], pb[1]) + 0.0015 * k + up, xm = (pa[0] + pb[0]) / 2, z = pa[2];
+  return { mid: [xm, y, z], cores: [pa, pb].map((p) => ctx.wire(parent, [[xm, y, z], [p[0], y, z], p], r, color)) };
+}
+
 const DARK = mat('#1b1d20', { rough: 0.6 }), CUFF = mat('#2b2f33', { rough: 0.5 });
 
 // 画布贴纸：w × h 米，每米 k 像素；draw(c, 宽像素, 高像素)。flip：贴在背面（绕 y 转 180°，从背面看是正的）
@@ -259,4 +275,117 @@ export function ductTrace(parent, pts, colors, { dash = 0.014, gap = 0.008, w = 
   });
   parent.add(g);
   return g;
+}
+
+
+// ---------- 飞奕箱里的线槽和 220V 走线（第 3、4 条方式二共用，2026-11-17 01-2 互查：箱里没线槽，220V 从箱底格兰头明走上来跨过下导轨；空开到电源底下两根线交叉）----------
+//   箱子安装板坐标（pbox.inside：x 往北、y 从箱底算、z 从安装板往外）。左边一根竖线槽（BOX_DUCT.x，箱底格兰头正上方）、两根导轨中间一根横线槽（BOX_DUCT.y）。
+//   2026-11-17 加一根顶上横线槽（BOX_TOP，上导轨产品顶上和箱顶之间）：FQ24 / FQ31 / 开关电源顶上的线都从它下沿竖直进出，在线槽里横走（看不见，盖板上画虚线），
+//     箱顶进出的线（485 出箱、温度传感器进箱）也从它上沿进出——原来这些线明走在产品上方，横的竖的互相交叉（用户：FQ24 顶上那块要优化）
+//   boxDucts(父组) 画三根线槽（槽体 + 盖板），返回组
+//   box220(ctx, 父组, { brk, PN, PLx, BT, BB, PB0, gx }) 返回 220V 四根线 + 线槽盖上的虚线：
+//     箱底格兰头 → 左边竖线槽里往上（看不见）→ 空开那么高出线槽 → 空开上口；空开下口 → 往下进横线槽 → 线槽里走到电源下面 → 出线槽 → 电源底下 N、L。
+//     空开左边那极接 L（棕）、右边那极接 N（蓝）：电源底下 N 在左、L 在右，这样两根线一里一外套着走，不交叉（原来左极接 N，必然交叉）
+export const BOX_DUCT = { x: [-0.155, -0.13], y: [0.165, 0.195], top: 0.435, d: 0.04 };
+export const BOX_TOP = { y: [0.405, 0.435], x1: 0.15, z: 0.02, cover: 0.0435 }; // 顶上横线槽：上下沿、右头、线在里面走的 z、盖板前面（画虚线）
+export function boxDucts(parent) {
+  const g = new THREE.Group();
+  const BODY = mat('#c5c9cc', { rough: 0.6 }), COVER = mat('#d6d9db', { rough: 0.55 });
+  const D = BOX_DUCT;
+  for (const [a, b] of [[[D.x[0], 0.03], [D.x[1], D.top]], [[D.x[1], D.y[0]], [0.15, D.y[1]]], [[D.x[1], BOX_TOP.y[0]], [BOX_TOP.x1, BOX_TOP.y[1]]]]) {
+    block(g, [a[0], a[1], 0], [b[0], b[1], D.d], BODY);
+    block(g, [a[0] - 0.001, a[1] - 0.001, D.d], [b[0] + 0.001, b[1] + 0.001, D.d + 0.003], COVER);
+  }
+  parent.add(g);
+  return g;
+}
+export function box220(ctx, parent, { brk, PN, PLx, BT, BB, PB0, gx, lead = 0.035 }) {
+  const L_C = '#8a4b2a', N_C = '#2457c5', DZ = 0.02, D = BOX_DUCT, Y1 = D.y[1] + 0.004, CZ = D.d + 0.0035;
+  const w = (pts, col) => ctx.wire(parent, pts, 0.0011, col);
+  const down = (bx, tx, yIn, z1, col) => w([[bx, BB, z1], [bx, Y1, z1], [bx, Y1, DZ], [bx, yIn, DZ], [tx, yIn, DZ], [tx, Y1, DZ], [tx, Y1, 0.07], [tx, PB0 - lead, 0.07]], col);
+  return [
+    w([[gx - 0.003, 0.012, DZ], [gx - 0.003, BT + 0.026, DZ], [gx - 0.003, BT + 0.026, 0.056], [brk + 0.009, BT + 0.026, 0.056], [brk + 0.009, BT, 0.056]], N_C), // N：外圈、高一点
+    w([[gx + 0.003, 0.012, DZ], [gx + 0.003, BT + 0.02, DZ], [gx + 0.003, BT + 0.02, 0.05], [brk - 0.009, BT + 0.02, 0.05], [brk - 0.009, BT, 0.05]], L_C), // L
+    down(brk - 0.009, PLx, D.y[0] + 0.007, 0.05, L_C), // 空开左极 → 电源底下 L（外圈、低一点）
+    down(brk + 0.009, PN, D.y[0] + 0.017, 0.056, N_C), // 空开右极 → 电源底下 N
+    ductTrace(parent, [[(D.x[0] + D.x[1]) / 2, 0.035, CZ], [(D.x[0] + D.x[1]) / 2, BT + 0.023, CZ]], [L_C, N_C], { w: 0.0035 }),
+    ductTrace(parent, [[brk, (D.y[0] + D.y[1]) / 2, CZ], [PN + 0.006, (D.y[0] + D.y[1]) / 2, CZ]], [L_C, N_C], { w: 0.0035 }),
+  ];
+}
+
+// 箱里顶上的线（第 3、4 条方式二共用）：从 a（产品顶上的孔 / 分叉点）竖直上去进顶上横线槽，在线槽里横走到 b 的正上方，竖直下来到 b。
+//   b 也可以是箱顶的进出口（y 比线槽高）：那就从线槽上沿出去。返回点列（安装板坐标）；线槽里那段在盖板上的虚线用 boxTopTrace
+export function viaTop(a, b, { dz = 0 } = {}) {
+  const yi = (BOX_TOP.y[0] + BOX_TOP.y[1]) / 2 + dz, zi = BOX_TOP.z;
+  const out = [a, [a[0], BOX_TOP.y[0] - 0.006, a[2]], [a[0], BOX_TOP.y[0] - 0.006, zi], [a[0], yi, zi], [b[0], yi, zi]];
+  if (b[1] > BOX_TOP.y[1]) out.push([b[0], BOX_TOP.y[1] + 0.003, zi], [b[0], BOX_TOP.y[1] + 0.003, b[2]], b);
+  else out.push([b[0], BOX_TOP.y[0] - 0.006, zi], [b[0], BOX_TOP.y[0] - 0.006, b[2]], b);
+  return out.filter((p, i, arr) => !i || Math.hypot(p[0] - arr[i - 1][0], p[1] - arr[i - 1][1], p[2] - arr[i - 1][2]) > 1e-5);
+}
+// 顶上横线槽盖板上的虚线：从 x0 到 x1（这根线在线槽里走的那段），dy 上下错开一点（几根并排）
+export const boxTopTrace = (parent, x0, x1, colors, dy = 0) => ductTrace(parent, [[x0, (BOX_TOP.y[0] + BOX_TOP.y[1]) / 2 + dy, BOX_TOP.cover], [x1, (BOX_TOP.y[0] + BOX_TOP.y[1]) / 2 + dy, BOX_TOP.cover]], colors, { w: 0.0035 });
+
+// ---------- ④「两个『本地 / 飞奕』旋钮打到飞奕」那一步的高亮（第 3、4 条两种装法；2026-11-17 用户：「这按钮变化，最好加一个高亮，人眼能够抓到」） ----------
+//   镜头飞到柜门、停稳以后：两个「本地 / 飞奕」旋钮外沿一圈橙色，往外扩散脉动 3 下（hold 秒）→ turn 秒从本地转到飞奕（缓入缓出）→ 转完「飞奕」挡位字换成橙底白字；
+//   这一步里柜门上别的按钮、灯、「工频 / 变频」旋钮蒙一层门色变淡（铭牌不盖）；「工频 / 变频」自带的那圈黄色挡位牌（场景原有）另盖一圈门色，别让人以为高亮的是它。
+//   橙圈只贴着旋钮银圈外沿那么大（11-03 用户嫌产品上的大光环丑；这里是用户点名要的高亮，收在旋钮本身）。
+//   位置都按 ctrl-parts.js pumpStation 返回的 lever / vfLever 算（面板 0.2 × 0.3、顶上 5 cm 是铭牌，照那边的尺寸）。
+//   用法：const kf = knobFocus(ctx, duty4Sw)；每帧 u = kf.tick(dt, 这一步在不在, 重放标记)：返回旋钮该转到哪（0 本地 ～ 1 飞奕）；不在这一步返回 null、高亮全收。
+//   重放标记换了（plan-library.js 每次进这一步 / 点「重放本步」都新建 LIB.anim）就从头再放一遍
+export function knobFocus(ctx, sws, { hold = 1.2, turn = 0.7 } = {}) {
+  const { X } = ctx;
+  const OR = '#ff7a1a';
+  const ringM = new THREE.MeshBasicMaterial({ color: OR, transparent: true, depthWrite: false, toneMapped: false });
+  const waveM = new THREE.MeshBasicMaterial({ color: OR, transparent: true, depthWrite: false, toneMapped: false });
+  const veilM = new THREE.MeshStandardMaterial({ color: '#d3d6d8', roughness: 0.5, metalness: 0.1, transparent: true, opacity: 0.74, depthWrite: false }); // 柜门的颜色（library-kit.js 柜门 #d3d6d8）
+  const doorM = mat('#d3d6d8', { rough: 0.5, metal: 0.1 });
+  const cv = document.createElement('canvas');
+  cv.width = 96; cv.height = 52;
+  { const c = cv.getContext('2d'); c.fillStyle = OR; roundRect(c, 2, 2, 92, 48, 10); c.fill(); c.fillStyle = '#fff'; c.font = `bold 30px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('飞奕', 48, 28); }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const litM = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false });
+  const parts = sws.map((sw) => {
+    if (!sw?.g || !sw.lever) return null;
+    const { x: px, y: py } = sw.lever.position;
+    const grp = new THREE.Group();
+    grp.visible = false;
+    sw.g.add(grp);
+    const add = (geo, m, [x, y, z], order = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.renderOrder = order; grp.add(o); return o; };
+    // 蒙层（三块拼成，中间挖出这个旋钮连同上面「本地/飞奕」小牌、下面挡位字那一块）：放在按钮、旋钮手柄前面
+    const L = px - 0.044, R = px + 0.044, Bt = py - 0.04, T = 0.1, X0 = -0.1, X1 = 0.1, Y0 = -0.15;
+    for (const [a, b, c, d] of [[R, X1, Y0, T], [X0, R, Y0, Bt], [X0, L, Bt, T]]) if (b - a > 1e-3 && d - c > 1e-3) add(new THREE.PlaneGeometry(b - a, d - c), veilM, [(a + b) / 2, (c + d) / 2, 0.034], 2);
+    // 「工频 / 变频」旋钮的黄圈：盖一圈门色（黄圈 r 0.026、前面在 z 0.0045；银圈 r 0.02 比它高，照样露着）
+    if (sw.vfLever) add(new THREE.RingGeometry(0.0198, 0.027, 40), doorM, [sw.vfLever.position.x, sw.vfLever.position.y, 0.0049]);
+    const ring = add(new THREE.RingGeometry(0.0205, 0.0275, 48), ringM, [px, py, 0.0022], 1);
+    const wave = add(new THREE.RingGeometry(0.0262, 0.0292, 48), waveM, [px, py, 0.0024], 1);
+    const lit = add(new THREE.PlaneGeometry(0.03, 0.0162), litM, [px + 0.03, py - 0.028, 0.0026], 1); // 「飞奕」挡位字（面板上的字在 x +0.03、y −0.028）
+    return { grp, ring, wave, lit };
+  }).filter(Boolean);
+  if (parts.length < sws.length) console.warn('④ 旋钮高亮：有的柜门按钮组没找到手柄，少画一组');
+  const ease = (x) => x * x * (3 - 2 * x);
+  let t = -1, key0 = null;
+  return {
+    tick(dt, on, key) {
+      if (!on) {
+        t = -1; key0 = null;
+        for (const p of parts) p.grp.visible = false;
+        return null;
+      }
+      if (key !== key0) (key0 = key), (t = -1);
+      if (t < 0 && !X.isFlying?.() && !ctx.LIB?.installWide) t = 0; // 镜头还在往柜门飞（或 ④ 换地方先看全局那段，install-wide.js）：先摆在本地、圈亮着，停稳了再开始脉动、转
+      if (t >= 0) t += dt;
+      const k = t < 0 ? 0 : t, done = k >= hold + turn;
+      const u = k <= hold ? 0 : done ? 1 : ease((k - hold) / turn);
+      const ph = t >= 0 && k < hold ? (k / hold) * 3 % 1 : -1; // 脉动 3 下
+      for (const p of parts) {
+        p.grp.visible = true;
+        p.ring.material.opacity = ph >= 0 ? 0.65 + 0.35 * Math.sin(ph * Math.PI) : 1;
+        p.wave.visible = ph >= 0;
+        if (ph >= 0) p.wave.scale.setScalar(1 + 0.75 * ph), (p.wave.material.opacity = 0.85 * (1 - ph));
+        p.lit.visible = done;
+      }
+      return u;
+    },
+  };
 }

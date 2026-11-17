@@ -30,7 +30,7 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
   const blocksOf = (P) => P.blocks ?? [1, 2, 3, 4, 5, 6];
   const hasBlock = (P, n) => blocksOf(P).includes(n);
   const nextBlock = (P, n, d) => blocksOf(P)[blocksOf(P).indexOf(n) + d];
-  // 同一个场景里几条方案互相切换（09 号 11-13 用户：底部能在「W03G + 4G温湿度」「4G温湿度」之间切）：方案写 tab: "按钮上的字"，有两条以上就在讲解条右上角出一排切换按钮
+  // 同一个场景里几条方案互相切换（09 号 11-13 用户：底部能在「W01P + 4G温湿度」「4G温湿度」之间切；当时写的是 W03G，11-16 换成 W01P）：方案写 tab: "按钮上的字"，有两条以上就在讲解条右上角出一排切换按钮
   const tabs = Object.entries(PLANS).filter(([, p]) => p.tab);
   // 11-13 用户：按方案库的分类，点集中控制右上角只显示集中控制、点传感器联动只显示传感器联动（不再放另一条的切换按钮，换方案在首页左边目录点）
   const planTabs = () => {
