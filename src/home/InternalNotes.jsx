@@ -7,7 +7,9 @@
 // 样式（2026-11-16 15:35 用户看了第 1 条：「太丑……全是字，非常不好看，不容易抓住重点」「虽然是内部看的、也要注意样式」）：
 //   五项各一块，按字段键配图标和颜色（LOOK）；内容一个字不改，只改怎么摆：
 //   - 评估节能空间：一行一行看，结尾是「百分数」或「 0」的行排成速查表（左边情况、右边数字徽标），别的行照原样放在表下面当提示；
-//   - 理想客户：每行一条，前面带对勾；不适合安装：每行一个红色小标签（带叉）；
+//   - 理想客户：每条前面带对勾；不适合安装：每条一个红色小标签（带叉）；
+//     「一条」按编号算（2026-11-17 用户：「这里就2条，你根据换行自动给我变成4条了」）：有行以编号开头（1、 2. （1） ① 这类）时，
+//     每个编号起一条，后面没编号的行并进上一条，条内照原样换行、编号照原样留着；没有编号的照旧每行一条（items）。评估节能空间表下面的提示行同样处理；
 //   - 保底措施：一句醒目的提示；保底追加投资：普通一行；
 //   - 没填的项只占一行淡色小字。头部五个小圆点表示哪几项填了（填了是那一项的颜色）。
 //   字段键不认识（以后接口加了新字段）：照普通一行显示，灰色。
@@ -50,6 +52,16 @@ const Icon = ({ k, className = "" }) => (
 );
 
 const lines = (t) => t.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+// 行首编号：1、 2. 3） 10: （1） ① 这类；「1.5 m」这种小数不算（点后面跟数字）
+const NUM = /^(?:\d{1,2}\s*(?:[、:：)）]|[.．](?!\d))|[（(]\d{1,2}[）)]|[①-⑳])/;
+// 一组行 → 一条一条：有编号时按编号合条（编号前没有编号的行单独成条），没有编号时每行一条
+function items(ls) {
+  if (!ls.some((s) => NUM.test(s))) return ls;
+  const out = [];
+  for (const s of ls) if (NUM.test(s) || !out.length) out.push(s);
+  else out[out.length - 1] += `\n${s}`;
+  return out;
+}
 // 评估节能空间的一行：结尾是百分数（前面不是数字），或者单独一个 0（前面是空格 / 横杠这类分隔）→ [情况, 数]；
 //   情况和数之间的分隔（空格、-、--、逗号、冒号）不显示，其余字一个不少；拆不出来返回 null，照原样显示
 function rateRow(s) {
@@ -61,7 +73,7 @@ function rateRow(s) {
 
 function Assess({ text }) {
   const all = lines(text).map((s) => [s, rateRow(s)]);
-  const rows = all.filter(([, r]) => r), tips = all.filter(([, r]) => !r).map(([s]) => s);
+  const rows = all.filter(([, r]) => r), tips = items(all.filter(([, r]) => !r).map(([s]) => s));
   return (
     <div className="grid gap-1.5">
       {rows.length > 0 && (
@@ -79,36 +91,36 @@ function Assess({ text }) {
       {tips.map((s, i) => (
         <p key={i} className="m-0 flex gap-1.5 text-[12px] leading-snug text-zinc-500">
           <span aria-hidden="true" className="mt-[5px] size-1 shrink-0 rounded-full bg-zinc-400" />
-          <span className="min-w-0 break-words">{s}</span>
+          <span className="min-w-0 whitespace-pre-line break-words">{s}</span>
         </p>
       ))}
     </div>
   );
 }
 
-// 理想客户：每行一条，前面一个小对勾；不适合安装：每行一个红色小标签（带叉），短句一行能放几个
+// 理想客户：每条前面一个小对勾；不适合安装：每条一个红色小标签（带叉），短句一行能放几个。一条几行的照原样换行（whitespace-pre-line）
 function Items({ text, k, look }) {
   if (k === "unfit")
     return (
       <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-        {lines(text).map((s, i) => (
+        {items(lines(text)).map((s, i) => (
           <li key={i} className="inline-flex max-w-full items-start gap-1 rounded-md bg-rose-50 px-2 py-1 text-[12.5px] leading-snug text-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
             <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className="mt-[4px] shrink-0 opacity-70">
               <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
             </svg>
-            <span className="min-w-0 break-words">{s}</span>
+            <span className="min-w-0 whitespace-pre-line break-words">{s}</span>
           </li>
         ))}
       </ul>
     );
   return (
     <ul className="m-0 grid list-none gap-1 p-0">
-      {lines(text).map((s, i) => (
+      {items(lines(text)).map((s, i) => (
         <li key={i} className="flex gap-1.5 text-[13px] leading-snug text-zinc-800">
           <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={"mt-[3px] shrink-0 " + look.tone}>
             <path d="M3.5 8.4l3 3 6-6.4" />
           </svg>
-          <span className="min-w-0 break-words">{s}</span>
+          <span className="min-w-0 whitespace-pre-line break-words">{s}</span>
         </li>
       ))}
     </ul>
