@@ -106,44 +106,49 @@ export default function buildHrhp(ctx, meta) {
   VIEW.hU = () => ({ box: uBox(), dir: [0.25, 0.3, 1] });
   VIEW.hPipe = () => ({ box: union(uBox(), box3([tx - 0.4, 0, tz - 0.3], [tx + 0.6, 3.0, cz + 0.5]), box3([cx - 1.2, 1.5, cz - 0.4], [cx - 0.4, H.top, cz + 0.6])), dir: [0.22, 0.3, 1] });
   VIEW.hCab = () => ({ box: union(cabBox(), uBox()), dir: [0.15, 0.3, 1] });
+  // 全景（2026-11-17 用户：镜头少动、别来回跑——平时停在一个固定的全景，管路、走线、阀门、传感器都在全景里看；只有箱子 / 柜子里面才聚焦，看完拉回全景）：新机、两头的管子、配电柜、锅炉都框进来
+  VIEW.hAll = () => ({ box: union(VIEW.hPipe().box, cabBox(), box3(...SITE.heatBox.boiler)), dir: [0.22, 0.3, 1] });
   VIEW.hBoil = () => ({ box: box3(...SITE.heatBox.boiler), dir: [0.25, 0.3, 1] });
 
   const tail = [
-    { text: "锅炉不拆：留作备用（新机检修、热水用得特别多的时候再开）", show: ["aux"], cam: "hBoil" },
-    { text: "试运行：新机一边给酒店空调供冷水，一边把热量回收给客房热水 → 冷是「免费」的", show: ["go"], cam: "hPipe" },
+    { text: "锅炉不拆：留作备用（新机检修、热水用得特别多的时候再开）", show: ["aux"], cam: "hAll" },
+    { text: "试运行：新机一边给酒店空调供冷水，一边把热量回收给客房热水 → 冷是「免费」的", show: ["go"], cam: "hAll" },
   ];
   const pipes = [
-    { text: "热的一侧接管：新机热水出口 → 客房容积式换热器（和锅炉并联，一起加热罐里的水）", show: ["hp"], cam: "hPipe" },
-    { text: "冷的一侧接管：新机冷水出口 → 往上接酒店空调的冷冻水管（各层风机盘管）", show: ["cp"], cam: "hPipe" },
+    { text: "热的一侧接管：新机热水出口 → 客房容积式换热器（和锅炉并联，一起加热罐里的水）", show: ["hp"], cam: "hAll" },
+    { text: "冷的一侧接管：新机冷水出口 → 往上接酒店空调的冷冻水管（各层风机盘管）", show: ["cp"], cam: "hAll" },
   ];
   const plan = {
     v2: true, mode: M, heat: "boiler", item: "热水",
+    home: "hAll", pano: ["hAll", "hB1"], // 镜头规则见 plan-library.js 的 fly
     cloudAt: SITE.cloudAt, roles: {},
     stages: {
       1: { say: "客房热水全靠燃气锅炉烧；酒店夏天另外开空调制冷，制冷时把热量排到室外——一边买燃气烧热水，一边花电把热量扔掉。", keys: ["before"], doors: [], cam: "hB1", quiet: true, tour: [{ label: "锅炉房", cam: "hB1", hold: 3.2 }, { label: "燃气锅炉", cam: "hBoil" }] },
       2: { keys: ["spot"], doors: [], cam: "hU", quiet: true },
       3: { say: "锅炉房加一台「制冷同时热回收」的水源热泵（不是飞奕产品，按项目调研选型）：冷的一侧给空调供冷水，热的一侧把热量回收给客房热水。", keys: ["unit", "hp", "cp", "pw", "nb", "feed", "aux"], doors: [], cam: "hPipe", quiet: true, tour: [{ label: "新机 · 热水和冷水两头", cam: "hPipe", hold: 3.4 }, { label: "锅炉留作备用", cam: "hBoil" }] },
       4: { say: "跟着「下一步」一步步装。", quiet: true },
-      5: { keys: [], doors: [], cam: "hPipe", fx: true, quiet: true },
+      5: { keys: [], doors: [], cam: "hAll", fx: true, quiet: true },
       6: { keys: [], doors: [], cam: "hU", quiet: true },
     },
     ways: [
       { key: "old", name: "接原有配电柜",
         stages: {
           2: { say: "锅炉房里有位置放新机；后墙上客户原有的配电柜还有备用回路、容量够。", keys: ["spot", "cap"], tour: [{ label: "锅炉房 · 预留位", cam: "hU", hold: 3.2 }, { label: "原有配电柜 · 容量够", cam: "hCab" }] },
-          5: { say: "空调要的冷水由新机出，回收的热量加热客房热水 → 冷是「免费」的，锅炉平时不用烧。", tour: [{ label: "热水、冷水一起出", cam: "hPipe", hold: 4.5 }, { label: "锅炉停下来", cam: "hBoil" }] },
+          5: { say: "空调要的冷水由新机出，回收的热量加热客房热水 → 冷是「免费」的，锅炉平时不用烧。", tour: [{ label: "热水、冷水一起出", cam: "hAll", hold: 4.5 }, { label: "锅炉停下来", cam: "hAll" }] },
           6: { say: "点 − / + 改热回收水源热泵台数（按调研的冷、热负荷配），清单跟着变（画面画 1 台）。" },
         },
-        steps: [{ text: "把新机运进锅炉房，落在预留的位置上（按调研的冷负荷、热水负荷选型）", show: ["unit"], cam: "hU" }, ...pipes, { text: "接电：新机电源线接到原有配电柜的备用回路（容量够，不另加柜子）", show: ["pw"], cam: "hCab" }, ...tail],
+        steps: [{ text: "把新机运进锅炉房，落在预留的位置上（按调研的冷负荷、热水负荷选型）", show: ["unit"], cam: "hAll" }, ...pipes, { text: "接电：新机电源线接到原有配电柜的备用回路（容量够，不另加柜子）", show: ["pw"], cam: "hCab" }, ...tail],
         fx: { text: "新机一边出冷水给空调、一边把热量回收给客房热水，锅炉平时不用烧", dur: 9.8 } },
       { key: "new", name: "新加配电柜",
         stages: {
           2: { say: "锅炉房里有位置放新机；原有配电柜容量不够，旁边后墙上有位置立一个新的配电柜，电源从配电室引。", keys: ["spot", "cap"], tour: [{ label: "锅炉房 · 预留位", cam: "hU", hold: 3.2 }, { label: "原有配电柜 · 旁边有位置", cam: "hCab" }] },
-          5: { say: "空调要的冷水由新机出，回收的热量加热客房热水 → 冷是「免费」的，锅炉平时不用烧。", tour: [{ label: "热水、冷水一起出", cam: "hPipe", hold: 4.5 }, { label: "锅炉停下来", cam: "hBoil" }] },
+          5: { say: "空调要的冷水由新机出，回收的热量加热客房热水 → 冷是「免费」的，锅炉平时不用烧。", tour: [{ label: "热水、冷水一起出", cam: "hAll", hold: 4.5 }, { label: "锅炉停下来", cam: "hAll" }] },
           6: { say: "点 − / + 改热回收水源热泵台数（按调研的冷、热负荷配），清单跟着变（画面画 1 台）；新加的配电柜不是飞奕产品，按项目配。" },
         },
-        steps: [{ text: "原有配电柜旁边立一个新的配电柜（不是飞奕产品，不贴飞奕标，按项目配）", show: ["nb"], cam: "hCab" }, { text: "从配电室沿桥架引一路电源到新配电柜", show: ["feed"], cam: "hCab" },
-          { text: "把新机运进锅炉房，落在预留的位置上（按调研的冷负荷、热水负荷选型）", show: ["unit"], cam: "hU" }, ...pipes, { text: "接电：新机电源线接到新配电柜", show: ["pw"], cam: "hCab" }, ...tail],
+        // 2026-11-17：先在全景里放新机、接管，再到配电柜那儿连着做立柜、引电源、接电（镜头只动两次）
+        steps: [{ text: "把新机运进锅炉房，落在预留的位置上（按调研的冷负荷、热水负荷选型）", show: ["unit"], cam: "hAll" }, ...pipes,
+          { text: "原有配电柜旁边立一个新的配电柜（不是飞奕产品，不贴飞奕标，按项目配）", show: ["nb"], cam: "hCab" }, { text: "从配电室沿桥架引一路电源到新配电柜", show: ["feed"], cam: "hCab" },
+          { text: "接电：新机电源线接到新配电柜", show: ["pw"], cam: "hCab" }, ...tail],
         fx: { text: "新机一边出冷水给空调、一边把热量回收给客房热水，锅炉平时不用烧", dur: 9.8 } },
     ],
     fx: { text: "", dur: 9.8 },
