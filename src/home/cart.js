@@ -33,16 +33,22 @@ function itemOf(d, wayKey, line) {
   const calc = !c ? parseRule(rule) : c.max ? { base: "", per: 1, max: c.max } : c.base ? { base: c.base, per: c.per || 1 } : { base: "", per: 1, fix: c.n ?? 1 };
   if (Number(line) === 59 && calc.base === "阀门") calc.base = "分区支管";
   if (Number(line) === 221 && calc.base === "原风机") calc.base = "风机";
-  const key = d.origin ? `installation:${d.name}` : d.id || d.name;
+  const key = d.origin ? `installation:${d.name}` : d.id || d.priceKey || d.name; // priceKey：ways 里写了显示名的行（model.js），价格键还是原来的名字
   return { ...d, key, mk: wayKey ? `${wayKey}:${key}` : key, way: wayKey || "", rule, ...calc, mult, tip: d.tip || tip };
 }
 // way：第几种装法（0 起；没有 ways 的方案不管它）。bases 是两种装法合起来的项目规模，换装法时左边填的数不变
-export function cartOf(l, way = 0) {
+// pick：选型第几个（0 起，默认 0；12、24 两条的室内温度计，data/index-tree.json 的 pick）：清单里 of 那一行换成选中的产品，配套规则、算法照原来那行
+export const pickOf = (l) => SCHEMES[l]?.pick || null;
+const swap = (devices, pk, i) => {
+  const o = pk?.opts[Math.max(0, Math.min(i, pk.opts.length - 1))];
+  return o ? devices.map((d) => (d.raw === pk.of ? { ...o.dev, use: d.use, calc: d.calc } : d)) : devices;
+};
+export function cartOf(l, way = 0, pick = 0) {
   const s = SCHEMES[l];
   const ways = s?.ways || null;
   const w = ways ? ways[Math.max(0, Math.min(way, ways.length - 1))] : null;
   const equipment = installationEquipmentOf(l);
-  const items = [...(w ? w.devices : s?.devices || []), ...equipment].map((device) => itemOf(device, w?.key, l));
+  const items = [...swap(w ? w.devices : s?.devices || [], s?.pick, pick), ...equipment].map((device) => itemOf(device, w?.key, l));
   const all = ways ? ways.flatMap((way) => [...way.devices, ...equipment].map((device) => itemOf(device, way.key, l))) : items;
   const bases = [...new Set(all.flatMap((x) => [x.base, ...(x.max || []).map(([b]) => b)]).filter(Boolean))];
   return { scheme: s, items, notes: s?.notes || [], bases, ways };
@@ -59,7 +65,7 @@ export function priceUses() {
   if (uses) return uses;
   uses = {};
   for (const l of Object.keys(SCHEMES))
-    for (const x of (SCHEMES[l].ways || [null]).flatMap((_, i) => cartOf(l, i).items)) { // 有两种装法的两套都算上（开关电源、空气开关、云平台这些只在 ways 里）
+    for (const x of (SCHEMES[l].ways || [null]).flatMap((_, i) => (SCHEMES[l].pick?.opts || [null]).flatMap((_, k) => cartOf(l, i, k).items))) { // 有两种装法的两套都算上（开关电源、空气开关、云平台这些只在 ways 里）；选型的每一种也都算上
       const u = (uses[x.key] ??= { name: x.name, img: x.img, raws: new Set(), schemes: new Set() });
       u.raws.add((x.raw || x.name).replace(/[（(].*$/, "").trim());
       u.schemes.add(l);
@@ -74,7 +80,9 @@ const KEY = (l) => `bbx-cart:v2:${l}`;
 // 打开一条方案时「项目规模」先填什么（2026-11-14 合并 10 号风管机方案库时按 PR #50 的说明加；没列到的照旧：点位数 800、其余 1）：
 //   点位数：按这一条的配套规则「每个项目每 N 个点一个」填 N，一打开正好配 1 个（FQ11 每 800 点还是 800；FQ12 每 200 点填 200，现在是 228、309 两条）
 //   主备机轮换（306、309）：至少 2 台风管机才谈得上轮换，3D 配套数量也从 2 台起，右边跟它一致
-const START = { 242: { 房间: 4 }, 306: { 风管机: 2 }, 309: { 风管机: 2 } };
+//   01 方案库小投资四条（8、12、18、24，2026-11-16 第二轮互查）：3D ①～④ 演示的是 2 台主机（1#、2#）、冷冻泵 1#、2#、3F / 4F 两间客房，
+//     ⑤ 配套数量也从这些数起（exhibits/new-build/plans/a1～a4.js 的 calc def）；右边原来默认 1，发进 3D 以后小卡写「W01P × 1」、⑤ 只画 1 台泵，和演示对不上，所以右边跟 3D 一样
+const START = { 8: { 主机: 2 }, 12: { 主机: 2, 典型房间: 2 }, 18: { 水泵: 2 }, 24: { 主机: 2, 典型房间: 2, 水泵: 2 }, 242: { 房间: 4 }, 306: { 风管机: 2 }, 309: { 风管机: 2 } };
 export function startOf(l) {
   const d = { ...START[l] };
   for (const x of cartOf(l).items) if (/点/.test(x.base)) d[x.base] = Math.min(d[x.base] ?? Infinity, x.per);
@@ -83,14 +91,14 @@ export function startOf(l) {
 export function loadCart(l) {
   try {
     const v = JSON.parse(sessionStorage.getItem(KEY(l)) || "{}");
-    return { scale: { ...startOf(l), ...v.scale }, manual: v.manual || {}, way: Number.isInteger(v.way) ? v.way : 0 };
+    return { scale: { ...startOf(l), ...v.scale }, manual: v.manual || {}, way: Number.isInteger(v.way) ? v.way : 0, pick: Number.isInteger(v.pick) ? v.pick : 0 };
   } catch {
-    return { scale: startOf(l), manual: {}, way: 0 };
+    return { scale: startOf(l), manual: {}, way: 0, pick: 0 };
   }
 }
-export function saveCart(l, { scale, manual, way = 0 }) {
+export function saveCart(l, { scale, manual, way = 0, pick = 0 }) {
   try {
-    sessionStorage.setItem(KEY(l), JSON.stringify({ scale, manual, way }));
+    sessionStorage.setItem(KEY(l), JSON.stringify({ scale, manual, way, pick }));
   } catch {
     /* 隐私模式等存不了：只是回来时数不在了，不影响计算 */
   }
