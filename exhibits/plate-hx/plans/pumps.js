@@ -460,14 +460,27 @@ export default function buildPumps(ctx, METAS) {
   // ⑤ vfd 第二站：方式一拉近到变频器 + FQ24（看得清小屏）；方式二框住两个箱子和上面的桥架（FQ24 → 变频器的线走桥架）
   VIEW.pccFx = () => ({ box: box3([S.cc.x - 0.3, S.cc.y + 0.02, WZ], [S.cc.x + 0.3, S.cc.y + 0.82, WZ + CCD.d + 0.05]), dir: S.fxDir ?? [0.06, 0.08, 1] }); // S.fxDir：柜子前面有管子挡着的场景（14）从上往下看
   VIEW.pbothFx = () => ({ box: union(bxCC(0.1), bxNB(0.1), box3([Math.min(S.cc.x, S.nb.x) - 0.3, S.trayY - 0.1, WZ], [Math.max(S.cc.x, S.nb.x) + 0.3, S.trayY + 0.1, S.trayZ + 0.1])), dir: S.fxDir ?? [0.08, 0.1, 1] });
+  // 全景（2026-11-17 用户：镜头少动、别来回跑——平时停在全景，走线、管路、水流、光点都在全景里看；只有看箱子里面、管子上的小件才聚焦过去，看完拉回全景）：
+  //   框住这条方案在机房里用到的东西：总管和温度传感器、水泵、原有配电柜和新箱子、桥架；plant 再带上热源，valve 再带上热力入口的调节阀
+  VIEW.pall = () => {
+    const k = metaOf()?.kind;
+    const parts = [pumpBox(), senBox(), bxCC(0.5), bxNB(0.5), box3([Math.min(S.sup.at[0], S.cc.x, S.nb.x) - 0.3, S.trayY - 0.2, WZ], [Math.max(S.cc.x, S.nb.x) + 0.5, S.trayY + 0.2, S.trayZ + 0.2])];
+    if (k === "plant") parts.push(box3(...S.heatBox[metaOf()?.heat ?? "boiler"]));
+    if (k === "valve") parts.push(box3(...S.valveBox));
+    return { box: union(...parts), dir: [0.2, 0.32, 1] };
+  };
   VIEW.pfxP = () => ({ box: union(box3(...S.b1), ptBox(CLOUD_AT, 0.6)), dir: [0.22, 0.38, 1] });
   VIEW.pfxR = () => ({ box: S.fxRoomsOnly ? union(box3(...S.roomsBox), ptBox(CLOUD_AT, 0.6)) : union(box3(...S.roomsBox), box3(...S.b1), ptBox(CLOUD_AT, 0.6)), dir: [0.2, 0.3, 1] }); // fxRoomsOnly：楼高的场景（14 号 4 层）只框房间和云，连 B1 一起框镜头太远、牌子叠成一团（11-13 用户）
 
   // ---------- 每种方案的文字和步骤 ----------
+  // 温度传感器在全景里装（2026-11-17 用户：全景就固定一个镜头，不用为了把传感器摆在画面中间再挪镜头）
   const sensorSteps = (doors) => [
-    { text: `${S.sup.name}总管顶上开孔，插入式装一支温度传感器（进水）`, show: ["t1"], cam: "psen", doors },
-    { text: `${S.ret.name}总管上同样装一支（回水）；一个水系统一套 = 进、回各 1 支`, show: ["t2"], cam: "psen", doors },
+    { text: `${S.sup.name}总管顶上开孔，插入式装一支温度传感器（进水）`, show: ["t1"], cam: "pall", doors },
+    { text: `${S.ret.name}总管上同样装一支（回水）；一个水系统一套 = 进、回各 1 支`, show: ["t2"], cam: "pall", doors },
   ];
+  // 安装步骤（2026-11-17 用户：镜头别来回跳——平时全景，到箱子 / 管子上的小件才聚焦，看完拉回全景）：
+  //   同一个地方的几步排在一起、镜头不动：先在柜子 / 箱子里装好、接好（聚焦柜子），再到总管上装温度传感器（聚焦管子），
+  //   拉信号线、接热源 / 调节阀、调试都在全景里看（cam: "pall"）；接电从旁边柜子引线、挂空箱子这种在墙上看得见的也放全景
   const stepsOf = (k, way) => {
     const old = way === "old", d = old ? ["pcc"] : ["pnb"], box = old ? "原有水泵配电柜" : NB_PLATE[k][1];
     const S1 = old
@@ -476,23 +489,24 @@ export default function buildPumps(ctx, METAS) {
           { text: "原位装一台变频器（常用水泵对应一个，2# 备用泵不换）：进线接原来的分路开关，出线接原来那根电机线", show: ["vfd"], cam: "pcc", doors: ["pcc"] },
         ] : []),
         { text: `下排空着的导轨上卡 ${KINDS[k].inBox.join("、")} 和一个 75W开关电源，不另加箱子、不贴飞奕标`, show: ["fq"], cam: "pcc", doors: ["pcc"] }]
-      : [{ text: `原有配电柜旁边的预留位挂一个新的${NB_PLATE[k][1]}（门上贴飞奕标），先挂空箱子`, show: ["box"], cam: "pboth", doors: [] },
+      : [{ text: `原有配电柜旁边的预留位挂一个新的${NB_PLATE[k][1]}（门上贴飞奕标），先挂空箱子`, show: ["box"], cam: "pall", doors: [] },
         { text: `打开新箱子，往里装 ${[...(k === "fixed" ? ["变频器（1# 泵）"] : []), ...KINDS[k].inBox].join("、")} 和一个 75W开关电源`, show: ["fq"], cam: "pnb", doors: ["pnb"] }];
-    const sig = { text: `两支温度传感器的信号线沿桥架拉到${box}，接到 ${k === "valve" ? "FQ71A" : "FQ24"}`, show: ["tw"], cam: "pwire", doors: d };
+    const sig = { text: `两支温度传感器的信号线沿桥架拉到${box}，接到 ${k === "valve" ? "FQ71A" : "FQ24"}`, show: ["tw"], cam: "pall", doors: d };
     const w485 = k === "valve" ? null : old
       ? { text: k === "fixed" ? "接 485 线：FQ24 → 新装的变频器（柜里一段短线）" : "接 485 线：FQ24 在柜里手拉手接两台原有变频器的 485 口", show: ["w485"], cam: "pcc", doors: ["pcc"] }
       : k === "fixed"
-        ? { text: "接线：FQ24 → 箱里的变频器（485）；原有配电柜里 1# 那一路电源引到新柜，新柜出线改接 1# 泵电机，原来的启动回路停用", show: ["w485", "feed"], cam: "pwire", doors: ["pnb", "pcc"] }
-        : { text: "接 485 线：新箱子里的 FQ24 → 沿桥架 → 原有配电柜里两台变频器的 485 口", show: ["w485"], cam: "pwire", doors: ["pnb", "pcc"] };
+        ? { text: "接线：FQ24 → 箱里的变频器（485）；原有配电柜里 1# 那一路电源引到新柜，新柜出线改接 1# 泵电机，原来的启动回路停用", show: ["w485", "feed"], cam: "pall", doors: ["pnb", "pcc"] }
+        : { text: "接 485 线：新箱子里的 FQ24 → 沿桥架 → 原有配电柜里两台变频器的 485 口", show: ["w485"], cam: "pall", doors: ["pnb", "pcc"] };
     const extra = k === "plant"
-      ? [{ text: `FQ31 的线沿桥架拉到${"热源"}控制面板，读运行 / 故障、给启停和出水设定（每台锅炉一个）`, show: ["hs"], cam: "pheat", doors: d },
+      ? [{ text: `FQ31 的线沿桥架拉到${"热源"}控制面板，读运行 / 故障、给启停和出水设定（每台锅炉一个）`, show: ["hs"], cam: "pall", doors: d },
         ...ROOMS.map((r, i) => ({ text: `${r.name}：后墙离地 1.5 m 装一台 4G 温湿度，插 220V 插座（适配器转 24V）（每个典型房间一个）`, show: [r.key, `${r.key}p`], cam: "prooms", doors: d }))]
-      : k === "valve" ? [{ text: "FQ71A 的控制线沿桥架拉到热力入口的调节阀执行器（客户原有的阀，不换）", show: ["vc"], cam: "pvalve", doors: d }] : [];
-    const pw = { text: old ? "接电：开关电源接柜里原有的 220V（断路器下口），转 24V 给我们的产品" : "接电：从旁边原有配电柜引一路 220V 到新箱子，接开关电源、转 24V", show: ["pw"], cam: old ? "pcc" : "pboth", doors: d };
+      : k === "valve" ? [{ text: "FQ71A 的控制线沿桥架拉到热力入口的调节阀执行器（客户原有的阀，不换）", show: ["vc"], cam: "pall", doors: d }] : [];
+    const pw = { text: old ? "接电：开关电源接柜里原有的 220V（断路器下口），转 24V 给我们的产品" : "接电：从旁边原有配电柜引一路 220V 到新箱子，接开关电源、转 24V", show: ["pw"], cam: old ? "pcc" : "pall", doors: d };
     const last = k === "plant" || k === "valve"
       ? { text: k === "plant" ? "通电上云：FQ31、4G 温湿度经 4G，FQ11 经网络，都连到飞奕云平台；FQ11 统一调度热源和水泵" : "通电上云：FQ71A 经 4G 连到飞奕云平台", show: ["cloud"], cam: k === "plant" ? "pfxR" : "pfxP", doors: d }
-      : { text: "调试：FQ24 读进、回水温差，在本地调变频器频率（单控，不用上云）", show: ["go"], cam: "ppump", doors: d };
-    return [...S1, ...sensorSteps(d), sig, ...(w485 ? [w485] : []), ...extra, pw, last];
+      : { text: "调试：FQ24 读进、回水温差，在本地调变频器频率（单控，不用上云）", show: ["go"], cam: "pall", doors: d };
+    // 柜子 / 箱子里的几步 → 总管上的温度传感器 → 全景里拉线、接热源 / 调节阀 → 最后一步
+    return [...S1, ...(w485 ? [w485] : []), pw, ...sensorSteps(d), sig, ...extra, last];
   };
   const PRESET = {
     vfd: { old: "客户原有的水泵配电柜里，两台变频器管着 1#、2# 循环泵，自带 485 口；下排导轨空着、柜里有 220V；供、回水总管上有位置装温度传感器。", new: "客户原有的水泵配电柜里两台变频器自带 485 口；柜子旁边的后墙上有位置挂一个新箱子，220V 从原有配电柜引；供、回水总管上有位置装温度传感器。" },
@@ -568,19 +582,20 @@ export default function buildPumps(ctx, METAS) {
     valve: { s: [6.6], sig: [1.0, 3.0], up: [1.0, 3.4], say: 3.4, dn: [4.6, 6.0], vc: [8.0, 9.6], open: [9.6, 11.6], kw: 11.6, dur: 12.8 },
   };
   const TOURS = {
-    vfd: (o) => [{ label: "温差 → FQ24", cam: "pwire", hold: TL.vfd.s[0] }, { label: "变频器降频", cam: o ? "pccFx" : "pbothFx", hold: TL.vfd.s[1] - TL.vfd.s[0] }, { label: "循环泵转慢", cam: "ppump" }],
-    fixed: (o) => [{ label: "温差 → FQ24", cam: "pwire", hold: TL.fixed.s[0] }, { label: "新装的变频器降频", cam: o ? "pccFx" : "pnb", hold: TL.fixed.s[1] - TL.fixed.s[0] }, { label: "循环泵转慢", cam: "ppump" }],
-    plant: (o) => [{ label: "房间、温度 → 云平台", cam: "pfxR", hold: TL.plant.s[0] }, { label: "FQ31 调低热源出水", cam: "pheat", hold: TL.plant.s[1] - TL.plant.s[0] }, { label: "FQ24 让水泵降频", cam: o ? "pccFx" : "pbothFx", hold: TL.plant.s[2] - TL.plant.s[1] }, { label: "循环泵转慢", cam: "ppump" }],
-    valve: () => [{ label: "温度 → 云平台 → FQ71A", cam: "pfxP", hold: TL.valve.s[0] }, { label: "调节阀关小", cam: "pvalve" }],
+    // 2026-11-17：线上的光点、水泵转慢、热源出水在全景里看（pall），只有看柜里的变频器小屏才聚焦，看完拉回全景
+    vfd: (o) => [{ label: "温差 → FQ24", cam: "pall", hold: TL.vfd.s[0] }, { label: "变频器降频", cam: o ? "pccFx" : "pbothFx", hold: TL.vfd.s[1] - TL.vfd.s[0] }, { label: "循环泵转慢", cam: "pall" }],
+    fixed: (o) => [{ label: "温差 → FQ24", cam: "pall", hold: TL.fixed.s[0] }, { label: "新装的变频器降频", cam: o ? "pccFx" : "pnb", hold: TL.fixed.s[1] - TL.fixed.s[0] }, { label: "循环泵转慢", cam: "pall" }],
+    plant: (o) => [{ label: "房间、温度 → 云平台", cam: "pfxR", hold: TL.plant.s[0] }, { label: "FQ31 调低热源出水", cam: "pall", hold: TL.plant.s[1] - TL.plant.s[0] }, { label: "FQ24 让水泵降频", cam: o ? "pccFx" : "pbothFx", hold: TL.plant.s[2] - TL.plant.s[1] }, { label: "循环泵转慢", cam: "pall" }],
+    valve: () => [{ label: "温度 → 云平台 → FQ71A", cam: "pfxP", hold: TL.valve.s[0] }, { label: "调节阀关小", cam: "pall" }],
   };
   const makePlan = (meta) => {
     const k = meta.kind, h = HEATS[meta.heat];
     const way = (key, name, o) => ({
       key, name,
       stages: {
-        2: { say: PRESET[k][key], keys: ["pre", o ? "oSpot" : "nSpot"], doors: o ? [] : [], tour: [{ label: "总管和水泵", cam: "ppump", hold: 3.0 }, { label: o ? "原有配电柜 · 空位" : "后墙 · 预留位", cam: o ? "pcc" : "pboth" }] },
-        3: { say: RECO[k](o), keys: ["fq", "vfd", "rm", "box", "t1", "t2", "tw", "w485", "feed", "hs", "vc", "pw", "cloud", "go", ...ROOMS.flatMap((r) => [r.key, `${r.key}p`]), "rule", "tbd"], doors: [o ? "pcc" : "pnb"], tour: [{ label: "总管 · 温度传感器", cam: "psen", hold: 3.0 }, { label: o ? "原有配电柜里" : "新加的飞奕箱", cam: o ? "pccR" : "pnb" }, ...(k === "plant" ? [{ label: "典型房间", cam: "prooms" }] : [])] },
-        4: { say: `跟着「下一步」一步步装：${o ? "先在原有配电柜里装" : "先挂新箱子、往箱里装"}，再装温度传感器、拉线、接电，最后${k === "plant" || k === "valve" ? "上云" : "调试"}。` },
+        2: { say: PRESET[k][key], keys: ["pre", o ? "oSpot" : "nSpot"], doors: o ? [] : [], tour: [{ label: "总管和水泵", cam: "pall", hold: 3.0 }, { label: o ? "原有配电柜 · 空位" : "后墙 · 预留位", cam: o ? "pcc" : "pall" }] },
+        3: { say: RECO[k](o), keys: ["fq", "vfd", "rm", "box", "t1", "t2", "tw", "w485", "feed", "hs", "vc", "pw", "cloud", "go", ...ROOMS.flatMap((r) => [r.key, `${r.key}p`]), "rule", "tbd"], doors: [o ? "pcc" : "pnb"], tour: [{ label: "总管 · 温度传感器", cam: "pall", hold: 3.0 }, { label: o ? "原有配电柜里" : "新加的飞奕箱", cam: o ? "pccR" : "pnb" }, ...(k === "plant" ? [{ label: "典型房间", cam: "prooms" }] : [])] },
+        4: { say: `跟着「下一步」一步步装：${o ? "先在原有配电柜里装好、接好电" : "先挂新箱子、往箱里装、接好电"}，再装温度传感器、拉线，最后${k === "plant" || k === "valve" ? "上云" : "调试"}。` },
         5: { say: FX[k](o ? "原有配电柜" : "新箱子"), doors: o ? ["pcc"] : k === "valve" ? ["pnb"] : ["pnb", "pcc"], tour: TOURS[k](o) }, // 柜门开着看箱里的产品、变频器
         6: { say: SIX[k](), doors: [o ? "pcc" : "pnb"] },
       },
@@ -589,13 +604,15 @@ export default function buildPumps(ctx, METAS) {
     });
     return {
       v2: true, mode: meta.mode, heat: meta.heat, kind: k,
+      // 镜头规则（plan-library.js 的 fly）：home 是全景；pano 里的都算远景，其余是聚焦。安装、节能效益里从一处聚焦换到另一处聚焦，先拉回全景再过去
+      home: "pall", pano: ["pall", "pfxP", "pfxR"],
       item: k === "plant" ? `${h.name.split(" ")[0]}和水泵` : ITEM[k],
       cloudAt: CLOUD_AT,
       roles: Object.fromEntries(meta.products.map((p) => [p, ROLES[p]])),
       stages: {
-        1: { say: BEFORE[k](h), keys: ["before"], doors: [], cam: "pb1", quiet: true, tour: [{ label: "机房", cam: "pb1", hold: 3.2 }, { label: k === "valve" ? "热力入口 · 调节阀" : "循环泵", cam: k === "valve" ? "pvalve" : "ppump" }] },
-        2: { keys: ["pre"], doors: [], cam: "ppump", quiet: true },
-        3: { keys: [], doors: [], cam: "psen", quiet: true },
+        1: { say: BEFORE[k](h), keys: ["before"], doors: [], cam: "pall", quiet: true, tour: [{ label: "机房", cam: "pall", hold: 3.2 }, { label: k === "valve" ? "热力入口 · 调节阀" : "循环泵", cam: "pall" }] },
+        2: { keys: ["pre"], doors: [], cam: "pall", quiet: true },
+        3: { keys: [], doors: [], cam: "pall", quiet: true },
         4: { say: "跟着「下一步」一步步装。", quiet: true, cloudScale: 1.6 },
         5: { keys: ["cloud"], doors: [], cam: "pfxP", fx: true, quiet: true, cloudScale: 1.6 },
         6: { keys: ["cloud"], doors: [], cam: "pboth", quiet: true, cloudScale: 1.6 },
@@ -615,7 +632,7 @@ export default function buildPumps(ctx, METAS) {
     const m = metaOf(), k = m?.kind, fx = on && LIB.fx, t = fx ? LIB.fxT : 0, tl = TL[k] ?? TL.vfd, s4 = LIB.stage === 4, st = LIB.stage;
     TT += dt;
     const h = H();
-    if (fx && t < lastT - 0.3) { try { const L = window.__lib; if (L) (L.S.tour.auto = true), L.tourGo(0); } catch (err) { console.warn("方案库（机房）：重放时巡看没能回到开头", err); } }
+    // 时间倒回（再放一遍 / 往回翻一站）由播放条自己切站，这里不用管（2026-11-17 起节能效益一站一站点着看）
     lastT = t;
     // ② 方式一：第 2 站开 CC 的门看空位
     const wantCC = on && st === 2 && isOld() ? tourI() === 1 : null;

@@ -12,7 +12,7 @@ import { psu24 } from "./pressure-kit.js";
 
 const PLATE = "#e6e9eb", BAR_COL = ["#e8c22a", "#2fa14a", "#c8302b"], NB = "#5b9bd5", COPPER = "#c9824a";
 const CABLE = "#2b2f33"; // 485 通讯线，和图例「通讯线」同色
-const PITCH = 0.19; // 电表间距（waitanyuan-parts 的 electricMeters）
+const PITCH = 0.19; // 电表间距（waitanyuan-parts.js 的 meterRow）
 const PHX = [-0.028, 0, 0.028]; // 一路三根相线的 x 偏移
 
 // 原有的进线铜排 + 每路一只断路器（落地柜）。三相 A B C（nBar 再加一根 N 排）；phases：断路器下口画成三根相线（要一根根卡互感器）
@@ -57,7 +57,8 @@ export function meterPanel(g, { w, h, d, zp }, { count, names, my, mx, fqX, fqSc
   const yb = my - 0.11, dY = yb - 0.1, xr = w / 2 - 0.06;
   duct(P, [-w / 2 + 0.05, dY - 0.016], [w / 2 - 0.045, dY + 0.016], zp, 0.032);
   // 原有：回路名、电表的电压线（黄绿红）和互感器线（灰）从线槽上来接表底端子
-  xs.forEach((x, i) => decal(g, 0.14, 0.022, [x, my + 0.128, zp + 0.0005], (c, W, H) => {
+  // 回路名贴在表的上方。11-14 电表换成产品库的导轨表（比原来的挂墙表矮，表底还在 yb、表顶到 yb + 0.122），名牌跟着往下挪到表顶上面一点
+  xs.forEach((x, i) => decal(g, 0.14, 0.022, [x, yb + 0.145, zp + 0.0005], (c, W, H) => {
     c.fillStyle = "#f9fafa"; c.fillRect(0, 0, W, H);
     c.fillStyle = "#2a3036"; c.font = `bold ${H * 0.62}px ${FONT}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(names[i], W / 2, H / 2 + 1);
   }, { px: 256 }));

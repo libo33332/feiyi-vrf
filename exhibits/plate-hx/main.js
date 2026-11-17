@@ -9,8 +9,9 @@
 //   市政热网 + 板换：没有锅炉，市政一次网从西墙进来（关断阀、除污器、热量表计费），入口电动流量调节阀（FQ23S 控制）；板换一次侧阀全开。
 //   地源热泵：B1 一台地源热泵主机（负载侧直接进楼，同锅炉直供），地源侧经地源侧循环泵接楼外的竖直地埋管。
 // 矩阵里原来的两个方案（天气补偿；二次侧供水温度自动控制）在每个方案里都体现：
-//   W03G 按室外温度算供水目标（寒潮 50 ℃ / 回暖 45 ℃；面板「天气补偿」可关，关了固定 48 ℃）；室外温度三种来源：云端天气预报 / 4G 温湿度 / 普通温湿度传感器 + FQ31；
-//   锅炉直供、地源热泵：W03G 直接让主机按目标出水（没有阀可调，不放 FQ23S）；锅炉 + 板换：FQ23S 调板换一次侧阀；市政：FQ23S 调入口流量调节阀。
+//   W01P 按室外温度算供水目标（寒潮 50 ℃ / 回暖 45 ℃；面板「天气补偿」可关，关了固定 48 ℃）；室外温度三种来源：云端天气预报 / 4G 温湿度 / 普通温湿度传感器 + FQ31；
+//   锅炉直供、地源热泵：W01P 直接让主机按目标出水（没有阀可调，不放 FQ23S）；锅炉 + 板换：FQ23S 调板换一次侧阀；市政：FQ23S 调入口流量调节阀。
+//   （11-16 用户：W03G 换成 W01P；照 11-12 定的规矩，每个 W01P 配一个 30W开关电源给它供 24V，摆法和接线见 w01p-power.js）
 //   我们控制的阀门：标签蓝框（tag-ctrl），远了缩成蓝色圆点；阀门外圈一个闪动的蓝环（ctrlRing）。
 // 楼体、管线、阀门、传感器、控制柜照 01 / 14 号的做法；传感器、阀门、热量表 11-05 起用产品库模型（温度传感器、压力传感器、电动阀、手阀、热量表）。
 // 教学示意参数：室外 −10 ℃ 为满负荷（1F 风柜 50 kW、2F 风盘 40 kW，暖气片楼 30 kW），2 ℃ 时按 (18 − 室外) / 28 折算；屋面空气源热泵分担 30%；
@@ -19,6 +20,7 @@ import { createExhibit, modesOf, ease, clamp, THREE } from "./kit/exhibit-kit.js
 import { M as MAT, CABLE, building, ahu, duct, ceilingFcu, officeDesk, airCooledModule, pump, tee, pipe, block, cyl, box, ball, mat, label } from "./kit/equipment.js";
 import { buildLibF, LIB, LIB_MODES } from "./lib-f.js";
 import { mountLibrary } from "./plan-library.js";
+import { onFace, cabWires, settled } from "./w01p-power.js";
 import feiyiLogo from "../../src/assets/feiyi-logo.svg?inline"; // 加载遮罩上的飞奕标识（同 01）
 
 // ---------- 方案库（2026-11-12 照 01 / 16 加的）：网址带 lib=N 时直接打开本场景方案库第 N 条（plan-library.js、lib-f.js、plans/）；不带 lib 就是原来的场景 ----------
@@ -105,7 +107,7 @@ function solve(st0) {
       hr: `${fmt(hr)} ℃`,
       meter: `${fmt(q)} kW · ${fmt(flow, 1)} m³/h`,
       pres: city ? (st.cold ? "1.05 MPa" : "0.95 MPa") : "0.35 MPa",
-      w03: weather ? `室外 ${out} ℃ → 目标 ${fmt(hs)} ℃` : `天气补偿关 · 固定 ${fmt(hs)} ℃`,
+      w01p: weather ? `室外 ${out} ℃ → 目标 ${fmt(hs)} ℃` : `天气补偿关 · 固定 ${fmt(hs)} ℃`,
       fq23: city ? `调市政来水阀 → ${fmt(hs)} ℃` : `调一次侧阀 → ${fmt(hs)} ℃`,
       vc: `开度 ${fmt(clamp(15 + 60 * f + (hs - 50) * 1.5, 0, 100))}% · ${fmt(flow, 1)} m³/h`,
       src: SRC[st.src],
@@ -294,8 +296,9 @@ function pumpPair(a, b, dy, color, ca, cb) {
   tee(world, [xo, dy, a.outlet[2]], color, R);
   return [[xi, a.inlet[1], z], [xo, dy, a.outlet[2]]];
 }
-// FQ23S 还不在产品库里：件名用矩阵写法（方案切换照常装卸），造型先借同系列的 FQ23（同 14）；W03G 11-05 已进产品库，用真模型
-const W03G_MODEL = "W03G", FQ23S_MODEL = "FQ23";
+// FQ23S 还不在产品库里：件名用矩阵写法（方案切换照常装卸），造型先借同系列的 FQ23（同 14）；W03G 11-05 已进产品库，用真模型；
+// 11-16 用户：W03G 换成 W01P（产品库有 W01P，模型借 W01G），每个 W01P 配一个 30W开关电源
+const W01P_MODEL = "W01P", FQ23S_MODEL = "FQ23";
 const borrowed = (cab, name, model, at, opts) => { const g = din(cab, name, at, { id: model, ...opts }); g.userData.pname = name; return g; };
 const put = (cab, name, opts) => { const g = din(cab, name, [0, 0], opts); g.userData.pname = name; return g; };
 // 柜内产品按行排、整行左右居中（同 14）
@@ -314,11 +317,25 @@ function layoutRows(mode) {
     }
     const gap = 0.05, railY = cab.h / 2 + rail * (cab.w / 600);
     let x = -(list.reduce((a, b) => a + b.w, 0) + gap * (list.length - 1)) / 2;
+    let prevUp = false;
+    const placed = []; // 这一行已经摆好的标签（柜内坐标）：{ up, x, y }
     for (const [i, it] of list.entries()) {
       it.g.position.x = x + it.w / 2 - it.cx;
-      const lb = it.g.userData.label;
-      if (lb) lb.position.set(it.cx, i % 2 ? it.bot - 0.05 : it.top + 0.06, 0.15);
       it.g.userData.home = railY - it.cy;
+      const lb = it.g.userData.label; // 同一行相邻两件的标签一上一下，免得叠在一起
+      if (lb) {
+        // userData.labelUp：标签固定在上 / 下（11-16：W01P 在上、30W开关电源在下，红黑线在两件上面）；没给就和前一件反着来
+        const up = it.g.userData.labelUp ?? (i ? !prevUp : true);
+        const cx = it.g.position.x + it.cx;
+        let y = it.g.userData.home + (up ? it.top + 0.06 : it.bot - 0.05);
+        // 同一边、隔得近（< 0.3 m）的前一个标签再往外错开 0.05 m（W01P、30W 都窄，挨得很近）
+        const near = placed.filter((o) => o.up === up && Math.abs(o.x - cx) < 0.3).map((o) => o.y);
+        if (near.length) y = up ? Math.max(y, Math.max(...near) + 0.05) : Math.min(y, Math.min(...near) - 0.05);
+        lb.position.set(it.cx, y - it.g.userData.home, 0.15);
+        placed.push({ up, x: cx, y });
+        prevUp = up;
+      }
+      it.g.userData.laid = true; // 排好了（W01P 和 30W开关电源之间的线按排好的位置画，见 w01p-power.js）
       x += it.w + gap;
     }
   }
@@ -682,14 +699,22 @@ const YS_CITY = 1.6, ZS_CITY = 1.4; // 市政来水管的标高、z（方案库�
   label(CG, "市政热网管沟", [X0 - 1.8, GRADE + 0.4, 1.75], "tag tag-dim");
 }
 
-// ---------- 控制柜（挂后墙）：W03G 定目标、FQ23S 调阀门 ----------
+// ---------- 控制柜（挂后墙）：W01P 定目标（旁边 30W开关电源给它供 24V）、FQ23S 调阀门 ----------
 const CAB = cabinet({ at: [3.4, 1.0, Z0 + 0.13], w: 0.78, h: 1.04, d: 0.26, plate: ["机房", "控制柜"], name: "控制柜", interior: "HW-2", fly: true, tagY: 0.25 });
+const POWER = []; // 柜里 W01P ↔ 30W开关电源的线（onFrame 里 layoutRows 之后调）
 {
-  const w = borrowed(CAB, "W03G", W03G_MODEL, [0, 0], { scale: 1.6, text: `W03G 主机控制器 · 定供水目标 <b data-screen="w03"></b>`, labelAt: [0, 0.3, 0.15] });
+  // W01P 和 30W开关电源挨着卡在同一根导轨上（30W 在左、W01P 在右，同 14），排好后按实际位置接线：24V 红黑线在两件上面，220V、485 往下进 y −10 那条线槽（HW-2）
+  const w = borrowed(CAB, "W01P", W01P_MODEL, [0, 0], { scale: 1.6, text: `W01P 水机控制器 · 定供水目标 <b data-screen="w01p"></b>`, labelAt: [0, 0.3, 0.15] });
+  const p = borrowed(CAB, "30W开关电源", "30W开关电源", [0, 0], { scale: 1.6, text: "30W开关电源 · 24V 供电", labelAt: [0, 0.2, 0.15] });
+  w.userData.labelUp = true; // W01P 标签在上、30W 的在下（红黑线在两件上面）
+  p.userData.labelUp = false;
+  // 线槽上沿、槽里的 z（柜内安装板坐标）：照 kit/cabinet-interior.js（槽宽 40、深 60，安装板正面在柜背板前 18 毫米；inside 在柜背板前 0.03 m）
+  const k = CAB.w / 600;
+  POWER.push(cabWires(CAB.inside, 1.6, w, p, { top: CAB.h / 2 + (-10 + 20) * k, z: 46 * k - 0.03 }));
   const s = borrowed(CAB, "FQ23S", FQ23S_MODEL, [0, 0], { scale: 1.6, text: `FQ23S · 供水温度控制 <b data-screen="fq23"></b>`, labelAt: [0, 0.22, 0.15] });
-  cabRow(CAB, 170, [w, s]);
+  cabRow(CAB, 170, [p, w, s]);
   hideLib(wire([[3.4, 2.04, Z0 + 0.13], [3.4, YW, Z0 + 0.13], [3.4, YW, TZ]]));
-  hideLib(CAB.g); // 场景库里我们装的控制柜（W03G、FQ23S）：方案库里不要，同一个位置换成客户原有的水泵配电柜（plans/pumps.js）
+  hideLib(CAB.g); // 场景库里我们装的控制柜（W01P + 30W开关电源、FQ23S）：方案库里不要，同一个位置换成客户原有的水泵配电柜（plans/pumps.js）
 }
 
 // ---------- 室外温度来源（天气补偿开着时三选一，切换时旧的缩没、新的弹出来；同 14） ----------
@@ -706,7 +731,7 @@ const POLE = [-7.0, 1.9];
   const sun = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 14), new THREE.MeshStandardMaterial({ color: "#ffc54a", emissive: "#ffb020", emissiveIntensity: 0.8 }));
   sun.position.set(0.75, 0.45, -0.3);
   g.add(sun);
-  const t = tag(g, `云端天气预报 → W03G <b data-screen="out"></b>`, [0, 0.95, 0]);
+  const t = tag(g, `云端天气预报 → W01P <b data-screen="out"></b>`, [0, 0.95, 0]);
   addSource(g, (st) => st.wc && st.src === 0, t);
 }
 // ② 4G 温湿度：屋面立杆（天气补偿关着时也留着，测室外温度看）
@@ -724,7 +749,7 @@ const POLE = [-7.0, 1.9];
   focusable(outer, { dir: [1, 0.3, 0.35], dist: 1.4, lift: 0.55, tag: outer.userData.tag });
   addSource(g, (st) => !st.wc || st.src === 1, outer.userData.tag);
 }
-// ③ 普通温湿度传感器（百叶防辐射罩，不是飞奕产品）+ FQ31 把信号转 4G 发给 W03G
+// ③ 普通温湿度传感器（百叶防辐射罩，不是飞奕产品）+ FQ31 把信号转 4G 发给 W01P
 {
   const g = new THREE.Group();
   g.position.set(POLE[0], ROOF, POLE[1]);
@@ -744,7 +769,7 @@ const POLE = [-7.0, 1.9];
   m.position.set(0, 0.68, 0.12);
   f.add(m);
   pipe(f, [[0.14, 1.12, 0], [0.14, 0.95, 0], [0.04, 0.95, 0], [0.04, 0.9, 0.06]], 0.006, CABLE);
-  outer.userData.tag = tag(f, "FQ31 · 转 4G 发给 W03G", [0, 0.52, 0.12]);
+  outer.userData.tag = tag(f, "FQ31 · 转 4G 发给 W01P", [0, 0.52, 0.12]);
   focusable(outer, { dir: [1, 0.3, 0.6], dist: 1.4, lift: 0.3, tag: outer.userData.tag });
   addSource(f, (st) => st.wc && st.src === 2, outer.userData.tag);
 }
@@ -879,12 +904,20 @@ const HTP = (() => {
   const sp = u.ports.sup, rp = u.ports.ret;
   pipe(world, [sp, [sp[0], sp[1], 0.2], [XRS, sp[1], 0.2], [XRS, sp[1], ZW], [XRS, F1 + 1.25, ZW]], RH, H_S);
   pipe(world, [[XRR, F1 + 0.08, ZW], [XRR, rp[1], ZW], [XRR, rp[1], 0.35], [rp[0], rp[1], 0.35], rp], RH, H_R);
-  // W03G 贴在热泵电控箱上（定出水温度）
-  const w = piece("W03G");
-  w.position.set(cx + 1.21, y0 + 1.32, cz + 0.345);
-  w.userData.lift = 0.15;
-  w.add(X.product(W03G_MODEL, 1.6));
-  w.userData.label = tag(w, "W03G · 定出水 60 ℃", [0, 0.22, 0.08]);
+  // W01P 贴在热泵电控箱上（定出水温度），旁边同一面上一个 30W开关电源给它供 24V（11-16 用户：W03G 换成 W01P）。
+  //   电控箱 0.22 × 0.6，中心 (L/2 + 0.11, 0.47H + 0.55 × 0.43H, 0.18)、正面在 z = 0.43（kit/equipment.js 的 airCooledModule）：
+  //   一小段导轨上左边 30W、右边 W01P，红黑线 30W 顶上 → W01P 顶上插头，220V、485 从下面的进线护口进电控箱（w01p-power.js）
+  const L = onFace(world, 1.6, [cx + 1.21, y0 + 1.316, cz + 0.43]);
+  const w = piece("W01P"), p = piece("30W开关电源");
+  for (const [o, at] of [[w, L.w], [p, L.p]]) {
+    o.position.set(...at);
+    o.userData.lift = 0.15;
+  }
+  w.add(X.product(W01P_MODEL, 1.6));
+  p.add(X.product("30W开关电源", 1.6));
+  w.userData.label = tag(w, "W01P · 定出水 60 ℃", L.labelW);
+  p.userData.label = tag(p, "30W开关电源 · 24V 供电", L.labelP);
+  onFrame(() => (L.kit.visible = settled(w) && settled(p))); // 导轨、线跟着两件出没
   return u;
 })();
 IDX.htp = HTP.g;
@@ -1004,6 +1037,7 @@ onFrame((dt0, r, st) => {
     u.led.material.emissiveIntensity = 2;
   }
   layoutRows(st.mode);
+  for (const f of POWER) f(); // 柜里 W01P ↔ 30W开关电源的线（按刚排好的位置）
   for (const s of SOURCES) {
     s.k = ease(s.k, s.show(st) ? 1 : 0, dt, 0.22);
     const k = s.k < 0.5 ? s.k * 2 * 0.9 : 0.9 + 0.1 * Math.sin(((s.k - 0.5) / 0.5) * Math.PI) + (s.k - 0.5) * 0.2;

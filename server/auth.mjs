@@ -387,7 +387,8 @@ function cleanRole(b, old = {}) {
 function cleanCart(c) {
   // 分享时带上发的人填好的项目规模、手动改过的数量（客户看到的就是这一份）；way：有两种装法的方案（8、18）选的是第几种（0 起，2026-11-13）
   const part = (o) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).slice(0, 40).filter(([k, v]) => k.length <= 60 && Number.isFinite(v)).map(([k, v]) => [k, Math.max(0, Math.min(100000, Math.round(v)))]));
-  return { scale: part(c?.scale), manual: part(c?.manual), ...(Number.isInteger(c?.way) && c.way >= 0 && c.way < 10 && { way: c.way }) };
+  // pick：选型（12、24 两条的室内温度计，2026-11-16）选的是第几种（0 起）
+  return { scale: part(c?.scale), manual: part(c?.manual), ...(Number.isInteger(c?.way) && c.way >= 0 && c.way < 10 && { way: c.way }), ...(Number.isInteger(c?.pick) && c.pick >= 0 && c.pick < 10 && { pick: c.pick }) };
 }
 const liveShare = (code) => db.shares.find((s) => s.code === code && !s.revoked && (!s.exp || s.exp > Date.now()));
 
