@@ -17,6 +17,7 @@
 //     （11-13 下午用户返工：原来两台 W01P 挤在 1# 旁边一个箱子里——「上面都已经标注了一台主机对应一台……注意细节！」「而且没有体现连接线路」）
 //   南向通讯 4G；用户交互：飞奕云平台 + 小程序（飞奕的管理平台和小程序，一起交付，⑤ 配套清单最后两行）。
 import { mountRow } from "../lib-row.js";
+import { loc, B1 } from "./loc-tag.js"; // 牌子先写在哪（11-17 用户：标签描述增加位置指引）
 import { mountBoxes } from "./a1-box.js";
 import { mountFx1, FX1_T } from "./a1-fx.js";
 import { FX_TABLE } from "../plan-fx-table.js";
@@ -24,7 +25,7 @@ import { FX_TABLE } from "../plan-fx-table.js";
 export const META = { mode: 4, name: "水冷机组 · 单控主机 + 天气预报", products: ["W01P", "30W开关电源"] }; // 30W开关电源：每台主机一个，给 W01P 供电（方式一装在主机控制柜里，方式二装在这台主机的飞奕箱里；11-12、11-13 用户定）
 
 export default function planA1(ctx) {
-  const { X, LIB, item, c1, CLOUDV, SIG, W01, V, cabBox, ptBox, union, chlBox, sprite, drawWeather, link, ORANGE, VIEW, KW_AT } = ctx;
+  const { X, THREE, LIB, item, world, c1, W01, SIG, V, cabBox, ptBox, union, chlBox, sprite, drawWeather, VIEW } = ctx;
   const M = META.mode;
   const isOld = () => LIB.way !== "new", isNew = () => LIB.way === "new"; // 方式一「原有柜子里加装」/ 方式二「新加飞奕箱」
   // ---------- 本条自己的三维 ----------
@@ -55,6 +56,23 @@ export default function planA1(ctx) {
   // 全局（P.wide）：这一条涉及的地方都在 B1 机房——两台主机和它们的控制柜、云（方式二连两个飞奕箱）。④ 只有第 1 步出（都在机房里，不换地方）
   VIEW.a1wide = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), ...(isNew() ? [cabBox(FB1, 0.4), cabBox(FB2, 0.4)] : []), ptBox(CLOUD1, 0.55)), dir: [0.7, 0.6, 1] });
 
+  // ---------- ④ 预设与安装（2026-11-17 晚照第 2 条 a2.js：第 1 步总览「要装 2 处」，之后每步开头「第 N 处｜」，最后「2 处都装好」上云） ----------
+  // 第 1 步总览：全局一屏（a1inst0：两台主机、两个控制柜，方式二连两个飞奕箱；④ 第 1 步云还没装，不框云），两台主机的两处合一块编号牌（照 a2.js：
+  //   一屏里两台主机挨着，两块牌怎么摆都压主机名），挂在 2# 主机控制柜外侧的空白处、比柜顶高一点。牌子文字按装法写
+  const ovOn = () => LIB.stage === 4 && LIB.plan?.mode === M && LIB.anim?.has("a1ov");
+  {
+    const wp = new THREE.Vector3();
+    ctx.c2.g.getWorldPosition(wp);
+    const OV_AT = [wp.x - 3.2, wp.y + 1.5, wp.z];
+    item(() => ovOn() && isOld(), [M], X.tag(world, loc(`${B1} · 1#、2# 主机控制柜里面`, "<b>①</b> <b>②</b> 各一套 W01P + 30W开关电源"), OV_AT, "tag tag-main tag-lib tag-note"));
+    item(() => ovOn() && isNew(), [M], X.tag(world, loc(`${B1} · 1#、2# 主机旁边的飞奕箱里`, "<b>①</b> <b>②</b> 各一套 W01P + 30W开关电源"), OV_AT, "tag tag-main tag-lib tag-note"));
+  }
+  VIEW.a1inst0 = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), ...(isNew() ? [cabBox(FB1, 0.35), cabBox(FB2, 0.35)] : [])), dir: [0.7, 0.6, 1], pad: 1.06 });
+  const OV_STEP = (way) => ({ text: way === "new" ? "这一条要装 2 处：B1 机房两台主机旁边各挂一个飞奕箱，里面装 W01P；一步步看" : "这一条要装 2 处：B1 机房两台主机的控制柜里各加一套 W01P；一步步看",
+    show: ["a1ov"], cam: "a1inst0", doors: [], phase: "先看全局：要装 2 处" });
+  // 「第 N 处｜」前缀（全角竖线：plan-library.js 安装进度卡的正则只认全角）；按产品装在哪台主机编号：1# 主机那一处、2# 主机那一处
+  const siteStep = (n, st) => ({ ...st, text: `第 ${n} 处｜${st.text}` });
+
   const plan = {
     v2: true,
     wide: "a1wide", // 全局镜头（④ 换地方先看全局、③ 演示的全局段都用这一个；plan-library.js 的 installWide / wideOf，11-17）
@@ -78,23 +96,25 @@ export default function planA1(ctx) {
     },
     ways: [
       { key: "old", name: "原有柜子里加装", steps: [
-        { text: "打开 1# 主机控制柜：上面装满了，在柜子下部 I/O 板右边、原有端子排左边加一段导轨", show: ["rail1"], cam: "in1lo", at: 'B1 机房', doors: ["c1"] },
-        { text: "W01P 卡上导轨，右边紧挨着装 30W开关电源：从原有端子排取 220V，转成 24V 给 W01P 供电", show: ["w1"], cam: "in1lo", at: 'B1 机房', doors: ["c1"] },
-        { text: "接 485 线（绿）：W01P 沿线槽接到主控板 485 口，读主机运行数据、改出水温度", show: ["w1w"], cam: "in1w", at: 'B1 机房', doors: ["c1"], hand: true },
-        { text: "柜顶装 4G 吸盘天线，天线线沿柜壁引到 W01P；通电后 W01P 指示灯亮", show: ["ant1"], cam: "ant1v", at: 'B1 机房', doors: ["c1"] },
-        { text: "2# 主机同样在控制柜下部装一套：导轨、W01P + 30W开关电源、485 线、4G 天线", show: ["rail2", "w2", "w2w", "ant2"], cam: "in2lo", at: 'B1 机房', doors: ["c1", "c2"] },
-        { text: "通电上云：两台 W01P 经 4G 把主机运行数据送到飞奕云平台", show: ["cloud"], cam: "up1", at: 'B1 机房', doors: ["c1", "c2"] },
+        OV_STEP("old"),
+        siteStep(1, { text: "打开 1# 主机控制柜：上面装满了，在柜子下部 I/O 板右边、原有端子排左边加一段导轨", show: ["rail1"], cam: "in1lo", at: 'B1 机房', doors: ["c1"], phase: "柜子下部加导轨" }),
+        siteStep(1, { text: "W01P 卡上导轨，右边紧挨着装 30W开关电源：从原有端子排取 220V，转成 24V 给 W01P 供电", show: ["w1"], cam: "in1lo", at: 'B1 机房', doors: ["c1"], phase: "卡装 W01P + 30W开关电源" }),
+        siteStep(1, { text: "接 485 线（绿）：W01P 沿线槽接到主控板 485 口，读主机运行数据、改出水温度", show: ["w1w"], cam: "in1w", at: 'B1 机房', doors: ["c1"], hand: true, phase: "接 485 线" }),
+        siteStep(1, { text: "柜顶装 4G 吸盘天线，天线线沿柜壁引到 W01P；通电后 W01P 指示灯亮", show: ["ant1"], cam: "ant1v", at: 'B1 机房', doors: ["c1"], phase: "装 4G 天线，通电" }),
+        siteStep(2, { text: "2# 主机同样在控制柜下部装一套：导轨、W01P + 30W开关电源、485 线、4G 天线", show: ["rail2", "w2", "w2w", "ant2"], cam: "in2lo", at: 'B1 机房', doors: ["c1", "c2"], phase: "2# 主机同样一套" }),
+        { text: "2 处都装好：两台 W01P 经 4G 连到飞奕云平台，主机出水跟着天气自动调", show: ["cloud"], cam: "up1", at: '楼外 · 飞奕云平台', pt: CLOUD1, doors: ["c1", "c2"], phase: "通电上云" },
       ] },
       { key: "new", name: "新加飞奕箱", steps: [
-        { text: "1# 主机控制柜旁边挂一个飞奕箱，和原有柜子排成一排；一台主机一个，原有柜子里不装我们的东西", show: ["fyb1"], cam: "fybox", at: 'B1 机房', doors: [] },
-        { text: "打开飞奕箱，导轨上卡 30W开关电源 × 1 + W01P × 1（这台主机专用）", show: ["fyi1"], cam: "fyin", at: 'B1 机房', doors: ["fy1"] },
-        { text: "接电：220V 从旁边 1# 主机控制柜引进箱底，经 30W开关电源转成 24V 给 W01P 供电", show: ["fyp1"], cam: "fyin", at: 'B1 机房', doors: ["fy1"] },
+        OV_STEP("new"),
+        siteStep(1, { text: "1# 主机控制柜旁边挂一个飞奕箱，和原有柜子排成一排；一台主机一个，原有柜子里不装我们的东西", show: ["fyb1"], cam: "fybox", at: 'B1 机房', doors: [], phase: "挂飞奕箱" }),
+        siteStep(1, { text: "打开飞奕箱，导轨上卡 30W开关电源 × 1 + W01P × 1（这台主机专用）", show: ["fyi1"], cam: "fyin", at: 'B1 机房', doors: ["fy1"], phase: "箱里卡装 30W开关电源 + W01P" }),
+        siteStep(1, { text: "接电：220V 从旁边 1# 主机控制柜引进箱底，经 30W开关电源转成 24V 给 W01P 供电", show: ["fyp1"], cam: "fyin", at: 'B1 机房', doors: ["fy1"], phase: "接电 220V → 24V" }),
         // 485 分两步看：主机控制柜的门合页在南边，开着正好挡在飞奕箱前面，柜里、箱里没法一个镜头看全
-        { text: "拉 485 线（绿）：从 1# 主机控制柜主控板的 485 口沿线槽走，穿过侧板进旁边的飞奕箱", show: ["fyw1"], cam: "fy485a", at: 'B1 机房', doors: ["c1"], hand: true },
-        { text: "箱里绿线接 W01P 底下的 485 端子：W01P 从这里读主机运行数据、改出水温度", show: ["fyv1"], cam: "fyin", at: 'B1 机房', doors: ["fy1"] },
-        { text: "W01P 的天线线从箱顶穿出去，接 4G 吸盘天线；通电后指示灯亮", show: ["fya1"], cam: "fyant", at: 'B1 机房', doors: ["fy1"] },
-        { text: "2# 主机同样一套：控制柜旁边挂飞奕箱，30W开关电源 + W01P、220V、485 线、4G 天线", show: ["fyb2", "fyi2", "fyp2", "fyw2", "fyv2", "fya2"], cam: "fy2", at: 'B1 机房', doors: ["fy2"] },
-        { text: "通电上云：两个飞奕箱里的 W01P 经 4G 把主机运行数据送到飞奕云平台", show: ["cloud"], cam: "up1b", at: 'B1 机房', doors: [] },
+        siteStep(1, { text: "拉 485 线（绿）：从 1# 主机控制柜主控板的 485 口沿线槽走，穿过侧板进旁边的飞奕箱", show: ["fyw1"], cam: "fy485a", at: 'B1 机房', doors: ["c1"], hand: true, phase: "拉 485 线" }),
+        siteStep(1, { text: "箱里绿线接 W01P 底下的 485 端子：W01P 从这里读主机运行数据、改出水温度", show: ["fyv1"], cam: "fyin", at: 'B1 机房', doors: ["fy1"], phase: "箱里接 485 端子" }),
+        siteStep(1, { text: "W01P 的天线线从箱顶穿出去，接 4G 吸盘天线；通电后指示灯亮", show: ["fya1"], cam: "fyant", at: 'B1 机房', doors: ["fy1"], phase: "装 4G 天线，通电" }),
+        siteStep(2, { text: "2# 主机同样一套：控制柜旁边挂飞奕箱，30W开关电源 + W01P、220V、485 线、4G 天线", show: ["fyb2", "fyi2", "fyp2", "fyw2", "fyv2", "fya2"], cam: "fy2", at: 'B1 机房', doors: ["fy2"], phase: "2# 主机同样一套" }),
+        { text: "2 处都装好：两个飞奕箱里的 W01P 经 4G 连到飞奕云平台，主机出水跟着天气自动调", show: ["cloud"], cam: "up1b", at: '楼外 · 飞奕云平台', pt: CLOUD1, doors: [], phase: "通电上云" },
       ], stages: {
         2: { say: "主机控制板自带 485 口，W01P 接它就行，不用改主机；控制柜旁边有位置挂飞奕箱，柜里有 220V 可引。", keys: ["has485", "fyspot"], doors: ["c1"],
           tour: [{ label: "主机 485 口", cam: "in1", hold: 3.2 }, { label: "旁边 · 飞奕箱的位置", cam: "fyspot" }] },
