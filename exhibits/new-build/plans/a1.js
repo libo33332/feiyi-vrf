@@ -35,15 +35,17 @@ export default function planA1(ctx) {
   const wxTmr = sprite(drawWeather("天气预报 · 明天", "26 ℃", "多云 · 比最热天凉快"), 0.8, 0.28);
   SIG.add(wxTmr);
   item(() => LIB.fx && LIB.fxT > 0.02, [M], wxTmr);
+  // 本条的云：A 楼东墙（x = −2）外 2.2 m、约 B1 顶板高（2026-11-17 晚照第 2、4 条挪到楼外：11-13 用户「云放在建筑外面，别让客户误以为是加装的」；
+  //   原来在 1# 主机控制柜东边上方、B1 楼里。1# 主机控制柜门朝东，挪到它那一侧的外墙外，照 a4.js 的 CLOUD6 那样低、近）
+  const CLOUD1 = [0.2, 3.3, -1.0];
   // 柜子局部 [x, y, z] → 世界：x → 往北（-z）、z → 往东（+x）
-  const CLOUD1 = V(c1, [-0.35, 1.25, 0.75]); // 本条的云：1# 主机控制柜东边上方（方式二正好在飞奕箱上方）
-  wxTmr.position.set(...V(c1, [-1.15, 1.0, 1.15])); // 云的南边（画面左边）
+  wxTmr.position.set(...V(c1, [-1.15, 1.0, 1.15])); // 1# 主机控制柜东南上方（云挪到楼外以后它还在这里：它是数据来源，不是加装的东西）
   wxToday.position.set(...V(c1, [-1.3, 0.45, 1.0])); // 往南、往下挪，不和柜顶的「出水 7 ℃」牌叠（11-09 走查 p01-1）
   const row = mountRow(ctx, { modes: [M], inCab: isOld }); // 方式二：复制的主机柜里不放 W01P（W01P 在飞奕箱里）
   const box = mountBoxes(ctx, { M, isNew, fxDown: FX1_T.down, fxHand: FX1_T.hand, fxDownSpeed: FX1_T.downSpeed }); // ③ 下发飞线、485 光点的时间、快慢照 a1-fx.js 的分步演示
   const { FB1, FB2 } = box;
-  // ③ 节能效益的分步演示（2026-11-16 用户同意的 5 步）：步骤表、镜头 fx1 / fx1b / fx1p / fx1w / fx1c / fx1cb / fx1k、天气飞线、指令牌、读数滚动都在 a1-fx.js
-  const fx1 = mountFx1(ctx, { M, isOld, isNew, wxTmr, CLOUD1, FB1, path485: box.path485 });
+  // ③ 节能效益的分步演示（11-17 晚照第 2 条重写的 5 步）：步骤表、镜头 fx1 / fx1b / fx1p / fx1ci / fx1cbi / a1fxeff / a1fxeffb / a1fxwide、天气飞线、牌子、指引、读数滚动都在 a1-fx.js
+  const fx1 = mountFx1(ctx, { M, isOld, isNew, wxTmr, CLOUD1, FB1, FB2, path485: box.path485 });
 
   // ---------- 镜头（自动取景：box 要框住的东西，dir 从哪个方向看） ----------
   VIEW.chl1 = () => ({ box: union(chlBox(0), cabBox(c1, 0.3), ptBox(wxToday.position.toArray(), 0.45)), dir: [1, 0.42, 0.62] });
@@ -71,7 +73,7 @@ export default function planA1(ctx) {
       2: { say: "主机控制板自带 485 通讯口，W01P 直接接它，不用改主机；控制柜上部装满了，下部留着空位。", keys: ["has485", "w1spot"], doors: ["c1"], cam: "in1" },
       3: { say: "每台主机一套 W01P + 30W开关电源，装在主机自己控制柜的下部。", keys: ["rail1", "w1", "w1w", "ant1", "rail2", "w2", "w2w", "ant2", "rule", "rec"], doors: ["c1", "c2"], cam: "rec1", quiet: true }, // quiet：收起主机名、柜子「点击开门」牌（11-09 走查 p01-3）
       4: { say: "跟着中上方「下一步」一步步装。" },
-      5: { say: FX_TABLE[1].why[0], keys: ["kw", "cloud"], doors: [], cam: "fx1", fx: true, quiet: true },
+      5: { say: FX_TABLE[1].why[0], keys: ["kw", "cloud"], doors: [], cam: "fx1", fx: true, quiet: true, hideUplink: true }, // hideUplink：③ 里柜顶 / 飞奕箱天线 → 云的蓝点不跑（照 a2.js），光点只按演示的步走
       6: { say: "点 − / + 改主机台数，机房里的主机跟着加减，清单跟着变。", keys: ["cloud"], doors: ["c1", "c2"], cam: "row", row: true, quiet: true, hideUplink: true, cloudAt: row.cloud, cloudScale: 1.6 },
     },
     ways: [
