@@ -544,7 +544,7 @@ CABINET_LAYOUTS['DUTY-4-LIB'] = {
     { ...terminals(250, 380, 16, 'X2') },
     { kind: 'vfd', x: -150, y: -33, w: 270, h: 477, model: true },
     { kind: 'vfd', x: 150, y: -33, w: 270, h: 477, model: true },
-    { ...terminals(0, -380, 12, 'X1'), s: 1.4, wide: 1.3, feed: true },
+    { ...terminals(0, -380, 12, 'X1'), s: 1.4, wide: 1.3, feed: true, feedHigh: true }, // feedHigh：1# 变频器的 6 根出线出了格兰头先往右、再往下（见下面「变频器 → 端子」）
     { kind: 'ground', x: -270, y: -545, w: 100, h: 18 },
   ],
 };
@@ -762,7 +762,7 @@ export function buildCabinetInterior(size, key, environmentMap) {
         }
         label(item.label, x0 - 9 * t, y + 30 * t, back + depth, 14 * t, 8 * t, '#1d1f22');
         const xs = spread(item.n, x0 + pitch / 2, pitch), entry = back + depth - 8 * t;
-        if (item.feed) feeds.terminals = { xs, top: y + 23 * t, bottom: y - 23 * t, z: entry };
+        if (item.feed) feeds.terminals = { xs, top: y + 23 * t, bottom: y - 23 * t, z: entry, high: !!item.feedHigh };
         // 每片端子上下各一根线，从端子片上下端的入线口进
         else leads(xs, y, 23, entry);
         break;
@@ -1085,14 +1085,17 @@ export function buildCabinetInterior(size, key, environmentMap) {
 
   // 变频器 → 端子：每台 6 根线从格兰头竖直下来，在端子上方横走到对应端子再落下（左台接 1～6 号、右台接 7～12 号）。
   // 靠里的线在上层拐弯、靠外的在下层，左右各自成束不交叉
+  //   high（方案库第 3、4 条的挂墙 4# 柜，DUTY-4-LIB）：左台 6 根线出了格兰头马上往右拐，贴着格兰头下面成一束横走到 X1 上方再落下
+  //   （2026-11-16 用户选的：飞奕的 FQ24、FQ31、75W开关电源三件并排装下面那根导轨左头，左头净宽不够，出线不能再竖着落到导轨上方）。
+  //   最外那根（离 X1 最远）在最下层、最里那根在最上层，每根间距 2.9 毫米；右台照旧
   const VFD_COLORS = ['#6b3e1f', '#1d1f22', '#8a9197', '#2457c5', '#e3e5e6', '#c8302b'];
   if (feeds.terminals && feeds.vfd.length) {
-    const { xs, top, z } = feeds.terminals, span = feeds.vfd[0].y - top;
+    const { xs, top, z, high } = feeds.terminals, span = feeds.vfd[0].y - top;
     feeds.vfd.forEach((start, index) => {
       wireTag = `vfd:${index}`;
       const tx = xs[index];
       if (tx === undefined) return;
-      const inner = index < 6 ? index : 11 - index, level = top + span * (0.3 + inner * 0.07);
+      const inner = index < 6 ? index : 11 - index, level = high && index < 6 ? start.y - 2.5 - (5 - index) * 2.9 : top + span * (0.3 + inner * 0.07);
       wire([start.toArray(), [start.x, level, start.z], [tx, level, start.z], [tx, top + 14, z], [tx, top, z]], VFD_COLORS[index % 6], 1.5);
     });
   }

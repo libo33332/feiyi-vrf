@@ -314,26 +314,38 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: centre.clone().add(dir.multiplyScalar(cab ? Math.max(1.6, cab.h * 1.6) : Math.max(2.6, bounds.getSize(new THREE.Vector3()).length() * 6))), toTarget: centre, done: () => startPulse(name, g) };
   }
   function endPulse() {
-    for (const { o, orig, copy } of pulse.swaps) (o.material = orig), copy.forEach((m) => m.dispose());
+    for (const { o, orig, copy, flash } of pulse.swaps) {
+      // 副本先复原成和原来一样；闪的时候材质被别处换走了（切块时方案库虚化存的是副本），就不换回、不释放，免得把虚化冲掉或留下橙色
+      for (const { m, base } of flash) base.color ? m.color.copy(base.color) : (m.emissive.copy(base.emissive), (m.emissiveIntensity = base.intensity));
+      if (o.material === copy) (o.material = orig), flash.forEach(({ m }) => m.dispose());
+    }
     pulse = null;
   }
+  // 闪的颜色；能自发光的材质（three.js 里这几种才有 emissive）调自发光，别的材质（MeshBasicMaterial 的屏幕、贴字面板等）把颜色往橙色拉
+  const PULSE = new THREE.Color("#ff8a1f");
+  const canGlow = (m) => (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial) && m.emissive?.isColor;
   function startPulse(name, g) {
     if (pulse) endPulse();
     const bounds = new THREE.Box3().setFromObject(g);
-    // 只让产品自己的网格发光：把它用到的材质换成可调自发光的副本，闪完再换回去
+    // 只让产品自己的网格闪：把它用到的材质换成副本，闪完再换回去。
+    //   11-17 同 kit/exhibit-kit.js：给没有自发光的材质（MeshBasicMaterial）硬加 emissive 会让渲染报错、每帧循环停掉、画面定死；
+    //   现在没有自发光的材质改成变颜色，着色器材质等不动
     const swaps = [];
     g.traverse((o) => {
       if (!o.isMesh || !o.material) return;
       const orig = o.material;
+      const flash = [];
       const copy = [].concat(orig).map((m) => {
+        const glow = canGlow(m);
+        if (!glow && (m.isShaderMaterial || !m.color?.isColor)) return m;
         const c = m.clone();
-        if (!c.emissive) c.emissive = new THREE.Color();
-        c.emissive.set("#ff8a1f");
-        c.emissiveIntensity = 0;
+        if (glow) (c.emissive.copy(PULSE), (c.emissiveIntensity = 0));
+        flash.push({ m: c, base: glow ? { emissive: m.emissive.clone(), intensity: m.emissiveIntensity } : { color: m.color.clone() } });
         return c;
       });
+      if (!flash.length) return;
       o.material = Array.isArray(orig) ? copy : copy[0];
-      swaps.push({ o, orig, copy });
+      swaps.push({ o, orig, copy: o.material, flash });
     });
     pulse = { swaps, t: 0 };
     closeCallout();
@@ -533,7 +545,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     if (pulse) {
       pulse.t += dt;
       const a = pulse.t < 1.6 ? Math.max(0, Math.sin((pulse.t / 0.8) * Math.PI)) : 0; // 闪两下
-      for (const { copy } of pulse.swaps) for (const m of copy) m.emissiveIntensity = a * 0.9;
+      for (const { flash } of pulse.swaps) for (const { m, base } of flash) base.color ? m.color.copy(base.color).lerp(PULSE, a * 0.6) : (m.emissiveIntensity = a * 0.9);
       if (pulse.t > 1.6) endPulse();
     }
     for (const fn of tickers) fn(dt, result, st);

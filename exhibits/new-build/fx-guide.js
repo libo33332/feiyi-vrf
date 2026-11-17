@@ -1,0 +1,186 @@
+// ③ 节能效益演示的「牌子 → 产品 → 效果」指引（2026-11-17 12:1x 用户：「原理展示的表现 不够明显，得引导到是什么产品达到的这样的效果」「需要你正确的引导一下」，
+//   附图自己画了红箭头：从「W01P → 主控板」那块牌往下指到柜里的 W01P，再从 W01P 指到「1# 主机功率 143 kW ↓ 约 15%」）。
+// 画在三维画布和标签层中间的一层 SVG（不挡点击）：
+//   - arrow：一根细线 + 箭头。from / to 可以是牌子（CSS2D 标签，按牌子在屏幕上的框）、三维件（按它投到屏幕上的框）、
+//     或者返回 Box3 / 世界坐标 [x, y, z] 的函数。线从 from 的框边出发、落到 to 的框边上（to 是产品时落在它的描边上）
+//   - focus：这一步的主角产品。描一圈橙色圆角框、自己持续发亮（能自发光的材质调自发光，照点产品卡「闪两下」那种，但一直亮），
+//     画面别的地方蒙一层淡色（主角周围留一块不蒙），一步只亮一个主角
+// 用法：const guide = createGuide(ctx)；guide.arrow(() => 什么时候出, from, to)；guide.focus(() => 什么时候出, [主角, …])；每帧 guide.tick(dt)
+//   第 1～4 条各自建一个（各管各的 when，别的条在放时自己那套都不出），共用同一层 SVG
+// 找不到 / 看不见（被藏、在镜头后面、出了画面）的端点：这一根不画，不报错
+const NS = "http://www.w3.org/2000/svg";
+const ORANGE = "#f26b1d";
+let layer = null; // 整页一层，几条方案共用
+
+function makeLayer() {
+  const host = document.querySelector(".labels")?.parentNode;
+  if (!host) return null;
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "fx-guide");
+  svg.innerHTML = `<defs>
+      <marker id="fxg-arr" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0.6 L10 5 L0 9.4 z" fill="${ORANGE}"/></marker>
+      <radialGradient id="fxg-hole"><stop offset="0.62" stop-color="#000"/><stop offset="1" stop-color="#fff"/></radialGradient>
+      <mask id="fxg-mask" maskUnits="userSpaceOnUse"><rect x="0" y="0" width="100%" height="100%" fill="#fff"/><g class="fxg-holes"></g></mask>
+    </defs>
+    <rect class="fxg-dim" x="0" y="0" width="100%" height="100%" mask="url(#fxg-mask)"/>
+    <g class="fxg-boxes"></g><g class="fxg-lines"></g>`;
+  host.insertBefore(svg, document.querySelector(".labels"));
+  return { svg, holes: svg.querySelector(".fxg-holes"), boxes: svg.querySelector(".fxg-boxes"), lines: svg.querySelector(".fxg-lines"), owner: null };
+}
+
+// 能自发光的材质（three.js 里这几种才有 emissive；kit/exhibit-kit.js 的 startPulse 同一个判断）
+const canGlow = (m) => (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial) && m.emissive?.isColor;
+
+export function createGuide({ X, THREE }) {
+  const arrows = [], focuses = [];
+  const V = new THREE.Vector3(), B = new THREE.Box3();
+  const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // 端点 → 屏幕上的框 { x0, y0, x1, y1 }；看不见给 null
+  function shown(o) {
+    for (let p = o; p; p = p.parent) if (!p.visible) return false;
+    return true;
+  }
+  function projBox(box) {
+    if (box.isEmpty()) return null;
+    const W = innerWidth, H = innerHeight;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+      V.set(x, y, z).project(X.camera);
+      if (V.z > 1 || V.z < -1) return null; // 有一角在镜头后面
+      const sx = ((V.x + 1) / 2) * W, sy = ((1 - V.y) / 2) * H;
+      (x0 = Math.min(x0, sx)), (x1 = Math.max(x1, sx)), (y0 = Math.min(y0, sy)), (y1 = Math.max(y1, sy));
+    }
+    if (x1 < 0 || y1 < 0 || x0 > W || y0 > H) return null;
+    return { x0, y0, x1, y1 };
+  }
+  function rectOf(spec) {
+    const s = typeof spec === "function" ? spec() : spec;
+    if (!s) return null;
+    if (s.isCSS2DObject) {
+      const el = s.element;
+      if (!shown(s) || !el.isConnected || el.offsetParent === null) return null;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === "hidden" || +cs.opacity < 0.3 || el.classList.contains("lib-cut")) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2) return null;
+      return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, tag: true };
+    }
+    if (s.isBox3) return projBox(s);
+    if (Array.isArray(s)) return projBox(B.makeEmpty().expandByPoint(V.set(...s)).expandByScalar(0.02));
+    if (s.isObject3D) return shown(s) ? projBox(B.setFromObject(s)) : null;
+    return null;
+  }
+  const grow = (r, k) => ({ ...r, x0: r.x0 - k, y0: r.y0 - k, x1: r.x1 + k, y1: r.y1 + k });
+  const ctr = (r) => [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
+  // 从框中心朝 (tx, ty) 走，走到框边上的那一点
+  function edge(r, tx, ty) {
+    const [cx, cy] = ctr(r), dx = tx - cx, dy = ty - cy;
+    const hw = (r.x1 - r.x0) / 2, hh = (r.y1 - r.y0) / 2;
+    const k = Math.min(dx ? hw / Math.abs(dx) : 1e9, dy ? hh / Math.abs(dy) : 1e9, 1);
+    return [cx + dx * k, cy + dy * k];
+  }
+  const overlap = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  const PAD = 6; // 主角描边比它投到屏幕上的框大一圈
+
+  // ---------- 主角发亮：把它的材质换成副本调自发光，不当主角了换回去（副本被别处换走了就不换回，免得冲掉别人的） ----------
+  const lit = new Map(); // obj → [{ o, orig, copy, mats }]
+  function glowOn(obj) {
+    const swaps = [];
+    obj.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const orig = o.material, mats = [];
+      const copy = [].concat(orig).map((m) => {
+        if (!canGlow(m)) return m;
+        const c = m.clone();
+        c.emissive.set(ORANGE);
+        c.emissiveIntensity = 0;
+        mats.push(c);
+        return c;
+      });
+      if (!mats.length) return;
+      o.material = Array.isArray(orig) ? copy : copy[0];
+      swaps.push({ o, orig, copy: o.material, mats });
+    });
+    lit.set(obj, swaps);
+  }
+  function glowOff(obj) {
+    for (const { o, orig, copy, mats } of lit.get(obj) ?? []) if (o.material === copy) (o.material = orig), mats.forEach((m) => m.dispose());
+    lit.delete(obj);
+  }
+
+  const api = {
+    // when：() => 这一刻出不出；from / to 见开头；opts.dash 虚线（正在变、还没变完；可以给函数每帧判断）
+    arrow(when, from, to, opts = {}) { arrows.push({ when, from, to, ...opts }); return api; },
+    // targets：主角（三维件 / 返回 Box3 的函数 / 坐标）；opts.glow false 只描边不发亮（例如不是我们的产品：水泵、变频器）；
+    //   opts.hole 主角周围留多大一块不蒙（像素，默认 90）：主角旁边的东西也要变淡时给小一点（例如柜门上的旋钮，旁边的按钮要淡）
+    //   opts.box false 不描橙框（主角自己有高亮时，只要周围变淡）
+    focus(when, targets, opts = {}) { focuses.push({ when, targets: [].concat(targets), glow: opts.glow !== false, hole: opts.hole ?? 90, box: opts.box !== false }); return api; },
+    tick(dt) {
+      layer ??= makeLayer();
+      if (!layer) return;
+      const fs = focuses.filter((f) => safe(f.when)), as = arrows.filter((a) => safe(a.when));
+      // 发亮：这一刻是主角、能发光的三维件
+      const want = new Set(fs.filter((f) => f.glow).flatMap((f) => f.targets.map((t) => (typeof t === "function" ? null : t))).filter((t) => t?.isObject3D));
+      for (const o of [...lit.keys()]) if (!want.has(o)) glowOff(o);
+      for (const o of want) if (!lit.has(o)) glowOn(o);
+      const k = reduced() ? 0.45 : 0.32 + 0.18 * (0.5 + 0.5 * Math.sin(performance.now() / 420));
+      for (const swaps of lit.values()) for (const s of swaps) for (const m of s.mats) m.emissiveIntensity = k;
+      // 这一条在放时才归它画：别的条的 guide 这一帧没东西，不去清别人的
+      if (!fs.length && !as.length) {
+        if (layer.owner === api) (layer.owner = null), layer.svg.classList.remove("on");
+        return;
+      }
+      layer.owner = api;
+      layer.svg.classList.add("on");
+      // 主角：描边、蒙层上挖洞
+      const rects = [];
+      for (const f of fs) for (const t of f.targets) { const r = rectOf(t); if (r) rects.push({ ...grow(r, PAD), hole: f.hole, box: f.box }); }
+      sync(layer.boxes, rects.filter((r) => r.box), "rect", (el, r) => {
+        set(el, { x: r.x0, y: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0, rx: 6 });
+      });
+      sync(layer.holes, rects, "ellipse", (el, r) => {
+        const [cx, cy] = ctr(r);
+        set(el, { cx, cy, rx: (r.x1 - r.x0) / 2 + r.hole, ry: (r.y1 - r.y0) / 2 + r.hole, fill: "url(#fxg-hole)" });
+      });
+      layer.svg.classList.toggle("dim", rects.length > 0);
+      // 箭头：from 框边 → to 框边（to 是主角时落在描边上）
+      const segs = [];
+      for (const a of as) {
+        let ra = rectOf(a.from), rb = rectOf(a.to);
+        if (!ra || !rb) continue;
+        if (!rb.tag) rb = grow(rb, PAD + 2);
+        if (!ra.tag) ra = grow(ra, PAD);
+        const [bx, by] = ctr(rb), [ax, ay] = ctr(ra);
+        let p, q;
+        if (overlap(ra, rb)) {
+          // 牌子压着产品的一部分：从牌子边指到产品中间；产品中间也被牌子盖住就不画
+          if (bx > ra.x0 && bx < ra.x1 && by > ra.y0 && by < ra.y1) continue;
+          (p = edge(ra, bx, by)), (q = [bx, by]);
+        } else (p = edge(ra, bx, by)), (q = edge(rb, ax, ay));
+        if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 8) continue;
+        segs.push({ p, q, dash: typeof a.dash === "function" ? safe(a.dash) : !!a.dash });
+      }
+      sync(layer.lines, segs, "g", (el, s) => {
+        if (!el.firstChild) el.innerHTML = `<path class="fxg-halo"/><path class="fxg-line" marker-end="url(#fxg-arr)"/>`;
+        const d = `M${s.p[0].toFixed(1)} ${s.p[1].toFixed(1)} L${s.q[0].toFixed(1)} ${s.q[1].toFixed(1)}`;
+        for (const c of el.children) c.setAttribute("d", d);
+        el.classList.toggle("dash", !!s.dash);
+      });
+    },
+  };
+  function safe(fn) {
+    try { return !!fn(); } catch (err) { console.warn("③ 指引：判断出不出时出错，这一根先不画", err); return false; }
+  }
+  return api;
+}
+
+function set(el, attrs) {
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, typeof v === "number" ? v.toFixed(1) : v);
+}
+// 让 parent 里正好有 list.length 个 tag 元素，逐个 draw
+function sync(parent, list, tag, draw) {
+  while (parent.children.length > list.length) parent.lastChild.remove();
+  while (parent.children.length < list.length) parent.appendChild(document.createElementNS(NS, tag));
+  list.forEach((x, i) => draw(parent.children[i], x));
+}

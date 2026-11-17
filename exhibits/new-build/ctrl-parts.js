@@ -10,7 +10,8 @@ import { block, cyl, mat } from "./kit/equipment.js";
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 
 // 画布贴图平面：draw(ctx, 宽像素, 高像素)；redraw 重画
-function canvasPlane(w, h, px, draw, { basic = false } = {}) {
+//   clear：画布不涂底色，只显示画上去的东西（透明的地方 alphaTest 直接丢掉，不写深度、不挡后面，贴在门上也不会多出一块板子）
+function canvasPlane(w, h, px, draw, { basic = false, clear = false } = {}) {
   const cv = document.createElement("canvas");
   cv.width = px;
   cv.height = Math.round((px * h) / w);
@@ -19,7 +20,7 @@ function canvasPlane(w, h, px, draw, { basic = false } = {}) {
   tex.anisotropy = 4;
   const material = basic
     ? new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })
-    : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...(clear ? { transparent: true, alphaTest: 0.04 } : {}) });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
   const ctx = cv.getContext("2d");
   const redraw = (fn = draw) => (fn(ctx, cv.width, cv.height), (tex.needsUpdate = true));
@@ -43,11 +44,10 @@ export function pumpStation(parent, [x, y, z], name) {
   parent.add(g);
   const W = 0.2, H = 0.3;
   const R1 = 0.052, R2 = -0.03, R3 = -0.105, XL = -0.048, XR = 0.048; // 三排件的 y、左右两列的 x
-  // 面板：和门一个颜色（照片里件直接装在门上），画铭牌和小标牌
+  // 面板：不画底板（2026-11-16 用户：「这块把透明的边框去掉，只留标签，名称和按钮，不要边框的样式」），画布透明，只画铭牌、小标牌和挡位字，
+  //   件直接装在门上（照片里就是这样）。原来整块涂门色，门上看得出一块有边的板子
   const P = (px, py) => [((px + W / 2) / W) * 256, ((H / 2 - py) / H) * 384];
-  const face = canvasPlane(W, H, 256, (c, cw, ch) => {
-    c.fillStyle = "#d3d6d8";
-    c.fillRect(0, 0, cw, ch);
+  const face = canvasPlane(W, H, 256, (c, cw) => {
     c.fillStyle = "#1f9a50"; // 绿底白字铭牌（照片「烹饪间排风扇开关」那样）
     c.fillRect(14, 6, cw - 28, 52);
     c.fillStyle = "#fff";
@@ -72,7 +72,7 @@ export function pumpStation(parent, [x, y, z], name) {
     c.font = `13px ${FONT}`;
     c.fillStyle = "#3a3f44";
     for (const [t, px, py] of [["本地", XL - 0.03, R1 - 0.028], ["飞奕", XL + 0.03, R1 - 0.028], ["工频", XR - 0.03, R1 - 0.028], ["变频", XR + 0.03, R1 - 0.028]]) c.fillText(t, ...P(px, py));
-  });
+  }, { clear: true });
   face.mesh.position.z = 0.0015;
   g.add(face.mesh);
   const RING = mat("#9ea4a8", { rough: 0.4, metal: 0.3 });

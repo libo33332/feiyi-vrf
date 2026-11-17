@@ -72,7 +72,10 @@ export const SCHEMES = Object.fromEntries(
     {
       ...s,
       devices: (SCHEME_DEVICE_REPLACEMENTS[l] ?? s.devices).map(([name, use]) => deviceOf(name, use, Number(l))),
-      ways: s.ways?.map((w) => ({ ...w, devices: w.devices.map(([name, use, calc]) => ({ ...deviceOf(name, use, Number(l)), calc })) })) ?? null,
+      // 第四项是显示名（2026-11-17：「标准箱」显示成「飞奕标准箱（外箱）」）：清单显示它，价格、手动数量照旧按第一项的名字（priceKey，cart.js 的 itemOf）
+      ways: s.ways?.map((w) => ({ ...w, devices: w.devices.map(([name, use, calc, show]) => ({ ...deviceOf(name, use, Number(l)), calc, ...(show && { name: show, priceKey: name }) })) })) ?? null,
+      // pick（2026-11-16，12、24 两条的室内温度计二选一）：of 那一行换成选中的产品，opts 第 0 个是默认（cart.js 的 cartOf 换）
+      pick: s.pick ? { ...s.pick, opts: s.pick.opts.map((o) => ({ ...o, dev: deviceOf(o.id, "", Number(l)) })) } : null,
     },
   ]),
 );
