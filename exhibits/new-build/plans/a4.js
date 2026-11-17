@@ -211,7 +211,7 @@ export default function planA4(ctx) {
   item(() => has('q4d') && DUTY4.t > 0.97, B, ...HN.loop);
   item(() => has('q4d') && camIn('a4door3'), B, d4tag(X.tag(DUTY4.pivot, loc(`${PD} · 4# 柜门背面`, '<b class="lib-blue">蓝线</b> → 「工频 / 变频」旋钮、启动按钮 · <b class="lib-red">红线</b> → 「本地 / 飞奕」旋钮'), [0.37, L.ductLow - 0.047, -0.02], `${TG} tag-note`))); // 那一排线的上方、两组按钮中间（照第 3 条）
   // ④ 最后一步：旋钮打到飞奕
-  const knobTag = item(() => has('knobOn') && LIB.stage === 4, B, X.tag(DUTY4.g, loc(`${PD} · 4# 柜门`, '<b>「本地 / 飞奕」旋钮 → 飞奕</b>：飞奕接管 · 打回本地照旧，原有集控做备用'), [0, 0.84, CD / 2 + 0.12], `${TG} tag-note`));
+  const knobTag = item(() => has('knobOn') && stepIs('knobOn'), B, X.tag(DUTY4.g, loc(`${PD} · 4# 柜门`, '<b>「本地 / 飞奕」旋钮 → 飞奕</b>：飞奕接管 · 打回本地照旧，原有集控做备用'), [0, 0.84, CD / 2 + 0.12], `${TG} tag-note`));
   // ④ 这一步的高亮（fq24-ctl.js 的 knobFocus：两个旋钮外沿橙圈脉动 → 转到飞奕 → 「飞奕」挡位字亮，柜门别的按钮变淡）+ 牌子拉橙色箭头落到两个旋钮上（fx-guide.js，和 ③ 一个样子）
   const knobHL = knobFocus(ctx, duty4Sw);
   const knobAt = () => LIB.stage === 4 && stepIs('knobOn');
@@ -798,10 +798,32 @@ export default function planA4(ctx) {
   // =====================================================================================================
   const W01P_KEYS = ['rail1', 'w1', 'ant1', 'rail2', 'w2', 'ant2']; // 不用 w1w / w2w（那根是 W01P 直接接主控板，本条经 WTEE）
   const DOOR_TXT = '线穿过门软管接到门背面：蓝线接「工频 / 变频」旋钮和启动按钮，红线接「本地 / 飞奕」旋钮';
-  const sensorStep = { text: '冷冻水供水、回水总管各装一支温度传感器（进回水温度 + 变送器，一个水系统一套）', show: ['tCS', 'tEV'], cam: 'a4hdr', at: 'B1 机房', doors: [] };
+  // ④ 预设与安装（2026-11-17 晚照第 2 条 a2.js：第 1 步总览「要装 6 处」，之后每步开头「第 N 处｜」，旋钮之后最后一步「6 处都装好」上云）
+  //   ① ② 两台主机（方式一主机控制柜里、方式二主机旁的飞奕箱）、③ 配电室（4# 柜下部 / 4# 柜旁的飞奕箱；方式二 4# 柜只进线、拨旋钮，不单算一处）、
+  //   ④ 冷冻水总管（两支温度传感器，传感器的线算这一处）、⑤ ⑥ 3F、4F 客房。装的顺序不改，最后回第 3 处拨旋钮（只回跳这一次）
+  const siteStep = (n, st) => ({ ...st, text: `第 ${n} 处｜${st.text}` }); // 全角竖线：plan-library.js 安装进度卡的正则只认全角
+  const sensorStep = { text: '冷冻水供水、回水总管各装一支温度传感器（进回水温度 + 变送器，一个水系统一套）', show: ['tCS', 'tEV'], cam: 'a4hdr', at: 'B1 机房', doors: [], phase: '总管装温度传感器' };
   // 客房两步照第 2 条（a2-rooms.js 的 roomSteps，11-17 下午）：先在 3F 对比卡前选一种、点「确认」，再装 3F 那台（4F 一起装上，不另讲）
-  const ROOM_STEPS = roomSteps([]);
-  const knobStep = { text: '关上 4# 柜门，两个旋钮打到「飞奕」：FQ24 存好变频器原参数后接管；打回「本地」照旧，原有集控留作备用', show: ['knobOn'], cam: 'a4door', at: 'B1 配电室', doors: [] };
+  const ROOM_STEPS = roomSteps([], '第 5、6 处｜');
+  const knobStep = { text: '关上 4# 柜门，两个旋钮打到「飞奕」：FQ24 存好变频器原参数后接管；打回「本地」照旧，原有集控留作备用', show: ['knobOn'], cam: 'a4door', at: 'B1 配电室', doors: [], phase: '旋钮打到「飞奕」' };
+  const ovOn = () => LIB.stage === 4 && LIB.plan?.mode === M && LIB.anim?.has('a4ov');
+  {
+    const wp = new V3();
+    c2.g.getWorldPosition(wp);
+    const OV12 = [wp.x - 3.2, wp.y + 1.5, wp.z]; // 两台主机合一块牌（照 a2.js：一屏里两台主机挨着，两块牌怎么摆都压主机名）
+    const NOTE = `${TG} tag-note`;
+    item(() => ovOn() && isOld(), B, X.tag(world, loc(`${B1} · 1#、2# 主机控制柜里面`, '<b>①</b> <b>②</b> 各一套 W01P + WTEE + 30W开关电源'), OV12, NOTE));
+    item(() => ovOn() && isNew(), B, X.tag(world, loc(`${B1} · 1#、2# 主机旁边的飞奕箱里`, '<b>①</b> <b>②</b> 各一套 W01P + WTEE + 30W开关电源'), OV12, NOTE));
+    item(() => ovOn() && isOld(), B, X.tag(DUTY4.g, loc(`${PD} · 4# 柜下部`, '<b>③</b> FQ24 + 75W开关电源'), WT_D4, NOTE));
+    item(() => ovOn() && isNew(), B, X.tag(pbox.g, loc(`${PD} · 4# 柜旁的飞奕箱`, '<b>③</b> FQ24 + 75W开关电源'), WT_PB, NOTE));
+    item(() => ovOn(), B, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管`, '<b>④</b> 温度传感器 × 2'), WT_HDR, NOTE));
+    item(() => ovOn(), B, X.tag(world, loc('3F 客房 · 床头右边墙上', '<b>⑤</b> 4G 温湿度'), [-10.2, FLOORS[2] + 1.15, -2.95], NOTE)); // 客房的牌挂到床脚这一头、两层之间（照 a2.js）
+    item(() => ovOn(), B, X.tag(world, loc('4F 客房 · 床头右边墙上', '<b>⑥</b> 4G 温湿度'), [-10.2, FLOORS[3] + 1.15, -2.95], NOTE));
+  }
+  // 总览镜头（④ 第 1 步云还没装，不框云；照 a2.js 的 b2inst0）：两台主机和控制柜（方式二两个主机飞奕箱）、配电室 4# 柜（方式二连飞奕箱）、总管、两间客房，从南边看剖面
+  VIEW.a4inst0 = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(c2, 0.3), ...(isNew() ? [cabBox(FBS[0], 0.35), cabBox(FBS[1], 0.35), cabBox(pbox, 0.2)] : []), cabBox(DUTY4, 0.2), hdrBox(), roomsBox(), sensorBox(THREE, LIB, FLOORS)), dir: S_DIR, pad: 1.06 });
+  const OV_STEP = (way) => ({ text: way === 'new' ? '这一条要装 6 处：两台主机旁、配电室各挂飞奕箱，总管装温度传感器，两间客房装温度计；一步步看' : '这一条要装 6 处：两台主机柜里加 W01P，4# 柜加 FQ24，总管装传感器，两间客房装温度计；一步步看',
+    show: ['a4ov'], cam: 'a4inst0', doors: [], phase: '先看全楼：要装 6 处' });
   const HIDE6 = ['q4d', 'tCS', 'tEV', 'knobOn']; // ⑥ 换成一排一排的：配电室里装好的东西、总管上的传感器先收起
   plan = {
     v2: true,
@@ -837,41 +859,43 @@ export default function planA4(ctx) {
     },
     ways: [
       { key: 'old', name: '原有柜子里加装', steps: [
-        { text: '打开 1# 主机控制柜，下部加一段导轨，卡上 W01P 和 30W开关电源（每台主机一套），从原有端子排取 220V', show: ['rail1', 'w1'], cam: 'in1lo', at: 'B1 机房', doors: ['c1'] },
-        { text: 'W01P 左边装 WTEE 三通转换器：主控板、原有集控箱、W01P 三路 485 线都接它，原有集控照常能读主机', show: ['wt1'], cam: 'a4wt', at: 'B1 机房', doors: ['c1'], hand: true },
-        { text: '柜顶装 4G 吸盘天线，天线线沿柜壁引到 W01P；通电后 W01P 指示灯亮', show: ['ant1'], cam: 'ant1v', at: 'B1 机房', doors: ['c1'] },
-        { text: '2# 主机同样在控制柜下部装一套：导轨、W01P + 30W开关电源、WTEE、4G 天线', show: ['rail2', 'w2', 'wt2', 'ant2'], cam: 'in2lo', at: 'B1 机房', doors: ['c1', 'c2'] },
-        { text: '打开配电室 4# 变频器柜，FQ24（冷冻泵 1#、2# 共用）和 75W开关电源卡在下面导轨左头，不另加箱子', show: ['q4'], cam: 'a4q4', at: 'B1 配电室', doors: ['duty4'] },
-        { text: '接电：柜里原有 X0 端子引 220V 到 75W开关电源，电源出 24V（红 +、黑 −）接 FQ24 顶上 DC24V', show: ['q4p'], cam: 'a4q4p', at: 'B1 配电室', doors: ['duty4'] },
-        { text: '接 485：FQ24 顶上「下行」Y X 进左边竖线槽，手拉手接 1#、2# 变频器', show: ['q4w'], cam: 'a4q4w', at: 'B1 配电室', doors: ['duty4'] },
-        { text: '接柜门按钮：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线沿线槽走到左边，准备过门', show: ['q4c'], cam: 'a4q4c', at: 'B1 配电室', doors: ['duty4'] },
-        { text: DOOR_TXT, show: ['q4d'], cam: 'a4door3', at: 'B1 配电室', doors: ['duty4'] },
-        sensorStep,
-        { text: '两支温度传感器（485 输出）的线沿顶板拉进 4# 柜，并到下行 485 上，和变频器一起接 FQ24「下行」Y X', show: ['q4cs', 'q4ev'], cam: 'a4wires', at: 'B1 配电室', pt: () => V(DUTY4, [0, CHT, 0]), doors: ['duty4'] },
+        OV_STEP('old'),
+        siteStep(1, { text: '打开 1# 主机控制柜，下部加一段导轨，卡上 W01P 和 30W开关电源（每台主机一套），从原有端子排取 220V', show: ['rail1', 'w1'], cam: 'in1lo', at: 'B1 机房', doors: ['c1'], phase: '卡装 W01P + 30W开关电源' }),
+        siteStep(1, { text: 'W01P 左边装 WTEE 三通转换器：主控板、原有集控箱、W01P 三路 485 线都接它，原有集控照常能读主机', show: ['wt1'], cam: 'a4wt', at: 'B1 机房', doors: ['c1'], hand: true, phase: '装 WTEE 三通转换器' }),
+        siteStep(1, { text: '柜顶装 4G 吸盘天线，天线线沿柜壁引到 W01P；通电后 W01P 指示灯亮', show: ['ant1'], cam: 'ant1v', at: 'B1 机房', doors: ['c1'], phase: '装 4G 天线，通电' }),
+        siteStep(2, { text: '2# 主机同样在控制柜下部装一套：导轨、W01P + 30W开关电源、WTEE、4G 天线', show: ['rail2', 'w2', 'wt2', 'ant2'], cam: 'in2lo', at: 'B1 机房', doors: ['c1', 'c2'], phase: '2# 主机同样一套' }),
+        siteStep(3, { text: '打开配电室 4# 变频器柜，FQ24（冷冻泵 1#、2# 共用）和 75W开关电源卡在下面导轨左头，不另加箱子', show: ['q4'], cam: 'a4q4', at: 'B1 配电室', doors: ['duty4'], phase: '卡装 FQ24 + 75W开关电源' }),
+        siteStep(3, { text: '接电：柜里原有 X0 端子引 220V 到 75W开关电源，电源出 24V（红 +、黑 −）接 FQ24 顶上 DC24V', show: ['q4p'], cam: 'a4q4p', at: 'B1 配电室', doors: ['duty4'], phase: '接电 220V → 24V' }),
+        siteStep(3, { text: '接 485：FQ24 顶上「下行」Y X 进左边竖线槽，手拉手接 1#、2# 变频器', show: ['q4w'], cam: 'a4q4w', at: 'B1 配电室', doors: ['duty4'], phase: '接 485 线' }),
+        siteStep(3, { text: '接柜门按钮：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线沿线槽走到左边，准备过门', show: ['q4c'], cam: 'a4q4c', at: 'B1 配电室', doors: ['duty4'], phase: 'FQ24 插板出线' }),
+        siteStep(3, { text: DOOR_TXT, show: ['q4d'], cam: 'a4door3', at: 'B1 配电室', doors: ['duty4'], phase: '过门接柜门按钮' }),
+        siteStep(4, sensorStep),
+        siteStep(4, { text: '两支温度传感器（485 输出）的线沿顶板拉进 4# 柜，并到下行 485 上，和变频器一起接 FQ24「下行」Y X', show: ['q4cs', 'q4ev'], cam: 'a4wires', at: 'B1 配电室', pt: () => V(DUTY4, [0, CHT, 0]), doors: ['duty4'], phase: '传感器线拉进 4# 柜' }),
         ...ROOM_STEPS,
-        { text: '通电上云：W01P、4G 温湿度经 4G 连到楼外的飞奕云平台', show: ['cloud'], cam: 'a4up', at: '楼外 · 飞奕云平台', pt: CLOUD2, doors: [] },
-        knobStep,
+        siteStep(3, knobStep),
+        { text: '6 处都装好：W01P、4G 温度计经 4G 连到楼外的飞奕云平台，FQ24 按温差调冷冻泵', show: ['cloud'], cam: 'a4up', at: '楼外 · 飞奕云平台', pt: CLOUD2, doors: [], phase: '通电上云' },
       ] },
       { key: 'new', name: '新加飞奕箱', steps: [
-        { text: '1# 主机控制柜旁边挂一个飞奕箱，和原有柜子排成一排；一台主机一个，原有柜子里只走线', show: [P('b1')], cam: P('box'), at: 'B1 机房', doors: [] },
-        { text: '打开飞奕箱，导轨上卡 30W开关电源 × 1 + W01P × 1（这台主机专用）', show: [P('i1')], cam: P('in'), at: 'B1 机房', doors: [P('1')] },
-        { text: '接电：220V 从旁边 1# 主机控制柜引进箱底，经 30W开关电源转成 24V 给 W01P 供电', show: [P('p1')], cam: P('in'), at: 'B1 机房', doors: [P('1')] },
-        { text: '拉 485 线（绿）：从 1# 主机控制柜主控板的 485 口沿线槽走，穿过侧板进旁边的飞奕箱', show: [P('w1')], cam: P('485a'), at: 'B1 机房', doors: ['c1'], hand: true },
-        { text: '箱里装 WTEE 三通转换器：主控板、原有集控箱、W01P 三路 485 线都接它，原有集控照常能读主机', show: [WB_KEY(1)], cam: P('in'), at: 'B1 机房', doors: [P('1')] },
-        { text: 'W01P 的天线线从箱顶穿出去，接 4G 吸盘天线；通电后指示灯亮', show: [P('a1')], cam: P('ant'), at: 'B1 机房', doors: [P('1')] },
-        { text: '2# 主机同样一套：控制柜旁边挂飞奕箱，30W开关电源 + W01P、WTEE、220V、485 线、4G 天线', show: [P('b2'), P('i2'), P('p2'), P('w2'), WB_KEY(2), P('a2')], cam: P('2'), at: 'B1 机房', doors: [P('2')] },
-        { text: '配电室西墙、4# 柜南边的预留位挂一个飞奕箱，和 4# 柜、原有集控箱排成一排', show: ['pbBox'], cam: 'a4hang', at: 'B1 配电室', doors: ['pbox'] },
-        { text: '箱里上面导轨卡上空气开关、75W开关电源、FQ24（冷冻泵 1#、2# 共用），下面导轨装端子 X2', show: ['a4pb'], cam: 'a4boxIn', at: 'B1 配电室', doors: ['pbox'] },
-        { text: '接电：220V 从 4# 柜引进箱底空气开关、接 75W开关电源，电源出 24V（红 +、黑 −）接 FQ24 顶上 DC24V', show: ['a4ppw'], cam: 'a4boxIn', at: 'B1 配电室', doors: ['pbox'] },
-        { text: '接 485：FQ24 顶上「下行」Y X 从箱顶拉进 4# 柜，手拉手接 2#、1# 变频器', show: ['pbw'], cam: 'a4link', at: 'B1 配电室', doors: ['pbox', 'duty4'] },
-        { text: '接柜门按钮（箱里）：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线接到端子 X2，并成一根 8 芯控制线出箱', show: ['a4nb'], cam: 'a4nBoxCtl', at: 'B1 配电室', doors: ['pbox'] },
-        { text: '拉控制线：8 芯线出箱后顺墙往北、用管卡固定，从 4# 柜南侧板的格兰头进柜', show: ['a4nc'], cam: 'a4nCab', at: 'B1 配电室', doors: [] },
-        { text: DOOR_TXT, show: ['q4d'], cam: 'a4door3', at: 'B1 配电室', doors: ['duty4'] },
-        sensorStep,
-        { text: '两支温度传感器（485 输出）的线沿顶板拉回飞奕箱，并到下行 485 上，和变频器一起接 FQ24「下行」Y X', show: ['tCSw', 'tEVw'], cam: 'a4wires2', at: 'B1 配电室', pt: () => V(pbox, [0, 0.46, 0]), doors: ['pbox'] },
+        OV_STEP('new'),
+        siteStep(1, { text: '1# 主机控制柜旁边挂一个飞奕箱，和原有柜子排成一排；一台主机一个，原有柜子里只走线', show: [P('b1')], cam: P('box'), at: 'B1 机房', doors: [], phase: '挂飞奕箱' }),
+        siteStep(1, { text: '打开飞奕箱，导轨上卡 30W开关电源 × 1 + W01P × 1（这台主机专用）', show: [P('i1')], cam: P('in'), at: 'B1 机房', doors: [P('1')], phase: '箱里卡装 30W开关电源 + W01P' }),
+        siteStep(1, { text: '接电：220V 从旁边 1# 主机控制柜引进箱底，经 30W开关电源转成 24V 给 W01P 供电', show: [P('p1')], cam: P('in'), at: 'B1 机房', doors: [P('1')], phase: '接电 220V → 24V' }),
+        siteStep(1, { text: '拉 485 线（绿）：从 1# 主机控制柜主控板的 485 口沿线槽走，穿过侧板进旁边的飞奕箱', show: [P('w1')], cam: P('485a'), at: 'B1 机房', doors: ['c1'], hand: true, phase: '拉 485 线' }),
+        siteStep(1, { text: '箱里装 WTEE 三通转换器：主控板、原有集控箱、W01P 三路 485 线都接它，原有集控照常能读主机', show: [WB_KEY(1)], cam: P('in'), at: 'B1 机房', doors: [P('1')], phase: '箱里装 WTEE' }),
+        siteStep(1, { text: 'W01P 的天线线从箱顶穿出去，接 4G 吸盘天线；通电后指示灯亮', show: [P('a1')], cam: P('ant'), at: 'B1 机房', doors: [P('1')], phase: '装 4G 天线，通电' }),
+        siteStep(2, { text: '2# 主机同样一套：控制柜旁边挂飞奕箱，30W开关电源 + W01P、WTEE、220V、485 线、4G 天线', show: [P('b2'), P('i2'), P('p2'), P('w2'), WB_KEY(2), P('a2')], cam: P('2'), at: 'B1 机房', doors: [P('2')], phase: '2# 主机同样一套' }),
+        siteStep(3, { text: '配电室西墙、4# 柜南边的预留位挂一个飞奕箱，和 4# 柜、原有集控箱排成一排', show: ['pbBox'], cam: 'a4hang', at: 'B1 配电室', doors: ['pbox'], phase: '配电室挂飞奕箱' }),
+        siteStep(3, { text: '箱里上面导轨卡上空气开关、75W开关电源、FQ24（冷冻泵 1#、2# 共用），下面导轨装端子 X2', show: ['a4pb'], cam: 'a4boxIn', at: 'B1 配电室', doors: ['pbox'], phase: '箱里卡装产品' }),
+        siteStep(3, { text: '接电：220V 从 4# 柜引进箱底空气开关、接 75W开关电源，电源出 24V（红 +、黑 −）接 FQ24 顶上 DC24V', show: ['a4ppw'], cam: 'a4boxIn', at: 'B1 配电室', doors: ['pbox'], phase: '接电 220V → 24V' }),
+        siteStep(3, { text: '接 485：FQ24 顶上「下行」Y X 从箱顶拉进 4# 柜，手拉手接 2#、1# 变频器', show: ['pbw'], cam: 'a4link', at: 'B1 配电室', doors: ['pbox', 'duty4'], phase: '接 485 线' }),
+        siteStep(3, { text: '接柜门按钮（箱里）：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线接到端子 X2，并成一根 8 芯控制线出箱', show: ['a4nb'], cam: 'a4nBoxCtl', at: 'B1 配电室', doors: ['pbox'], phase: '箱里接 X2 控制线' }),
+        siteStep(3, { text: '拉控制线：8 芯线出箱后顺墙往北、用管卡固定，从 4# 柜南侧板的格兰头进柜', show: ['a4nc'], cam: 'a4nCab', at: 'B1 配电室', doors: [], phase: '拉控制线进 4# 柜' }),
+        siteStep(3, { text: DOOR_TXT, show: ['q4d'], cam: 'a4door3', at: 'B1 配电室', doors: ['duty4'], phase: '过门接柜门按钮' }),
+        siteStep(4, sensorStep),
+        siteStep(4, { text: '两支温度传感器（485 输出）的线沿顶板拉回飞奕箱，并到下行 485 上，和变频器一起接 FQ24「下行」Y X', show: ['tCSw', 'tEVw'], cam: 'a4wires2', at: 'B1 配电室', pt: () => V(pbox, [0, 0.46, 0]), doors: ['pbox'], phase: '传感器线拉回飞奕箱' }),
         ...ROOM_STEPS,
-        { text: '通电上云：两个主机飞奕箱里的 W01P、客房的 4G 温湿度经 4G 连到楼外的飞奕云平台', show: ['cloud'], cam: 'a4up2', at: '楼外 · 飞奕云平台', pt: CLOUD2, doors: [] },
-        knobStep,
+        siteStep(3, knobStep),
+        { text: '6 处都装好：飞奕箱里的 W01P、4G 温度计经 4G 连到楼外的飞奕云平台，FQ24 按温差调冷冻泵', show: ['cloud'], cam: 'a4up2', at: '楼外 · 飞奕云平台', pt: CLOUD2, doors: [], phase: '通电上云' },
       ], stages: {
         2: { say: '现成能用的：主控板、变频器的 485 口，4# 柜门按钮，主机柜旁、4# 柜旁的挂箱位；客房两种温度计比一比。', keys: ['has485', 'pre485', 'a4btn', 'vfd485', P('spot'), 'nspot', 'rsock'],
           tour: [{ label: '主机 485 口', cam: 'in1', hold: 3.2 }, { label: '主机旁 · 箱位', cam: P('spot'), hold: 3.2 }, { label: '4# 柜门按钮', cam: 'a4door2', hold: 3.4 }, { label: '变频器 485 口', cam: 'a4vfd', hold: 3.2 }, { label: '4# 柜旁 · 箱位', cam: 'a4spot', hold: 3.2 }, { label: '客房 · 两种温度计选一种', cam: 'a4sock' }] },
