@@ -107,16 +107,18 @@ export default function buildAshp(ctx, meta) {
   VIEW.aU2 = () => VIEW.aU(1);
 
   const hoist = [
-    { text: "汽车吊把 1# 新风冷热泵吊上屋面，落在预留的基础上（按调研的实际负荷选型，不按原来锅炉的大小）", show: ["u1"], cam: "aU1" },
-    { text: "2# 同样吊装就位", show: ["u2"], cam: "aU2" },
+    // 2026-11-17 用户：镜头少动、别来回跑——平时停在一个固定的全景，管路、走线、阀门、传感器都在全景里看；只有箱子 / 柜子里面才聚焦，看完拉回全景：吊装、接管都在屋面的远景里看（aRoof），配电箱接电才聚焦（aBox），锅炉、试运行看全景（aAll）
+    { text: "汽车吊把 1# 新风冷热泵吊上屋面，落在预留的基础上（按调研的实际负荷选型，不按原来锅炉的大小）", show: ["u1"], cam: "aRoof" },
+    { text: "2# 同样吊装就位", show: ["u2"], cam: "aRoof" },
     { text: "接管：新机的供、回水接到屋面原有的供暖供回水管上（和原来那台空气源热泵并在一起）", show: ["pp"], cam: "aRoof" },
   ];
   const tail = [
-    { text: "B1 的燃气锅炉不拆：至少留一组做辅热，平时关着，特别冷的时候再开", show: ["aux"], cam: "aBoil" },
+    { text: "B1 的燃气锅炉不拆：至少留一组做辅热，平时关着，特别冷的时候再开", show: ["aux"], cam: "aAll" },
     { text: "试运行：新机接替锅炉主供；同步增加机房群控（另一条方案「机房群控系统」），按室外温度、房间温度统一调", show: ["go"], cam: "aAll" },
   ];
   const plan = {
     v2: true, mode: M, heat: "boiler", item: "供暖",
+    home: "aAll", pano: ["aAll", "aRoof"], // 镜头规则见 plan-library.js 的 fly
     cloudAt: SITE.cloudAt,
     roles: {},
     stages: {
@@ -131,7 +133,7 @@ export default function buildAshp(ctx, meta) {
       { key: "old", name: "接原有配电箱",
         stages: {
           2: { say: "屋面有位置放新机；原有的屋面配电箱（给原来那台空气源热泵供电）还有备用回路、配电容量够（原文：配电容量、安装位置够的话优先更换）。", keys: ["spot", "cap"], tour: [{ label: "屋面 · 预留位", cam: "aRoof", hold: 3.2 }, { label: "原有配电箱 · 容量够", cam: "aBox" }] },
-          5: { say: "风冷热泵接替锅炉主供，锅炉平时关着留作辅热 → 不烧燃气了，供暖约省 35%。", tour: [{ label: "锅炉停下来", cam: "aBoil", hold: 5.2 }, { label: "新风冷热泵接替", cam: "aRoof" }] },
+          5: { say: "风冷热泵接替锅炉主供，锅炉平时关着留作辅热 → 不烧燃气了，供暖约省 35%。", tour: [{ label: "锅炉停下来", cam: "aAll", hold: 5.2 }, { label: "新风冷热泵接替", cam: "aRoof" }] },
           6: { say: "点 − / + 改风冷热泵台数（按调研的实际负荷配），屋面的新机跟着加减（最多画 3 台），清单跟着变。" },
         },
         steps: [...hoist, { text: "接电：新机的电源线接到原有屋面配电箱的备用回路（配电容量够，不用另加箱子）", show: ["pw"], cam: "aBox" }, ...tail],
@@ -139,7 +141,7 @@ export default function buildAshp(ctx, meta) {
       { key: "new", name: "新加配电箱",
         stages: {
           2: { say: "屋面有位置放新机；原有的屋面配电箱容量不够，旁边有位置立一个新的配电箱，电源从 B1 配电室引上来。", keys: ["spot", "cap"], tour: [{ label: "屋面 · 预留位", cam: "aRoof", hold: 3.2 }, { label: "原有配电箱 · 旁边有位置", cam: "aBox" }] },
-          5: { say: "风冷热泵接替锅炉主供，锅炉平时关着留作辅热 → 不烧燃气了，供暖约省 35%。", tour: [{ label: "锅炉停下来", cam: "aBoil", hold: 5.2 }, { label: "新风冷热泵接替", cam: "aRoof" }] },
+          5: { say: "风冷热泵接替锅炉主供，锅炉平时关着留作辅热 → 不烧燃气了，供暖约省 35%。", tour: [{ label: "锅炉停下来", cam: "aAll", hold: 5.2 }, { label: "新风冷热泵接替", cam: "aRoof" }] },
           6: { say: "点 − / + 改风冷热泵台数（按调研的实际负荷配），屋面的新机跟着加减（最多画 3 台），清单跟着变；新加的配电箱不是飞奕产品，按项目配。" },
         },
         steps: [{ text: "原有配电箱旁边立一个新的配电箱（不是飞奕产品，不贴飞奕标，按项目配）", show: ["nb"], cam: "aBox" }, ...hoist,
