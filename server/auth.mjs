@@ -5,6 +5,10 @@
 //   - 账号 → 角色 → 能看哪些页、看不看价格、打几折、能不能发分享链接（都在后台 admin 账号里改，不用改代码）；
 //   - 价格只在这里算：网页里不放任何单价，登录后按这个账号的折扣算好再给（GET /api/prices）；
 //   - 分享给客户：生成随机链接，客户不用登录，只能看这一条方案和它的 3D，一个价格都拿不到；
+//   - 方案的内部资料（2026-11-16 用户：如何准确评估节能空间、理想客户、不适合安装的情况、节能不及预期时的保底节能措施、保底需要追加的投资，
+//     「不是展示给客户的」「分享给客户的链接里不显示」「内部的账号自己看允许看到」）：和价格一个做法，只在这里的库里，网页文件里没有；
+//     角色开了「能看内部资料」才给（GET /api/notes），没登录、没开的角色、客户分享链接一个字都拿不到。不受「显示价格」总开关管；
+//     对外的（单项节能率、能耗基准、占系统能耗、系统整体节能率、节能原理）在 3D「节能效益」里给客户看，不归这里；
 //   - /gate：给 nginx 的 auth_request 用（每个页面先问这里能不能看），只听本机，外面访问不到。
 //
 // 地址规范（2026-11-12）：网站根目录 <根> 线上是 https://3d.feiyikj.cn/baibaoxiang/（BBX_BASE=/baibaoxiang），本机是 http://127.0.0.1:5188/。
@@ -12,9 +16,10 @@
 //     GET  api/auth/me                     我是谁、能看什么（没登录 401）
 //     POST api/auth/login | logout | password
 //     GET  api/prices                      这个账号看到的单价
+//     GET  api/notes                       方案的内部资料（角色开了「能看内部资料」才有；没登录 401、没开 403）
 //     POST api/share                       发分享链接；GET api/share/<码>  客户打开分享链接
 //     GET  api/admin/state | audit         后台（只有管理员）
-//     POST api/admin/user | role | prices | settings | share
+//     POST api/admin/user | role | prices | settings | share | notes
 //     api/parse                            AI 找方案，是另一个程序（server/parse.mjs，8787），不在这里
 //   只给本机 nginx 用、外面访问不到：GET /gate（auth_request）、GET /health。
 //   页面：<根>/、<根>/login/、<根>/products/…、<根>/exhibits/<文件夹>/…；后台 <根>/?tab=admin；客户分享链接 <根>/?s=<码>。
@@ -22,6 +27,7 @@
 //   登录 cookie 是唯一不跟 /baibaoxiang 走的：线上用 __Host- 前缀（防同域名其他子域塞 cookie），浏览器规定这种 cookie 的 Path 必须是 /。
 //
 // 数据放在 BBX_DATA 目录（db.json、audit.log、backup/），不能放在网站目录里（放进去谁都能下载）。
+// 内部资料的初始内容在同目录 notes-seed.json（从用户给的方案库整理表导出），上线时和这个文件一起传，见下面 seedNotes。
 // 本机运行：npm run auth（数据在 server/.data/，不进 git）。库里还没有账号时，启动会自动建管理员 admin，初始密码 1（2026-11-12 用户定，先这样用），登录后在右上角「修改密码」改掉。
 // 服务器：systemd 带 /etc/bbx-api/env 启动（PORT、HOST、BBX_DATA、BBX_ORIGIN、BBX_BASE），见 16。
 //
@@ -79,8 +85,19 @@ function seedPrices() {
 const DEFAULT_SETTINGS = { requireLogin: true, shareDays: 30, sessionDays: 7, showPrices: false };
 const BUILTIN_ROLES = [
   { id: "admin", name: "管理员", admin: true, builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100 },
-  { id: "default", name: "默认（原价）", builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100 },
+  { id: "default", name: "默认（原价）", builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100, notes: true },
 ];
+// 内部资料的字段（键 → 表头原文）。网页上的字段名也从接口拿，网页文件里不放
+export const NOTE_FIELDS = [
+  ["assess", "如何准确评估节能空间"],
+  ["ideal", "理想客户"],
+  ["unfit", "不适合安装的情况"],
+  ["fallback", "节能不及预期时的保底节能措施"],
+  ["fallbackCost", "保底需要追加的投资"],
+];
+const NOTE_MAX = 2000; // 每个字段最多几个字
+// 角色能不能看内部资料：老库的角色没有这一项（11-16 以前建的）——管理员一直能看，自带的「默认（原价）」当开，其余（例如用户自己建的「客户」）当关
+const notesOk = (r) => !!(r.admin || (r.notes ?? r.id === "default"));
 const fresh = () => ({
   v: 1,
   // requireLogin：整站要登录才能看（关着时谁都能看页面，但只有登录了、角色能看价的才有价格）
@@ -90,6 +107,9 @@ const fresh = () => ({
   prices: seedPrices(),
   shares: [],
   sessions: [],
+  // 内部资料：方案号（首页 ?node=，data/index-tree.json 的 schemes 键）→ { f: { 字段键: 内容 }, at, by（后台改的时间、谁）, seed（从哪一版导入表来的） }
+  notes: {},
+  notesSeed: null, // 导入过哪一版 notes-seed.json
 });
 // 老数据补齐新字段（只补缺的，不改已有的）
 function shape(d) {
@@ -101,6 +121,8 @@ function shape(d) {
   d.prices = d.prices && typeof d.prices === "object" ? d.prices : {};
   d.shares = Array.isArray(d.shares) ? d.shares : [];
   d.sessions = Array.isArray(d.sessions) ? d.sessions : [];
+  d.notes = d.notes && typeof d.notes === "object" && !Array.isArray(d.notes) ? d.notes : {};
+  d.notesSeed ??= null;
   return d;
 }
 const backups = () => readdirSync(BK).filter((n) => /^db-.+\.json$/.test(n)).sort((a, b) => statSync(join(BK, a)).mtimeMs - statSync(join(BK, b)).mtimeMs);
@@ -179,6 +201,34 @@ if (HAD && existsSync(DB)) {
 backup();
 setInterval(backup, 3600e3).unref();
 
+// 内部资料初始导入（在「启动前」备份之后：升级出问题能退回导入前的那一份）。
+//   notes-seed.json 的 v 和库里记的 notesSeed 不一样就导入一次：只补库里还没有的方案，已经有的（后台改过的、上一版导入的）都不动。
+//   以后表格更新了：重新导出 notes-seed.json、v 改成新日期。要让新表盖掉「从来没在后台改过」的条（at 为空的），到时候在这里加上（现在没做）。
+//   文件没找到、读不出来：只在日志里说一句，网站照常跑（内部资料是空的），补传到这个目录后重启就会导入
+function seedNotes() {
+  const f = ENV.BBX_SEED_NOTES ?? join(HERE, "notes-seed.json");
+  if (!f) return;
+  if (!existsSync(f)) return void (db.notesSeed || console.warn(`[bbx-api] 没找到 ${f}：内部资料还没导入（传到 auth.mjs 同一目录后重启）`));
+  let j;
+  try {
+    j = JSON.parse(readFileSync(f, "utf8"));
+    if (!j?.v || !j.notes || typeof j.notes !== "object") throw new Error("不是内部资料导入文件");
+  } catch (e) {
+    return void console.error(`[bbx-api] ${f} 读不出来（${e.message}），内部资料没导入`);
+  }
+  if (db.notesSeed === j.v) return;
+  let n = 0;
+  for (const [k, v] of Object.entries(j.notes)) {
+    if (!/^\d{1,6}$/.test(k) || db.notes[k] || !v || typeof v !== "object") continue;
+    const fields = Object.fromEntries(NOTE_FIELDS.map(([x]) => [x, typeof v[x] === "string" ? v[x].slice(0, NOTE_MAX) : ""]).filter(([, t]) => t.trim()));
+    if (Object.keys(fields).length) (db.notes[k] = { f: fields, at: null, by: null, seed: j.v }), n++;
+  }
+  db.notesSeed = j.v;
+  save();
+  audit({ headers: {}, socket: {} }, null, "导入内部资料", { v: j.v, n });
+  console.log(`[bbx-api] 内部资料：导入表 ${j.v}，新补 ${n} 条方案（库里已有的没动）`);
+}
+
 const ipOf = (req) => String(req.headers["x-real-ip"] || req.socket.remoteAddress || "").slice(0, 64); // 只听本机，X-Real-IP 只会是 nginx 设的
 function audit(req, user, act, detail = {}) {
   try {
@@ -252,6 +302,7 @@ function permOf(u) {
     pages: r.admin ? [...PAGES] : (r.pages || []).filter((p) => PAGES.includes(p)),
     showPrice: !!(r.admin || r.showPrice) && !!db.settings.showPrices, // 价格总开关关着时，哪个角色都看不到价
     canShare: !!(r.admin || r.canShare),
+    notes: notesOk(r),
     pct: u.pct ?? r.pct ?? 100, // 账号单独设了折扣就用账号的，否则用角色的
   };
 }
@@ -378,10 +429,12 @@ function cleanRole(b, old = {}) {
   if ("showPrice" in b) r.showPrice = !!b.showPrice;
   if ("canShare" in b) r.canShare = !!b.canShare;
   if ("pct" in b) r.pct = int(b.pct, 1, 100, "折扣");
+  if ("notes" in b) r.notes = !!b.notes;
   r.pages ??= [...PAGES];
   r.showPrice ??= false;
   r.canShare ??= false;
   r.pct ??= 100;
+  r.notes ??= r.id === "default"; // 老库里的「默认（原价）」没有这一项，改别的时照旧当开；新建的角色当关
   return r;
 }
 function cleanCart(c) {
@@ -397,8 +450,8 @@ const ROUTES = {
   "GET /api/auth/me": ({ w, res }) => {
     const settings = { requireLogin: !!db.settings.requireLogin, showPrices: !!db.settings.showPrices };
     if (!w) return send(res, 401, { settings });
-    const { role, pages, showPrice, canShare, admin } = w.perm;
-    return { user: { username: w.user.username, name: w.user.name }, role: { name: role.name }, perms: { pages, showPrice, canShare, admin }, settings };
+    const { role, pages, showPrice, canShare, admin, notes } = w.perm;
+    return { user: { username: w.user.username, name: w.user.name }, role: { name: role.name }, perms: { pages, showPrice, canShare, admin, notes }, settings };
   },
   "POST /api/auth/login": async ({ req, res, b }) => {
     const name = str(b.username, 40).toLowerCase(), ip = ipOf(req);
@@ -440,6 +493,12 @@ const ROUTES = {
     return { prices: Object.fromEntries(Object.entries(db.prices).map(([id, x]) => [id, Math.round(x.price * k * 100) / 100])) };
   },
 
+  // 方案的内部资料：角色开了「能看内部资料」才给（管理员一直有）。一次给全部有内容的方案（几十条，几十 KB 以内），网页按方案号取
+  "GET /api/notes": ({ w }) => {
+    need(w, w?.perm.notes);
+    return { fields: NOTE_FIELDS, notes: Object.fromEntries(Object.entries(db.notes).filter(([, x]) => Object.keys(x.f || {}).length).map(([k, x]) => [k, x.f])) };
+  },
+
   // 分享给客户：发的人要有分享权限；链接按后台设置的天数过期（0 = 不过期），后台能随时作废
   "POST /api/share": ({ w, req, b }) => {
     need(w, w?.perm.canShare);
@@ -463,7 +522,9 @@ const ROUTES = {
     const last = list.at(-1);
     const backup = { count: list.length, latest: last ? statSync(join(BK, last)).mtimeMs : null, savedAt: existsSync(DB) ? statSync(DB).mtimeMs : null };
     // 价格总开关关着时连原价表也不给（后台也不放价格页），打开后再拿
-    return { me: w.user.id, users: db.users.map(publicUser), roles: db.roles, prices: db.settings.showPrices ? db.prices : {}, settings: db.settings, pages: PAGES, backup, shares: db.shares.map((s) => ({ ...s, byName: nameOf(s.by) })).reverse() };
+    // roles 里补上每个角色实际能不能看内部资料（老库没有这一项的按 notesOk 算），后台开关显示的就是实际情况
+    const notes = Object.fromEntries(Object.entries(db.notes).map(([k, x]) => [k, { f: x.f || {}, at: x.at ?? null, byName: x.by ? nameOf(x.by) : null, seed: x.seed ?? null }]));
+    return { me: w.user.id, users: db.users.map(publicUser), roles: db.roles.map((r) => ({ ...r, notes: notesOk(r) })), prices: db.settings.showPrices ? db.prices : {}, settings: db.settings, pages: PAGES, backup, shares: db.shares.map((s) => ({ ...s, byName: nameOf(s.by) })).reverse(), notes, noteFields: NOTE_FIELDS, noteMax: NOTE_MAX };
   },
   // 下载一份完整备份（账号、角色、价格、分享链接、设置；登录状态不带）。里面有密码散列，只给管理员，自己保管好
   "GET /api/admin/backup": ({ w, req, res }) => {
@@ -528,7 +589,7 @@ const ROUTES = {
       const r = { id: "r" + tok().slice(0, 8), ...cleanRole(b) };
       db.roles.push(r);
       save();
-      audit(req, w.user, "建角色", { target: r.name, pct: r.pct });
+      audit(req, w.user, "建角色", { target: r.name, pct: r.pct, notes: notesOk(r) });
       return { id: r.id };
     }
     const i = db.roles.findIndex((r) => r.id === b.id);
@@ -536,7 +597,7 @@ const ROUTES = {
     if (b.op === "update") {
       db.roles[i] = cleanRole(b, db.roles[i]);
       save();
-      audit(req, w.user, "改角色", { target: db.roles[i].name, pct: db.roles[i].pct, pages: db.roles[i].pages, showPrice: db.roles[i].showPrice });
+      audit(req, w.user, "改角色", { target: db.roles[i].name, pct: db.roles[i].pct, pages: db.roles[i].pages, showPrice: db.roles[i].showPrice, notes: notesOk(db.roles[i]) });
       return { ok: true };
     }
     if (b.op === "delete") {
@@ -567,6 +628,29 @@ const ROUTES = {
     save();
     audit(req, w.user, "改价格", { ids }); // 只记改了哪几个，不记数字
     return { ok: true };
+  },
+  // 改一条方案的内部资料：set 里写了的字段才改，空字符串 = 清掉这一项。操作记录只记改了哪条的哪几项，不记内容
+  "POST /api/admin/notes": ({ w, req, b }) => {
+    adminOnly(w);
+    const k = String(int(b.node, 1, 999999, "方案号"));
+    const set = b.set && typeof b.set === "object" && !Array.isArray(b.set) ? b.set : {};
+    const cur = { ...(db.notes[k]?.f || {}) };
+    const changed = [];
+    for (const [x, label] of NOTE_FIELDS) {
+      if (!(x in set)) continue;
+      if (typeof set[x] !== "string") throw err(400, `「${label}」要是文字`);
+      const t = set[x].replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").trim();
+      if (t.length > NOTE_MAX) throw err(400, `「${label}」最多 ${NOTE_MAX} 字（现在 ${t.length} 字）`);
+      if ((cur[x] ?? "") === t) continue;
+      if (t) cur[x] = t;
+      else delete cur[x];
+      changed.push(label);
+    }
+    if (!changed.length) return { ok: true, changed: 0 };
+    db.notes[k] = { ...(db.notes[k] || {}), f: cur, at: Date.now(), by: w.user.id };
+    save();
+    audit(req, w.user, "改内部资料", { node: +k, title: str(b.title, 120), fields: changed });
+    return { ok: true, changed: changed.length };
   },
   "POST /api/admin/settings": ({ w, req, b }) => {
     adminOnly(w);
@@ -663,6 +747,7 @@ const server = createServer(async (req, res) => {
     send(res, code, { error: code === 500 ? "服务器出错了，请稍后再试" : e.message });
   }
 });
+seedNotes(); // 放在这里：要等上面的操作记录（audit）那些都准备好
 // 第一个管理员：库里还没有账号时自动建 admin，初始密码 1（2026-11-12 用户定「直接建一个 admin，密码是 1，先用着」）。
 // 只在一个账号都没有时建一次；建好以后改密码、加别的账号都在网页里做（新密码照旧要 10 位以上）。
 if (!db.users.length) {

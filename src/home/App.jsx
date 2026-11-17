@@ -21,6 +21,7 @@ import logo from "./logo.svg"; // 飞奕方案库 logo（原件 ~/Fy/飞奕logo/
 import ProductLibrary from "./ProductLibrary.jsx";
 import { SolutionView } from "./Solution.jsx";
 import Cart from "./Cart.jsx";
+import InternalNotes from "./InternalNotes.jsx";
 import Finder from "./Finder.jsx";
 import SchemeList from "./SchemeList.jsx";
 import SceneLibrary from "./SceneLibrary.jsx";
@@ -307,8 +308,10 @@ function Main() {
           {n ? <SolutionView n={n} onBack={() => setSel(null)} onScenes={() => setTab("scenes")} fold={{ ...fold, l: foldL }} /> : <SchemeList filter={filter} setFilter={setFilter} cat={cat} onCat={setCat} kw={kw} setKw={setKw} onSelect={setSel} onAI={(w) => (setAiStart(w), setTab("ai"))} />}
         </div>
                 {n && !fold.r && (
-          <div className="flex min-h-0 flex-col py-4 pr-4">
+          <div className="flex min-h-0 flex-col gap-3 py-4 pr-4">
             <Cart key={n.l} l={n.l} onFold={() => setFolded("r", true)} />
+            {/* 内部参考：只给能看内部资料的账号，客户分享页（ShareView）没有这一块，见 InternalNotes.jsx */}
+            <InternalNotes l={n.l} />
           </div>
         )}
         {foldL && (
