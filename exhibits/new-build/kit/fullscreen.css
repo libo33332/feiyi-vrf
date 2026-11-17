@@ -537,15 +537,14 @@ body.lib-open .fs-panel > .lib-round[hidden] { display: none; }
 .lib-link { margin-left: 8px; padding: 0; border: 0; background: none; color: #0151a4; font: inherit; cursor: pointer; }
 .lib-link:hover { text-decoration: underline; }
 .lib-link[hidden] { display: none; } /* 节能效益「跳过演示」「再放一遍」按放没放完切换 */
-/* 「方式一 / 方式二」装法切换（2026-11-17 16:3x 用户要更显眼；17:2x 用户：「这部分还是恢复吧，导致变形了都」——尺寸回到原来，
-   只把选中态做成实心飞奕蓝底白字（原来白底浅灰，看不出能选），不加高、不加宽、不加字号，免得挤掉左边「② 推荐产品 · 2 / 5」 */
+/* 装法、选型（室内温度计）两个切换挨着放在讲解条右上；窄的时候换行，不挤掉左边的字（plan-library.js 的 pickHtml） */
+.lib-pbody .lib-opts { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; min-width: 0; }
+.lib-pbody .lib-picks > span { display: inline-flex; align-items: center; padding: 0 4px 0 8px; color: #71717a; font-size: 12px; white-space: nowrap; }
 .lib-pbody .lib-ways { display: inline-flex; gap: 2px; margin: 0; padding: 3px; border-radius: 10px; background: rgba(24, 24, 27, 0.06); }
 .lib-pbody .lib-ways button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: #52525b; font-size: 12.5px; font-weight: 400; }
 .lib-pbody .lib-ways button b { color: inherit; font-size: 12px; font-weight: 600; }
-.lib-pbody .lib-ways button:not(.on):hover { background: #E7EFF9; color: #0151A4; }
-.lib-pbody .lib-ways button.on { background: #0151A4; color: #fff; box-shadow: 0 1px 3px rgba(1, 81, 164, 0.3); }
-.lib-pbody .lib-ways button.on b { color: #fff; }
-.lib-pbody .lib-picks > span { padding: 0 4px 0 8px; color: #71717a; font-size: 12px; }
+.lib-pbody .lib-ways button:hover { color: #18181b; }
+.lib-pbody .lib-ways button.on { background: #fff; color: #18181b; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.14); }
 .lib-pbody .lib-tour { margin: 10px 0 0; }
 .lib-pbody .lib-tour button { border-color: rgba(24, 24, 27, 0.1); color: #3f3f46; }
 .lib-pbody .lib-tour button.on { border-color: #18181b; background: #18181b; color: #fff; }
