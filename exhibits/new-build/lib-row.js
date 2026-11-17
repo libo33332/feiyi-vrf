@@ -3,7 +3,7 @@
 // 按 LIB.rowN 台排开：1 台在 1# 的位置，2 台正好在原来两台的位置，3 台以上在机房里均匀排开（x -5.2～-16.4），最多 8 台；新加的从上面落下来，减掉的缩回去。
 // 每台头上一块「n# 主机 · W01P × 1」，天线连到云平台。
 // 用法：const row = mountRow(ctx, { modes: [4] })；每帧 row.tick(dt, mode)；镜头 VIEW.row = row.view；方案这一块写 row: true、cloudAt: row.cloud。
-// inCab：W01P 在不在主机控制柜里（默认在）。第 4 条方式二「新加飞奕箱」W01P 装在飞奕集控箱里，传 () => false：复制的柜子里不放 W01P、导轨、天线，牌子只写「n# 主机」，不连云。
+// inCab：W01P 在不在主机控制柜里（默认在）。第 1、2、4 条方式二「新加飞奕箱」W01P 装在主机旁边的飞奕箱里（plans/a1-box.js），传 () => false：复制的柜子里不放 W01P、导轨、天线，牌子只写「n# 主机」，不连云。
 import { THREE } from "./kit/exhibit-kit.js";
 import { block, M as MAT } from "./kit/equipment.js";
 import { waves, link, BLUE } from "./signals.js";
@@ -103,7 +103,10 @@ export function mountRow(ctx, { modes, inCab = () => true, span = () => [-5.2, -
     const lv = n >= 5 ? 3 : 2, dy = n >= 5 ? 0.8 : 1.1;
     ROW.slots.forEach((sl, k) => {
       sl.tag.position.y = sl.y0 + (k % lv) * dy;
-      const txt = `<b>${k + 1}#${n >= 5 ? "" : " 主机"}</b>${ROW.cab ? " · W01P × 1" : n >= 5 ? " 主机" : ""}`;
+      // 2 台时（默认）：1# 牌往右排、2# 往左排（1# 在东边、画面右边）。远景里一高一低差得不多，两块牌左右叠在一起（11-17 01-1 互查第 2 条 ⑤）；3 台以上照旧居中
+      { const cx = n === 2 ? (k === 0 ? 0 : k === 1 ? 1 : 0.5) : 0.5; if (sl.tag.center.x !== cx) sl.tag.center.x = cx; }
+      const txt0 = `<b>${k + 1}#${n >= 5 ? "" : " 主机"}</b>${ROW.cab ? " · W01P × 1" : n >= 5 ? " 主机" : ""}`;
+      const txt = n < 5 && [4, 5, 6, 7].includes(mode) ? `<span class="lib-loc" style="opacity:.72">B1 机房${ROW.cab ? " · 主机控制柜下部" : ""}</span><br>${txt0}` : txt0; // 小投资第 1～4 条先写在哪（11-17 用户：标签描述增加位置指引；plans/loc-tag.js 的格式）
       if (sl.tag.element.innerHTML !== txt) sl.tag.element.innerHTML = txt;
       const on = live && k < n;
       if (on && sl.s < 0.02) sl.x = xs[k]; // 新加的一台：直接在自己的位置落下来
