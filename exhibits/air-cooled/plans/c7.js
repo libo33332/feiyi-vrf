@@ -40,6 +40,8 @@ const PRESET = { pumps: 2, duty: 1, systems: 1 }; // 屋面现场：冷冻水泵
 export default function planC7(ctx) {
   const { X, THREE, LIB, item, anim, world, door, libPiece, tagLib, ROOF, PUMPS, PXS, PZ, VIEW, V, cabBox, ptBox, union, box3, pulse, SIG, GREEN, DOT, TG, S_AT, R_AT } = ctx;
   const WR = ctx.WIRE_R ?? 0.007;
+  // 本条自己画的线（11-18 照 01 第 1 条）：用 ctx.wire（横平竖直、圆弧拐角、哑光皮）——照 01 标准的条在 ④ 接这根线的那一步一根根长出来（lib-ac.js 的 growWire）；485 绿线带一点自发光
+  const pipeW = (parent, pts, r, col) => (ctx.wire ? ctx.wire(parent, pts, r, col, { glow: col === GREEN ? 0.5 : 0 }) : pipe(parent, pts, r, col));
   const M = META.mode, ME = [M];
   doorShim(ctx); // ③ 分步演示开关柜门时 DOORS.ebox 会报错（plan-library.js 的 doorsTo），先垫上
   const L = ctx.loc ?? ((a, b) => `${a}<br>${b}`), RF = ctx.RF ?? '屋面';
@@ -106,7 +108,7 @@ export default function planC7(ctx) {
   const SX = SCAB.slots, RAIL = SCAB.rail, VY = SCAB.row[0], ZW = 0.03, F0 = -0.15, PSX = 0.12;
   const psuTags = [];
   const ADDED = []; // ② 推荐产品时跟着一起闪的加装件（75W开关电源，不在 roles 里），plan.blinkMore 交给 lib-ac.js
-  const WS = (pts, color = DARK, r = 0.004) => pipe(SC.inside, pts, r, color);
+  const WS = (pts, color = DARK, r = 0.004) => pipeW(SC.inside, pts, r, color);
   // 预设：1# 泵的启动器（要换成变频器的位置）、下排空导轨（装 FQ24 和开关电源）——淡绿半透明框 + 牌子
   const SPOT = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false });
   {
@@ -182,7 +184,7 @@ export default function planC7(ctx) {
   door('vfdc', vc);
   item(() => (has('vcBox') || has('vc')) && LIB.stage !== 6, ME, vc.g);
   const ZI = -VC.d / 2 + 0.06; // 柜内走线的 z（安装板前 3 cm）
-  const IW = (pts, color = DARK, r = 0.008) => pipe(vc.g, pts, r, color);
+  const IW = (pts, color = DARK, r = 0.008) => pipeW(vc.g, pts, r, color);
   const at = (lx, y) => V(vc, [lx, y, ZI]);
   const COPPER = '#c9824a', LUG = [-0.04, 0, 0.04];
   {
@@ -229,7 +231,7 @@ export default function planC7(ctx) {
     const ps = ctx.psu(vc.inside, [0.22, 0.44, 0], { key: 'vfq', schemes: ME, to: [[G0 + 0.01, 0.4, 0.02]], labelAt: [0, 0.11, 0.13] }); // 牌在电源上方，不和 FQ24 牌叠
     if (ps?.tag) psuTags.push([ps.tag, vc]);
     if (ps?.g) ctx.snapAlso?.(ps.g, 'vfq'), ADDED.push(ps.g);
-    item('vfq', ME, pipe(vc.inside, [ps.bottom, [0.34, ps.bottom[1], ps.bottom[2]]], 0.004, DARK)); // 220V：东边线槽 → 电源底下的 N L
+    item('vfq', ME, pipeW(vc.inside, [ps.bottom, [0.34, ps.bottom[1], ps.bottom[2]]], 0.004, DARK)); // 220V：东边线槽 → 电源底下的 N L
   }
   // 485（柜里）：FQ24 顶上 → 变频器底下
   const V485 = [[G0 - 0.015, 0.485, ZI], [G0 - 0.015, 0.8, ZI], [-0.06, 0.8, ZI], [-0.06, 0.95, ZI]];
@@ -247,7 +249,7 @@ export default function planC7(ctx) {
   item(() => stepIs('vcBox'), ME, X.tag(vc.g, L(`${RF} · 原有水泵柜西边`, '先放<b>空柜</b>（线槽、导轨、端子排）· 门上贴飞奕标'), [0, VC.h + 0.3, 0.3], `${TG} tag-note`));
   // 柜外的线（世界坐标）。电源：水泵柜顶（原有 1# 回路）→ 往上 → 往西到新变频柜顶东头 → 往下进柜
   const pwTop = at(PW_LX, VC.h), FY = ROOF + 2.45;
-  item('vpw', ME, pipe(world, [SC_TOP, [SC_TOP[0], FY, SC_TOP[2]], [pwTop[0], FY, SC_TOP[2]], [pwTop[0], FY, pwTop[2]], pwTop], 0.02, DARK), tray(world, { axis: 'x', from: pwTop[0] - 0.1, to: SC_TOP[0] + 0.1, y: FY - 0.05, at: SC_TOP[2], width: 0.16, ceil: FY + 0.3 }));
+  item('vpw', ME, pipeW(world, [SC_TOP, [SC_TOP[0], FY, SC_TOP[2]], [pwTop[0], FY, SC_TOP[2]], [pwTop[0], FY, pwTop[2]], pwTop], 0.02, DARK), tray(world, { axis: 'x', from: pwTop[0] - 0.1, to: SC_TOP[0] + 0.1, y: FY - 0.05, at: SC_TOP[2], width: 0.16, ceil: FY + 0.3 }));
   item(() => has('vpw') && stepIs('vpw'), ME, X.tag(world, L(`${RF} · 水泵柜 → 新变频柜`, '电源取水泵柜原有 1# 回路'), [(SC_TOP[0] + pwTop[0]) / 2, FY + 0.3, SC_TOP[2]], `${TG} tag-note`));
   // 电机线：新变频柜底下 → 沿屋面往北到 z 1.92 → 往西到 1# 泵 → 上到电机（电机在泵的北头；模型加载完从北往南求交找电机尾部，照 main.js）
   const P1 = PUMPS[0], moBot = at(MO_LX, 0.0);
@@ -257,7 +259,7 @@ export default function planC7(ctx) {
       P1.g.updateMatrixWorld(true);
       const ray = new THREE.Raycaster(new V3(P1.x + 0.08, ROOF + 0.4, 0), new V3(0, 0, 1));
       const hit = ray.intersectObject(P1.g, true)[0];
-      item('vmo', ME, pipe(world, motor(hit ? hit.point.z + 0.005 : 2.45), 0.016, DARK));
+      item('vmo', ME, pipeW(world, motor(hit ? hit.point.z + 0.005 : 2.45), 0.016, DARK));
     } catch (err) {
       console.warn('方案库 c7：电机线没画出来', err);
     }
@@ -269,7 +271,7 @@ export default function planC7(ctx) {
     const t0 = V(vc, [CTL_LX, VC.h, z2]), k5 = IS([-0.435, SCAB.h, 0.05]);
     item('vkm', ME,
       IW([[G0 + 0.01, 0.485, z2], [G0 + 0.01, 0.53, z2], [CTL_LX, 0.53, z2], [CTL_LX, VC.h, z2]], CTRL, 0.004),
-      pipe(world, [t0, [t0[0], ROOF + 2.3, t0[2]], [k5[0], ROOF + 2.3, t0[2]], [k5[0], ROOF + 2.3, k5[2]], k5], WR, CTRL),
+      pipeW(world, [t0, [t0[0], ROOF + 2.3, t0[2]], [k5[0], ROOF + 2.3, t0[2]], [k5[0], ROOF + 2.3, k5[2]], k5], WR, CTRL),
       WS([[-0.435, SCAB.h, 0.05], [-0.435, 1.765, 0.05], [0.3, 1.765, 0.05], [0.3, KM2[1], 0.05], [KM2[0], KM2[1], 0.05]], CTRL, 0.004));
     item(() => stepIs('vkm') && openS(), ME, X.tag(SC.g, L(`${RF} · 新变频柜 → 原有水泵柜 2# 回路`, 'FQ24 的<b>启停线</b>接 2# 接触器线圈（2# 照旧工频）'), [1.1, 1.6, 0.3], `${TG} tag-note`));
   }
@@ -311,8 +313,8 @@ export default function planC7(ctx) {
     return [...r, [e[0], RY, last[2]], [e[0], RY, e[2]], e, ...nIn(i).slice(1).map((p) => V(vc, p))];
   };
   const oPts = [0, 1].map(oRoute), nPts = [0, 1].map(nRoute);
-  item('otw', ME, ...oPts.map((p) => pipe(world, p, WR, GREEN)));
-  item('tSw', ME, ...nPts.map((p) => pipe(world, p, WR, GREEN)));
+  item('otw', ME, ...oPts.map((p) => pipeW(world, p, WR, GREEN)));
+  item('tSw', ME, ...nPts.map((p) => pipeW(world, p, WR, GREEN)));
   const WIRE_NOTE = L(`${RF} · 总管 → 装 FQ24 的柜子`, '温度传感器的 <b>485 线</b>接 FQ24（原文没写怎么接，待核）');
   item(() => (stepIs('otw') || stepIs('tSw')), ME, X.tag(world, WIRE_NOTE, [-1.0, ROOF + 0.9, 1.84], `${TG} tag-note`));
 
@@ -347,6 +349,10 @@ export default function planC7(ctx) {
   const GLOW7 = new THREE.MeshBasicMaterial({ color: '#7dffa8', transparent: true, opacity: 0.9, toneMapped: false }); // 别叫 GLOW：下面预留位那块淡绿底已经叫 GLOW
   const glowLine = (pts) => { const m = pipe(world, pts, 0.01, GREEN); m.material = GLOW7; return m; };
   item(() => local7(S7.sen) && OLD(), ME, ...oPts.map(glowLine));
+  // ③ 第 4 步「变频器调整」：柜里 FQ24 → 变频器那段短 485 线也叠亮（照 01 第 3 条第 5 步：485 光点贴着亮起来的线跑）
+  const glowIn = (parent, pts) => { const m = pipe(parent, pts, 0.0065, GREEN); m.material = GLOW7; m.renderOrder = 7; return m; };
+  item(() => local7(S7.vfd) && OLD(), ME, glowIn(SC.inside, O485.map(([x, y, z]) => [x, y, z + 0.002])));
+  item(() => local7(S7.vfd) && !OLD(), ME, glowIn(vc.g, V485.map(([x, y, z]) => [x, y, z + 0.002])));
   item(() => local7(S7.sen) && !OLD(), ME, ...nPts.map(glowLine));
   item(() => local7(S7.sen), ME, X.tag(world, L(`${RF} · 总管 → ${'装 FQ24 的柜子'}`, '<b>485 信号线 · 接线</b>：温度读数顺着线送到 FQ24'), [-1.0, ROOF + 0.9, 1.84], `${TG} tag-note`));
 
@@ -600,8 +606,9 @@ export default function planC7(ctx) {
       setTag(vcmdO, vh('原有水泵柜')), setTag(vcmdN, vh('新变频柜'));
       for (const tg of [vcmdO, vcmdN]) tg.element.classList.toggle('tag-a3moving', fx && inSpan(LIB, M, [TL.vset[0], TL.hz[1]]));
       // ③ 只在相关那几步出：泵牌第 1、5 步和全显示；温差牌第 1、2、5 步和全显示（lib-ac.js 每帧先按步骤键开好，这里同一帧再关）
-      if (playing7() && !(inStep7(S7.prob) || local7(S7.slow))) pumpTag.userData.hidden = true;
-      if (playing7() && !(local7(S7.prob) || inStep7(S7.hdr) || local7(S7.slow))) dtTag.userData.hidden = true;
+      // 最后一步「结果」（还在放、镜头回全显示）也出：和全显示一样（11-18 补看截图：第 6 步两块结果牌都没了）
+      if (playing7() && !(inStep7(S7.prob) || local7(S7.slow) || inStep7(S7.end))) pumpTag.userData.hidden = true;
+      if (playing7() && !(local7(S7.prob) || inStep7(S7.hdr) || local7(S7.slow) || inStep7(S7.end))) dtTag.userData.hidden = true;
       if (wide7()) pumpTag.userData.hidden = dtTag.userData.hidden = true;
       const text = done ? vfdText(fx ? hzV : 50, hzV < 49 ? '降频' : st === 4 ? '调试完成' : '') : '1# 泵变频器（新加）';
       setTag(vfdS.userData.label, text), setTag(vfdN.userData.label, text);
