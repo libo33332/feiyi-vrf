@@ -510,8 +510,42 @@ export function buildLibA(X, ctx0) {
     prodBlink.blink(on, () => [obj], { from: () => e.t0 });
   };
   newBox("pbBox", pbox.g, () => true, 700); // 配电室的飞奕箱（第 3、4 条方式二「挂飞奕箱」那步）：镜头飞过去约 0.7 秒，到了再闪
+  // ④ 第 1 步总览（「先看全局 / 全楼：要装 N 处」）把要装的地方标出来（2026-11-18 用户截图圈了两台主机控制柜旁：「给即将安装的地方，原有箱子就闪一下，
+  //   加装也在安装位置闪一下或者是做一个占位的框线，你觉得哪种好就做那种」）：
+  //   - 方式一「原有柜子里加装」：要装进去的原有柜子浅蓝闪两下、停一下，反复（主机控制柜 1#、2#；第 3、4 条再加配电室 4# 柜）；
+  //   - 方式二「新加飞奕箱」：箱子要挂的地方出一个箱子大小的浅蓝占位框（框 + 半透明块，一亮一暗），用 ② 现场预设那个预留位，换成浅蓝（ovSpot）。
+  //     占位框比闪原有柜子好：箱子这时还没挂上，闪旁边的柜子会以为装进柜子里
+  const OV_KEYS = ["a1ov", "ov", "p3ov", "a4ov"]; // 第 1～4 条总览那一步的步骤键
+  const ovNow = () => LIB.open && LIB.stage === 4 && OV_KEYS.some((k) => LIB.anim?.has(k)) && !LIB.installWide;
+  {
+    const e = { t0: 0, ser: -1 };
+    const on = () => {
+      if (!ovNow() || LIB.way === "new") return false;
+      if (e.ser !== LIB.stepSerial) (e.ser = LIB.stepSerial), (e.t0 = performance.now() + 700); // 镜头飞到再闪
+      return true;
+    };
+    const cabs = () => [...(W_S.includes(LIB.plan?.mode) ? [c1.g, c2.g] : []), ...(PUMP_S.includes(LIB.plan?.mode) && DUTY4 ? [DUTY4.g] : [])];
+    prodBlink.blink(on, cabs, { from: () => e.t0, cycle: 2600 });
+  }
+  // 预留位换浅蓝占位框：group 里的网格（MeshBasicMaterial）总览时换成浅蓝、一亮一暗，离开总览换回原样（② 现场预设照旧绿色）；
+  //   userData.ovOnly 的网格只在总览出（例：配电室墙上那圈虚线框加一块半透明底，远看才看得见）
+  const OV_BLUE = new THREE.Color("#8fd0ff");
+  const ovSpot = (group) => {
+    const mats = [];
+    group.traverse((o) => { if (o.isMesh && o.material && !mats.some((m) => m.m === o.material)) mats.push({ m: o.material, color: o.material.color.clone(), opacity: o.material.opacity, transparent: o.material.transparent }); });
+    let was = false;
+    updates.push(() => {
+      const on = ovNow() && group.visible;
+      if (on) {
+        const k = 0.5 + 0.5 * Math.sin(performance.now() / 190);
+        for (const x of mats) x.m.color.copy(OV_BLUE), (x.m.transparent = true), (x.m.opacity = x.opacity < 0.6 ? 0.25 + 0.45 * k : 0.6 + 0.4 * k);
+      } else if (was) for (const x of mats) x.m.color.copy(x.color), (x.m.opacity = x.opacity), (x.m.transparent = x.transparent);
+      group.traverse((o) => { if (o.userData.ovOnly) o.visible = on; });
+      was = on;
+    });
+  };
   // ---------- 读进四条方案 ----------
-  const ctx = { ...ctx0, X, THREE, LIB, R, locSwap, newBox, box, door, DOORS, roomRow, item, anim, cable, wire, psu, psu30, P30, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, partBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
+  const ctx = { ...ctx0, X, THREE, LIB, R, locSwap, newBox, ovNow, ovSpot, box, door, DOORS, roomRow, item, anim, cable, wire, psu, psu30, P30, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, partBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   // 网址带 lib=N 打开（首页方案库嵌着、或直接打开方案库）：只建第 N 条（ctx0.only）。别的条的柜子、产品、线都不建（2026-11-12 用户：01 打开时内存飙升，
   // 老电脑带不动；看第 1 条时另外 10 条建好了却一直藏着，占了 A 楼一大半）。换到别的条由 plan-library.js 整页打开那一条的网址。各条文件互不依赖（11-12 查过：不往 ctx 里写东西、不互相 import）

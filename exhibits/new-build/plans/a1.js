@@ -66,14 +66,15 @@ export default function planA1(ctx) {
   // 第 1 步总览：全局一屏（a1inst0：两台主机、两个控制柜，方式二连两个飞奕箱；④ 第 1 步云还没装，不框云），两台主机的两处合一块编号牌（照 a2.js：
   //   一屏里两台主机挨着，两块牌怎么摆都压主机名），挂在 2# 主机控制柜外侧的空白处、比柜顶高一点。牌子文字按装法写
   const ovOn = () => LIB.stage === 4 && LIB.plan?.mode === M && LIB.anim?.has("a1ov");
+  // 总览牌挂的地方：两台主机控制柜中间的上方（11-18 镜头改成东南高处往下看，原来挂在 2# 柜外侧 3.2 m，跑到画面左上角被方案小卡盖住）
+  const OV_AT = (() => { const a = new THREE.Vector3(), b = new THREE.Vector3(); c1.g.getWorldPosition(a); ctx.c2.g.getWorldPosition(b); return [(a.x + b.x) / 2, Math.max(a.y, b.y) + 2.6, (a.z + b.z) / 2]; })();
   {
-    const wp = new THREE.Vector3();
-    ctx.c2.g.getWorldPosition(wp);
-    const OV_AT = [wp.x - 3.2, wp.y + 1.5, wp.z];
     item(() => ovOn() && isOld(), [M], X.tag(world, loc(`${B1} · 1#、2# 主机控制柜里面`, "<b>①</b> <b>②</b> 各一套 W01P + 30W开关电源"), OV_AT, "tag tag-main tag-lib tag-note"));
     item(() => ovOn() && isNew(), [M], X.tag(world, loc(`${B1} · 1#、2# 主机旁边的飞奕箱里`, "<b>①</b> <b>②</b> 各一套 W01P + 30W开关电源"), OV_AT, "tag tag-main tag-lib tag-note"));
   }
-  VIEW.a1inst0 = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), ...(isNew() ? [cabBox(FB1, 0.35), cabBox(FB2, 0.35)] : [])), dir: S_DIR, pad: 1.06 }); // 照第 2 条 b2inst0 从南边看剖面
+  // 从东南、高处往下看（11-18 用户：「这一步视角可以再倾斜一些」——原来 S_DIR 从南边低着看，1# 主机控制柜和旁边挂箱的地方被它前面的立管挡住；
+  //   控制柜门朝东，从东南高处看两台主机的控制柜和挂箱位都露出来）
+  VIEW.a1inst0 = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), ...(isNew() ? [cabBox(FB1, 0.35), cabBox(FB2, 0.35)] : []), ptBox(OV_AT, 0.3)), dir: [0.85, 0.75, 0.7], pad: 1.0 });
   const OV_STEP = (way) => ({ text: way === "new" ? "这一条要装 2 处：B1 机房两台主机旁边各挂一个飞奕箱，里面装 W01P；一步步看" : "这一条要装 2 处：B1 机房两台主机的控制柜里各加一套 W01P；一步步看",
     show: ["a1ov"], cam: "a1inst0", doors: [], phase: "先看全局：要装 2 处" });
   // 「第 N 处｜」前缀（全角竖线：plan-library.js 安装进度卡的正则只认全角）；按产品装在哪台主机编号：1# 主机那一处、2# 主机那一处

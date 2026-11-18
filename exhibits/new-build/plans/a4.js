@@ -462,8 +462,11 @@ export default function planA4(ctx) {
         g.add(m);
       }
     }
+    { const f = new THREE.Mesh(new THREE.PlaneGeometry(2 * W2, H1 - H0), new THREE.MeshBasicMaterial({ color: '#8fd0ff', transparent: true, opacity: 0.4, depthWrite: false })); // 总览时框里补一块半透明底，远看才看得见（ovOnly）
+      f.rotation.y = Math.PI / 2; f.position.set(xw + 0.002, (H0 + H1) / 2, PB.z); f.userData.ovOnly = true; f.visible = false; g.add(f); }
     G.add(g);
-    item(() => has('nspot') && !has('pbBox'), B, g);
+    item(() => (has('nspot') || (isNew() && !!ctx.ovNow?.())) && !has('pbBox'), B, g); // ④ 总览那一步（方式二）也出，换成浅蓝占位框（11-18 用户，lib-a.js 的 ovSpot）
+    ctx.ovSpot?.(g);
     item(() => has('nspot') && !has('pbBox') && camIn('a4spot'), B, X.tag(world, loc(`${PD} · 西墙 4# 柜南边`, '<b>预留</b>：飞奕箱挂这里（旁边 4# 柜有电源）'), [AX0 + 0.1, H1 + 0.2, PB.z], `${TG} tag-note`));
   }
   {

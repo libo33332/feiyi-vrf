@@ -378,8 +378,12 @@ export default function planA3(ctx) {
         g.add(m);
       }
     }
+    { const f = new THREE.Mesh(new THREE.PlaneGeometry(2 * W2, H1 - H0), new THREE.MeshBasicMaterial({ color: '#8fd0ff', transparent: true, opacity: 0.4, depthWrite: false })); // 总览时框里补一块半透明底，远看才看得见（ovOnly）
+      f.rotation.y = Math.PI / 2; f.position.set(xw + 0.002, (H0 + H1) / 2, PB.z); f.userData.ovOnly = true; f.visible = false; g.add(f); }
     world.add(g);
-    item('nSpot', B6, g);
+    item('nSpot', B6); // 按名字登记步骤键（借用自查用），显示按下面这行
+    item(() => has('nSpot') || (!OLD() && !!ctx.ovNow?.()), B6, g); // ④ 总览那一步（方式二）也出，换成浅蓝占位框（11-18 用户，lib-a.js 的 ovSpot）
+    ctx.ovSpot?.(g);
     item(() => has('nSpot') && camIn('p3spot'), B6, X.tag(world, loc(`${PD} · 西墙 4# 柜南边`, '<b>预留</b>：飞奕箱挂这里（旁边 4# 柜有电源）'), [AX0 + 0.1, H1 + 0.2, PB.z], `${TG} tag-note`)); // 只在这一站出（别的站会露在画面边上）
   }
   // ③ 配套原则牌、第 1 站说明牌

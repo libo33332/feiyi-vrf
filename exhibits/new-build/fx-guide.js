@@ -174,7 +174,8 @@ export function createGuide({ X, THREE }) {
     // blink：一组产品一起忽闪（蓝色自发光一亮一暗，不描框、不蒙别处、不画线）。list 返回三维件数组，每帧现取（模型陆续加载、装法切换会变）。
     //   ② 推荐产品用（2026-11-18 用户：「推荐产品 这环节 给用到的产品做个高亮的忽闪效果，目的是为了突出它的位置和存在」，lib-a.js）
     //   opts.from：() => 从哪一刻（performance.now 毫秒）开始闪；给了就从暗开始、每 0.6 秒一下（例：④ 挂飞奕箱，箱子落位那一刻起闪两下，when 管闪多久），不给就一直按全局时钟闪
-    blink(when, list, opts = {}) { blinks.push({ when, list, from: opts.from }); return api; },
+    //   opts.cycle：配 from 用，每隔多少毫秒再闪两下（闪两下 1.2 秒 + 停一会，例：④ 总览那一步的原有柜子）
+    blink(when, list, opts = {}) { blinks.push({ when, list, from: opts.from, cycle: opts.cycle }); return api; },
     tick(dt) {
       layer ??= makeLayer();
       if (!layer) return;
@@ -192,7 +193,8 @@ export function createGuide({ X, THREE }) {
         try { list = [].concat(b.list() ?? []); } catch (err) { console.warn("产品忽闪：没取到产品，这一帧不闪", err); }
         let t0 = null;
         try { t0 = b.from ? b.from() : null; } catch { t0 = null; }
-        const kb = reduced() ? 0.5 : t0 != null ? 0.9 * Math.sin((Math.PI * Math.max(0, now - t0)) / 600) ** 2 : 0.06 + 0.84 * (0.5 + 0.5 * Math.sin(now / 190)) ** 2; // 忽闪：约 0.6 秒一下，暗的时候几乎是原色
+        const dt0 = t0 == null ? 0 : b.cycle ? Math.max(0, now - t0) % b.cycle : Math.max(0, now - t0);
+        const kb = reduced() ? 0.5 : t0 != null ? (dt0 < 1200 ? 0.9 * Math.sin((Math.PI * dt0) / 600) ** 2 : 0) : 0.06 + 0.84 * (0.5 + 0.5 * Math.sin(now / 190)) ** 2; // 忽闪：约 0.6 秒一下，暗的时候几乎是原色
         for (const o of list) if (o?.isObject3D && shown(o)) blinkK.set(o, Math.max(blinkK.get(o) ?? 0, kb));
       }
       for (const o of blinkK.keys()) want.add(o);

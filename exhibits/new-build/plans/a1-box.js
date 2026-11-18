@@ -165,7 +165,8 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
         spot.add(m);
       }
     }
-    item(() => has(nm('spot')) && !has(nm(`b${n}`)) && !(LIB.stage === 2 && tourI() === 0), [M], spot);
+    item(() => ((has(nm('spot')) && !(LIB.stage === 2 && tourI() === 0)) || (isNew() && !!ctx.ovNow?.())) && !has(nm(`b${n}`)), [M], spot);
+    ctx.ovSpot?.(spot); // ④ 总览那一步（方式二）：同一个预留位换成浅蓝占位框、一亮一暗，标出箱子要挂在哪（11-18 用户，lib-a.js 的 ovSpot）
     return { n, cc, FB, HOME, st, leds, hand, tip, up, wv, spot, BW, CW, zw, G, c485 };
   }
   const B = [makeBox(0), makeBox(1)];
