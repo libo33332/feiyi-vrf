@@ -48,7 +48,9 @@ export default function planC2(ctx) {
   VIEW.c2rooms = () => ({ box: rooms2(), dir: [0.3, 0.15, 1] });
   VIEW.c2cmp = () => ({ box: wall(0), dir: [0.12, 0.06, 1], pad: 1.1 }); // ②④ 1F 那面墙：两台温度计 + 对比卡
   VIEW.c2pick = () => ({ box: wall(0), dir: [0.1, 0.05, 1], pad: 1.05 }); // ④「先选温度计」
-  VIEW.c2th = () => ({ box: box3([SX - 0.6, FLOORS[0] + 0.95, WZ], [SX + 0.25, FLOORS[0] + 1.75, WZ + 0.2]), dir: [0.15, 0.08, 1], pad: 1.05 }); // 只框温度计 + 插座（讲解条和左上小卡之间只剩二百多像素高，框大了温度计只有三十来像素） // ④ 装温度计：看 1F 那面墙（2F 一起装上、不另讲，照 01「4F 客房的安装 重复了 不要了」）
+  // ④ 装温度计：看 1F 那面墙（2F 一起装上、不另讲，照 01「4F 客房的安装 重复了 不要了」）。只框温度计 + 插座 + 头顶那块读数名字牌（上沿 2.0 m）：
+  //   讲解条和上方之间只剩二百多像素高，框大了温度计只有三十来像素；上沿原来 1.75 m，首页嵌着时名字牌压在安装进度卡下面
+  VIEW.c2th = () => ({ box: box3([SX - 0.6, FLOORS[0] + 0.95, WZ], [SX + 0.25, FLOORS[0] + 2.0, WZ + 0.2]), dir: [0.15, 0.08, 1], pad: 1.05 });
   VIEW.c2up = () => ({ box: union(ebBox(0.4), rooms2(), modsBox(), ptBox(CLOUD2, 0.9)), dir: S_DIR });
   VIEW.c2upb = () => ({ box: union(box.ebAndBox(), rooms2(), modsBox(), ptBox(CLOUD2, 0.9)), dir: S_DIR });
   VIEW.c2row = () => ({ box: union(groups.box(), rooms3()), dir: [0.4, 0.35, 1] });

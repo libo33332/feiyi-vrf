@@ -174,7 +174,7 @@ export default function planC5(ctx) {
   VIEW.c5rooms = () => ({ box: rooms2(), dir: [0.3, 0.15, 1] });
   VIEW.c5cmp = () => ({ box: wall(0), dir: [0.12, 0.06, 1], pad: 1.1 });
   VIEW.c5pick = () => ({ box: wall(0), dir: [0.1, 0.05, 1], pad: 1.05 });
-  VIEW.c5th = () => ({ box: box3([SX - 0.6, FLOORS[0] + 0.95, WZ], [SX + 0.25, FLOORS[0] + 1.75, WZ + 0.2]), dir: [0.15, 0.08, 1], pad: 1.05 });
+  VIEW.c5th = () => ({ box: box3([SX - 0.6, FLOORS[0] + 0.95, WZ], [SX + 0.25, FLOORS[0] + 2.0, WZ + 0.2]), dir: [0.15, 0.08, 1], pad: 1.05 }); // 上沿 2.0 m：温度计头顶的读数名字牌也框进来
   VIEW.c5ebIn = () => ({ box: ebBox(0.05), dir: [1, 0.2, 0.35], pad: 1.15 });
   VIEW.c5vfdO = () => ({ box: union(VIEW.vfd485().box, ptBox(V(LPC.inside, [0.19, 0.53, 0.12]), 0.12)), dir: [0.12, 0.15, 1] });
   VIEW.c5recO = () => ({ box: union(VIEW.pcabIn().box, ptBox(V(LPC.g, [0, 0.32, 0.45]), 0.25)), dir: [0.12, 0.2, 1] });
