@@ -19,6 +19,7 @@ import { loc, loc1, RF, ROOM } from "./loc-tag.js";
 import { mountBox, ebSpot } from "./c12-box.js";
 import { mountSensors, sensorPick, useSensor, PICK_KEY } from "./c2-rooms.js";
 import { vfdLcds, VFD_X } from "./vfd-lcd.js";
+import { spreadTags } from "./ov-spread.js";
 
 export const META = { mode: 11, name: "风冷热泵 · 主机 + 已有变频器 + 室内温度计", products: ["W01P", "30W开关电源", "4G温湿度", "FQ24", "温度传感器"] };
 
@@ -402,9 +403,13 @@ export default function planC5(ctx) {
     html(pdTag, `${RF} · ${old ? "水泵柜" : "水泵柜旁的飞奕箱"}｜FQ24 让变频器降到 <b>40 Hz</b>`);
     pdTag.position.set(...cabTop());
     runTag.position.set(...cabTop());
+    runTag.center.set(isOld() ? 0.5 : 0.85, 0.5); // 方式二飞奕箱在水泵柜东边、靠画面右边：牌子往左长（首页嵌着时原来右半截出了框、被收起）
     html(ovE, loc(old ? `${RF} · 主控模块（8#）电控箱里` : `${RF} · 主控模块电控箱下面（新加飞奕箱）`, old ? "<b>①</b> W01P + 30W开关电源" : "<b>①</b> 飞奕标准箱 + W01P + 30W开关电源"));
     html(ovP, loc(old ? `${RF} · 水泵柜下排导轨（原有柜子里）` : `${RF} · 水泵柜东边（新加飞奕箱）`, "<b>②</b> FQ24 + 75W开关电源"));
     ovP.position.set(...(old ? V(LPC.g, [2.2, 0.5, 0.2]) : [NB_AT[0] + 1.8, NB_AT[1] - 0.4, NB_AT[2]]));
+    // ④ 总览：窄框（首页左栏展开约 800 宽）里 5 块编号牌挤到一起（bbx-03b 11-18 晚量到 800×700 叠 10%～21%）——照 01 第 4 条只挪开叠住的牌子
+    //   （ov-spread.js，bbx-03b 写的：只在网页上挪 translate，不动三维位置；整页 1180 本来就不叠，不会挪）
+    spreadTags([ovE, ovP, ovH, ...ovR], [], undefined, ovOn());
     // 牌子按镜头 / 步收放
     const ti = LIB.tourI ?? 0;
     if (LIB.stage === 1) { vfdTag.userData.hidden = true; if (ti !== 1) pumpTag.userData.hidden = dtTag.userData.hidden = true; if (ti === 1) ctx.out7Tag.userData.hidden = true; }
