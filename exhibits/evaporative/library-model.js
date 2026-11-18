@@ -1,5 +1,6 @@
 import { THREE, COLOR, clamp, smooth, surface, group, box, cylinder, pipe, fins, fan, product, valve, flow, mute, bounds } from './library-parts.js';
 import { cabinetDuct, cabinetRoute } from '../../src/cabinet-wiring.js';
+import { sceneCopies } from '../../src/scene-copies.js';
 import { createInstallerHand } from './library-hand.js';
 import { wetBulb } from './model.mjs';
 import { PUMP_PORTS } from './water-layout.mjs';
@@ -52,7 +53,8 @@ function unit(exhibit, parent, kind, index, ready) {
   const utility = group(original, [0, 0, 0], heatpump ? 'original-chilled-water-pipes' : 'original-refrigerant-pipes');
   for (const side of [-1, 1]) {
     const heightAt = .65 + (side + 1) * .22;
-    const points = [[side * .24, heightAt, -depth / 2], [side * .24, heightAt, -depth / 2 - .38], [width / 2 + .4, heightAt, -depth / 2 - .38], [width / 2 + .4, .18, -depth / 2 - .38]];
+    const riserX = width / 2 + .4 + side * (heatpump ? .16 : .11);
+    const points = [[side * .24, heightAt, -depth / 2], [side * .24, heightAt, -depth / 2 - .38], [riserX, heightAt, -depth / 2 - .38], [riserX, .18, -depth / 2 - .38]];
     pipe(utility, points, heatpump ? .075 : side < 0 ? .035 : .022, heatpump ? side < 0 ? '#3476a2' : '#ce754a' : '#bd8052');
     if (heatpump) for (const offset of [0, .19]) cylinder(utility, [side * .24, heightAt, -depth / 2 - offset], [side * .24, heightAt, -depth / 2 - offset - .04], .11);
   }
@@ -311,7 +313,8 @@ export function buildEvaporativeLibrary(exhibit, library) {
         flow(signalParent, [controlPoint, [-1.6, .45, .7], [units[0].width / 2 + .62, .45, 1.14]], COLOR.signal, 9),
       ];
     }
-    return { kind, root: sceneRoot, backdrop, units, oldCabinet, newCabinet, newSpot, weatherTag, powerTag, statusTag, inletTag, outletTag, signalParent, signals };
+    const cabinetCopies = sceneCopies(sceneRoot, 'evaporative-control-cabinets', () => [oldCabinet.root, newCabinet.root]);
+    return { kind, root: sceneRoot, backdrop, units, oldCabinet, newCabinet, newSpot, weatherTag, powerTag, statusTag, inletTag, outletTag, signalParent, signals, cabinetCopies };
   });
   const hand = createInstallerHand(root);
   const rig = sling(root);
@@ -320,7 +323,7 @@ export function buildEvaporativeLibrary(exhibit, library) {
   const cameraBox = (objects, direction = [.65, .48, 1], padding = 1.12) => ({ box: bounds(...objects), dir: direction, pad: padding });
   const firstBox = () => new THREE.Box3(new THREE.Vector3(-1.8, .05, -1.5), new THREE.Vector3(current.units[0].width / 2 + 1.3, current.units[0].height + 1.9, current.units[0].front + 1.2));
   const views = {
-    overview: () => cameraBox([current.units[0].original, current.units[1].original, current.oldCabinet.root], [.7, .48, 1.15], 1.16),
+    overview: () => cameraBox([...current.units.filter((_, index) => index < (state.qty.outdoors ?? 2)).map(entry => entry.root), current.oldCabinet.root, ...current.cabinetCopies.copies.filter(copy => copy.holder.visible).map(copy => copy.holder)], [.7, .48, 1.15], 1.16),
     first: () => ({ box: firstBox(), dir: [.6, .35, 1], pad: 1.03 }),
     pad: () => ({ box: firstBox(), dir: [.46, .24, 1], pad: 1.02 }),
     water: () => cameraBox([current.units[0].station, current.units[0].safety, current.units[0].feed, current.units[0].recovery], [.65, .45, 1], 1.2),
@@ -331,8 +334,8 @@ export function buildEvaporativeLibrary(exhibit, library) {
     gateway: () => ({ box: bounds(chosenCabinet().gateway).expandByScalar(.13), dir: [.25, .16, 1], pad: 1.2 }),
     controller: () => ({ box: bounds(chosenCabinet().controller).expandByScalar(.12), dir: [.5, .18, 1], pad: 1.2 }),
     outputs: () => ({ box: bounds(chosenCabinet().outputs).expandByScalar(.13), dir: [.25, .16, 1], pad: 1.2 }),
-    effect: () => ({ box: firstBox().union(bounds(chosenCabinet().root)), dir: [.52, .38, 1], pad: 1.07 }),
-    quantity: () => cameraBox([...current.units.filter((_, index) => index < (state.qty.outdoors ?? 2)).map(entry => entry.root), current.oldCabinet.root, state.way === 'new' ? current.newCabinet.root : null], [.6, .65, 1], 1.1),
+    effect: () => views.overview(),
+    quantity: () => views.overview(),
   };
   function phase(key, index = 0) {
     if ([3, 5, 6].includes(state.stage)) return key === 'commission' ? Number(state.stage === 5) : 1;
@@ -345,7 +348,7 @@ export function buildEvaporativeLibrary(exhibit, library) {
     state = nextState;
     current = sets[nextState.seq === 2 ? 1 : 0];
     sets.forEach(entry => { entry.root.visible = entry === current; });
-    const count = state.stage === 6 ? state.qty.outdoors ?? 2 : 2;
+    const count = state.qty.outdoors ?? 2;
     const installed = [3, 5, 6].includes(state.stage);
     const isInstallation = state.stage === 4;
     const closeCabinet = state.stage === 3 && (library.tourI ?? 0) > 0 || isInstallation && state.step >= 4 && state.step < 7;
@@ -469,7 +472,7 @@ export function buildEvaporativeLibrary(exhibit, library) {
     current.inletTag.visible = !closeCabinet && [1, 5].includes(state.stage);
     current.outletTag.visible = !closeCabinet && [1, 5].includes(state.stage);
     updateTag(current.weatherTag, `${example.temperature} ℃ · ${example.humidity}% RH · 水位 ${example.water}%`);
-    updateTag(current.powerTag, effect ? `估算：主机 ${example.compressor.toFixed(1)} + 泵 ${example.pump.toFixed(1)} = ${example.total.toFixed(1)} kW` : '估算基准：主机 100.0 kW');
+    updateTag(current.powerTag, effect ? `单台估算：主机 ${example.compressor.toFixed(1)} + 泵 ${example.pump.toFixed(1)} = ${example.total.toFixed(1)} kW` : '单台估算基准：主机 100.0 kW');
     updateTag(current.statusTag, state.stage === 1 ? '高温进风 → 冷凝器 → 顶部排热' : example.status);
     updateTag(current.inletTag, example.permit ? `进风预冷：${example.temperature} → ${example.intake.toFixed(1)} ℃（示意）` : '进风：环境空气');
     current.signalParent.visible = !state.cloud;
@@ -477,7 +480,8 @@ export function buildEvaporativeLibrary(exhibit, library) {
       const active = effect && key === (state.way === 'new' ? 'new' : 'old') && (index === 0 ? effectTime < .85 : index === 1 ? effectTime >= .85 && effectTime < 1.4 : effectTime >= 1.4 && effectTime < 1.95);
       signal.update(effectTime, active, .8);
     });
-    root.userData.validation = { seq: state.seq, stage: state.stage, visibleUnits: count, gateway: selected.gateway.userData.actualModel, controller: selected.controller.userData.actualModel, permit: example.permit, humidity: example.humidity, water: example.water, pumpPower: example.pump, totalPower: example.total, intake: example.intake };
+    current.cabinetCopies.update((state.qty.cabinets ?? 1) - 1, index => [0, 0, -index * 1.6]);
+    root.userData.validation = { seq: state.seq, stage: state.stage, visibleUnits: count, cabinets: state.qty.cabinets ?? 1, gateway: selected.gateway.userData.actualModel, controller: selected.controller.userData.actualModel, permit: example.permit, humidity: example.humidity, water: example.water, pumpPower: example.pump, totalPower: example.total, intake: example.intake };
   }
   const focusProduct = view => () => {
     if (window.__lib?.S.stage !== 3) window.__lib?.setStage(3);

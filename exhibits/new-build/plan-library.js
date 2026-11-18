@@ -13,6 +13,7 @@ import { THREE } from "./kit/exhibit-kit.js";
 
 import { STAGE_NAMES as STAGES, INSTALLATION_FLOW, LEGACY_FLOW, installationNavigation, installationProgress } from "../../src/installation-presentation.js";
 import { createInstallationPlayback } from "../../src/installation-playback.js";
+import { benefitResult, benefitPlayButton, createBenefitsPresentation } from "../../src/benefits-presentation.js";
 import { createInstallationTransitions } from "../../src/installation-transitions.js";
 
 const pct = (v) => `${+v.toFixed(2)}%`;
@@ -40,8 +41,8 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
   const fxManual = (seq) => !!FX(seq)?.manual;
   const fxDur = (P) => P?.fx?.dur ?? 3.4; // 和 lib-a.js 算 fxDone 用的同一个数
   for (const [seq, p] of Object.entries(PLANS)) S.qty[seq] = Object.fromEntries(p.calc.map((c) => [c.key, c.def]));
-  const playback = createInstallationPlayback(S, LIB, { enabled: () => [6, 8].includes(S.seq), plan: () => PLANS[S.seq], setStep, advance: fwd, refresh: refreshPlayback, isMoving: () => X.isFlying(), finish: () => setStage(presentation().afterInstallation) });
-  const transitions = createInstallationTransitions(X, { state: S, library: LIB, enabled: () => presentation().grouped });
+  const playback = createInstallationPlayback(S, LIB, { stages: [2, 4], enabled: () => [6, 8].includes(S.seq), plan: () => PLANS[S.seq], setStep, refresh: refreshPlayback, isMoving: () => X.isFlying() });
+  const transitions = createInstallationTransitions(X, { state: S, library: LIB, enabled: () => presentation().smooth });
 
   // 装法（11-10 用户：小投资第 3、4 条各演示两种装法——方式一「原有柜子里加装」、方式二「新加飞奕箱」，过程都要演示出来；之后第 1、2 条和中投资以后各条也照这个写）：
   //   方案写 ways: [{ key, name, steps, stages: { 2: {...}, ... }, fx }]，不写顶层 steps。选中的装法把 steps、fx 换上，
@@ -135,6 +136,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
   const nextBtn = roundBtn("lib-next", "libFwd", "›", "下一块");
   panel.insertBefore(stages, X.$("[data-kit]"));
   panel.append(prevBtn, detail, nextBtn);
+  const benefits = createBenefitsPresentation({ state: S, library: LIB, panel, detail, banner, prev: prevBtn, next: nextBtn, plan: () => PLANS[S.seq], enabled: () => [6, 8].includes(S.seq), refresh: renderPlayer });
 
   // 目录：按索引的位置分组（在机房 › 水冷机组 ……），组里按投资档
   const groups = [];
@@ -146,12 +148,12 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
   }
   const OPEN = new Set([groups[0].key]);
   function renderTree() {
-    tree.dataset.benefits = presentation().grouped && S.stage !== 5 ? "later" : "visible";
+    tree.dataset.benefits = presentation().smooth && S.stage !== 5 ? "later" : "visible";
     const p = INDEX.find((x) => x.seq === S.seq);
     const g = p && groups.find((x) => x.list.includes(p));
     tree.classList.toggle("open", !!S.menu);
     const chips = p
-      ? `<div class="lib-pick-chips"><span>${esc(p.invest)}</span>${savingsRate(p) != null ? `<span class="sv">${presentation().grouped || FX(p.seq) ? "本项预计节能" : "系统约省"} ${pct(savingsRate(p))}</span>` : `<span>不算节能</span>`}${has3D(p.seq) ? "" : `<span>${p.empty ? "原文待补" : "3D 待做"}</span>`}</div>`
+      ? `<div class="lib-pick-chips"><span>${esc(p.invest)}</span>${savingsRate(p) != null ? `<span class="sv">${presentation().smooth || FX(p.seq) ? "本项预计节能" : "系统约省"} ${pct(savingsRate(p))}</span>` : `<span>不算节能</span>`}${has3D(p.seq) ? "" : `<span>${p.empty ? "原文待补" : "3D 待做"}</span>`}</div>`
       : "";
     const menu = !S.menu ? "" : `<div class="lib-menu">
       ${groups.map((gr) => `<div class="lib-group${OPEN.has(gr.key) ? " open" : ""}">
@@ -197,8 +199,10 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
   function renderPlayer() {
     const flow = presentation();
     const { order: ORDER, labels: SLOT, numbers: NUM, slotOf } = flow;
-    panel.dataset.installationFlow = flow.grouped ? "grouped" : "legacy";
+    panel.dataset.installationFlow = flow.smooth ? "five" : "legacy";
     panel.dataset.libraryStage = S.stage;
+    if (benefits.enabled()) panel.dataset.benefitsFormat = "reference";
+    else delete panel.dataset.benefitsFormat;
     const p = INDEX.find((x) => x.seq === S.seq);
     const P = p && PLANS[p.seq];
     panel.classList.toggle("lib-textonly", !!p && !P);
@@ -228,10 +232,10 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     if (S.stage === 4) (eye += ` · 安装第 ${S.step + 1} / ${n} 步`), (say = P.steps[S.step].text);
     else more += tourHtml(st);
     // 节能效益：演示放着的时候是「跳过演示 ›」（直接到放完的样子，下面的计算卡片出来），放完是「再放一遍」；每帧按 LIB.fxDone 切（见 onFrame）
-    const replay = S.stage === 5 && P.fx ? (fxManual(p.seq) ? fxPlayHtml(LIB.fxT < fxDur(P))
+    const replay = S.stage === 5 && P.fx ? (benefits.enabled() ? benefitPlayButton() : fxManual(p.seq) ? fxPlayHtml(LIB.fxT < fxDur(P))
       : `<button type="button" class="lib-link" data-lib-skip title="不看演示，直接看节能计算">跳过演示 ›</button><button type="button" class="lib-link" data-lib-replay hidden>再放一遍</button>`) : ""; // 演示说明和讲解文字基本是同一句，不再单列
-    if (playback.enabled() && [2, 3, 6, 4].includes(S.stage)) eye += ` <button type="button" class="lib-link" data-lib-playback>${playbackLabel()}</button>`;
-    if (S.stage === 4) {
+    if (playback.active() && S.stage === 4) eye += ` <button type="button" class="lib-link" data-lib-playback>${playbackLabel()}</button>`;
+    if (S.stage === 4 && !playback.active()) {
       eye += ` <button type="button" class="lib-link" data-lib-step-replay>重放本步</button>`;
     }
     if (S.stage === 6)
@@ -239,7 +243,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
         <div class="lib-bom">${bomRows(p.seq)}</div>`;
     // ③ 节能效益不出「室内温度计」切换（11-17 用户截图：「节能效益这里不需要显示 温度计的切换吧？」）：这一步讲的是原理，不看选了哪款；②④⑤ 照旧
     // 第 1～4 条的 ③：讲解是表里「节能原理」（按原话缩写，11-17 用户定两行以内），前面标一个「节能原理」（tourGo 换站时只换后面那段字，见 sayOf）
-    const why = S.stage === 5 && FX(p.seq) ? `<span class="lib-say-k">节能原理</span>` : "";
+    const why = S.stage === 5 && (FX(p.seq) || benefits.enabled()) ? `<span class="lib-say-k">节能原理</span>` : "";
     detail.innerHTML = `${flow.grouped ? installationNavigation(S.stage) : ""}<div class="lib-eye"><span>${eye}${replay}</span>${S.stage >= 2 && (!flow.grouped || S.stage !== 5) ? `<span class="lib-opts">${wayHtml(P, "lib-ways")}${S.stage === 5 ? "" : pickHtml(P)}</span>` : ""}</div><p class="lib-say">${why}<span class="lib-say-t">${esc(say)}</span></p>${more}`;
     prevBtn.disabled = S.stage === 1;
     nextBtn.disabled = S.stage === flow.afterInstallation;
@@ -253,6 +257,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
       const fill = i < cur ? 100 : i > cur ? 0 : ks.length > 1 ? flow.grouped ? installationProgress(S.stage, S.step, n) : Math.round((sub / (n + 1)) * 100) : 100;
       return `<button type="button" class="lib-chip${i === cur ? " on" : i < cur ? " done" : ""}" data-lib-stage="${ks[0]}" style="--p:${fill}%"><span>${NUM[i]}</span>${SLOT[i]}</button>`;
     }).join("");
+    benefits.render();
     requestAnimationFrame(fitBody); // 产品卡片在这之后才换（X.refreshPanel），下一帧再量
   }
   // 讲解条放不下（⑤ 台数 + 清单行多、首页窄框）时只让上面的讲解和清单在自己那块里滚，①～⑤ 进度和产品卡片不动。
@@ -272,6 +277,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
   //   再放一遍 = 时间拨回 0，巡看从第一处重新自己走（不然跳过以后再放，镜头会停在最后一处）
   //   第 1～4 条（11-16，fxManual）：「▶ 演示原理」就是 replayFx；演示中的「结束演示 ×」、最后一步点下一步就是 skipFx
   function skipFx() {
+    if (benefits.enabled()) return benefits.finish();
     const P = S.seq && PLANS[S.seq];
     if (!P || S.stage !== 5) return;
     LIB.fxHold = false;
@@ -279,22 +285,23 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     LIB.fxDone = true;
     const tour = P.stages[5]?.tour;
     S.tour.auto = false;
-    if (tour) tourGo(tour.length - 1);
+    if (tour && !presentation().smooth) tourGo(tour.length - 1);
     if (P.fx?.steps) enterStep(-1); // 分步讲解跳过：收回讲解、柜门、对比条，再飞回全显示的镜头（enterStep 里先收再取景，01-2 查到先飞后收镜头会小一圈）
   }
   function playbackLabel() {
-    return S.playback.complete ? "重演安装" : S.playback.auto ? "暂停播放" : "继续播放";
+    return S.playback.complete ? "重放本步" : S.playback.paused ? "继续本步" : "暂停本步";
   }
   function refreshPlayback() {
     const button = detail.querySelector("[data-lib-playback]");
     if (button) button.textContent = playbackLabel();
   }
   function replayFx() {
+    if (benefits.enabled()) return benefits.start();
     const P = S.seq && PLANS[S.seq];
     LIB.fxT = 0;
     LIB.fxDone = false; // 马上改（lib-a.js 下一帧才重算）：同一帧里别处读到的还是「放完」
     const tour = P?.stages?.[5]?.tour;
-    if (tour) (S.tour.auto = true), tourGo(0);
+    if (tour && !presentation().smooth) (S.tour.auto = true), tourGo(0);
     else if (fxManual(S.seq) && !P.fx?.steps && P.stages[5]?.cam) fly(P.stages[5].cam); // 第二版：全显示时可能转过视角，点「▶ 演示原理」先回到演示的镜头再放（分步讲解的条由第 1 步自己飞）
     LIB.fxHold = false;
   }
@@ -429,22 +436,24 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
   }
   // 讲解条左右按钮（键盘 ← →）：平常一块一块翻（顺序见开头 ORDER）；预设与安装里先预设场景、再一步一步翻
   function back() {
+    if (benefits.playing()) return benefits.go(-1);
     const P = S.seq && PLANS[S.seq];
     if (!P) return;
     if (demoOn()) return demoGo(-1); // ③ 演示中：演示上一步
-    if (S.stage === 4) return setStep(S.step - 1, { auto: S.playback.auto });
+    if (S.stage === 4) return setStep(S.step - 1);
     const flow = presentation();
     if (S.stage === flow.afterInstallation) return setStep(P.steps.length - 1);
-    if (flow.prev[S.stage]) setStage(flow.prev[S.stage], { auto: S.playback.auto });
+    if (flow.prev[S.stage]) setStage(flow.prev[S.stage]);
   }
   function fwd() {
+    if (benefits.playing()) return benefits.go(1);
     const P = S.seq && PLANS[S.seq];
     if (!P) return;
     if (demoOn()) return demoGo(1); // ③ 演示中：演示下一步（最后一步 = 结束演示）
-    if (S.stage === 4) return setStep(S.step + 1, { auto: true });
+    if (S.stage === 4) return setStep(S.step + 1);
     const flow = presentation();
-    if (S.stage === flow.beforeInstallation) return setStep(0, { auto: true });
-    if (flow.next[S.stage]) setStage(flow.next[S.stage], { auto: true });
+    if (S.stage === flow.beforeInstallation) return setStep(0);
+    if (flow.next[S.stage]) setStage(flow.next[S.stage]);
   }
   // 产品卡片角上标数量（⑥ 改了台数跟着变）
   X.onPanel((mode) => {
@@ -549,9 +558,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
   };
   const bannerHtml = (p, P) => {
     if (FX(p.seq)) return fxBannerHtml(FX(p.seq));
-    if ([6, 8].includes(p.seq)) return p.a == null || P.noEnergyPromise ? "" : `<div class="lib-eqn">
-      <div><span>${esc(P.item)}预计节能率 <b>${pct(p.a)}</b></span></div>
-      <small>原方案预估，实际节能效果以项目计量为准。</small></div>`;
+    if (benefits.enabled()) return benefitResult(p, P, S.qty[S.seq]);
     return p.c == null ? "" : `<div class="lib-nest">
       <div><i style="width:100%"></i><span>客户总用电</span></div>
       <div class="ac"><i style="width:${AC_W}%"></i><span>空调用电（算 100%）</span></div>
@@ -582,7 +589,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     }
     let y1 = panel.getBoundingClientRect().top;
     if (S.stage === 5 && banner.innerHTML) y1 -= 12 + (banner.offsetHeight || 118);
-    if (presentation().grouped && [2, 3, 6, 4].includes(S.stage)) y1 -= 65;
+    if (presentation().smooth && [2, 4].includes(S.stage)) y1 -= 65;
     const bars = !fxBars.hidden && fxBars.getBoundingClientRect(); // ③ 分步讲解的对比条（画面上方）
     return { x0: m, x1: W - m, y0: Math.max(pick?.bottom ?? 0, 64, bars ? bars.bottom : 0) + m, y1: y1 - m };
   }
@@ -618,11 +625,14 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
   // secs：飞几秒（不给用 kit 默认 1.1 秒）；snap：直接到位（③ 分步讲解在减少动态效果时用）；side：取景让开左边一列（freeRect）
   //   keep：不重算，飞到 CAM[k] 现有的（③ 分步讲解回全显示时用进 ③ 时记下的那个，见 flyHome）
   const fly = (k, { secs, snap = false, side = false, keep = false } = {}) => {
+    const installView = S.stage === 4 ? `${S.seq}|${wayKey(S.seq)}|${k}` : null;
+    if (presentation().smooth && installView && S.installView === installView && !window.__libSnap && !S.snap && !snap) return;
+    S.installView = installView;
     if (A.VIEW?.[k] && !keep) CAM[k] = fitView(A.VIEW[k](), { side }); // 每次现算：模型是陆续加载的，面板高度也会变
     if (!CAM[k]) return;
     S.cam = k;
     if (window.__libSnap || S.snap || snap) X.camera.position.set(...CAM[k][0]), X.controls.target.set(...CAM[k][1]), X.controls.update(); // 镜头直接到位（自测用 / 遮罩下打开）
-    if (!presentation().grouped || window.__libSnap || S.snap || snap) return X.flyTo(...CAM[k], secs ? { duration: secs } : {});
+    if (!presentation().smooth || window.__libSnap || S.snap || snap) return X.flyTo(...CAM[k], secs ? { duration: secs } : {});
     const position = new THREE.Vector3(...CAM[k][0]), target = new THREE.Vector3(...CAM[k][1]);
     const travel = X.camera.position.distanceTo(position) + X.controls.target.distanceTo(target);
     if (travel < .025) return;
@@ -697,7 +707,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
       LIB.rowN = S.qty[S.seq].chillers ?? 2;
       LIB.qty = S.qty[S.seq]; // ⑥ 填的数（方案的 tick 按它加减三维里的设备）
       const tour = S.stage !== 4 && P.stages[S.stage].tour;
-      S.tour = { i: 0, t: 0, auto: !!tour && !FX(S.seq) }; // 第 1～4 条不自己往下走（11-17 用户），别的条照旧
+      S.tour = { i: 0, t: 0, auto: !!tour && !FX(S.seq) && !presentation().smooth };
       LIB.tourI = 0;
       if (tour) cam = tour[0].cam;
       // ③ 第二版（fxManual）：一进来（换装法也是）就是放完的样子——演示时间直接拨到头、巡看不自己走；点「▶ 演示原理」才从头放（replayFx）。
@@ -705,7 +715,8 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
       if (S.stage === 5 && fxManual(S.seq)) (LIB.fxT = fxDur(P)), (LIB.fxDone = true), (S.tour.auto = false);
       S.fxStep = -1; // 分步讲解：这里已经按这一块摆好（讲解、柜门、镜头），不用 enterStep(-1) 再收一遍
       fxBars.hidden = true;
-      demoSync(); // 演示条在上方时（演示中换块 / 换装法）先摆回底部，下面取景按底部的讲解条算
+      demoSync();
+      benefits.reset(); // 演示条在上方时（演示中换块 / 换装法）先摆回底部，下面取景按底部的讲解条算
       LIB.preview = false;
       // 柜门：doors 里写门名（A.DOORS：c1 / c2 主机控制柜、duty4 配电室 4# 柜、pbox 水泵控制箱，方案文件可用 ctx.door(名, 柜) 再登记）
       const open = new Set(doors);
@@ -716,13 +727,14 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
       const gk = P.stages[S.stage].row ? "row" : "plan";
       if (ghostKey !== gk) ghost(gk === "row" ? [] : A.REGIONS[S.seq]), (ghostKey = gk);
       banner.innerHTML = bannerHtml(INDEX.find((x) => x.seq === S.seq), P);
-      banner.classList.toggle("lib-fx4", !!FX(S.seq)); // 第 1～4 条：结果小牌 + 换算（done 每帧按 LIB.fxDone 切）
+      banner.classList.toggle("lib-local-benefits", benefits.enabled());
+      banner.classList.toggle("lib-fx4", !!FX(S.seq) || benefits.enabled()); // 第 1～4 条：结果小牌 + 换算（done 每帧按 LIB.fxDone 切）
       banner.classList.toggle("lib-fxfull", fxManual(S.seq)); // 第二版：小牌、换算一直全显示（done 常开），出来不淡入
       banner.classList.toggle("done", fxManual(S.seq));
       renderTree();
       renderPlayer();
       X.refreshPanel();
-      if (S.stage === 5 && fxManual(S.seq)) fitBody(); // 先按这一块的讲解量好讲解条高度再取景（不然用上一块残留的限高，进来的镜头和放完的对不上）
+      if (presentation().smooth || S.stage === 5 && fxManual(S.seq)) fitBody();
       const homeKey = S.stage === 5 && P.fx?.steps && cam ? `${S.seq}|${wayKey(S.seq) ?? ""}|${cam}` : null;
       if (move && homeKey && FX_HOMES.has(homeKey)) (CAM[cam] = FX_HOMES.get(homeKey).map((v) => [...v])), fly(cam, { keep: true }); // 分步讲解：这条这种装法算过就用算过的
       // 第 1～4 条 ③ 全显示也用 side 取景（让开左边方案小卡那一列、从顶上标签栏下面开始）：原来只用小卡下沿到结果横条之间那一条（整页 1280 × 800 约 230 高），
@@ -766,12 +778,13 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
       if (p.go === "A3") fly("rooms");
     }
   }
-  function setStage(n, { auto = presentation().grouped } = {}) {
+  function setStage(n) {
     if (!S.seq || !full(S.seq) || n < 1 || n > 6) return;
     if (n !== S.stage) transitions.capture();
+    if (n === 6 && benefits.enabled() && window.parent !== window) window.parent.postMessage({ bbx: "show-delivery", line: PLANS[S.seq].line }, location.origin);
     S.stage = n;
     S.step = 0;
-    playback.reset(auto);
+    playback.reset();
     apply();
   }
   // ---------- 切装法 / 切选型时停在哪（2026-11-16 17:0x 用户看着 ④ 预设与安装里两个切换：「我发现这些都没能准确跳转」） ----------
@@ -799,14 +812,14 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     return { step: S.stage === 4 ? P.steps[S.step] : null, k: S.step, n: P.steps.length, labels: (st?.tour ?? []).map((t) => t.label), label: st?.tour?.[S.tour.i]?.label };
   }
   function restep(P, was) {
-    if (S.stage !== 4 || presentation().grouped) return;
+    if (S.stage !== 4 || presentation().smooth) return;
     useWay(P);
     usePick(P);
     S.step = Math.min(sameStep(was.step, P.steps, was.k, was.n), P.steps.length - 1);
   }
   function retour(P, was, { fresh }) {
     const tour = S.stage !== 4 && P.stages[S.stage]?.tour;
-    if (!tour || presentation().grouped) return;
+    if (!tour || presentation().smooth) return;
     let i = fresh ? tour.findIndex((t) => !was.labels.includes(t.label)) : -1;
     if (i < 0) i = tour.findIndex((t) => t.label === was.label);
     if (i < 0) i = 0;
@@ -822,7 +835,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     S.way[S.seq] = i;
     if (S.stage === 4) S.step = 0;
     restep(P, was);
-    playback.reset(S.playback.auto);
+    playback.reset();
     apply();
     if (user) retour(P, was, { fresh: true });
   }
@@ -849,7 +862,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
       S.pick[S.seq] = i;
       if (S.stage === 4) S.step = 0;
       restep(P, was); // ④ 安装里留在同一步（客房那一步换成另一款的装法）
-      playback.reset(S.playback.auto);
+      playback.reset();
       apply();
     }
     // ④ 安装里正好在装温度计的那一步：留在这一步看另一款怎么装（这一步自己的镜头就是客房），不再飞去墙上
@@ -868,14 +881,14 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
       console.warn("方案库：选型的镜头没飞过去（换型号照常）", err);
     }
   }
-  function setStep(k, { auto = false } = {}) {
+  function setStep(k) {
     const P = PLANS[S.seq];
-    if (k < 0) return setStage(presentation().beforeInstallation, { auto });
+    if (k < 0) return setStage(presentation().beforeInstallation);
     if (k >= P.steps.length) return setStage(presentation().afterInstallation);
     if (S.stage !== 4) transitions.capture();
     S.stage = 4;
     S.step = k;
-    playback.reset(auto);
+    playback.reset();
     apply();
   }
   const setRetro = (hide) => {
@@ -931,7 +944,8 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     if (!panel.classList.contains("lib-demo")) document.documentElement.style.setProperty("--fs-panel-top", `${Math.round(panel.getBoundingClientRect().top)}px`);
   }
   panelTop();
-  addEventListener("resize", () => (panelTop(), panel.classList.contains("lib-demo") && demoPlace(), LIB.open && fit(), fitBody(), FX_HOMES.clear()));
+  addEventListener("resize", () => (panelTop(), panel.classList.contains("lib-demo") && demoPlace(), LIB.open && fit(), fitBody(), FX_HOMES.clear(), S.installView = null));
+  X.$("[data-reset]")?.addEventListener("click", () => { S.installView = null; });
   new ResizeObserver(() => (panelTop(), LIB.open && fit())).observe(panel);
   { const kitEl = X.$("[data-kit]"); if (kitEl) new ResizeObserver(() => fitBody()).observe(kitEl); } // 产品卡片换行、图片加载完变高时重新量
 
@@ -960,7 +974,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     const st = t.closest("[data-lib-stage]");
     if (st && !st.disabled) return setStage(Number(st.dataset.libStage));
     const installStage = t.closest("[data-lib-install-stage]");
-    if (installStage) return setStage(Number(installStage.dataset.libInstallStage), { auto: true });
+    if (installStage) return setStage(Number(installStage.dataset.libInstallStage));
     const wy = t.closest("[data-lib-way]");
     if (wy) { // 点了 3D 里的装法按钮：嵌在首页时告诉首页（右边交付清单跟着换装法，2026-11-13 和 main 窗口约好的格式）；首页调 setWay 不走这里，不会来回发
       const i = Number(wy.dataset.libWay);
@@ -980,7 +994,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     const fp = t.closest("[data-lib-fxplay]"); // 第二版：「▶ 演示原理」从头放 / 放着的时候「跳过演示 ›」（按点的时候看到的字走）
     if (fp) return fp.classList.contains("playing") ? skipFx() : replayFx();
     if (t.closest("[data-lib-playback]")) return playback.toggle();
-    if (t.closest("[data-lib-step-replay]")) return setStep(S.step, { auto: S.playback.auto });
+    if (t.closest("[data-lib-step-replay]")) return setStep(S.step);
     const td = t.closest("[data-lib-tour]");
     if (td) return playback.pause(), (S.tour.auto = false), tourGo(Number(td.dataset.libTour));
     if (t.closest("[data-lib-back]")) return back();
@@ -1108,6 +1122,8 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
     const P = S.seq && PLANS[S.seq];
     // LIB.fxHold（lib-a.js 每帧看它，为 true 时 fxT 不走）：③ 演示停在这一步（下面 demo 那段按 act 设）。每帧先放开，不在演示里就一直是 false
     //   （11-16 第 1～4 条原来的「结果卡」也用它；四条都改成全显示 + 点着翻以后，结果卡那套删了）
+    if (benefits.enabled()) benefits.tick();
+    else {
     LIB.fxHold = false;
     // ③ 演示中讲解条只留上一步 / 下一步、挪到上方（.lib-demo，见 demoOn / demoSync）：先换好讲解条的样子，下面换步时镜头按上方的演示条取景
     const demo = demoOn();
@@ -1138,6 +1154,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
       const done = !P?.v2 || LIB.fxDone, sk = detail.querySelector("[data-lib-skip]"), rp = detail.querySelector("[data-lib-replay]");
       if (sk && sk.hidden !== done) sk.hidden = done;
       if (rp && rp.hidden !== !done) rp.hidden = !done;
+    }
     }
     // 近景时收起楼层牌（会被画面边缘、面板切成碎片）
     const near = LIB.open && X.camera.position.distanceTo(X.controls.target) < 11;
@@ -1174,8 +1191,8 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
       if (!warned) console.warn("方案库每帧更新出错，已跳过：", err), (warned = true);
     }
   });
-  X.controls.addEventListener?.("start", () => { IW.cancel(); playback.pause(); if (presentation().grouped) X.cancelFlight(); if (S.tour) S.tour.auto = false; });
-  window.__lib = { open, close, select, setStage, setStep, setWay, setPick, tourGo, back, fwd, pausePlayback: playback.pause, S, LIB };
+  X.controls.addEventListener?.("start", () => { IW.cancel(); playback.pause(); if (presentation().smooth) X.cancelFlight(); if (S.tour) S.tour.auto = false; });
+  window.__lib = { replayFx, open, close, select, setStage, setStep, setWay, setPick, tourGo, back, fwd, pausePlayback: playback.pause, S, LIB };
   function prehide(seq) {
     setRetro(true);
     X.setMode(full(seq) ? PLANS[seq].mode : LIB_MODE.base);

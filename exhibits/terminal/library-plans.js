@@ -4,15 +4,18 @@ import { SCHEME_DEVICE_REPLACEMENTS } from '../../data/installation-equipment.js
 
 const count = (key, label, def = 2, max = 8) => ({ key, label, def, min: 1, max });
 const step = (text, show, cam = 'cabinet', duration = 2.8) => ({ text, show, cam, duration, doors: ['original'] });
-const enclosureWays = steps => [
-  { key: 'existing', name: '原有控制柜内加装', steps, stages: { 2: { say: '复核原柜导轨余位、供电和端子，保留原保护与手动回路。', cam: 'cabinet' } } },
-  { key: 'adjacent', name: '紧邻原柜新增控制箱', steps: steps.map((entry, index) => index === 0 ? { ...entry, text: '新控制箱紧邻原柜并排固定，确认接地、检修距离及与原柜的进出线口。', show: ['enclosure', ...entry.show] } : entry), stages: { 2: { say: '原柜不够空间时，在旁边并排新增控制箱；先核对供电与原系统接口。', cam: 'cabinetPair' } } },
-];
+const enclosureWays = (steps, prerequisite) => {
+  const cabinetStep = steps.findIndex(entry => entry.cam === 'cabinet' && !entry.show.includes('isolated'));
+  return [
+    { key: 'existing', name: '原有控制柜内加装', steps, stages: { 2: { say: prerequisite + ' 复核原柜导轨余位、供电和端子，保留原保护与手动回路。', cam: 'overview' } } },
+    { key: 'adjacent', name: '紧邻原柜新增控制箱', steps: steps.map((entry, index) => index === cabinetStep ? { ...entry, text: '在原柜旁固定新控制箱，核对接地和进出线口。' + entry.text, show: ['enclosure', ...entry.show], playbackSeconds: 5.2 } : entry), stages: { 2: { say: prerequisite + ' 原柜余位不足时，旁设新增模块控制箱，保留原设备和保护回路。', cam: 'overview' } } },
+  ];
+};
 const moduleSteps = (model, extra = []) => [
-  step('停机、验电并隔离原控制回路，保留消防、防冻及手动优先条件。', ['isolated']),
+  step('停机、验电并隔离原控制回路，保留消防、防冻及手动优先条件。', ['isolated'], extra[0]?.cam ?? 'cabinet'),
+  ...extra,
   step('在柜内背板固定 DIN 导轨，检查固定点和线槽距离。', ['rail']),
   step(`${model} 上端先挂导轨，下端按压卡扣，模块实体就位。`, ['control']),
-  ...extra,
   step('按核定图纸接电源、命令和运行反馈；控制线与动力线分开布置。', ['wires']),
   step('核对本机启停和反馈，再把相同设备同步配置，最后恢复运行。', ['commission', 'repeat'], 'overview'),
 ];
@@ -45,22 +48,22 @@ const definitions = [
     installed: ['rail', 'control', 'sensor', 'wires', 'repeat'],
   },
   {
-    seq: 3, line: 201, name: '增加典型室内温度计', kind: 'ahu', item: '典型区域', products: ['4G温湿度', 'FQ23S', 'FQ71A', '冷热水电动开关阀'],
-    before: '设备间回风不能反映每个使用区域，局部过冷未被发现。',
-    recommendation: '典型区域侧墙装 4G 温湿度计；按本次联动扩充 FQ23S、FQ71A 和盘管电动开关阀，平台经 FQ31-TX 控制风机及水阀。',
+    seq: 3, line: 201, name: '远程统一管理，启停控制+典型室内温度计', kind: 'ahu', item: '典型区域', products: ['4G温湿度', 'FQ23S', 'FQ71A', '冷热水电动开关阀'],
+    before: '原人工管理，营业期间组空全开；设备间回风不能反映典型区域的温度。',
+    recommendation: '按新版方案配置典型区域 4G 温湿度计和风机启停 FQ23S；按本次联动扩充 FQ71A、盘管电动开关阀，平台经 FQ31-TX 控制风机及水阀。',
     prerequisite: '核对测点与组空服务区域的对应关系、阀门通信版本和开关反馈；保留原接触器、新风、消防、防冻及最短运行联锁。',
     effect: '制冷设定 26 ℃，回差 ±0.5 ℃：温度偏高 → 平台开阀启风机；达标 → 关阀、许可后延时停机。',
-    effectResult: '5% 为原方案预估，非本次扩充的实测节能率。湿度仅监测；温降、阀门行程与运行延时均压缩展示。',
+    effectResult: '原人工管理、营业期间全开的预估为 5%；原已时控的按新版记 0，不套用此收益。湿度仅监测，动画时间压缩展示。',
     signal: ['室温 / 湿度', '云平台 / FQ31-TX', 'FQ23S / FQ71A', '风机 / 盘管水阀'],
     calc: [count('regions', '典型区域数量'), count('ahus', '组空台数', 1), count('cabinets', '控制柜数量', 1)],
     bom: quantity => [
       ['4G温湿度', quantity.regions, '每个典型区域装一个'],
-      ['FQ23S', quantity.ahus, '联动扩充；每个组空一个，接原风机启停与反馈'],
+      ['FQ23S', quantity.ahus, '新版方案配套；每个组空一个，接原风机启停与反馈'],
       ['FQ71A', quantity.ahus, '联动扩充；每个组空一个，控制开关型水阀'],
       ['冷热水电动开关阀', quantity.ahus, '两管制示意；每个组空盘管支路一个'],
     ],
     steps: [
-      step('停机验电、隔离盘管水路并泄压；确认室内测点对应的组空与水阀。', ['isolated'], 'overview', 2),
+      step('停机验电、隔离盘管水路并泄压；确认室内测点对应的组空与水阀。', ['isolated'], 'roomSensor', 2),
       step('固定侧墙底座，温湿度计卡入；接入插座适配电源，避开直吹与日晒。', ['roomSensor'], 'roomSensor'),
       step('拆下盘管支路旧阀，沿检修方向移出后淡出。', ['oldValveRemoved'], 'valve'),
       step('电动开关阀对正流向装入原接口，紧固法兰；执行器保留检修空间。', ['valve'], 'valve'),
@@ -71,18 +74,18 @@ const definitions = [
     ],
     installed: ['rail', 'control', 'valveControl', 'services', 'uplink', 'valve', 'wires', 'roomSensor', 'wireless', 'repeat'],
     effectDuration: 14,
-    roles: { FQ23S: '本次联动扩充；接原风机启停与运行反馈', FQ71A: '本次联动扩充；控制开关型水阀，通信和反馈按选型核定', '冷热水电动开关阀': '两管制冷热水盘管支路开关阀；四管制分别配置冷热阀' },
+    roles: { FQ23S: '新版方案配套；接原风机启停与运行反馈', FQ71A: '本次联动扩充；控制开关型水阀，通信和反馈按选型核定', '冷热水电动开关阀': '两管制冷热水盘管支路开关阀；四管制分别配置冷热阀' },
   },
   {
     seq: 4, line: 206, name: '回风温度+比例调节阀', kind: 'ahu', item: '组空', products: ['比例调节阀', '回风温度+变送器', 'FQ71'],
     before: '低负荷仍以大开度供水，盘管冷量与实际需求不匹配。',
     recommendation: '每个组空一套比例调节阀和回风温度变送器，每个阀门一个适配调节型 FQ71。',
-    prerequisite: '核对阀门口径、流向、调节特性和执行器接口；原文 FQ71 型号须确认调节型适配。',
+    prerequisite: '适用于有水盘管、原人工全开且无回风测温的组空；无水管新风机不适用。核对阀门流向、调节特性及 FQ71 执行器接口。',
     effect: '回风温度 → 匹配调节控制 → FQ71 与执行器 → 阀门逐渐关小；水量减少，风机仍送风。',
-    effectResult: '演示阀门开度 100% → 35%，水量同步减少。15% 为原方案预估，不由开度直接换算节能率。',
+    effectResult: '10% 对应原人工全开、水阀全开且无回风测温；原已时控的按新版记 0。演示阀门 100% → 35%，不由开度直接换算收益。',
     signal: ['回风温度', '调节需求', 'FQ71 / 执行器', '水量减小'],
     calc: [count('ahus', '组空台数'), count('valves', '阀门数量')],
-    bom: quantity => [['比例调节阀', quantity.ahus, '每个组空一套'], ['回风温度+变送器', quantity.ahus, '每个组空一套'], ['FQ71', quantity.valves, '每个阀门一个']],
+    bom: quantity => [['比例调节阀', quantity.valves, '按受控水路配置，每个组空至少一套'], ['回风温度+变送器', quantity.ahus, '每个组空一套'], ['FQ71', quantity.valves, '每个阀门一个']],
     steps: [
       step('停机隔离盘管支路，泄压排水，确认原柜余位与检修空间。', ['isolated'], 'valve'),
       step('拆开连接件，旧阀沿检修方向移出，再淡出画面。', ['oldValveRemoved'], 'valve'),
@@ -95,33 +98,32 @@ const definitions = [
     ways: true,
   },
   {
-    seq: 5, line: 214, name: '风机增加变频器', kind: 'ahu', item: '风机', products: ['回风温度+变送器', 'FQ24', '变频器'],
-    before: '定频风机一直 50 Hz 运行，低负荷主要靠风阀节流。',
-    recommendation: '每个组空配回风温度变送器，每台风机配 FQ24；另按电机容量增设匹配变频器。',
-    prerequisite: '核对电机绝缘、线缆长度、风量下限和原保护；变频器属于标题要求的施工配套。',
-    effect: '温度与必要风量 → FQ24 → 新增变频器 → 电机降速；风量、转速与功率同步变化。',
-    effectResult: '演示 50 → 38 Hz，保留必要新风量。20% 为原方案预估，不按风机立方律直接承诺项目节能率。',
-    signal: ['温度 / 风量需求', 'FQ24', '新增变频器', '50 → 38 Hz'],
+    seq: 5, line: 214, name: '风机变频控制', kind: 'ahu', item: '风机', products: ['回风温度+变送器', 'FQ24'],
+    before: '原柜已有变频器，但未启用按需调速；风机持续按 50 Hz 运行。',
+    recommendation: '每个组空配回风温度变送器，每台风机配 FQ24，接入原柜已有变频器；保留原驱动和电机动力回路。',
+    prerequisite: '适用于已有变频器未启用调速、2016 年以后安装且无大修、风机大于 11 kW 的组空。核验驱动接口、必要风量及原保护；原变频器保留在原柜。',
+    effect: '回风温度与必要风量 → FQ24 → 原有变频器 → 电机降速；风量、转速与功率同步变化。',
+    effectResult: '演示 50 → 38 Hz；新版原 50 Hz 工况换算为系统 2%，原 40 Hz 工况约 1%，随原运行频率降低而减少，须按同工况计量复核。',
+    signal: ['温度 / 风量需求', 'FQ24', '原有变频器', '50 → 38 Hz'],
     calc: [count('ahus', '组空台数'), count('fans', '风机台数')],
-    bom: quantity => [['回风温度+变送器', quantity.ahus, '每个组空一套'], ['FQ24', quantity.fans, '每1台风机一个'], ['变频器', quantity.fans, '施工配套；按电机容量与接口选型']],
+    bom: quantity => [['回风温度+变送器', quantity.ahus, '每个组空一套'], ['FQ24', quantity.fans, '每1台风机一个，接入已有变频器']],
     steps: [
-      step('断电验电，核对电机与变频器容量，预留散热和动力区。', ['isolated']),
-      step('先固定变频器承重背板与底托，设备落座后紧固。', ['vfd'], 'cabinet'),
-      step('安装 DIN 导轨，将 FQ24 上挂下扣卡入导轨。', ['rail', 'control']),
+      step('断电验电，记录原变频器参数及保护；已有驱动保留原位，核对控制接口。', ['isolated'], 'cabinetPair'),
       step('回风探头插入测孔，固定法兰与变送器。', ['sensor'], 'sensor'),
-      step('动力线、接地与控制线分别接入，FQ24 不串入电机动力回路。', ['wires']),
+      step('安装 DIN 导轨，将 FQ24 上挂下扣卡入导轨。', ['rail', 'control']),
+      step('FQ24 接原变频器调速、启停和反馈接口，控制线沿线槽布置；原动力回路保留。', ['wires']),
       step('核对电机参数、转向和最小频率，其余风机按同样参数边界同步完成。', ['commission', 'repeat'], 'overview'),
     ],
-    installed: ['rail', 'control', 'sensor', 'vfd', 'wires', 'repeat'],
+    installed: ['rail', 'control', 'sensor', 'wires', 'repeat'],
     ways: true,
   },
   {
-    seq: 6, line: 221, name: '将原风机更换为 EC 风机', kind: 'ahu', item: '原风机', products: ['EC风机', 'FQ24'],
+    seq: 6, line: 221, name: '将原风机更换为 EC 风机（45 kW 以上）', kind: 'ahu', item: '原风机', products: ['EC风机', 'FQ24'],
     before: '老旧大风机及传动效率低，皮带与轴承维护量较大。',
     recommendation: '原文每台 EC 风机配 FQ24；按原风机工作点对位替换，调速与反馈接口尚需厂家核定。',
-    prerequisite: '核对风量、全压和整个风系统阻力；只有复核通过后才考虑取消原回风机。',
+    prerequisite: '适用于 45 kW 以上工厂大风机，24 小时运行、年运行超过 6000 小时；短时运行不适合。核对风量、全压及系统阻力，通过复核后才考虑取消原回风机。',
     effect: '需求 → FQ24 适配接口 → EC 内置驱动 → 风机按需调速；EC 输入侧不再串普通变频器。',
-    effectResult: '演示 EC 按需调速。30% 为原方案预估，必须以同风量、同全压的输入功率实测复核。',
+    effectResult: '演示 EC 按需调速，必须以同风量、同全压的输入功率实测复核。',
     signal: ['送风需求', 'FQ24', 'EC 内置驱动', '转速 / 风量匹配'],
     calc: [count('originalFans', '原风机台数'), count('fans', '风机台数')],
     bom: quantity => [['EC风机', quantity.originalFans, '原风机对位替换'], ['FQ24', quantity.fans, '每1台风机一个']],
@@ -147,9 +149,9 @@ const definitions = [
     calc: [count('ahus', '组空台数'), count('fans', '风机台数'), count('points', '点位数', 200, 4000)],
     bom: quantity => [['回风温度+变送器', quantity.ahus, '每个组空一套'], ['FQ24', quantity.fans, '每1台风机一个'], ['FQ12', Math.ceil(quantity.points / 200), '每个项目每200个点一个']],
     steps: [
-      step('核对组空点表和本地保护条件，记录现有调速设备接口。', ['isolated']),
-      step('安装导轨，FQ12 与 FQ24 依次上挂下扣卡入。', ['rail', 'edge', 'control']),
+      step('核对组空点表和本地保护条件，记录现有调速设备接口。', ['isolated'], 'sensor'),
       step('回风探头插入预留测孔，固定变送器。', ['sensor'], 'sensor'),
+      step('安装导轨，FQ12 与 FQ24 依次上挂下扣卡入。', ['rail', 'edge', 'control']),
       step('接本地采集、控制和反馈线，云端通信与安全回路分层。', ['wires']),
       step('下载并核对本地逻辑，主动断网验证仍能控制，恢复后再同步其余设备。', ['commission', 'repeat'], 'overview'),
     ],
@@ -218,12 +220,13 @@ const definitions = [
       step('测实际负荷、风量及水温，确认同系统选型、吊装通道和基础承载。', ['isolated'], 'replacement'),
       step('隔离水电并按规程拆接，旧柜机由吊具承载移出基础。', ['oldUnitRemoved'], 'replacement', 3.2),
       step('新变频水冷柜机由吊具下降到减振基础，手仅指示位置。', ['newUnit'], 'replacement', 3.2),
+      step('接驳供回水、风管和冷凝水，复核接口流向与检修间距。', ['connections'], 'replacement', 3.4),
       step('打开新机原厂电气舱，核对成套变频驱动及接线；不额外串接压缩机变频器。', ['vfd'], 'drive', 3.2),
       step('原控制柜固定导轨，卡装 FQ11 本地控制器，保留原联锁与手动回路。', ['rail', 'control'], 'cabinet'),
       step('卡装 FQ31 与 FQ23，分别对接原厂通信点表和启停、运行、故障干接点。', ['communication', 'io'], 'cabinet', 3.4),
-      step('控制与反馈经线槽接入，动力线独立布置；接驳供回水、风管和冷凝水。', ['wires', 'connections'], 'replacement', 3.4),
+      step('控制与反馈经线槽接入，动力线独立布置；逐项核对柜内端子与设备接口。', ['wires'], 'cabinet', 3.4),
       step('FQ11 上云并保存本地逻辑，复核原厂许可后联调启停、调速与反馈。', ['commission'], 'cabinet', 3.2),
-      step('其余机组按同样接口配置，在同负荷、同舒适条件下记录总电量。', ['repeat'], 'replacement'),
+      step('其余机组按同样接口配置，在同负荷、同舒适条件下记录总电量。', ['repeat'], 'overview'),
     ],
     installed: ['newUnit', 'vfd', 'rail', 'control', 'communication', 'io', 'connections', 'wires', 'repeat'],
     effectDuration: 8,
@@ -262,26 +265,26 @@ export const TERMINAL_PLANS = definitions.map(definition => {
     roles: { ...Object.fromEntries(original.devices.map(([id, rule]) => [id, rule])), ...definition.roles, 'FQ31-TX': '用户明确：I/O 不独立上云，未配 FQ11 时增配；同柜设备按总线容量共用', '电表': '分项电量和功率，RS485 接入柜内通信链路；型号与接入容量按回路核定' },
     stages: {
       1: { say: definition.before, cam: definition.kind === 'replacement' ? 'replacement' : 'overview', keys: [], quiet: true },
-      2: { say: definition.prerequisite, cam: definition.seq === 3 ? 'roomSensor' : definition.kind === 'room' ? 'thermostat' : definition.kind === 'replacement' ? 'replacement' : 'cabinet', keys: ['existing'], doors: ['original'], quiet: true },
+      2: { say: definition.prerequisite, cam: definition.kind === 'room' ? 'rooms' : 'overview', keys: ['existing'], doors: ['original'], quiet: true },
       3: { say: recommendation, cam: definition.seq === 3 ? 'roomSensor' : definition.kind === 'room' ? 'thermostat' : definition.kind === 'replacement' ? 'replacement' : 'recommend', keys: installed, doors: ['original', 'adjacent'], quiet: true },
       4: { say: '先示范首台设备，再同步完成其余同类设备；短动画可逐步回看。', quiet: true },
       5: { say: definition.effect + (needsGateway ? ' 平台通信通过 FQ31-TX，现场模块不直接上云。' : ''), cam: definition.kind === 'replacement' ? 'replacement' : 'effect', keys: [...installed, 'signals'], fx: true, quiet: true },
-      6: { say: definition.seq === 9 ? '每个房间一块 F16G，各自控制本房风盘，平台统一配置群组。' : '设备按原方案计数；网关、电表和保护演示一组控制柜，实际按独立柜数与总线容量配套。', cam: 'quantity', keys: installed, quiet: true },
+      6: { say: definition.seq === 9 ? '每个房间一块 F16G，各自控制本房风盘，平台统一配置群组。' : '按右侧数量展开设备、安装位置和控制柜；同类模块分配到各柜，施工仍以首套示范。', cam: 'quantity', keys: installed, quiet: true },
     },
-    fx: { text: definition.effectResult, dur: definition.effectDuration ?? 5.2 },
+    fx: { text: (original.metric?.basis ? `${original.metric.basis}预计节能 ${original.metric.a}，按占系统 ${original.metric.b} 换算为 ${original.metric.c}；方案预估、非实测。` : '') + definition.effectResult, dur: definition.effectDuration ?? 5.2 },
   };
   const recommendationTours = {
     2: [{ label: '回风测点', cam: 'sensor' }, { label: 'FQ23S 柜内', cam: 'cabinet' }],
     3: [{ label: '室内 4G 温湿度', cam: 'roomSensor' }, { label: '平台执行配套', cam: 'cabinet' }, { label: '盘管电动开关阀', cam: 'valve' }],
     4: [{ label: '比例阀与组空', cam: 'recommend' }, { label: '阀门接口', cam: 'valve' }, { label: '回风测点', cam: 'sensor' }, { label: 'FQ71 柜内', cam: 'cabinet' }],
-    5: [{ label: '新增变频器与 FQ24', cam: 'cabinet' }, { label: '回风测点', cam: 'sensor' }],
+    5: [{ label: '原有变频器接入 FQ24', cam: 'cabinetPair' }, { label: '回风测点', cam: 'sensor' }],
     6: [{ label: 'EC 与原底座', cam: 'fan' }, { label: 'FQ24 柜内', cam: 'cabinet' }],
     7: [{ label: 'FQ12 与 FQ24', cam: 'cabinet' }, { label: '回风测点', cam: 'sensor' }],
     9: [{ label: 'F16G · 内置 4G', cam: 'thermostat' }, { label: '分组与房间配套', cam: 'rooms' }],
     10: [{ label: '新变频水冷柜机', cam: 'replacement' }, { label: '原厂变频驱动', cam: 'drive' }, { label: 'FQ11 / FQ31 / FQ23', cam: 'cabinet' }],
   };
   if (recommendationTours[definition.seq]) plan.stages[3].tour = recommendationTours[definition.seq].map(view => ({ ...view, hold: 4 }));
-  if (definition.ways === true) plan.ways = enclosureWays(steps);
+  if (definition.ways === true) plan.ways = enclosureWays(steps, definition.prerequisite);
   if (!definition.ways) delete plan.ways;
   return plan;
 });
