@@ -582,7 +582,19 @@ export function mountLibrary(X, { A, retro, lite = false }) {
     if (S.stage === 5 && banner.innerHTML) y1 -= 12 + (banner.offsetHeight || 118);
     if (presentation().grouped && [2, 3, 6, 4].includes(S.stage)) y1 -= 65;
     const bars = !fxBars.hidden && fxBars.getBoundingClientRect(); // ③ 分步讲解的对比条（画面上方）
-    return { x0: m, x1: W - m, y0: Math.max(pick?.bottom ?? 0, 64, bars ? bars.bottom : 0) + m, y1: y1 - m };
+    return { x0: m, x1: W - m, y0: Math.max(pick?.bottom ?? 0, 64, bars ? bars.bottom : 0, instBottom()) + m, y1: y1 - m };
+  }
+  // ④ 安装进度卡（画面上方居中，instTick 摆）的下沿：取景从它下面开始（2026-11-18 晚照 04 水泵控制 b50c74e 搬过来）。
+  //   整页时左上角方案小卡比它低，不变；首页嵌着时小卡藏着，原来取景从「← 返回」那一条下面就开始，进度卡正好压住画面上半截
+  //   （03 第 2 条装温度计那步盖住温度计顶上和读数牌、第 4 条卡装那步压在 X1 端子排上，11-18 自测截图）。
+  //   刚进 ④ 那一帧进度卡还没显示（下一帧 instTick 才开），按它要摆的位置和大约的高度（66 像素）算
+  function instBottom() {
+    const P = S.seq && PLANS[S.seq];
+    if (!(LIB.open && P && S.stage === 4 && FX(S.seq) && P.steps?.length && !P.steps[S.step]?.noCard)) return 0;
+    const card = document.querySelector(".lib-instcard");
+    if (card && !card.hidden && card.offsetHeight) return card.getBoundingClientRect().bottom;
+    const row = [crumb, document.querySelector(".toptabs"), document.querySelector(".embed-back"), document.querySelector(".fs-tools")].map((el) => el?.getBoundingClientRect()).filter((b) => b?.width && b.top < 90);
+    return Math.max(14, ...row.map((b) => b.bottom + 10)) + 66;
   }
   // 镜头：从 dir 方向看，把 box 里的东西正好放进空出来的那块屏幕（照 campus.js 的 viewFor 迭代）
   function fitView({ box, dir, pad = 1.06 }, opts) {
@@ -703,7 +715,7 @@ export function mountLibrary(X, { A, retro, lite = false }) {
       if (S.stage === 5 && fxManual(S.seq)) (LIB.fxT = fxDur(P)), (LIB.fxDone = true), (S.tour.auto = false);
       S.fxStep = -1; // 分步讲解：这里已经按这一块摆好（讲解、柜门、镜头），不用 enterStep(-1) 再收一遍
       fxBars.hidden = true;
-      demoSync(); // 演示条在上方时（演示中换块 / 换装法）先摆回底部，下面取景按底部的讲解条算
+      const fromDemo = demoSync(); // 演示条在上方时（演示中换块 / 换装法）先摆回底部，下面取景按底部的讲解条算；true = 这一下刚从上方摆回底部
       LIB.preview = false;
       // 柜门：doors 里写门名（A.DOORS：ebox 主控模块电控箱、pcab 原有水泵柜……，方案文件可用 ctx.door(名, 柜) 再登记；柜子是 X.cabinet() 建的，或者自己带 set(开/关)）
       const open = new Set(doors);
@@ -725,6 +737,13 @@ export function mountLibrary(X, { A, retro, lite = false }) {
       // 第 1～4 条 ③ 全显示也用 side 取景（让开左边方案小卡那一列、从顶上标签栏下面开始）：原来只用小卡下沿到结果横条之间那一条（整页 1280 × 800 约 230 高），
       //   机房只占画面中间一小块、牌子字很小（11-16 第二轮互查 bbx-bottom-2）。首页嵌着时小卡藏着，side 和原来一样大，不变
       else if (move && !(S.stage === 4 && installWide(P, cam))) fly(cam, { side: S.stage === 5 && fxManual(S.seq), snap: S.stage === 4 && !!P.steps[S.step]?.cut }); // ④ 换地方：先全局再拉近（installWide 里飞）；步骤写了 cut（例：先选温度计）直接切过去，不飞（11-17 用户：「何须多此一举跑一遍动画才能选择」）
+      // ③ 演示放到一半直接切块（讲解条刚从上方摆回底部）：这一帧讲解条的样式还没换完，上面 fitView 读到的讲解条上沿还是演示时的位置，镜头取得偏近
+      //   （11-18 bbx-03b 查到：c3 首页嵌着时 ④ 总览的 2F 编号牌被进度卡盖住；03a 量第 4 条整页差 1.5 m、第 2 条嵌着差 2.8 m）。
+      //   隔两帧、讲解条摆好以后同一个镜头名再取一次景（镜头从半路接着飞，看不出来；照 enterStep 那样）。只在刚从演示里出来时做，平常换块不变
+      if (fromDemo && move && cam && S.stage !== 5) {
+        const k = cam, seq = S.seq, stage = S.stage, step = S.step;
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (LIB.open && S.seq === seq && S.stage === stage && S.step === step && S.cam === k) fly(k, { snap: S.stage === 4 && !!P.steps[S.step]?.cut }); }));
+      }
       if (homeKey && CAM[cam] && !FX_HOMES.has(homeKey)) FX_HOMES.set(homeKey, CAM[cam].map((v) => [...v]));
       S.fxHome = homeKey && CAM[cam] ? { seq: S.seq, k: cam, at: CAM[cam].map((v) => [...v]) } : null; // 分步讲解：记下全显示的镜头（flyHome）
       return;
