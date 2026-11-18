@@ -14,6 +14,7 @@ import { SCREEN } from "./chiller-cabs.js";
 import { sprite, drawCloud, drawWeather, drawMini } from "./lib-icons.js";
 import { ductTrace } from "./plans/fq24-ctl.js";
 import { loc, loc1, B1, PD } from "./plans/loc-tag.js";
+import { createGuide } from "./fx-guide.js";
 import a1, { META as M1 } from "./plans/a1.js";
 import a2, { META as M2 } from "./plans/a2.js";
 import a3, { META as M3 } from "./plans/a3.js";
@@ -484,8 +485,33 @@ export function buildLibA(X, ctx0) {
   locSwap(pbox.tag, `${PD} · 4# 柜南边 · 飞奕箱`);
   const DROP = [box(-12.8, 0, -3.05, -10.25, 2.4, -2.25)]; // 1# 主机西边的冷机配电柜、电表柜：和这几条方案无关，虚化
 
+  // ② 推荐产品：这一条用到的产品一起忽闪（蓝色自发光一亮一暗），一眼看出装在哪、有几个（2026-11-18 用户：「推荐产品 这环节 给用到的产品做个高亮的忽闪效果，
+  //   目的是为了突出它的位置和存在」）。产品 = 方案 roles 里列的型号（就是下面产品卡片那几样），画面里看得见的才闪；室内温度计两款都摆着时只闪选中那款。
+  //   先做小投资第 1～4 条（LOC_MODES）；fx-guide.js 的 blink，和 ③ 的指引共用那套发光，不描框、不蒙别处
+  const SENSOR_IDS = ["4G低功耗温湿度", "4G温湿度"];
+  const blinkList = () => {
+    const P = LIB.plan, names = Object.keys(P?.roles ?? {});
+    const pick = LIB.pick === "wired" ? "4G温湿度" : LIB.pick === "battery" ? "4G低功耗温湿度" : null;
+    return names.filter((n) => !(pick && SENSOR_IDS.includes(n) && n !== pick)).flatMap((n) => X.pieces?.[n] ?? []);
+  };
+  const prodBlink = createGuide({ X, THREE }).blink(() => LIB.open && LIB.stage === 3 && LOC_MODES.includes(LIB.plan?.mode), blinkList);
+  updates.push(() => prodBlink.tick(0));
+  // ④ 挂飞奕箱（新加的箱子）：箱子落到位那一刻起浅蓝闪两下（约 1.2 秒），表示是新加的（2026-11-18 用户截图圈了 1# 主机旁的飞奕箱：「挂飞弈箱，让飞弈箱新增这块 蓝色闪两下表示是新加的」）。
+  //   newBox(步骤键, 箱子三维组, 落没落到位, 延后几毫秒)：a1-box.js（第 1、2、4 条主机旁的箱子，落箱动画完了算到位）、下面配电室的 pbox（第 3、4 条，没有落箱动画，镜头飞到再闪）登记；
+  //   只在 ④ 装它的那一步闪（重放本步再闪），镜头在先看全局那 2 秒（installWide）不算
+  const newBox = (key, obj, landed = () => true, delay = 0) => {
+    const e = { t0: null, ser: -1 };
+    const on = () => {
+      if (!(LIB.open && LIB.stage === 4 && LIB.anim?.has(key) && !LIB.installWide && landed())) return false;
+      if (e.ser !== LIB.stepSerial) (e.ser = LIB.stepSerial), (e.t0 = performance.now() + delay);
+      const dt = performance.now() - e.t0;
+      return dt >= 0 && dt < 1200;
+    };
+    prodBlink.blink(on, () => [obj], { from: () => e.t0 });
+  };
+  newBox("pbBox", pbox.g, () => true, 700); // 配电室的飞奕箱（第 3、4 条方式二「挂飞奕箱」那步）：镜头飞过去约 0.7 秒，到了再闪
   // ---------- 读进四条方案 ----------
-  const ctx = { ...ctx0, X, THREE, LIB, R, locSwap, box, door, DOORS, roomRow, item, anim, cable, wire, psu, psu30, P30, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, partBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
+  const ctx = { ...ctx0, X, THREE, LIB, R, locSwap, newBox, box, door, DOORS, roomRow, item, anim, cable, wire, psu, psu30, P30, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, partBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   // 网址带 lib=N 打开（首页方案库嵌着、或直接打开方案库）：只建第 N 条（ctx0.only）。别的条的柜子、产品、线都不建（2026-11-12 用户：01 打开时内存飙升，
   // 老电脑带不动；看第 1 条时另外 10 条建好了却一直藏着，占了 A 楼一大半）。换到别的条由 plan-library.js 整页打开那一条的网址。各条文件互不依赖（11-12 查过：不往 ctx 里写东西、不互相 import）

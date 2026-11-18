@@ -6,16 +6,20 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .stage:active{cursor:grabbing}
 .stage canvas{display:block}
 .labels{position:absolute;inset:0;pointer-events:none}
-/* ③ 演示的「牌子 → 产品 → 效果」指引（fx-guide.js，11-17 用户）：画布和标签层中间一层，不挡点击。橙色细线 + 箭头（白边好在绿色主机上看清），
-   主角描一圈橙框；有主角时画面蒙一层淡色，主角周围留一块不蒙 */
+/* ③ 演示的「牌子 → 产品 → 效果」指引（fx-guide.js，11-17 用户）：画布和标签层中间一层，不挡点击。飞奕蓝细线 + 箭头（白边好在绿色主机上看清），
+   主角描一圈蓝框；有主角时画面蒙一层淡色，主角周围留一块不蒙（11-18 由橙改蓝） */
 .fx-guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;display:none}
 .fx-guide.on{display:block}
 .fx-guide .fxg-dim{fill:rgba(244,244,245,0);transition:fill .35s}
 .fx-guide.dim .fxg-dim{fill:rgba(244,244,245,.5)}
-.fx-guide .fxg-boxes rect{fill:none;stroke:#f26b1d;stroke-width:2;filter:drop-shadow(0 0 3px rgba(255,255,255,.9))}
+.fx-guide .fxg-boxes rect{fill:none;stroke:#0151A4;stroke-width:2;filter:drop-shadow(0 0 3px rgba(255,255,255,.9))}
 .fx-guide .fxg-halo{fill:none;stroke:rgba(255,255,255,.85);stroke-width:4.5;stroke-linecap:round}
-.fx-guide .fxg-line{fill:none;stroke:#f26b1d;stroke-width:2;stroke-linecap:round}
+.fx-guide .fxg-line{fill:none;stroke:#0151A4;stroke-width:2;stroke-linecap:round} /* 11-18 用户：产品凸显用蓝色，不用红色（原来 #f26b1d 橙） */
 .fx-guide .dash .fxg-line{stroke-dasharray:6 5}
+/* 气泡牌（11-18 用户：「这两块还是容易看不出是指向哪里，怕人误会」）：fx-guide.js 把「牌子 → 产品」的牌子挪到产品正上方，底边一个小尖角朝下指着产品；
+   尖角用牌子自己的底色，--tail 是牌子被画面边挡着往里挪时尖角的偏移 */
+.tag.fxg-callout{box-shadow:0 4px 14px -4px rgba(0,0,0,.28)}
+.tag.fxg-callout::after{content:"";position:absolute;left:calc(50% + var(--tail, 0px));top:100%;width:16px;height:9px;margin-left:-8px;background:inherit;clip-path:polygon(0 0,100% 0,50% 100%)}
 .is-thumb .fx-guide{display:none}
 .tag.tag-485{padding:1px 6px;border-radius:999px;background:#16a34a !important;color:#fff;font-size:10.5px;font-weight:600;letter-spacing:.02em;border:0 !important} /* ③ 演示：W01P → 主控板那根 485 线中间的小标签（11-17） */
 .fs-top{position:fixed;top:0;left:0;right:0;display:flex;align-items:flex-start;gap:20px;padding:16px 22px;pointer-events:none;background:linear-gradient(var(--paper),rgba(243,242,238,0))}

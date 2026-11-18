@@ -117,12 +117,14 @@ export function mountFx1(ctx, { M, isOld, isNew, wxTmr, CLOUD1, FB1, FB2, path48
   // 第 2 步：楼外的云上方一块大牌（照第 2 条第 2 步 4F 客房温湿度那块：白底蓝边、弹一下），下面的云平台图标高亮
   const WX_HOT = [CLOUD1[0], CLOUD1[1] + 1.25, CLOUD1[2]];
   const hot = item(() => fxOn() && t() >= AT(1) + FLY && t() < AT(2), [M], X.tag(SIG, `<div class="a2hot-in"><small>楼外 · 飞奕云平台每天自动拿的天气预报</small><b>明天 26 ℃ · 多云</b><span>比最热天凉快，用不着 7 ℃ 的水</span></div>`, WX_HOT, `${TG} tag-a2hot`));
-  // 第 3 步：云旁「明天不热 → 出水可以调到 8 ℃」（云在楼外；放完一直在，和云同进同出）
-  const CLOUD_SAY = [CLOUD1[0], CLOUD1[1] + 0.6, CLOUD1[2]];
+  // 第 3 步：云旁「明天不热 → 出水可以调到 8 ℃」（云在楼外；放完一直在，和云同进同出）。
+  //   挂在云的左上（楼那一侧）：11-18 用户截图「原理演示第三步的时候，这里会忽显出来一个标签」——原来正挂在云上方，牌子比云宽，首页窄框里右半截出了画面，
+  //   出来一帧就被 plan-library.js 的 tidy 收起，看着一闪。现在往楼那边挪 1.4 m，全局镜头（a1fxwide）再把牌子右头框进来
+  const CLOUD_SAY = [CLOUD1[0] - 1.4, CLOUD1[1] + 0.6, CLOUD1[2]];
   item(() => fxOn() && t() >= SAY_CLOUD, [M], X.tag(SIG, "楼外 · 飞奕云平台｜明天不热 → 出水可以调到 <b>8 ℃</b>", CLOUD_SAY, `${TG} tag-cmd`));
   // 全局里两头的位置牌（只在全局镜头时出）：第 1 步 1# 主机（起点）+ 楼外明天的天气；第 3 步起点是柜子那头（W01P），终点是云旁那块；第 4 步终点是 W01P 所在的柜子
   const WTOP = [0, c1.h + 2.3, c1.d / 2];
-  const WX_SKY = CLOUD_SAY; // 楼外：挂在云上方（只在第 1 步全局出；云旁牌第 3 步才出，同一处不同时）
+  const WX_SKY = CLOUD_SAY; // 楼外：挂在云的左上（只在第 1 步全局出；云旁牌第 3 步才出，同一处不同时）
   item(() => wide() && inStep(0), [M], X.tag(c1.g, "B1 机房 · 1# 主机｜照样按最热天出 <b>7 ℃</b> 的水", WTOP, `${TG} tag-warn`));
   item(() => wide() && inStep(0), [M], X.tag(SIG, "楼外 · 明天｜最高只有 <b>26 ℃</b>，不热", WX_SKY, TG));
   item(() => wide() && inStep(2) && isOld(), [M], X.tag(c1.g, "B1 机房 · 1# 主机控制柜｜W01P 把现在出水 7 ℃ 报上云", WTOP, TG));
@@ -132,6 +134,8 @@ export function mountFx1(ctx, { M, isOld, isNew, wxTmr, CLOUD1, FB1, FB2, path48
   // 效果牌：挂在 1# 主机控制柜右边（北边，压在旁边主机配电柜的门上，照 a2-fx.js），第 5 步负荷、功率跟着滚（tick 里改字）
   const EFF_AT = [c1.w / 2 + 0.44, c1.h * 0.36, c1.d / 2 + 0.05];
   const effTag = item(() => fxOn() && t() >= AT(4) && t() < AT(5), [M], X.tag(c1.g, "", EFF_AT, TG));
+  // 1# 主机筒体上、控制柜后上方那一点（控制柜局部坐标，11-18 从第 5 步镜头打射线量的）：第 5 步效果牌做成气泡指着它——11-18 用户截图圈了挂在主机配电柜门上的效果牌：「容易看不出是指向哪里，怕人误会」
+  const SHELL = [-0.31, 0.44, -0.64], SHELL_UP = [-0.31, 0.85, -0.64];
 
   // ---------- 飞线、光点 ----------
   // 第 3 步：W01P 天线 → 云（蓝，照第 2 条客房 → 云那根）。方式一 1# 主机柜顶天线；方式二 1# 飞奕箱顶天线（a1-box.js 交出来的 tip1）
@@ -171,11 +175,12 @@ export function mountFx1(ctx, { M, isOld, isNew, wxTmr, CLOUD1, FB1, FB2, path48
   VIEW.fx1ci = () => ({ box: cabBox(c1, 0.36), dir: [1, 0.2, -0.42], pad: 1.02 });
   VIEW.fx1cbi = () => ({ box: union(cabBox(FB1, 0.05), cabBox(c1, 0.36)), dir: [1, 0.2, -0.32], pad: 1.02 });
   // 5 局部：柜门开着，W01P、柜顶指令牌、柜子旁边的效果牌一屏（照 a2-fx.js 的 b2fxeff / b2fxeffb）
-  VIEW.a1fxeff = () => ({ box: union(cabBox(c1, 0.3), ptBox(V(c1, EFF_AT), 0.3), ptBox(V(c1, CMD_NEAR), 0.12)), dir: [1, 0.2, -0.42], pad: 1.04 });
-  VIEW.a1fxeffb = () => ({ box: union(cabBox(FB1, 0.05), cabBox(c1, 0.3), ptBox(V(c1, EFF_AT), 0.3), ptBox(V(c1, CMD_NEAR), 0.12)), dir: [1, 0.2, -0.32], pad: 1.04 });
+  VIEW.a1fxeff = () => ({ box: union(cabBox(c1, 0.3), ptBox(V(c1, SHELL_UP), 0.3), ptBox(V(c1, CMD_NEAR), 0.12)), dir: [1, 0.2, -0.42], pad: 1.04 }); // SHELL_UP：效果气泡在主机筒体上方，留出它的位置
+  VIEW.a1fxeffb = () => ({ box: union(cabBox(FB1, 0.05), cabBox(c1, 0.3), ptBox(V(c1, SHELL_UP), 0.3), ptBox(V(c1, CMD_NEAR), 0.12)), dir: [1, 0.2, -0.32], pad: 1.04 });
+  const SAY_RIGHT = [CLOUD1[0] + 1.1, CLOUD_SAY[1], CLOUD1[2]]; // 云旁牌、云旁小程序手机的右头（牌子约 4 m 宽，中心在 CLOUD_SAY）
   // 全局（fx.wide；第 1、3、4 步）：B1 机房（两台主机和控制柜，方式二连两个飞奕箱，左边「B1 · 制冷机房」牌）、楼外的云和云上方的牌，
   //   从南边看（S_DIR，前墙落下，照第 2 条 b2fxwide），不隔着楼板。第 1 条只涉及机房和云，楼上不框（框进来一大片空楼，主机缩成一小块）
-  VIEW.a1fxwide = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(c2, 0.3), ...(isNew() && FB1 && FB2 ? [cabBox(FB1, 0.4), cabBox(FB2, 0.4)] : []), ptBox(V(c1, WTOP), 0.2), ptBox(B1_TAG, 0.3), ptBox(CLOUD1, 0.6), ptBox(CLOUD_SAY, 0.3)), dir: S_DIR });
+  VIEW.a1fxwide = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(c2, 0.3), ...(isNew() && FB1 && FB2 ? [cabBox(FB1, 0.4), cabBox(FB2, 0.4)] : []), ptBox(V(c1, WTOP), 0.2), ptBox(B1_TAG, 0.3), ptBox(CLOUD1, 0.6), ptBox(CLOUD_SAY, 0.3), ptBox(SAY_RIGHT, 0.2)), dir: S_DIR });
 
   // ---------- 读数：功率牌（lib-a.js 读 fx.kw[fxDone ? 1 : 0]）、主机屏幕 ----------
   const kwNow = () => {
@@ -206,7 +211,6 @@ export function mountFx1(ctx, { M, isOld, isNew, wxTmr, CLOUD1, FB1, FB2, path48
   const piece = (name, root) => (X.pieces?.[name] ?? []).find((g) => { for (let p = g; p; p = p.parent) if (p === root) return true; return false; }) ?? null;
   const W01P_OLD = piece("W01P", c1.g), W01P_NEW = FB1 ? piece("W01P", FB1.g) : null;
   if (!W01P_OLD || !W01P_NEW) console.warn("第 1 条 ③：没找到柜里 / 飞奕箱里的 W01P，指引线少画一段");
-  const w01p = () => (isOld() ? W01P_OLD : W01P_NEW);
   const playingNow = () => fxOn() && t() < dur;
   // 楼外的云朵图标（lib-a.js 的 CLOUD_ICON，没放进 ctx）：SIG 里正好在云位置上的那个 sprite（旁边的小程序手机往右挪了半米，认不错）
   let cloudIco = null;
@@ -214,12 +218,12 @@ export function mountFx1(ctx, { M, isOld, isNew, wxTmr, CLOUD1, FB1, FB2, path48
   const inCab = () => playingNow() && t() >= AT(3) + G && t() < AT(5); // 第 4 步后半（拉近柜子）、第 5 步
   const guide = createGuide(ctx)
     .arrow(() => playingNow() && !wide() && t() < AT(1), nowTag, () => W01[0].C?.screen) // 第 1 步局部：现状牌 → 主机控制柜门上的屏幕（冷冻出水 7.0 ℃）
-    .focus(() => playingNow() && t() >= AT(1) + FLY && t() < AT(2), cloudIcon, { glow: false }) // 第 2 步：云平台图标高亮（橙色描边、别处淡一层）。11-18 用户：「也不用要加箭头，你做个高亮效果也行」
+    .arrow(() => playingNow() && t() >= AT(1) + FLY && t() < AT(2), hot, cloudIcon) // 第 2 步：大牌做成气泡贴在云平台上，云平台图标染浅蓝、别处淡一层（11-18 用户：「也不用要加箭头，你做个高亮效果也行」）
     .arrow(() => inCab() && isOld(), cmdOld, () => W01P_OLD) // 第 4 步后半起：指令牌 → 柜里的 W01P
     .arrow(() => inCab() && isNew(), cmdNew, () => W01P_NEW)
     .focus(() => inCab() && isOld(), [W01P_OLD].filter(Boolean))
     .focus(() => inCab() && isNew(), [W01P_NEW].filter(Boolean))
-    .arrow(() => playingNow() && t() >= AT(4) && t() < AT(5), () => w01p(), effTag, { dash: () => t() < ROLL[1] }); // 第 5 步：W01P → 效果牌（主机少出力，功率跟着降）
+    .arrow(() => playingNow() && t() >= AT(4) && t() < AT(5), effTag, () => V(c1, SHELL), { glow: false }); // 第 5 步：效果牌做成气泡贴在 1# 主机上（主机少出力，功率跟着降）；W01P 照旧发光（上面 inCab）
 
   // ---------- 每帧（a1.js 的 tick 调；不是本条 / 不在 ③ 时把自己的动画收掉） ----------
   const W = W01[0];

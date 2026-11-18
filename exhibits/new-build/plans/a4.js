@@ -714,8 +714,10 @@ export default function planA4(ctx) {
   VIEW.a4fxchl2 = () => ({ box: union(cabBox(c1, 0.05), cabBox(FBS[0], 0.05), ptBox(V(c1, [TAGX, c1.h * 0.58, c1.d / 2]), 0.06), CMD_R()), dir: [1, 0.2, -0.32], pad: 1.02 });
   VIEW.a4fx5 = () => ({ box: union(cabBox(c1, 0.6), ptBox(V(c1, KW5), 0.15), pumpsBox(), ptBox(hzAt, 0.3), ptBox(dtAt, 0.35)), dir: [0.4, 0.5, 1] }); // ③ 第 1 步：1# 主机（出水、功率牌）+ 冷冻泵（频率、温差牌）一屏
   // ③ 第 5 步（11-17 晚，照第 2 条 b2fxeff / b2fxeffb）：柜门开着，W01P、指令牌、柜子旁边的主机效果牌一屏（原来第 6 步的 a4fx5z 随那一步取消，删了）
-  VIEW.a4fxeff = () => ({ box: union(cabBox(c1, 0.3), ptBox(V(c1, KW5), 0.3), ptBox(V(c1, CMD_AT), 0.12)), dir: [1, 0.2, -0.42], pad: 1.04 });
-  VIEW.a4fxeffb = () => ({ box: union(cabBox(FBS[0], 0.05), cabBox(c1, 0.3), ptBox(V(c1, KW5), 0.3), ptBox(V(c1, CMD_AT), 0.12)), dir: [1, 0.2, -0.32], pad: 1.04 });
+  // 1# 主机筒体上、控制柜后上方那一点（控制柜局部坐标，11-18 从第 5 步镜头打射线量的）：第 5 步效果牌做成气泡指着它——11-18 用户截图圈了挂在主机配电柜门上的效果牌：「容易看不出是指向哪里，怕人误会」（第 1 条同一台主机、同一点）
+  const SHELL = [-0.31, 0.44, -0.64], SHELL_UP = [-0.31, 0.85, -0.64];
+  VIEW.a4fxeff = () => ({ box: union(cabBox(c1, 0.3), ptBox(V(c1, SHELL_UP), 0.3), ptBox(V(c1, CMD_AT), 0.12)), dir: [1, 0.2, -0.42], pad: 1.04 });
+  VIEW.a4fxeffb = () => ({ box: union(cabBox(FBS[0], 0.05), cabBox(c1, 0.3), ptBox(V(c1, SHELL_UP), 0.3), ptBox(V(c1, CMD_AT), 0.12)), dir: [1, 0.2, -0.32], pad: 1.04 });
   VIEW.a4pump5 = () => ({ box: union(pumpsBox(), ptBox(hzAt, 0.3), ptBox(dtAt, 0.35), ptBox(zhanAt, 0.4)), dir: [0.4, 0.5, 1] });
   // ③ 全局（a4-fx.js 的 fx.wide0；方案顶层 P.wide 补上以后用那个）：这一条涉及的几处一屏——两台主机和 1# 控制柜、冷冻泵、冷冻水总管、配电室原有集控箱和 4# 柜
   //   （方式二连 4# 柜旁的飞奕箱、1# 主机旁的飞奕箱）、3F / 4F 客房和温度计、楼外的云，连全局那几块位置牌；从南边看剖面（S_DIR）
@@ -778,7 +780,7 @@ export default function planA4(ctx) {
     .arrow(() => step5i(S4.down) && at5('a4fxchl2') && isNew() && ft() >= TL.hand[0], cmdNew5, () => W01P_N)
     .focus(() => ((step5i(S4.down) && at5('a4fxchl') && ft() >= TL.hand[0]) || (step5i(S4.eff) && at5('a4fxeff'))) && isOld(), [W01P_O].filter(Boolean))
     .focus(() => ((step5i(S4.down) && at5('a4fxchl2') && ft() >= TL.hand[0]) || (step5i(S4.eff) && at5('a4fxeffb'))) && isNew(), [W01P_N].filter(Boolean))
-    .arrow(() => step5i(S4.eff) && at5('a4fxeff', 'a4fxeffb'), () => (isOld() ? W01P_O : W01P_N), kw5, { dash: () => ft() < TL.roll[1] }) // 第 5 步：W01P → 柜旁效果牌（负荷、功率跟着降）
+    .arrow(() => step5i(S4.eff) && at5('a4fxeff', 'a4fxeffb'), kw5, () => V(c1, SHELL), { glow: false }) // 第 5 步：效果牌做成气泡贴在 1# 主机上（负荷、功率跟着降；11-18 起，原来是 W01P → 柜旁效果牌的箭头）
     .arrow(() => step5i(S4.pump) && at5('a4q4w') && isOld(), () => (ft() < TL.vfd[0] ? sensO : vfdO), () => q4) // 第 6 步局部：温度传感器 → FQ24 牌 → FQ24
     .arrow(() => step5i(S4.pump) && at5('a4link5') && isNew(), () => (ft() < TL.vfd[0] ? sensN : vfdN), () => FQ24_N)
     .focus(() => step5i(S4.pump) && at5('a4q4w') && isOld(), [q4].filter(Boolean))

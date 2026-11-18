@@ -85,6 +85,7 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
     const FI = FB.inside, FZP = FI.position.z, HOME = FB.g.position.clone();
     const st = { drop: 0 };
     anim(nm(`b${n}`), [M], (u) => (st.drop = 1 - ease(u)), 0.9); // 挂箱那一步：箱子从上面落到位
+    ctx.newBox?.(nm(`b${n}`), FB.g, () => st.drop < 0.001); // 落到位那一刻起浅蓝闪两下，表示是新加的（11-18 用户，lib-a.js 的 newBox）
     block(FI, [-0.118, R, 0], [0.118, R + 0.03, 0.012], MAT.steel); // 导轨（标准箱自带）
     for (const x of [-0.105, 0.105]) block(FB.g, [x - 0.012, -0.07, -D / 2], [x + 0.012, 0, -D / 2 + 0.03], MAT.steel); // 底下两个支架，落在主机筒体上（和旁边控制柜一样）
     // 坐标换算：箱子安装板 → 主机控制柜 → 世界（箱子在原位时）；主机控制柜 z → 箱子安装板 z
