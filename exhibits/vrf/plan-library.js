@@ -17,13 +17,13 @@ export const LIB = { open: false, plan: null, stage: 1, step: 0, way: null, qty:
 
 // PLANS：{ 序号: 方案 }；fly(cam)：镜头去哪（cam 是方案里写的镜头名，场景自己认）；onChange()：块 / 步 / 装法 / 台数变了，场景按 LIB 刷三维
 export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPlay = () => {} }) {
-  const S = { seq: null, stage: 1, step: 0, qty: {}, way: {} };
+  const S = { seq: null, stage: 1, step: 0, qty: {}, way: {}, tab: {} };
   for (const [seq, p] of Object.entries(PLANS)) S.qty[seq] = Object.fromEntries(p.calc.map((c) => [c.key, c.def]));
 
   // ---------- 装法：ways: [{ key, name, steps, stages: { n: {...} }, products }]，选中的装法盖在方案上 ----------
   const wayI = (seq) => Math.min(S.way[seq] ?? 0, (PLANS[seq]?.ways?.length ?? 1) - 1);
   const wayOf = (seq) => PLANS[seq]?.ways?.[wayI(seq)] ?? null;
-  const stageOf = (P, n) => ({ ...P.stages?.[n], ...wayOf(S.seq)?.stages?.[n] });
+  const stageOf = (P, n) => ({ ...P.stages?.[n], ...wayOf(S.seq)?.stages?.[n], ...P.tabStages?.[S.tab[S.seq] ?? 0]?.[n] }); // tabStages：右上角选第几个 tab 时，替换某几块的文字 / 小步骤（11-18 室内取电）
   const stepsOf = (P) => wayOf(S.seq)?.steps ?? P.steps ?? [];
   const productsOf = (P) => wayOf(S.seq)?.products ?? P.products ?? [];
   // 这一条有哪几块：方案写 blocks: [1, 3, 5] 只出这几块（11-11 用户：38 只留 原本状态 / 推荐产品 / 节能效益），不写就是 ①～⑥
@@ -87,7 +87,7 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
     const q = Object.fromEntries(bomOf(S.seq).map(([n, n2]) => [n, n2]));
     const was = renderKit.q ?? {}; // 数量变了跳一下（11-12 用户：加 A03FG 看不出来）
     renderKit.q = q;
-    kit.innerHTML = productsOf(P).map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="../../thumbs/${name.replace(/\//g, "_")}.png" alt=""><span>${name}</span>${q[name] != null ? `<em class="lib-qty${was[name] != null && was[name] !== q[name] ? " bump" : ""}">× ${q[name]}</em>` : ""}<a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a></button>`).join("")
+    kit.innerHTML = productsOf(P).map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="${P.thumbs?.[name] ?? `../../thumbs/${name.replace(/\//g, "_")}.png`}" alt=""><span>${name}</span>${q[name] != null ? `<em class="lib-qty${was[name] != null && was[name] !== q[name] ? " bump" : ""}">× ${q[name]}</em>` : ""}${P.noLink?.includes(name) ? "" : `<a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a>`}</button>`).join("") // thumbs：方案自己给的缩略图；noLink：产品库里没有的不出 ↗
 ;
   }
 
@@ -99,7 +99,8 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
     const st = stageOf(P, S.stage);
     const steps = stepsOf(P), n = Math.max(1, steps.length);
     const list = blocksOf(P), at = list.indexOf(S.stage);
-    let eye = `${NUM[at]} ${STAGES[S.stage - 1]} · ${at + 1} / ${list.length}`;
+    const nameOf = (k) => P.names?.[k] ?? STAGES[k - 1]; // 方案可以改块名（11-17 集中控制：第 4 块叫「预设安装」）
+    let eye = `${NUM[at]} ${nameOf(S.stage)} · ${at + 1} / ${list.length}`;
     let say = st.say ?? "";
     let more = "";
     if (S.stage === 4 && steps.length) (eye += ` · 第 ${S.step + 1} / ${n} 步`), (say = steps[S.step].text);
@@ -108,22 +109,34 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
         <div class="lib-bom">${bomRows(S.seq)}</div>`;
     // 右上角切换（11-13 用户：底部右上角一个切换按钮区分预警动画和分户计费）：方案写 tab: "名字"，同一组（tabGroup）的方案排成一排，点了换方案
     //   11-13 改：方案库目录里集中控制、分户计费是分开的两条，各自打开时右上角只显示自己这一条，不再互相切换
-    const tabHtml = P.tab ? `<div class="lib-ways lib-tabs"><span class="on">${esc(P.tab)}</span></div>` : "";
-    detail.innerHTML = `<div class="lib-eye"><span>${eye}</span>${tabHtml}${S.stage >= 2 || P.waysAll ? wayHtml(P) : ""}</div><p class="lib-say">${esc(say)}</p>${more}`;
+    //   11-18 用户：同一条方案里也能有几种做法（tabs: ["集中控制（室外取电）", "集中控制（室内取电）"]），右上角排成一排点着切换，当前选中的记在 S.tab[方案号]
+    const tabHtml = P.tabs?.length > 1
+      ? `<div class="lib-ways lib-tabs">${P.tabs.map((x, i) => `<button type="button" data-lib-tab="${i}" class="${(S.tab[S.seq] ?? 0) === i ? "on" : ""}">${esc(x)}</button>`).join("")}</div>`
+      : P.tab ? `<div class="lib-ways lib-tabs"><span class="on">${esc(P.tab)}</span></div>` : "";
+    detail.innerHTML = `<div class="lib-eye"><span>${eye}</span>${tabHtml}${S.stage >= 2 || P.waysAll ? wayHtml(P) : ""}</div><p class="lib-say">${esc(say)}</p>${subHtml(st)}${more}`;
     prevBtn.disabled = at <= 0 && !(S.stage === 4 && S.step > 0);
     nextBtn.disabled = at >= list.length - 1 && !(S.stage === 4 && S.step + 1 < n);
     prevBtn.title = S.stage === 4 && S.step > 0 ? "上一步（←）" : "上一块（←）";
-    nextBtn.title = S.stage === 4 && S.step + 1 < n ? "下一步（→）" : at < list.length - 1 ? `下一块：${STAGES[list[at + 1] - 1]}（→）` : "";
+    nextBtn.title = S.stage === 4 && S.step + 1 < n ? "下一步（→）" : at < list.length - 1 ? `下一块：${nameOf(list[at + 1])}（→）` : "";
     stages.style.gridTemplateColumns = `repeat(${list.length}, minmax(0, 1fr))`;
     stages.innerHTML = list.map((k, i) => {
       const fill = i < at ? 100 : i > at ? 0 : k === 4 ? Math.round(((S.step + 1) / n) * 100) : 100;
-      return `<button type="button" class="lib-chip${S.stage === k ? " on" : i < at ? " done" : ""}" data-lib-stage="${k}" style="--p:${fill}%"><span>${NUM[i]}</span>${STAGES[k - 1]}</button>`;
+      return `<button type="button" class="lib-chip${S.stage === k ? " on" : i < at ? " done" : ""}" data-lib-stage="${k}" style="--p:${fill}%"><span>${NUM[i]}</span>${nameOf(k)}</button>`;
     }).join("");
   }
 
+  // 动画分步骤（11-17 用户：把动画的每一步都分步骤在下面 UI 显示）：方案写 stages[n].substeps: ["…", …]；场景播到第 i 步调 __lib.setSub(i)
+  let subAt = -1;
+  const subHtml = (st) => (st.substeps ? `<ol class="lib-sub-steps">${st.substeps.map((t, i) => `<li class="${i < subAt ? "done" : i === subAt ? "on" : ""}" data-lib-sub="${i}" title="从这一步开始播"><i>${i + 1}</i>${esc(t.split("|").pop())}</li>`).join("")}</ol>` : "");
+  function setSub(i, forward = false) {
+    if (forward && i < subAt) return;
+    subAt = i;
+    detail.querySelectorAll(".lib-sub-steps li").forEach((li, k) => { li.classList.toggle("on", k === i); li.classList.toggle("done", k < i); });
+  }
   function apply({ move = true } = {}) {
+    subAt = -1;
     const P = S.seq && PLANS[S.seq];
-    Object.assign(LIB, { plan: P || null, stage: S.stage, step: S.step, way: P ? wayOf(S.seq)?.key ?? null : null, qty: P ? S.qty[S.seq] : {} });
+    Object.assign(LIB, { plan: P || null, stage: S.stage, step: S.step, way: P ? wayOf(S.seq)?.key ?? null : null, qty: P ? S.qty[S.seq] : {}, tab: P?.tabs ? P.tabs[S.tab[S.seq] ?? 0] : P?.tab ?? null });
     banner.innerHTML = P ? bannerHtml(P) : "";
     banner.classList.toggle("on", !!(LIB.open && P && S.stage === 5 && banner.innerHTML));
     renderPlayer();
@@ -206,6 +219,9 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
   panel.addEventListener("click", (e) => {
     if (!LIB.open) return;
     const t = e.target;
+    // 点小步骤：从这一步开始播（11-17 用户）
+    const sb = t.closest("[data-lib-sub]");
+    if (sb) { try { onPlay(LIB, Number(sb.dataset.libSub)); } catch (err) { console.warn("方案库：播放出错，已跳过：", err); } return; }
     const st = t.closest("[data-lib-stage]");
     // 点进度条上的块：有动画的块（stages[n].play）点了就播（11-12 用户：点「原本状态」才开始播；打开页面、左右翻块不播）
     if (st) {
@@ -213,6 +229,8 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
       if (stageOf(PLANS[S.seq], S.stage).play) try { onPlay(LIB); } catch (err) { console.warn("方案库：播放出错，已跳过：", err); }
       return;
     }
+    const tb = t.closest("[data-lib-tab]");
+    if (tb) { const i = Number(tb.dataset.libTab); if ((S.tab[S.seq] ?? 0) !== i) { S.tab[S.seq] = i; apply({ move: false }); } return; }
     const sw = t.closest("[data-lib-switch]");
     if (sw) return select(Number(sw.dataset.libSwitch));
     const wy = t.closest("[data-lib-way]");
@@ -267,6 +285,6 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
   new ResizeObserver(panelTop).observe(panel);
   panelTop();
 
-  window.__lib = { open, close, select, setStage, setStep, setWay, back, fwd, S, LIB };
+  window.__lib = { open, close, select, setStage, setStep, setWay, back, fwd, setSub, S, LIB };
   return { open, close, renderKit, get isOpen() { return LIB.open; } };
 }
