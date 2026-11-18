@@ -221,6 +221,15 @@ export default function planC8(ctx) {
   const stopDots = {}; // 两种装法各一套：方式一从 8# 电控箱出发，方式二从飞奕箱出发
   stopDots.old = STOP.map((k) => pulse(SIG, path([ebBottom(7), [TXR, RY + 0.05, ebBottom(7)[2]], [TXR, RY + 0.05, TZ], ...busTo(k)]), { color: DOT, r: 0.04 }));
   stopDots.new = STOP.map((k) => pulse(SIG, path([[NB.x, ROOF + NB.stand, NB.z], [NB.x, RY + 0.05, NB.z], [NB.x, RY + 0.05, TZ], ...busTo(k)]), { color: DOT, r: 0.04 }));
+  // ③ 第 4 步：W01P 到 3#、4#、7# 那几段 485 线亮起来（叠一根一亮一暗的亮绿，照 01 第 3 条「线亮 + 光点贴线跑」；ctx.wire 自己拆成横平竖直）
+  const BUS_GLOW = new THREE.MeshBasicMaterial({ color: '#7dffa8', transparent: true, opacity: 0.9, toneMapped: false, depthTest: false, depthWrite: false }); // 不被走线槽挡板挡：线在槽里
+  const glowBus = (pts) => { const m = ctx.wire ? ctx.wire(world, pts, 0.014, GREEN) : pipe(world, pts, 0.014, GREEN); m.material = BUS_GLOW; m.renderOrder = 8; return m; };
+  const busGlow = {
+    old: STOP.map((k) => glowBus([ebBottom(7), [ebBottom(7)[0], RY + 0.05, ebBottom(7)[2]], [TXR, RY + 0.05, ebBottom(7)[2]], [TXR, RY + 0.05, TZ], ...busTo(k)])),
+    new: STOP.map((k) => glowBus([[NB.x, ROOF + NB.stand, NB.z], [NB.x, RY + 0.05, NB.z], [NB.x, RY + 0.05, TZ], ...busTo(k)])),
+  };
+  item(() => local8(S8.bus) && OLD(), ME, ...busGlow.old);
+  item(() => local8(S8.bus) && !OLD(), ME, ...busGlow.new);
 
   // =====================================================================================================
   // 方式二：飞奕箱（新加，挂在支架上、门朝南、贴飞奕标）：上排导轨 75W开关电源 + 30W开关电源 + W01P，下排导轨 8 个 WTEE
@@ -738,6 +747,7 @@ export default function planC8(ctx) {
     fxGuide.tick(dt);
     const bu = fx && t > TL.bus[0] && t < TL.bus[1] ? (t - TL.bus[0]) / (TL.bus[1] - TL.bus[0]) : null;
     stopDots.old.forEach((f) => f(old ? bu : null)), stopDots.new.forEach((f) => f(on && !old ? bu : null));
+    BUS_GLOW.opacity = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(T * 6));
     const vu = fx && t > TL.vfd[0] && t < TL.vfd[1] ? (t - TL.vfd[0]) / (TL.vfd[1] - TL.vfd[0]) : null;
     vDot.old(old ? vu : null), vDot.new(on && !old ? vu : null);
     // ⑤ 牌子
