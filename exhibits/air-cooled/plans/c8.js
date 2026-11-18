@@ -28,7 +28,6 @@ import { span } from '../fx-steps.js';
 import { FX_TABLE } from '../plan-fx-table.js';
 import { TL, S8, fx8, fx8Way, inSpan, camAt } from './c8-fx.js';
 import { createGuide } from '../fx-guide.js';
-import { doorShim } from './door-shim.js';
 import { spreadTags } from './ov-spread.js';
 
 export const META = { mode: 15, name: '风冷热泵 · 单台机组启停 + 电动阀关多余水路', products: ['W01P', '30W开关电源', '电动阀', '变频器'] };
@@ -74,7 +73,6 @@ export default function planC8(ctx) {
   // 本条自己画的线（11-18 照 01 第 1 条）：用 ctx.wire（横平竖直、圆弧拐角、哑光皮）——照 01 标准的条在 ④ 接这根线的那一步一根根长出来（lib-ac.js 的 growWire）；485 绿线带一点自发光
   const pipeW = (parent, pts, r, col) => (ctx.wire ? ctx.wire(parent, pts, r, col, { glow: col === GREEN ? 0.5 : 0 }) : pipe(parent, pts, r, col));
   const M = META.mode, ME = [M];
-  doorShim(ctx); // ③ 分步演示开关柜门时 DOORS.ebox 会报错（plan-library.js 的 doorsTo），先垫上
   const L = ctx.loc ?? ((a, b) => `${a}<br>${b}`), RF = ctx.RF ?? '屋面';
   const V3 = THREE.Vector3;
   const N0 = COUNT(PRESET);

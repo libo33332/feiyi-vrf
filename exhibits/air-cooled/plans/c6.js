@@ -16,7 +16,6 @@ import { FX_TABLE } from "../plan-fx-table.js";
 import { span } from "../fx-steps.js";
 import { TL, S6, fx6, fx6Way, inSpan } from "./c6-fx.js";
 import { createGuide } from "../fx-guide.js";
-import { doorShim } from "./door-shim.js";
 import { lcd } from "./c7-parts.js";
 import { spreadTags } from "./ov-spread.js";
 
@@ -25,7 +24,6 @@ export const META = { mode: 12, name: "风冷热泵 · 主机 + 已有变频器 
 export default function planC6(ctx) {
   const { X, THREE, LIB, item, world, ROOF, FLOORS, PXS, PZ, SIG, W01, EB, M8, LPC, NB, VFD_Z, vfdTag, pumpTag, dtTag, S_AT, R_AT, sS, sR, oFq, nFq, nW, oPsu, nPsu, WZ, TX, TY, MODS_C, PUMPS = [], VIEW, ptBox, union, box3, cabBox, ebBox, modsBox, V, link, sprite, drawCloud, BLUE, ORANGE, TG, has, o485Dot, n485Dot, otwDots, ntwDots, nWwDot, nAntTip, X0 = -7.8, FCUS = [] } = ctx;
   const M = META.mode;
-  doorShim(ctx); // ③ 分步演示开关柜门时 DOORS.ebox 会报错（plan-library.js 的 doorsTo），先垫上
   const V3 = THREE.Vector3;
   const L = ctx.loc ?? ((a, b) => `${a}<br>${b}`), RF = ctx.RF ?? "屋面";
   const OLD = () => LIB.way !== "new";
@@ -42,7 +40,7 @@ export default function planC6(ctx) {
   // 楼外的云（11-18 标准第 5 条：放在楼外、比室外地坪 3.8 m 高）：客房在楼的西半边、主机在屋面，云放西墙外 4 m、比屋面低一点（原来在楼前 3F 高度的半空，像加装的设备）
   const CLOUD6 = [X0 - 4.0, ROOF - 0.6, 0];
   const CV6 = new V3(...CLOUD6);
-  const groups = mountGroups(ctx, { modes: [M], count: () => LIB.qty?.chillers ?? 1, inBox: () => !OLD() });
+  const groups = mountGroups(ctx, { modes: [M], count: () => LIB.qty?.chillers ?? 1, inBox: () => !OLD(), cloudOut: true }); // cloudOut：⑤ 的云放楼东墙外（lib-rows.js，11-18 bbx-03a 加的开关）
   const pr = mountPumpRow(ctx, { modes: [M], pumps: () => LIB.qty?.pumps ?? 2, systems: () => LIB.qty?.systems ?? 1 });
   const moreStats = X.tag(world, "", [-0.6, FLOORS[0] - 0.5, -3.6], `${TG} tag-warn`);
 
@@ -224,7 +222,7 @@ export default function planC6(ctx) {
   VIEW.c6fxVfd = () => ({ box: union(...VX.map((x) => ptBox(V(LPC.g, [x, 1.58, VFD_Z]), 0.22)), ptBox(V(LPC.g, [0, 2.14, 0]), 0.08)), dir: [0.1, 0.1, 1] }); // 两台变频器正面（屏幕、读数牌），差不多正对着
   // ④ 总览：头顶多框一截空（ROOF + 5.2）——首页嵌着时取景从顶上 86 px 起，屋面那几块编号牌正好压在安装进度卡底下（11-18 复核）
   VIEW.c6inst0 = () => ({ box: union(roomsBox(2), modsBox(), ptBox(S_AT, 0.4), ptBox(R_AT, 0.4), ...(OLD() ? [cabBox(LPC, 0.4)] : [cabBox(NB, 0.6)]), ...Object.values(OV_AT).map((p) => ptBox(p, 0.5)), ptBox([MC[0], ROOF + 5.2, MC[2]], 0.05)), dir: S_DIR, pad: 1.04 });
-  VIEW.c6row = () => ({ box: union(groups.box(), pr.box()), dir: [0.35, 0.7, 1] });
+  VIEW.c6row = () => ({ box: union(groups.box(), pr.box(), ptBox(groups.cloud, 0.6)), dir: [0.35, 0.7, 1] }); // 楼外的云也框进来
   VIEW.c6stat6 = () => ({ box: union(roomsBox(3), ptBox(CLOUD6, 0.6)), dir: [0.3, 0.12, 1] });
   VIEW.c6pump6 = () => ({ box: pr.box(), dir: [0.3, 0.6, 1] });
 
@@ -329,6 +327,8 @@ export default function planC6(ctx) {
       },
     ],
     fx: fx6(""),
+    // ③ 里总管两支温度传感器的名字牌换成实时读数（lib-ac.js 的 senLive 钩子，11-18 bbx-03a 加）：回水那支跟着温差升，正在变时外圈一闪一闪
+    senLive: (k) => { const s = senNow(); return k === "S" ? `${RF} · 供水总管｜<b>${s.sup} ℃</b>` : { html: `${RF} · 回水总管｜<b>${(s.sup + s.dT).toFixed(1)} ℃</b>${s.moving ? " ↑" : ""}`, moving: s.moving }; },
     calc: [
       { key: "chillers", label: "主机台数（一组模块算 1 台）", def: 1, min: 1, max: 20, cam: "c6row" },
       { key: "stats", label: "原温控器数", def: 2, min: 1, max: 40, cam: "c6stat6" },
@@ -358,6 +358,8 @@ export default function planC6(ctx) {
     return { set: 26, fan: "自动", room: 22 };
   };
   let T = 0, boardTag = null;
+  const SEN = { sup: 7, dT: 2.5, moving: false };
+  const senNow = () => SEN; // tick 每帧写，senLive 读（lib-ac.js 的 updates 在方案 tick 之前跑，晚一帧，看不出来）
   function tick(dt, mode) {
     T += dt;
     const on = LIB.open && mode === M, fx = on && fxNow(), t = fx ? LIB.fxT : 0, old = OLD();
@@ -384,6 +386,7 @@ export default function planC6(ctx) {
     const kHz = fx ? span(t, ...TL.hz) : 0, kP = fx ? span(t, ...TL.pump) : 0, kD = fx ? span(t, ...TL.dt) : 0;
     const hzV = Math.round(50 - 10 * kHz), hzP = Math.round(50 - 10 * kP), dT = 2.5 + 2 * kD, vSet = fx && t >= TL.vset[0] ? 40 : 50;
     plan.fxFlow = 1 - 0.2 * kP;
+    Object.assign(SEN, { sup, dT, moving: fx && inSpan(LIB, M, TL.dt) });
     const outC = 7 + 2 * kC;
     html(chlTag, `${RF} · 风冷模块组（8 台，算 1 台主机）｜出水 ${kC > 0 ? old_("7") : ""}<b>${outC.toFixed(1)} ℃</b>${kC > 0 ? "" : " 常年不调"}<br>机组功率 <b>${Math.round(120 - 12 * kC)} kW</b>${kC >= 1 ? " ↓ 约 10%" : ""}（示意）`, { "tag-warn": kC === 0, "tag-cmd": kC > 0, "tag-a3moving": fx && inSpan(LIB, M, TL.chl) });
     ctx.out7Tag && (ctx.out7Tag.userData.hidden = true); // 共用那块不带位置，这一条用 chlTag

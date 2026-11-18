@@ -25,7 +25,6 @@ import { span } from '../fx-steps.js';
 import { FX_TABLE } from '../plan-fx-table.js';
 import { TL, S7, fx7, fx7Way, inSpan, camAt } from './c7-fx.js';
 import { createGuide } from '../fx-guide.js';
-import { doorShim } from './door-shim.js';
 
 export const META = { mode: 14, name: '风冷热泵 · 定频泵增加变频器', products: ['FQ24', '变频器', '温度传感器'] };
 
@@ -43,7 +42,6 @@ export default function planC7(ctx) {
   // 本条自己画的线（11-18 照 01 第 1 条）：用 ctx.wire（横平竖直、圆弧拐角、哑光皮）——照 01 标准的条在 ④ 接这根线的那一步一根根长出来（lib-ac.js 的 growWire）；485 绿线带一点自发光
   const pipeW = (parent, pts, r, col) => (ctx.wire ? ctx.wire(parent, pts, r, col, { glow: col === GREEN ? 0.5 : 0 }) : pipe(parent, pts, r, col));
   const M = META.mode, ME = [M];
-  doorShim(ctx); // ③ 分步演示开关柜门时 DOORS.ebox 会报错（plan-library.js 的 doorsTo），先垫上
   const L = ctx.loc ?? ((a, b) => `${a}<br>${b}`), RF = ctx.RF ?? '屋面';
   const V3 = THREE.Vector3;
   const N0 = COUNT(PRESET);
@@ -618,6 +616,22 @@ export default function planC7(ctx) {
       SC.tag.userData.pieceVis = !away && !has('c7Fix') && !atSc() && !atVc() && !camIn('c7oDoor', 'c7feed'); // 看新变频柜时收：800 宽时这块牌压在右上角按钮上
       // 温度传感器自己的名字牌（产品件的牌子）：镜头在柜子那边时它在画面边上被切成半截，收起
       for (const sn of SENS) if (sn.g.userData.tag) sn.g.userData.tag.userData.hidden = atCabs();
+      // ③ 里两支总管温度传感器自己的名字牌换成实时读数（照 01 第 3 条；这两支是本条自己建的，不走 lib-ac.js 的 senLive 钩子）：
+      //   回水那支跟着温差升、正在变时外圈一闪一闪；出了 ③ 换回原字（locSwap 下一帧再换成「在哪 + 是什么」）
+      SENS.forEach((sn, i) => {
+        const el = sn.g.userData.tag?.element;
+        if (!el) return;
+        if (fx) {
+          const mv = inSpan(LIB, M, TL.dt), h = i ? `${RF} · 回水总管｜<b>${(7 + dT).toFixed(1)} ℃</b>${mv ? ' ↑' : ''}` : `${RF} · 供水总管｜<b>7.0 ℃</b>`;
+          el.dataset.c7orig ??= el.innerHTML;
+          if (el.dataset.c7h !== h || el.innerHTML !== el.dataset.c7n) (el.innerHTML = h), (el.dataset.c7h = h), (el.dataset.c7n = el.innerHTML);
+          el.classList.toggle('tag-a3moving', mv && i === 1);
+        } else if (el.dataset.c7h != null) {
+          el.innerHTML = el.dataset.c7orig;
+          delete el.dataset.c7h, delete el.dataset.c7orig, delete el.dataset.c7n;
+          el.classList.remove('tag-a3moving');
+        }
+      });
       // 转换开关（调试那一步从「手动」转到「自动」）、运行灯、变频器屏幕
       knobU = stepIs('vgo') ? Math.min(1, knobU + dt / 1.2) : done ? 1 : 0;
       const powered = old ? has('oVfd') : has('vpw');

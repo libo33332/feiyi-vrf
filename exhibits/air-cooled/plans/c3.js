@@ -15,14 +15,12 @@ import { FX_TABLE } from "../plan-fx-table.js";
 import { span } from "../fx-steps.js";
 import { TL, S3, fx3, fx3Way, inSpan } from "./c3-fx.js";
 import { createGuide } from "../fx-guide.js";
-import { doorShim } from "./door-shim.js";
 
 export const META = { mode: 9, name: "风冷热泵 · 本地风盘温控器更换4G", products: ["F18G"] };
 
 export default function planC3(ctx) {
   const { X, THREE, LIB, item, world, FLOORS, SIG, VIEW, ptBox, union, box3, WZ, TG, TX, TY, X0 = -7.8, FCUS = [], link, sprite, drawCloud, BLUE, ORANGE } = ctx;
   const M = META.mode;
-  doorShim(ctx); // ③ 分步演示开关柜门时 DOORS.ebox 会报错（plan-library.js 的 doorsTo），先垫上
   const V3 = THREE.Vector3;
   const L = ctx.loc ?? ((a, b) => `${a}<br>${b}`);
   let plan = null;
