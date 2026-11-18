@@ -82,6 +82,33 @@ export function refreshPrices() {
 }
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && subs.size && refreshPrices());
 
+// 方案的内部资料（2026-11-16 用户：评估节能空间、理想客户、不适合安装、保底措施、保底追加投资只给内部账号看，分享给客户的链接里不显示）。
+//   和价格一样不在网页文件里，连字段名都从接口拿（GET <根>/api/notes）；角色开了「能看内部资料」（perms.notes）才去要，
+//   没登录、没权限、客户分享页（ShareView 不用这个）都不发请求。一次拿全部方案，按方案号取。
+export const notesOn = (me) => me?.status === "user" && !!me.perms?.notes;
+let notesP = null;
+const noteSubs = new Set();
+const loadNotes = () => (notesP ??= SHARE ? Promise.resolve(null) : loadMe().then((me) => (notesOn(me) ? api("notes") : null)).catch(() => null));
+// undefined：还在要；null：这个人看不到；{ fields: [[键, 字段名]], notes: { 方案号: { 键: 内容 } } }
+export function useNotes() {
+  const [v, setV] = useState(undefined);
+  useEffect(() => {
+    let on = true;
+    const get = () => loadNotes().then((x) => on && setV(x));
+    get();
+    noteSubs.add(get);
+    return () => void ((on = false), noteSubs.delete(get));
+  }, []);
+  return v;
+}
+// 后台保存了内部资料、或从别的标签页切回来：重新要一遍（只在已经显示内部资料的页面上）
+export function refreshNotes() {
+  notesP = null;
+  meP = null; // 账号信息也重新问：后台刚关了这个角色的「能看内部资料」，切回来这一块就没了
+  noteSubs.forEach((get) => get());
+}
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && noteSubs.size && refreshNotes());
+
 // 登录页：登录完回到现在这一页（#next= 放在网址的 # 后面，免得网址里的 & 被当成登录页自己的参数；线上 nginx 跳登录页也是这样带的）
 export const loginHref = () => siteUrl("login/") + "#next=" + location.pathname + location.search;
 export async function logout() {

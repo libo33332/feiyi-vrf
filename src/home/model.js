@@ -6,6 +6,7 @@ import MAP from "../../data/index-map.json";
 import PRODUCTS from "../../data/products.json";
 import SCENARIOS from "../../data/scenarios.json";
 import { SCENES } from "../scenes.js";
+import { INSTALLATION_EQUIPMENT, SCHEME_DEVICE_REPLACEMENTS } from "../../data/installation-equipment.js";
 
 const SLUGS = new Set(SCENES.map((s) => s.slug));
 for (const [k, v] of Object.entries(MAP)) if (!k.startsWith("_") && !SLUGS.has(v[0])) console.error(`data/index-map.json 第 ${k} 行对应的场景文件夹 ${v[0]} 不在 src/scenes.js 里`);
@@ -28,11 +29,12 @@ const similar = (a, b) => {
   A.forEach((x) => B.has(x) && n++);
   return n / Math.max(1, Math.min(A.size, B.size));
 };
-function productOf(raw) {
+function productOf(raw, line) {
   const name = raw.replace(/[（(].*$/, "").trim(); // 原文有的把用量写进了设备名括号里
   const key = name.replace(/\+/g, "");
   if (ALIAS[key] || ALIAS[name]) return ALIAS[key] || ALIAS[name];
   if (IDS.includes(name)) return name;
+  if ((name === "FQ71" && line === 206) || name === "FQ23S") return "";
   if (isCode(name))
     return IDS.filter((id) => isCode(id) && (id.startsWith(name) || stem(id) === stem(name))).sort((a, b) => a.length - b.length)[0] || "";
   const n = key.replace(/变送器/g, "传感器").replace(/计$/, "传感器");
@@ -44,18 +46,42 @@ function productOf(raw) {
   return score >= 0.5 ? best : "";
 }
 const PRODUCT = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
-// 原文设备名 → 产品库型号（对不上给 ""）。后台价格表用：服务器上按旧写法存的价（例如「比例调节阀」），前台其实按哪个型号的价显示
 export const productIdOf = productOf;
-function deviceOf(raw, use) {
-  const id = productOf(raw), p = PRODUCT[id];
+const RETROFIT_SCHEMES = new Set([47, 59, 78, 143, 155, 161, 169, 185, 191, 195, 201, 206, 214, 221, 228, 237, 242, 263]);
+function deviceOf(raw, use, line) {
+  if (RETROFIT_SCHEMES.has(line) && raw.includes('变送器')) {
+    const reference = raw.includes('回风') ? '风道温度传感器' : '温度传感器';
+    return { raw, name: raw, use, img: thumbOf(reference), id: '', tip: '探头与变送器成套；图为外形参考，信号制式、采集端及供电待核定' };
+  }
+  if (raw === 'FQ23S' || raw === 'FQ71' && [59, 206].includes(line)) {
+    const reference = raw === 'FQ23S' ? 'FQ23' : 'FQ71A';
+    return { raw, name: raw, use, img: thumbOf(reference), id: '', tip: raw === 'FQ23S' ? 'FQ23 系列外形参考，FQ23S 外观和接口待确认' : line === 206 ? '系列外壳参考；须确认调节型，不能用开关型替代' : '原文未定子型号；FQ71A 外形参考，测温接口和上云方式待核定' };
+  }
+  if (line === 161 && /室外.*温湿度/.test(raw)) return { raw, name: raw, use, img: thumbOf('室外温湿度传感器'), id: '', tip: '室外型外壳参考，4G 版本与平台数据接口待核定' };
+  if (line === 206 && raw === '比例调节阀') return { raw, name: raw, use, img: thumbOf('电动阀'), id: '', tip: '比例执行器、控制信号与反馈须成套选型；图为阀体参考' };
+  const id = productOf(raw, line), p = PRODUCT[id];
   if (!p) return { raw, name: raw.replace(/[（(].*$/, "").trim(), use, img: "", id: "" };
   return { raw, name: p.third ? p.name : p.id, use, img: thumbOf(id), id };
 }
 
 export const TREE = INDEX.tree;
+// ways（2026-11-13，目前只有 8、18 两条）：按 3D 的两种装法各一套交付清单，第三项是算法（说明见 data/index-tree.json 的「_说明」），在 cart.js 里算
 export const SCHEMES = Object.fromEntries(
-  Object.entries(INDEX.schemes).map(([l, s]) => [l, { ...s, devices: s.devices.map(([name, use]) => deviceOf(name, use)) }]),
+  Object.entries(INDEX.schemes).map(([l, s]) => [
+    l,
+    {
+      ...s,
+      devices: (SCHEME_DEVICE_REPLACEMENTS[l] ?? s.devices).map(([name, use]) => deviceOf(name, use, Number(l))),
+      // 第四项是显示名（2026-11-17：「标准箱」显示成「飞奕标准箱（外箱）」）：清单显示它，价格、手动数量照旧按第一项的名字（priceKey，cart.js 的 itemOf）
+      ways: s.ways?.map((w) => ({ ...w, devices: w.devices.map(([name, use, calc, show]) => ({ ...deviceOf(name, use, Number(l)), calc, ...(show && { name: show, priceKey: name }) })) })) ?? null,
+      // pick（2026-11-16，12、24 两条的室内温度计二选一）：of 那一行换成选中的产品，opts 第 0 个是默认（cart.js 的 cartOf 换）
+      pick: s.pick ? { ...s.pick, opts: s.pick.opts.map((o) => ({ ...o, dev: deviceOf(o.id, "", Number(l)) })) } : null,
+    },
+  ]),
 );
+export const installationEquipmentOf = (line) => (INSTALLATION_EQUIPMENT[line] ?? []).map(equipment => ({
+  ...equipment, raw: equipment.name, use: equipment.rule, id: equipment.id ?? "", img: equipment.id || equipment.referenceId ? thumbOf(equipment.id ?? equipment.referenceId) : "",
+}));
 export const NODE = {}, PARENT = {};
 (function index(nodes, up) {
   for (const n of nodes) (NODE[n.l] = n), (PARENT[n.l] = up), n.c && index(n.c, n.l);

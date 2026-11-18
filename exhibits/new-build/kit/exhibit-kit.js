@@ -91,6 +91,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
 
   // ---------- 点击聚焦 ----------
   let flight = null;
+  document.addEventListener("visibilitychange", () => { if (flight) flight.lastTime = performance.now(); });
   function focusOn(entry, { done, skipAction = false } = {}) {
     const bounds = new THREE.Box3().setFromObject(entry.root);
     const centre = bounds.getCenter(new THREE.Vector3());
@@ -313,26 +314,38 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: centre.clone().add(dir.multiplyScalar(cab ? Math.max(1.6, cab.h * 1.6) : Math.max(2.6, bounds.getSize(new THREE.Vector3()).length() * 6))), toTarget: centre, done: () => startPulse(name, g) };
   }
   function endPulse() {
-    for (const { o, orig, copy } of pulse.swaps) (o.material = orig), copy.forEach((m) => m.dispose());
+    for (const { o, orig, copy, flash } of pulse.swaps) {
+      // 副本先复原成和原来一样；闪的时候材质被别处换走了（切块时方案库虚化存的是副本），就不换回、不释放，免得把虚化冲掉或留下橙色
+      for (const { m, base } of flash) base.color ? m.color.copy(base.color) : (m.emissive.copy(base.emissive), (m.emissiveIntensity = base.intensity));
+      if (o.material === copy) (o.material = orig), flash.forEach(({ m }) => m.dispose());
+    }
     pulse = null;
   }
+  // 闪的颜色；能自发光的材质（three.js 里这几种才有 emissive）调自发光，别的材质（MeshBasicMaterial 的屏幕、贴字面板等）把颜色往橙色拉
+  const PULSE = new THREE.Color("#ff8a1f");
+  const canGlow = (m) => (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial) && m.emissive?.isColor;
   function startPulse(name, g) {
     if (pulse) endPulse();
     const bounds = new THREE.Box3().setFromObject(g);
-    // 只让产品自己的网格发光：把它用到的材质换成可调自发光的副本，闪完再换回去
+    // 只让产品自己的网格闪：把它用到的材质换成副本，闪完再换回去。
+    //   11-17 用户：点了 W01P / 30W 开关电源的产品卡，画面就定死了——原来给没有自发光的材质（MeshBasicMaterial）硬加 emissive，
+    //   three.js 渲染时去读它没有的 emissive 参数就报错，每帧循环从此停掉。现在没有自发光的材质改成变颜色，着色器材质等不动
     const swaps = [];
     g.traverse((o) => {
       if (!o.isMesh || !o.material) return;
       const orig = o.material;
+      const flash = [];
       const copy = [].concat(orig).map((m) => {
+        const glow = canGlow(m);
+        if (!glow && (m.isShaderMaterial || !m.color?.isColor)) return m;
         const c = m.clone();
-        if (!c.emissive) c.emissive = new THREE.Color();
-        c.emissive.set("#ff8a1f");
-        c.emissiveIntensity = 0;
+        if (glow) (c.emissive.copy(PULSE), (c.emissiveIntensity = 0));
+        flash.push({ m: c, base: glow ? { emissive: m.emissive.clone(), intensity: m.emissiveIntensity } : { color: m.color.clone() } });
         return c;
       });
+      if (!flash.length) return;
       o.material = Array.isArray(orig) ? copy : copy[0];
-      swaps.push({ o, orig, copy });
+      swaps.push({ o, orig, copy: o.material, flash });
     });
     pulse = { swaps, t: 0 };
     closeCallout();
@@ -524,7 +537,7 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     if (pulse) {
       pulse.t += dt;
       const a = pulse.t < 1.6 ? Math.max(0, Math.sin((pulse.t / 0.8) * Math.PI)) : 0; // 闪两下
-      for (const { copy } of pulse.swaps) for (const m of copy) m.emissiveIntensity = a * 0.9;
+      for (const { flash } of pulse.swaps) for (const { m, base } of flash) base.color ? m.color.copy(base.color).lerp(PULSE, a * 0.6) : (m.emissiveIntensity = a * 0.9);
       if (pulse.t > 1.6) endPulse();
     }
     for (const fn of tickers) fn(dt, result, st);
@@ -534,7 +547,9 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     flow.speed.value = result.flowSpeed ?? 1;
     flow.time.value += dt * 0.9 * (result.flowSpeed ?? 1);
     if (flight) {
-      flight.t = Math.min(1, flight.t + dt / 1.1);
+      const flightDelta = document.hidden || flight.paused?.() ? 0 : flight.lastTime == null ? dt : Math.max(0, (now - flight.lastTime) / 1000);
+      flight.lastTime = now;
+      flight.t = Math.min(1, flight.t + flightDelta / (flight.duration ?? 1.1));
       const e = flight.t < 0.5 ? 4 * flight.t ** 3 : 1 - (-2 * flight.t + 2) ** 3 / 2;
       camera.position.lerpVectors(flight.fromPos, flight.toPos, e);
       controls.target.lerpVectors(flight.fromTarget, flight.toTarget, e);
@@ -555,8 +570,9 @@ export function createExhibit({ modes, state, solve, view, inputs = [], baseline
     window.__scene = { THREE, scene, camera, controls, state: st, setMode, focusOn, FOCUS, pieces, world, modes, PIPES };
   };
   // 镜头飞到指定位置（场景自己的演示动画用）
-  const flyTo = (pos, target) => (flight = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...pos), toTarget: new THREE.Vector3(...target) });
-  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, flyTo, state: st, start, $, setCardFilter: (fn) => ((cardFilter = fn), syncPanel()), setMode, modes, onPanel: (fn) => panelHooks.push(fn), refreshPanel: () => syncPanel(), camera, controls };
+  const flyTo = (pos, target, options = {}) => (flight = { t: 0, lastTime: performance.now(), ...options, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: new THREE.Vector3(...pos), toTarget: new THREE.Vector3(...target) });
+  const cancelFlight = () => { flight = null; };
+  return { ...stage, world, pieces, piece, product, tag, din, cabinet, toggle, focusable, airFlow, onFrame: (fn) => tickers.push(fn), running, flowing, flyTo, isFlying: () => !!flight, cancelFlight, state: st, start, $, setCardFilter: (fn) => ((cardFilter = fn), syncPanel()), setMode, modes, onPanel: (fn) => panelHooks.push(fn), refreshPanel: () => syncPanel(), camera, controls };
 }
 
 // 平滑跟随

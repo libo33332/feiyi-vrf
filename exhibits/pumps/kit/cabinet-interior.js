@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { modelUrl } from '../../../src/scene-kit.js';
+import { liteProduct } from '../product-lite.js';
 
 // 照搬自外滩源项目（waitanyuan-realistic/src/cabinet-interior.js），只改了模型路径和集水井箱的模块（FQ24）
 
@@ -63,9 +64,9 @@ export const CABINET_LAYOUTS = {
     ducts: [420, 170, -70, -310, -440],
     items: [
       ...modules(-204, 31, 289, ['FQ31', 'KZ', 'NO', 'NC', 'YY', 'YY', 'YY', 'II', 'IO', 'FQ31']),
-      { kind: 'ai6', x: 138, y: 291, w: 90, h: 128 },
+      { kind: 'ai6', x: 142, y: 291, w: 96, h: 96 },
       ...modules(-204, 31, 53, ['KZ', 'NO', 'NC', 'YY', 'YY', 'II', 'IO', 'FQ31']),
-      { kind: 'ai6', x: 82, y: 53, w: 80, h: 124 },
+      { kind: 'ai6', x: 79, y: 53, w: 96, h: 96 },
       terminals(155, 53, 8, 'X1'), terminals(195, 53, 4, 'X2'),
       { kind: 'rcd', x: -184, y: -191, w: 65, h: 98 },
       { kind: 'filter', x: -112, y: -191, w: 55, h: 72 },
@@ -198,7 +199,7 @@ export const CABINET_LAYOUTS = {
     items: [
       { kind: 'psu', x: -235, y: 230, w: 40, h: 126 },
       ...modules(-190, 31, 230, ['FQ31', 'KZ', 'NO', 'NC', 'YY', 'YY', 'YY', 'II', 'IO', 'FQ31']),
-      { kind: 'ai6', x: 160, y: 230, w: 80, h: 124 },
+      { kind: 'ai6', x: 160, y: 230, w: 96, h: 96 },
       { kind: 'rcd', x: -235, y: 20, w: 63, h: 94 },
       { kind: 'filter', x: -170, y: 20, w: 42, h: 72 },
       ...modules(-120, 31, 20, ['KZ', 'NO', 'NC', 'YY', 'YY', 'YY', 'II', 'IO', 'FQ31']),
@@ -790,18 +791,19 @@ export function buildCabinetInterior(size, key, environmentMap) {
         leads(spread(9, x - w * 0.4, w * 0.1), y, h * 0.49, back + d * 0.8 + 3);
         break;
       }
-      case 'ai6': {
-        // 6 路模拟量输入模块：浅灰壳、上下两排绿色插拔端子、状态灯
-        box(x, y, back, w * 0.75, h * 0.66, d, '#d9dcde');
-        for (const side of [-1, 1]) {
-          box(x, y + side * h * 0.4, back, w, h * 0.2, d * 0.7, '#cfd2d4');
-          box(x, y + side * h * 0.4, back + d * 0.7, w * 0.9, h * 0.12, 6, '#2fa14a');
-          for (let index = 0; index < 9; index++) disc(x - w * 0.4 + index * w * 0.1, y + side * h * 0.4, back + d * 0.7 + 6.4, 1.5, 1, '#c9a13b');
-        }
-        // 6 路通道灯：接了传感器的前 4 路慢闪采样，后 2 路空着不亮
-        for (let index = 0; index < 6; index++) led(x - w * 0.25 + index * w * 0.1, y + h * 0.22, back + d + 0.4, 1.5, '#52f07a', index < 4 ? 1 : 3);
-        label('6路模拟量输入', x, y - 2, back + d + 0.2, w * 0.66, 10, '#24292d');
-        leads(spread(6, x - w * 0.4, w * 0.1), y, h * 0.46, back + d * 0.7 + 3);
+      case 'ai6':
+      case 'aiz': {
+        // 2026-11-14 用户：换成产品库的「模拟量输入模块」模型（中盛科技，和产品页是同一个）。
+        // 原来两种都是代码画的：ai6 照图纸画的 6 路模块，aiz 照现场照片画的同一家的模块。
+        // 模型等比缩到图上的外框（w × h）里、背面贴导轨；离镜头 5 米以外只画一个盒子，走近了才加载真模型（../product-lite.js）。
+        const AI = [128, 123.1, 44.6]; // 产品库里这款的宽、高、深（毫米，11-14 量的）；产品库换了尺寸不一样的模型要跟着改
+        const model = liteProduct('模拟量输入模块', { size: AI, far: 5, anchor: 'center', fit: [w * k, h * k] });
+        model.position.set(x * k, y * k, back * k);
+        group.add(model);
+        // 引线：上排 7 组端子，下排右边 1 组（电源、第 8 路），位置按上面的外形估
+        const fitted = Math.min(w / AI[0], h / AI[1]), mw = AI[0] * fitted, mh = AI[1] * fitted;
+        leads(spread(7, x - mw * 0.31, mw * 0.103), y, mh * 0.5 - 2, back + 28 * fitted, [1]);
+        leads(spread(2, x + mw * 0.2, mw * 0.1), y, mh * 0.5 - 2, back + 28 * fitted, [-1]);
         break;
       }
       case 'jci': {

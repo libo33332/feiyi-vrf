@@ -10,6 +10,9 @@ import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { PRODUCTS } from "../../src/product-models.js";
 import SCENARIOS from "../../data/scenarios.json";
+import { mountLibrary, LIB } from "./plan-library.js";
+import plan1 from "./plans/s1.js";
+import plan2 from "./plans/s2.js";
 
 // 页面壳（顶栏、箭头、底部面板）由 build-scenes.mjs 统一生成；大屏标题、数据看板、控制面板在这里补上
 document.body.insertAdjacentHTML("beforeend", `
@@ -128,7 +131,7 @@ const roleOf = (u) => {
 
 // ---------- 控制逻辑 ----------
 function runSchedules(t0, t1) {
-  if (S.demo) return;
+  if (S.demo || S.noCloud) return; // noCloud：方案库 ① 原本状态、④ 还没装好时，还没有云端日程
   for (const s of S.schedules) {
     if (!s.en) continue;
     for (const [key, on] of [["on", true], ["off", false]]) {
@@ -589,8 +592,11 @@ function wallUnit(u) {
   // 供电链：墙上 86 插座 ← FD02G 套插式控制器插在插座上 ← 内机电源线插头插在 FD02G 上（插座、插头放大 2 倍便于看清）
   const sx = u.x + 0.75, sy = y0 + 1.72, wz = -D / 2;
   u.fdAt = new THREE.Vector3(sx, sy + 0.05, wz + 0.12); // 动画里信号从这里发出 / 收到
-  box(0.172, 0.172, 0.012, MT.white, [sx, sy, wz + 0.006]);
-  for (const dx of [-0.03, 0.03]) box(0.008, 0.026, 0.004, MT.slot, [sx + dx, sy + 0.02, wz + 0.013]);
+  const sockG = new THREE.Group(); // 墙上插座单独一组：方案库柜机那条（lib=2）里整组藏掉
+  world.add(sockG);
+  u.sockG = sockG;
+  box(0.172, 0.172, 0.012, MT.white, [sx, sy, wz + 0.006], sockG);
+  for (const dx of [-0.03, 0.03]) box(0.008, 0.026, 0.004, MT.slot, [sx + dx, sy + 0.02, wz + 0.013], sockG);
   const fd = product("FD02G", 0.0015); // 套插控制器，长边约 170 mm，放大 1.5 倍
   u.fdG = fd;
   world.add(fd);
@@ -608,9 +614,17 @@ function wallUnit(u) {
     const front = wz + 0.014 + (bx.max.z - bx.min.z);
     // 内机电源插头：插在 FD02G 正面的插孔上，电源线沿墙上到内机右下角
     const py = sy + h * 0.18, pz = front + 0.03;
-    box(0.07, 0.08, 0.06, MT.white, [sx, py, pz]);
-    pipe([[sx, py + 0.04, pz], [sx, y0 + 2.04, pz], [u.x + 0.4, y0 + 2.04, pz], [u.x + 0.4, y0 + 2.18, wz + 0.12]], 0.007, MT.cord, 0.05);
-    tag(fd, "FD02G", [0, (bx.max.y - bx.min.y) / fd.scale.y + 20, 0], "tag tag-fd", FAR.fd);
+    // 插头和电源线放一组：方案库安装动画里整组前后挪（直接插墙上 / 拔出来 / 插在 FD02G 上）
+    const cordG = new THREE.Group();
+    world.add(cordG);
+    box(0.07, 0.08, 0.06, MT.white, [sx, py, pz], cordG);
+    pipe([[sx, py, pz + 0.03], [sx, py, pz + 0.075], [sx, y0 + 2.04, pz + 0.075], [u.x + 0.4, y0 + 2.04, pz + 0.075], [u.x + 0.4, y0 + 2.18, wz + 0.12]], 0.007, MT.cord, 0.03, cordG); // 先从插头往外伸、再往上，不贴着 FD02G 正面
+    const dst = u.wallDev ?? u; // 方案库柜机那条先开、模型后到：挂机的这几项记到 wallDev，别盖掉柜机的
+    dst.plugG = cordG;
+    u.plugIn = pz - (wz + 0.045); // 插头从插在 FD02G 上退到直接插墙上要往回挪多少
+    dst.fdHome = fd.position.clone();
+    const ft = tag(fd, "FD02G", [0, (bx.max.y - bx.min.y) / fd.scale.y + 20, 0], "tag tag-fd", FAR.fd);
+    if (u.cabOn) cordG.visible = ft.visible = false;
   };
   mount();
   fd.addEventListener("loaded", mount);
@@ -629,7 +643,7 @@ function wallUnit(u) {
   air.frustumCulled = false;
   world.add(air);
   const parts = Array.from({ length: N }, (_, k) => ({ t: k / N, lat: rnd() - 0.5 }));
-  return { g, led, frame, label, air, parts, body, face, flap, beam, ir: 0 };
+  return { g, led, frame, label, air, parts, body, face, flap, beam, ir: 0, u };
 }
 // 外机：东墙外机位，正面朝 +x（风扇面朝外）
 function outdoorUnit(u, zO) {
@@ -675,6 +689,166 @@ for (let f = 0; f < NF; f++) {
 }
 const O3 = [];
 for (const u of S.units) { U3[u.i] = wallUnit(u); O3[u.i] = outdoorUnit(u, ROUTES[u.i].zO); }
+
+// ---------- 柜机（只给方案库第 2 条「柜机 · 集中控制」用，平时藏着）----------
+// 2026-11-12 用户：照壁挂机复制做柜机。每台挂机正下方贴后墙放一台落地柜机（照 01 new-build C 楼的柜机）：
+//   上段出风百叶 + 显示窗，下段前面板可开（左边铰链），里面后板上一块托板，FD01G 横装在托板上，下面是电控盒（主板、继电器、端子排）。
+//   记录的字段和 wallUnit 一样（g、led、frame、label、air、parts、body、face、flap、beam），lib=2 时 U3 换成它，frame() 照常刷。
+const showTree = (g, v) => { g.visible = v; g.traverse((o) => o.isCSS2DObject && (o.visible = v)); }; // CSS2D 标签不跟着父件藏
+const WALL3 = U3.slice();
+const CAB3 = [];
+function cabUnit(u) {
+  const y0 = u.f * H, CW = 0.5, CD = 0.32, CH = 1.75, ys = 1.05;
+  const g = new THREE.Group();
+  g.position.set(u.x, y0, -D / 2 + CD / 2 + 0.01);
+  world.add(g);
+  const body = MT.unit.clone(), face = MT.white.clone(), dark = mat("#2c3034"), cream = mat("#f1ead6", { rough: 0.6 });
+  // 上段实心机身；下段空腔：深色背板、两侧板、底板
+  box(CW, CH - ys, CD - 0.02, body, [0, (ys + CH) / 2, -0.01], g);
+  box(CW, 0.04, CD - 0.02, body, [0, 0.02, -0.01], g);
+  for (const x of [-CW / 2 + 0.0075, CW / 2 - 0.0075]) box(0.015, ys, CD - 0.02, body, [x, ys / 2, -0.01], g);
+  box(CW - 0.03, ys, 0.02, dark, [0, ys / 2, -CD / 2 + 0.01], g);
+  // 正面：出风口（深色）+ 三道导风百叶、上段面板、显示窗
+  box(CW - 0.06, 0.32, 0.015, MT.slot, [0, 1.54, CD / 2 - 0.012], g);
+  for (let k = 0; k < 3; k++) box(CW - 0.07, 0.05, 0.03, face, [0, 1.445 + k * 0.1, CD / 2 - 0.005], g);
+  box(CW, 0.33, 0.02, face, [0, ys + 0.165, CD / 2 - 0.01], g); // 上段面板（ys～1.38）
+  box(0.18, 0.05, 0.006, new THREE.MeshStandardMaterial({ color: "#10233a", emissive: "#ff7a2a", emissiveIntensity: 0.25 }), [0, 1.245, CD / 2 + 0.002], g);
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 6), new THREE.MeshStandardMaterial({ color: "#888" }));
+  led.position.set(0.15, 1.245, CD / 2 + 0.004);
+  g.add(led);
+  // 下段里：托板（FD01G 装在上面）、电控盒（灰底板 + 米白主板 + 一排继电器 + 端子排 + 线槽）
+  const zb = -CD / 2 + 0.022;
+  box(CW - 0.03, 0.18, 0.03, cream, [0, ys - 0.11, zb + 0.015], g);
+  box(0.42, 0.5, 0.012, mat("#9ea4a8", { rough: 0.5, metal: 0.4 }), [0, 0.49, zb + 0.006], g);
+  box(0.22, 0.22, 0.006, mat("#ece6d2", { rough: 0.6 }), [-0.07, 0.61, zb + 0.015], g);
+  for (let k = 0; k < 6; k++) box(0.02, 0.04, 0.027, mat("#1d2023"), [-0.11 + k * 0.026, 0.67, zb + 0.031], g);
+  box(0.13, 0.05, 0.023, mat("#1d2023"), [0.125, 0.665, zb + 0.023], g);
+  box(0.4, 0.04, 0.033, mat("#1d2023"), [0, 0.27, zb + 0.028], g);
+  // FD01G：外面包一层组，模型载入后居中、背面贴着托板；方案库里整组挪进挪出、放大缩小
+  const fdG = new THREE.Group();
+  fdG.position.set(0.02, ys - 0.11, zb + 0.032);
+  g.add(fdG);
+  const m = product("FD01G", 0.0012);
+  fdG.add(m);
+  let placed = false;
+  const place = () => {
+    const bx = new THREE.Box3().setFromObject(m);
+    if (placed || bx.isEmpty()) return;
+    placed = true;
+    g.updateMatrixWorld(true);
+    const lc = fdG.worldToLocal(bx.getCenter(new THREE.Vector3())), lmin = fdG.worldToLocal(bx.min.clone());
+    m.position.x -= lc.x;
+    m.position.y -= lc.y;
+    m.position.z -= lmin.z;
+    // 线按 FD01G 在家（装好）时的外框画，换到柜机自己的坐标里
+    const b2 = new THREE.Box3().setFromObject(m), home = fdG.position, dz = home.z - (zb + 0.032);
+    const lo = fdG.worldToLocal(b2.min.clone()).add(home), hi = fdG.worldToLocal(b2.max.clone()).add(home);
+    lo.z -= dz; hi.z -= dz;
+    try { drawWires(lo, hi); } catch (err) { console.warn("柜机 FD01G 接线没画出来：", err); }
+  };
+  m.addEventListener?.("loaded", place);
+  m.children[0]?.addEventListener?.("loaded", place);
+  tag(fdG, "FD01G", [0, 0.11, 0.06], "tag tag-fd", FAR.fd);
+  // FD01G → 主板的线（11-13 用户给参考图 32 改）：FD01G 底边右侧 4 个插口，从左到右「温度 / DC5V IR / RTU / 电量」，
+  //   插了 3 个（RTU 空着）：每个插口插一只白色小插头，两根线从插头往下出，到托板下沿并成一束往左，再下到主板左上角。
+  //   插口位置按 FD01G 模型的外框算（模型载入后 place() 里画）；线放在 wireG，FD01G 装到位才显示（syncWire）。
+  const wireG = new THREE.Group();
+  wireG.visible = false;
+  g.add(wireG);
+  const PORTS = [[0.616, ["#e07a2a", "#d8a428"], "温度"], [0.715, ["#f2f2ee", "#1d2023"], "DC5V IR"], [0.902, ["#c83a2c", "#1d2023"], "电量"]]; // [插口中心在宽度上的位置, 两根线的颜色, 插口名]
+  // 接线动画（11-13 用户：要看出一根一根接上）：线的路径从主板那头起、走到 FD01G 插口下面（这样「长」出来就是从主板往插口走），
+  //   插头跟着线头走，到了插口下面再往上推进插口。ports[k] = { plug, py, tubes, name }；setWires(rec, t) 摆到第 t 根（小数 = 这根接到一半）。
+  const ports = [];
+  const drawWires = (lo, hi) => {
+    const yb = lo.y, zf = hi.z - 0.003, wx = hi.x - lo.x;
+    PORTS.forEach(([fr, cols, name], k) => {
+      const cx = lo.x + wx * fr;
+      const plug = box(0.011, 0.008, 0.008, MT.white, [cx, yb - 0.004, zf], wireG); // 插头
+      const tubes = cols.map((c, j) => {
+        const x = cx + (j ? 0.0022 : -0.0022), z = zf + 0.001 + j * 0.0015, yy = ys - 0.215 - (k * 2 + j) * 0.004, xl = -0.17 + (k * 2 + j) * 0.004;
+        pipe([[-0.155, 0.69, zb + 0.03], [xl, 0.72, z], [xl, yy, z], [x, yy, z], [x, yb - 0.008, z]], 0.0016, mat(c), 0.012, wireG);
+        return wireG.children.at(-1);
+      });
+      ports.push({ plug, py: plug.position.y, tubes, name, at: new THREE.Vector3(cx, yb, zf) });
+    });
+    box(0.03, 0.01, 0.025, mat("#f4f4f1"), [-0.162, ys - 0.24, zb + 0.04], wireG); // 线卡
+    setWires(rec, rec.wireT);
+  };
+  // 前面板：左边铰链，开着 rotation.y = -1.7
+  const lid = new THREE.Group();
+  lid.position.set(-CW / 2, 0.04, CD / 2 - 0.02);
+  box(CW - 0.008, ys - 0.045, 0.02, face, [CW / 2, (ys - 0.045) / 2, 0.01], lid);
+  g.add(lid);
+  // 「红外」光束在柜机里换成 FD01G → 主板的信号线闪一下（ir(u) 照常触发）
+  const a = new THREE.Vector3(-0.15, ys - 0.11, zb + 0.06), b = new THREE.Vector3(-0.07, 0.66, zb + 0.06);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, a.distanceTo(b), 8, 1, true), new THREE.MeshBasicMaterial({ color: "#00e5ff", transparent: true, opacity: 0, depthWrite: false }));
+  beam.position.copy(a).add(b).multiplyScalar(0.5);
+  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  beam.userData.noGlow = true; // highlight() 别给它加 emissive：MeshBasicMaterial 没有这个 uniform，渲染会报错、整个画面停住
+  g.add(beam);
+  const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(CW + 0.12, CH + 0.1, CD + 0.1)), new THREE.LineBasicMaterial({ color: "#ef8a26" }));
+  frame.position.y = CH / 2;
+  frame.visible = false;
+  g.add(frame);
+  const label = tag(g, `${u.no} <b></b>`, [0, CH + 0.3, 0.1], "tag", FAR.unit);
+  LOD.at(-1).always = () => S.sel === u.i;
+  // 出风粒子：从上段出风口往前吹（frame() 里往前、往下飘）
+  const N = 40, geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  const air = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.09, transparent: true, opacity: 0.85, depthWrite: false }));
+  air.position.set(u.x, y0 + 1.55, g.position.z + CD / 2 + 0.05);
+  air.frustumCulled = false;
+  air.visible = false;
+  world.add(air);
+  const parts = Array.from({ length: N }, (_, k) => ({ t: k / N, lat: (Math.random() - 0.5) * 0.6 })); // 不用 rnd()：别打乱场景里后面按种子出的故障
+  g.updateMatrixWorld(true);
+  const fdAt = g.localToWorld(fdG.position.clone().add(new THREE.Vector3(0, 0, 0.04)));
+  showTree(g, false);
+  const rec = { g, led, frame, label, air, parts, body, face, flap: new THREE.Group(), beam, ir: 0, u, lid, fdG, fdAt, fdHome: fdG.position.clone(), wireG, ports, wireT: PORTS.length };
+  place(); // 模型已经在缓存里时这里就画线（rec 要先有）
+  return rec;
+}
+// 柜机接线摆到第 t 根：每根前 75% 线从主板长到插口下面（插头跟着线头走），后 25% 插头往上推进插口；t = 3 全接好，0 一根没有
+function setWires(r, t) {
+  r.wireT = t;
+  r.ports.forEach((p, k) => {
+    const q = Math.min(1, Math.max(0, t - k)), grow = Math.min(1, q / 0.75), push = Math.max(0, (q - 0.75) / 0.25);
+    for (const m of p.tubes) {
+      const n = m.geometry.index.count, seg = 60; // 一段 = 10 圈 × 6
+      m.geometry.setDrawRange(0, Math.floor((n / seg) * grow) * seg);
+      m.visible = grow > 0;
+    }
+    p.plug.visible = grow > 0;
+    p.plug.position.y = p.py - 0.022 * (1 - push) - (grow < 1 ? 0.03 * (1 - grow) : 0);
+  });
+}
+for (const u of S.units) CAB3[u.i] = cabUnit(u);
+// 现在是不是柜机那条（lib=2）：libKind 换过来以后为真。DEV 文字里报哪个控制器；POP 内机头上的提示牌放多高（柜机落地，牌子在机顶上）
+let kindCab = false;
+const DEV = () => (kindCab ? "FD01G" : "FD02G");
+const POP = () => (kindCab ? [0, 2.5, 0.2] : [0, 0.7, 0.25]);
+const setLid = (u, k) => { CAB3[u.i].lid.rotation.y = -1.7 * k; };
+// 挂机 ↔ 柜机：挂机、插座、FD02G、插头整套藏掉，柜机露出来；U3 和 u.fdAt / fdG / fdHome 指到柜机这套（动画、frame() 都照常用）
+function libKind(cab) {
+  if (cab === kindCab) return;
+  kindCab = cab;
+  for (const u of S.units) {
+    const Wr = WALL3[u.i], C = CAB3[u.i];
+    u.wallDev ??= { fdAt: u.fdAt, fdG: u.fdG, plugG: u.plugG, fdHome: u.fdHome };
+    const w = u.wallDev;
+    u.cabOn = cab;
+    showTree(Wr.g, !cab);
+    u.sockG.visible = !cab;
+    showTree(w.fdG, !cab);
+    if (w.plugG) w.plugG.visible = !cab;
+    for (const r of [Wr, C]) { r.air.visible = false; r.beam.material.opacity = 0; r.ir = 0; }
+    showTree(C.g, cab);
+    setLid(u, 0);
+    if (cab) Object.assign(u, { fdAt: C.fdAt, fdG: C.fdG, plugG: null, fdHome: C.fdHome, wireG: C.wireG });
+    else { Object.assign(u, w); delete u.wallDev; u.wireG = null; }
+    U3[u.i] = cab ? C : Wr;
+  }
+}
 
 // 机房 FQ12 小控制箱（方案 02）：挂西墙，柜门开着；左边 FQ12，右边一块电表计量机房三台空调的总用电；RTU 总线沿墙接三只 FD02G
 const FQ = new THREE.Group();
@@ -931,7 +1105,7 @@ function frame(dt) {
     const c = u.st === "fault" && blink % 1 > 0.5 ? "#550000" : ledColor[u.st];
     o.led.material.color.set(c);
     o.led.material.emissive.set(u.st === "off" ? "#000" : c);
-    o.frame.visible = S.sel === u.i && !thumb;
+    o.frame.visible = S.sel === u.i && !thumb && !LIB.open; // 方案库里不出选中框
     // 机身颜色跟随状态：制冷淡蓝、制热淡黄、送风淡绿、关闭淡灰、故障红白闪烁
     _uc.set(GLOW_C[run ? u.mode : u.st === "fault" ? (u.fault.seen ? "seen" : "fault") : "off"]);
     if (u.st === "fault") _uc.lerp(_white, 0.65 * pulse());
@@ -1018,7 +1192,7 @@ function live() {
   });
   fqTag.element.querySelector("b").textContent = L.fq;
   meterTag.element.querySelector("b").textContent = `${MRU.reduce((a, u) => a + u.kw, 0).toFixed(2)} kW · 今日 ${MRU.reduce((a, u) => a + u.kwh, 0).toFixed(1)} kWh`;
-  cloudTag.element.querySelector("b").textContent = S.cloud ? `${S.units.length} 台 FD02G 在线（4G）` : "已断网 · FQ12 本地运行";
+  cloudTag.element.querySelector("b").textContent = S.cloud ? `${S.units.filter((u) => u.fdG.visible).length} 台 ${DEV()} 在线（4G）` : "已断网 · FQ12 本地运行";
   cloudTag.element.classList.toggle("tag-alarm", !S.cloud);
   const wx = $("[data-wx]");
   if (wx.dataset.w !== S.weather) { wx.dataset.w = S.weather; wx.innerHTML = `${WX_ICON[S.weather]}<span>${WEATHER[S.weather].name}</span>`; }
@@ -1210,6 +1384,7 @@ toastBox.className = "toasts";
 document.body.append(toastBox);
 const TOASTS = [];
 function toast(ref, where, title, text) {
+  if (LIB.open) return; // 方案库里不弹场景自己的告警（机房空调在方案库里会被关掉，机房升温）
   const el = document.createElement("div");
   el.className = "toast";
   const unit = ref.kind === "unit";
@@ -1328,6 +1503,8 @@ function act(a, d) {
     case "strategy": setStrategy(+d.v); setPanel(true); break;
     case "demo-backup": playBackup(); break;
     case "demo-sched": playSchedule(); break;
+    case "prod-step": playProduct(+d.v, { stopAt: +d.v }); break; // 方案库 ② 推荐产品：点哪一步只看哪一步
+    case "sched-step": playSchedule(+d.v, { lib: LIB.open, stopAt: +d.v }); break; // 点哪一步只看哪一步
     case "demo-stop": demoRun++; S.demo = false; hideDemo(); document.querySelectorAll(".tag-pop").forEach((e) => e.remove()); S.speed = 1; break;
   }
   render();
@@ -1436,6 +1613,7 @@ let clockTimer = 0;
 function hideDemo() {
   capEl.hidden = msgEl.hidden = schedEl.hidden = clockEl.hidden = true;
   clearInterval(clockTimer);
+  schedNav.classList.remove("show");
 }
 // 屏幕上某点（像素）对应到镜头前 dist 米处的三维点：信号从手机屏幕飞出去用
 function screenToWorld(x, y, dist) {
@@ -1443,11 +1621,47 @@ function screenToWorld(x, y, dist) {
   return camera.position.clone().add(v.sub(camera.position).normalize().multiplyScalar(dist));
 }
 const NOON = { name: "2F 午间", ids: ["201", "202", "203", "204"], days: "work", on: "11:30", off: "13:30", set: 26, en: true };
-async function playSchedule() {
+// 日程动画步骤条：①～⑨ + 完成，点哪一步就从哪一步看（前面的步骤照样执行一遍，但等待、动画瞬间做完，场景状态和一路看下来一样）。
+// 场景里演示时画面下方一排；方案库 ③ 节能效益里放在讲解条里（libExtra）
+const SCHED_STEPS = ["选设备", "工作日", "开关时间", "休息日 · 保存", "上传云端", "云端保存", "11:30 开机", "13:30 关机", "休息日不开", "完成"];
+const SCHED_NO = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "✓"];
+const schedStepsHtml = () => SCHED_STEPS.map((t, i) => `<button type="button" data-act="sched-step" data-v="${i}"><span>${SCHED_NO[i]}</span>${t}</button>`).join("");
+const schedNav = document.createElement("nav");
+schedNav.className = "demo-steps";
+schedNav.setAttribute("aria-label", "日程动画步骤");
+schedNav.innerHTML = schedStepsHtml();
+document.body.append(schedNav);
+let schedAt = -1;
+function markSched(k) {
+  schedAt = k;
+  markSteps("sched-step", k);
+}
+// 步骤条上标当前第几步（场景里的、方案库讲解条里的都标）
+function markSteps(act, k) {
+  document.querySelectorAll(`[data-act=${act}]`).forEach((b) => {
+    const i = Number(b.dataset.v);
+    b.classList.toggle("on", i === k);
+    b.classList.toggle("done", i < k);
+  });
+}
+// from：从第几步看（0 起）；stopAt：只放到第几步就停在那里（点步骤条时 = from，只看这一步）；lib：方案库里放（不出画面下方的步骤条，放完出节能横条）
+async function playSchedule(from = 0, { lib = false, stopAt = null } = {}) {
+  if (S.strategy !== 0) setStrategy(0);
   const run = ++demoRun, alive = () => run === demoRun;
-  if (S.strategy !== 0) { setStrategy(0); return; } // setStrategy 会再调一次本函数
+  let cur = 0;
+  const skip = () => cur < from;
+  const W = (ms) => (skip() ? Promise.resolve() : wait(ms));
+  // 进到第 k 步；超过 stopAt 就停（画面留在 stopAt 那一步放完的样子）
+  const at = (k) => {
+    if (stopAt != null && k > stopAt) return false;
+    cur = k;
+    markSched(k);
+    return true;
+  };
   document.querySelectorAll(".tag-pop").forEach((e) => e.remove());
   hideDemo();
+  LIBUI?.setBanner(false);
+  schedNav.classList.toggle("show", !lib);
   S.demo = true; renderBottom();
   S.speed = 1;
   const list = NOON.ids.map((id) => U[id]);
@@ -1472,6 +1686,7 @@ async function playSchedule() {
   requestAnimationFrame(() => requestAnimationFrame(() => schedEl.classList.add("in")));
   const finger = schedEl.querySelector(".ap-finger");
   const tap = async (el, apply) => {
+    if (skip()) return apply();
     finger.style.top = `${el.offsetTop + el.offsetHeight / 2 - 13}px`;
     finger.style.left = `${el.offsetLeft + el.offsetWidth - 46}px`;
     finger.style.opacity = 1;
@@ -1486,14 +1701,18 @@ async function playSchedule() {
   };
   const fill = (el) => () => { el.classList.add("set"); el.querySelector("b").textContent = el.dataset.v; };
   const rows = schedEl.querySelectorAll(".ap-row");
+  if (!at(0)) return;
   say("①", "运维人员在手机上打开飞奕云，给 2F 办公 4 台分体机设置日程");
-  await wait(1600); if (!alive()) return;
+  await W(1600); if (!alive()) return;
   await tap(rows[0], fill(rows[0])); if (!alive()) return;
+  if (!at(1)) return;
   say("②", "重复：工作日（周一至周五）");
   await tap(rows[1], () => rows[1].querySelectorAll("i").forEach((d, k) => d.classList.toggle("on", k < 5))); if (!alive()) return;
+  if (!at(2)) return;
   say("③", "工作日中午 11:30 开启、13:30 关闭");
   await tap(rows[2], fill(rows[2])); if (!alive()) return;
   await tap(rows[3], fill(rows[3])); if (!alive()) return;
+  if (!at(3)) return;
   say("④", "休息日：自动关闭，不开机");
   await tap(rows[4], () => rows[4].querySelector(".ap-sw").classList.add("on")); if (!alive()) return;
   await tap(rows[5], fill(rows[5])); if (!alive()) return;
@@ -1501,23 +1720,24 @@ async function playSchedule() {
   await tap(save, () => { save.classList.add("done"); save.textContent = "✓ 已保存，正在下发…"; }); if (!alive()) return;
   finger.style.opacity = 0;
   // 上传：信号从手机屏幕飞到云端
+  if (!at(4)) return;
   say("⑤", "日程上传到飞奕云平台");
   wide();
-  await wait(1000); if (!alive()) return;
+  await W(1000); if (!alive()) return;
   const r = save.getBoundingClientRect();
-  await packet(screenToWorld(r.left + r.width / 2, r.top + r.height / 2, 9), CLOUD_AT, "#00e5ff", 2.0, 1.2); if (!alive()) return;
-  cloudMat.emissiveIntensity = 1.2;
-  ripple(CLOUD_AT, "#00e5ff", 1.2);
+  if (!skip()) { await packet(screenToWorld(r.left + r.width / 2, r.top + r.height / 2, 9), CLOUD_AT, "#00e5ff", 2.0, 1.2); if (!alive()) return; }
+  if (!skip()) { cloudMat.emissiveIntensity = 1.2; ripple(CLOUD_AT, "#00e5ff", 1.2); }
   schedEl.classList.remove("in");
   // 日程写进平台：替换原来的 2F 办公全天日程
   const k = S.schedules.findIndex((s) => s.name === "2F 办公" || s.name === NOON.name);
   if (k >= 0) S.schedules[k] = { ...NOON }; else S.schedules.unshift({ ...NOON });
   log(`手机设置日程「${NOON.name}」：工作日 11:30 开 / 13:30 关，休息日关闭`, "ok");
   render();
+  if (!at(5)) return;
   say("⑥", "云端保存日程，到点自动下发指令给 FD02G");
-  await wait(600); if (!alive()) return;
+  await W(600); if (!alive()) return;
   schedEl.hidden = true;
-  await wait(1800); if (!alive()) return;
+  await W(1800); if (!alive()) return;
   floor2();
   // 到点执行：时钟快进到触发前 2 分钟，再一分钟一分钟走到点；到点由云端下发指令给 FD02G，FD02G 红外开关空调
   clockEl.hidden = false;
@@ -1525,13 +1745,16 @@ async function playSchedule() {
     const d = dayAt(S.day), wk = workday(wd());
     clockEl.innerHTML = `<span class="dc-d">${d.getMonth() + 1}月${d.getDate()}日 周${"日一二三四五六"[wd()]}</span><b>${hhmm(S.clock)}</b><small class="${wk ? "" : "rest"}">${wk ? "工作日" : "休息日"}</small>${clockEl.dataset.note ? `<em>${clockEl.dataset.note}</em>` : ""}`;
   };
+  clearInterval(clockTimer);
   clockTimer = setInterval(showClock, 100);
   const ff = async (day, min, ms = 1800) => {
     const t0 = now(), t1 = day * 1440 + min, st = performance.now();
+    if (skip()) { S.day = day; S.clock = min; return; }
     S.speed = 0;
     clockEl.classList.add("ff");
     clockEl.dataset.note = "⏩ 快进";
     for (;;) {
+      if (!alive()) return; // 换了一步重放：别再改时钟
       const k = Math.min(1, (performance.now() - st) / ms), t = t0 + (t1 - t0) * (1 - (1 - k) ** 3);
       S.day = Math.floor(t / 1440);
       S.clock = t % 1440;
@@ -1542,55 +1765,68 @@ async function playSchedule() {
     clockEl.dataset.note = "";
     S.speed = 1;
   };
-  const until = async (min) => { while (S.clock < min && alive()) await wait(50); };
+  const until = async (min) => {
+    if (skip()) return void (S.clock = Math.max(S.clock, min));
+    while (S.clock < min && alive()) await wait(50);
+  };
   const pops = [];
-  const pop = (u, text, cls) => pops.push(tag(U3[u.i].g, `<span>${text}</span>`, [0, 0.7, 0.25], `tag-pop ${cls}`));
+  const pop = (u, text, cls) => pops.push(tag(U3[u.i].g, `<span>${text}</span>`, POP(), `tag-pop ${cls}`));
   const clearPops = () => pops.splice(0).forEach((t) => t.removeFromParent());
   const trigger = async (on) => {
+    const sk = skip();
     clockEl.classList.add("hit");
     clockEl.dataset.note = on ? "⏰ 日程触发：开机" : "⏰ 日程触发：关机";
-    say(on ? "⑦" : "⑧", on ? "工作日 11:30 到点：云端下发开机指令到 4 只 FD02G" : "13:30 到点：云端下发关机指令到 4 只 FD02G");
-    await Promise.all(list.map((u, i) => wait(i * 150).then(() => packet(CLOUD_AT, u.fdAt, on ? "#00e5ff" : "#9ab4ff", 1.8, 0.8)))); if (!alive()) return;
-    say(on ? "⑦" : "⑧", on ? "FD02G 收到指令，发红外：4 台空调开机制冷 26 ℃" : "FD02G 收到指令，发红外：4 台空调关机");
-    for (const [i, u] of list.entries()) {
-      await wait(220); if (!alive()) return;
-      highlight(u.fdG, "#00e5ff", 1.6);
+    say(on ? "⑦" : "⑧", on ? `工作日 11:30 到点：云端下发开机指令到 4 只 ${DEV()}` : `13:30 到点：云端下发关机指令到 4 只 ${DEV()}`);
+    if (!sk) { await Promise.all(list.map((u, i) => wait(i * 150).then(() => packet(CLOUD_AT, u.fdAt, on ? "#00e5ff" : "#9ab4ff", 1.8, 0.8)))); if (!alive()) return; }
+    say(on ? "⑦" : "⑧", kindCab ? (on ? "FD01G 收到指令，经柜机主板：4 台柜机开机制冷 26 ℃" : "FD01G 收到指令，经柜机主板：4 台柜机关机") : on ? "FD02G 收到指令，发红外：4 台空调开机制冷 26 ℃" : "FD02G 收到指令，发红外：4 台空调关机");
+    for (const u of list) {
+      await W(220); if (!alive()) return;
       u.on = on;
       if (on) { u.set = NOON.set; u.mode = "cool"; }
+      if (sk) continue;
+      highlight(u.fdG, "#00e5ff", 1.6);
       ir(u);
       highlight(U3[u.i].g, on ? "#22c06b" : "#9aa6b2", 2.4);
       pop(u, on ? "● 已开机" : "○ 已关机", on ? "on" : "off");
     }
-    log(`日程「${NOON.name}」：云端 → FD02G 红外，4 台${on ? "开机 26 ℃" : "关机"}`, on ? "ok" : "info");
+    log(`日程「${NOON.name}」：云端 → ${kindCab ? "FD01G 主板" : "FD02G 红外"}，4 台${on ? "开机 26 ℃" : "关机"}`, on ? "ok" : "info");
     render();
-    await wait(3200);
+    await W(3200);
     clearPops();
     clockEl.classList.remove("hit");
     clockEl.dataset.note = "";
   };
-  await ff(S.clock < 11 * 60 + 28 ? S.day : S.day + 1, 11 * 60 + 28); if (!alive()) return;
-  while (!workday(wd())) S.day++;
+  if (!at(6)) return;
   say("⑦", "快进到工作日中午……");
+  let d = S.clock < 11 * 60 + 28 ? S.day : S.day + 1;
+  while (!workday(dayAt(d).getDay())) d++;
+  await ff(d, 11 * 60 + 28); if (!alive()) return;
   await until(11 * 60 + 30); if (!alive()) return;
   await trigger(true); if (!alive()) return;
-  await ff(S.day, 13 * 60 + 28, 1600); if (!alive()) return;
+  if (!at(7)) return;
   say("⑧", "运行两小时，到午休结束……");
+  await ff(S.day, 13 * 60 + 28, 1600); if (!alive()) return;
   await until(13 * 60 + 30); if (!alive()) return;
   await trigger(false); if (!alive()) return;
+  if (!at(8)) return;
+  say("⑨", "周六休息日……");
   let sat = S.day;
   while (dayAt(sat).getDay() !== 6) sat++;
   await ff(sat, 11 * 60 + 28, 2200); if (!alive()) return;
-  say("⑨", "周六休息日……");
   await until(11 * 60 + 30); if (!alive()) return;
   clockEl.dataset.note = "休息日 · 不执行";
   say("⑨", "周六 11:30：休息日规则生效，云端不下发，空调保持关闭");
-  list.forEach((u) => { highlight(u.fdG, "#9aa6b2", 1.8); pop(u, "休息日 · 保持关闭", "rest"); });
-  await wait(3800); if (!alive()) return;
+  if (!skip()) list.forEach((u) => { highlight(u.fdG, "#9aa6b2", 1.8); pop(u, "休息日 · 保持关闭", "rest"); });
+  await W(3800); if (!alive()) return;
   clearPops();
+  if (!at(9)) return;
   say("✓", "日程生效：工作日午间自动开、休息日自动关，全程不用人到现场");
-  S.demo = false; renderBottom();
-  await wait(5000); if (!alive()) return;
-  hideDemo();
+  // 放完：步骤条留着（全部标成看过），点哪一步就重看哪一步；场景里点「■ 停止演示」退出。方案库里字幕收起、节能横条出来
+  if (lib) {
+    await W(1600); if (!alive()) return;
+    capEl.hidden = true;
+    LIBUI?.setBanner(true);
+  }
 }
 // 跳到下一个工作日（或今天）的某个时刻，看日程执行
 function jumpTo(t) {
@@ -1625,6 +1861,7 @@ const STRATEGIES = [
 ];
 const ACT_ON = { cloud: () => !S.cloud };
 function renderBottom() {
+  if (LIB.open) return LIBUI?.renderKit(); // 方案库开着：底部面板是播放条，不重画方案按钮
   const s = STRATEGIES[S.strategy], m = MATRIX[S.strategy];
   $("[data-modes]").innerHTML = MATRIX.map((x, i) => `<button class="mode" data-act="strategy" data-v="${i}" aria-selected="${i === S.strategy}"><span>0${i + 1}</span>${x.name}<span class="mode-targets">${x.targets.map((t) => `<span class="mode-target">${BUYER[t]}</span>`).join("")}</span></button>`).join("")
     + (S.demo ? `<button class="play play-stop" data-act="demo-stop">■ 停止演示</button>` : `<button class="play" data-act="${S.strategy ? "demo-backup" : "demo-sched"}">▶ 播放${S.strategy ? "备用切换" : "日程"}动画</button>`);
@@ -1806,6 +2043,553 @@ dashEl.addEventListener("mousemove", (ev) => {
 });
 dashEl.addEventListener("mouseleave", () => { tipEl.hidden = true; if (hoverK != null) { hoverK = null; renderDash(); } });
 
+// ---------- 方案库（网址带 lib=N，见 plan-library.js 和 plans/；不带 lib 就是原来的场景）----------
+// 2026-11-12 用户定：4 块 原本状态 → 推荐产品 → 配套数量 → 节能效益。
+//   ① 原本状态：痛点——想按日程开关空调，分体机只有遥控器，不知道用什么办法设；
+//   ② 推荐产品：分步动画 FD02G 出现 → 插到插座上 → 空调插头插在 FD02G 上 → 上传云端 → 手机设日程 → 云端保存 → 下发（点哪步只看哪步）；
+//   ④ 节能效益：到点执行（11:30 开机、13:30 关机、休息日不开），点哪步只看哪步。
+// 讲的是 2F 办公那 4 台（201～204），安装拿 201 演示。块的编号照 01：1 原本状态 3 推荐产品 5 节能效益 6 配套数量。
+const LIB_N = Number(new URLSearchParams(location.search).get("lib"));
+const LIB_U = () => U["201"];
+// 镜头：home 全楼；floor2 二层办公；unit 201 内机和旁边的插座；socket 201 插座近景（内机、电源线、插座都在画面里）；wide 楼前看云平台
+const LIB_CAM = {
+  home: () => fly(HOME.target.clone(), HOME.pos.clone()),
+  floor2: () => fly(new THREE.Vector3(0.5, H + 1.9, -D / 2 + 0.8), new THREE.Vector3(2, H + 3.6, 12)),
+  unit: () => { const u = LIB_U(), p = U3[u.i].g.position.clone().lerp(u.fdAt, 0.5); fly(p, p.clone().add(new THREE.Vector3(2.4, 1.0, 6.8))); },
+  socket: () => { const a = LIB_U().fdAt, m = U3[LIB_U().i].g.position.clone().lerp(a, 0.55); fly(m, m.clone().add(new THREE.Vector3(0.9, 0.5, 3.1))); },
+  wide: () => fly(new THREE.Vector3(-8.8, 5.6, -1.5), new THREE.Vector3(1.5, 5.6, 22)),
+  // 插座正前方近景：FD02G 在画面正中（看的点往下放一点，东西在讲解条上面）；dz：看的点离墙多远（FD02G 悬在前面时往外放）
+  plug: (dz = 0.1) => { const t = LIB_U().fdAt.clone().add(new THREE.Vector3(0, kindCab ? -0.2 : -0.12, dz)); fly(t, t.clone().add(kindCab ? new THREE.Vector3(0.5, 0.35, 1.9) : new THREE.Vector3(0.28, 0.2, 1.3))); }, // 柜机：退远一点，整个下段和打开的面板都在画面里
+};
+// FD02G 摆不摆：机身和它头上的标签一起（CSS2D 标签不跟着父件藏，要单独设）
+function libFd(u, v) {
+  u.fdG.visible = v;
+  u.fdG.traverse((o) => o.isCSS2DObject && (o.visible = v));
+  syncWire(u);
+}
+// 柜机 FD01G 的接线：FD01G 摆着、而且推到位了才显示（推进来的路上不出线）
+function syncWire(u) {
+  if (u.wireG) u.wireG.visible = u.fdG.visible && !!u.fdHome && Math.abs(u.fdG.position.z - u.fdHome.z) < 1e-4;
+}
+function libCloud(v) {
+  CLOUD.visible = v;
+  cloudTag.visible = v;
+}
+// 插头在哪（插头组相对「插在 FD02G 上」前后挪多少）：wall 直接插墙上，out 拔出来拿在手里，0 插在 FD02G 上
+const PLUG = { wall: (u) => -(u.plugIn ?? 0.1), out: () => 0.12, side: 0.26 };
+const setPlug = (u, z, x = 0) => u.plugG && u.plugG.position.set(x, 0, z); // x：往右挪开多少（拔出来拿在一边）
+// FD02G 离墙多远（0 = 插在插座上）；出现时先悬在插座正前方
+const FD_OUT = 0.5;
+const setFd = (u, dz) => { if (u.fdHome) u.fdG.position.set(u.fdHome.x, u.fdHome.y, u.fdHome.z + dz); syncWire(u); };
+const libPops = [];
+const libPop = (parent, text, at, cls) => libPops.push(tag(parent, `<span>${text}</span>`, at, `tag-pop ${cls}`));
+const clearLibPops = () => libPops.splice(0).forEach((t) => (t.element.remove(), t.removeFromParent()));
+const libRowTag = tag(world, "", [0, NF * H + 1.4, D / 2], "tag tag-main");
+libRowTag.visible = false;
+let libRowWas = 0;
+
+// 步骤条：一排按钮 data-act=act、data-v=第几步；当前步品牌蓝，看过的灰蓝
+const stepsBar = (act, list) => `<div class="lib-dsteps" aria-label="动画步骤">${list.map(([v, no, t]) => `<button type="button" data-act="${act}" data-v="${v}"><span>${no}</span>${t}</button>`).join("")}</div>`;
+const PROD_STEPS = ["FD02G 出现", "插到插座上", "空调插头插上", "上传云端", "设置日程", "云端保存", "下发"];
+const PROD_STEPS_CAB = ["打开柜机面板", "FD01G 装进去", "接主板 · 合面板", "上传云端", "设置日程", "云端保存", "下发"]; // 柜机（lib=2）：前三步换成装进柜机里
+const PROD_BAR = (cab) => stepsBar("prod-step", (cab ? PROD_STEPS_CAB : PROD_STEPS).map((t, i) => [i, "①②③④⑤⑥⑦"[i], t]));
+const FX_BAR = () => stepsBar("sched-step", [[6, "①", "11:30 开机"], [7, "②", "13:30 关机"], [8, "③", "休息日不开"], [9, "✓", "完成"]]);
+
+// ② 推荐产品的动画。from：从第几步看（前面的瞬间做完）；stopAt：放到第几步就停（点步骤条时 = from，只看这一步）
+async function playProduct(from = 0, { stopAt = null } = {}) {
+  const run = ++demoRun, alive = () => run === demoRun;
+  let cur = 0;
+  const skip = () => cur < from;
+  const W = (ms) => (skip() ? Promise.resolve() : wait(ms));
+  const tw = async (ms, fn) => {
+    if (skip()) return fn(1);
+    const t0 = performance.now();
+    for (;;) {
+      if (!alive()) return;
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      fn(1 - (1 - k) ** 3);
+      if (k >= 1) return;
+      await wait(16);
+    }
+  };
+  const at = (k) => {
+    if (stopAt != null && k > stopAt) return false;
+    cur = k;
+    markSteps("prod-step", k);
+    return true;
+  };
+  hideDemo();
+  clearLibPops();
+  document.querySelectorAll(".tag-pop").forEach((e) => e.remove());
+  S.demo = true;
+  const u0 = LIB_U(), list = NOON.ids.map((id) => U[id]), others = list.filter((u) => u !== u0);
+  // 起点：每台空调插头直接插在墙插座上，没有 FD02G，也没有云平台
+  S.units.forEach((u) => { libFd(u, false); setFd(u, 0); setPlug(u, PLUG.wall(u)); setLid(u, 0); });
+  libCloud(false);
+  list.forEach((u) => (u.on = false));
+  render();
+  const top = u0.fdAt.clone().add(new THREE.Vector3(0.45, 0.05, 0)).toArray();
+
+  if (kindCab) {
+    // 柜机（lib=2）：① 打开下段前面板 → ② FD01G 从前面推进去、装在托板上 → ③ 接主板、合上面板
+    if (!at(0)) return;
+    LIB_CAM.plug(FD_OUT / 2);
+    say("①", "打开柜机下段前面板：后板上有一块托板，下面是柜机的电控盒和主板");
+    await tw(900, (k) => setLid(u0, k)); if (!alive()) return;
+    libFd(u0, true);
+    setFd(u0, FD_OUT);
+    if (!skip()) highlight(u0.fdG, "#00e5ff", 2.4), libPop(world, "FD01G", u0.fdAt.clone().add(new THREE.Vector3(0, 0.25, FD_OUT)).toArray(), "info");
+    await W(2000); if (!alive()) return;
+    clearLibPops();
+
+    if (!at(1)) return;
+    say("②", "FD01G 分体空调智能控制器推进柜机，横装在托板上：4G 直接上云，测室温和空调用电");
+    LIB_CAM.plug();
+    setLid(u0, 1);
+    await tw(1000, (k) => setFd(u0, FD_OUT * (1 - k))); if (!alive()) return;
+    setWires(CAB3[u0.i], 0); // 线到 ③ 才接
+    if (!skip()) ripple(u0.fdAt, "#00e5ff", 0.1), libPop(world, "FD01G 装在柜机托板上", top, "info");
+    await W(1400); if (!alive()) return;
+    clearLibPops();
+
+    if (!at(2)) return;
+    say("③", "FD01G 底边插口插上线：温度、DC5V IR、电量三根接到柜机主板（RTU 口空着）；开关机、调温直接走主板，不靠红外、不用插座；接好合上面板");
+    LIB_CAM.plug();
+    setLid(u0, 1);
+    { const c = u0.fdAt.clone().add(new THREE.Vector3(-0.03, -0.1, 0)); fly(c, c.clone().add(new THREE.Vector3(0.12, 0.08, 0.85))); } // 镜头凑近 FD01G 插口和下面的线
+    const C0 = CAB3[u0.i];
+    setWires(C0, 0);
+    await W(700); if (!alive()) return;
+    // 一根一根接：线从主板长到插口下面 → 插头推进插口 → 插口闪一下、头上标插口名
+    for (const [k, p] of C0.ports.entries()) {
+      await tw(1500, (e) => setWires(C0, k + e)); if (!alive()) return;
+      if (!skip()) {
+        clearLibPops(); // 一次只留当前这根的提示
+        highlight(p.plug, "#00e5ff", 1.2);
+        libPop(C0.g, `✓ ${p.name} 接好`, [p.at.x, p.at.y + 0.045, p.at.z + 0.02], "on");
+      }
+      await W(500); if (!alive()) return;
+    }
+    setWires(C0, C0.ports.length);
+    clearLibPops();
+    if (!skip()) ir(u0), libPop(world, "3 根线接好 · FD01G → 柜机主板", u0.fdAt.clone().add(new THREE.Vector3(0, 0.12, 0.05)).toArray(), "info");
+    await W(1800); if (!alive()) return; // 面板开着多停一会儿，看清接线
+    LIB_CAM.plug(); // 退回去再合面板，不然合上的面板糊满画面
+    await W(700); if (!alive()) return;
+    await tw(900, (k) => setLid(u0, 1 - k)); if (!alive()) return;
+    await W(500); if (!alive()) return;
+    clearLibPops();
+  }
+
+  // ① FD02G 出现：悬在 201 插座正前方
+  if (!kindCab) {
+  if (!at(0)) return;
+  LIB_CAM.plug(FD_OUT / 2);
+  say("①", "FD02G 分体空调智能控制器：红外接管遥控器、4G 直接上云、测室温和空调用电");
+  libFd(u0, true);
+  setFd(u0, FD_OUT);
+  if (!skip()) highlight(u0.fdG, "#00e5ff", 2.4), libPop(world, "FD02G", u0.fdAt.clone().add(new THREE.Vector3(0, 0.25, FD_OUT)).toArray(), "info");
+  await W(2400); if (!alive()) return;
+  clearLibPops();
+
+  // ② 插到插座上：先拔下空调插头，再把 FD02G 推进墙插座
+  if (!at(1)) return;
+  say("②", "拔下空调电源插头，把 FD02G 插进墙上的插座");
+  LIB_CAM.plug(FD_OUT / 2);
+  const zw = PLUG.wall(u0);
+  await tw(600, (k) => setPlug(u0, zw + (PLUG.out() - zw) * k)); if (!alive()) return; // 先往外拔
+  await tw(600, (k) => setPlug(u0, PLUG.out(), PLUG.side * k)); if (!alive()) return; // 再挪到一边，让出插座
+  LIB_CAM.plug();
+  await tw(1000, (k) => setFd(u0, FD_OUT * (1 - k))); if (!alive()) return;
+  if (!skip()) ripple(u0.fdAt, "#00e5ff", 0.1), libPop(world, "FD02G 插在墙插座上", top, "info");
+  await W(1200); if (!alive()) return;
+  clearLibPops();
+
+  // ③ 空调插头插到 FD02G 上
+  if (!at(2)) return;
+  say("③", "空调电源插头插在 FD02G 上：空调从 FD02G 取电，用电量就测到了。不改线、不布线");
+  LIB_CAM.plug();
+  await tw(600, (k) => setPlug(u0, PLUG.out(), PLUG.side * (1 - k))); if (!alive()) return; // 挪回 FD02G 正前方
+  await tw(600, (k) => setPlug(u0, PLUG.out() * (1 - k))); if (!alive()) return; // 插进 FD02G
+  if (!skip()) highlight(u0.fdG, "#00e5ff", 1.6), libPop(world, "空调插头 → FD02G", top, "info");
+  await W(1600); if (!alive()) return;
+  clearLibPops();
+  } // 挂机三步完
+
+  // ④ 上传云端：通电 4G 上线；同层另外 3 台照样装好，一起上线
+  if (!at(3)) return;
+  say("④", `${DEV()} 通电，4G 自动上线，数据上传飞奕云平台；同层另外 3 台照样装好`);
+  LIB_CAM.wide();
+  libCloud(true);
+  others.forEach((u) => { libFd(u, true); setPlug(u, 0); });
+  if (!skip()) {
+    others.forEach((u) => highlight(u.fdG, "#00e5ff", 2));
+    await W(900); if (!alive()) return;
+    await Promise.all(list.map((u, i) => wait(i * 150).then(() => packet(u.fdAt, CLOUD_AT, "#00e5ff", 1.8, 1.2)))); if (!alive()) return;
+    cloudMat.emissiveIntensity = 1.2;
+    ripple(CLOUD_AT, "#00e5ff", 1.2);
+  }
+  cloudTag.element.querySelector("b").textContent = `${list.length} 台 ${DEV()} 在线（4G）`;
+  await W(1200); if (!alive()) return;
+
+  // ⑤ 设置日程开关时间：手机上一项一项填
+  if (!at(4)) return;
+  say("⑤", "手机打开飞奕云，给 2F 这 4 台设日程：工作日 11:30 开、13:30 关，休息日不开");
+  schedEl.innerHTML = `<div class="dm-phone dm-app"><div class="dm-notch"></div>
+    <div class="ap-bar">‹ 日程设置<small>飞奕云</small></div>
+    <div class="ap-row" data-v="2F 办公 · 4 台"><span>设备</span><b>请选择</b></div>
+    <div class="ap-row ap-week"><span>重复</span><span class="ap-days">${"一二三四五六日".split("").map((d) => `<i>${d}</i>`).join("")}</span></div>
+    <div class="ap-row" data-v="11:30"><span>开启</span><b>--:--</b></div>
+    <div class="ap-row" data-v="13:30"><span>关闭</span><b>--:--</b></div>
+    <div class="ap-row ap-rest"><span>休息日</span><em>自动关闭</em><i class="ap-sw"></i></div>
+    <div class="ap-row" data-v="制冷 26 ℃"><span>模式</span><b>--</b></div>
+    <button type="button" class="ap-save">保存并下发</button><i class="ap-finger"></i></div>`;
+  schedEl.hidden = false;
+  schedEl.classList.remove("in");
+  requestAnimationFrame(() => requestAnimationFrame(() => schedEl.classList.add("in")));
+  const rows = schedEl.querySelectorAll(".ap-row");
+  const fill = (el) => { el.classList.add("set"); el.querySelector("b").textContent = el.dataset.v; };
+  const fills = [
+    () => fill(rows[0]),
+    () => rows[1].querySelectorAll("i").forEach((d, k) => d.classList.toggle("on", k < 5)),
+    () => fill(rows[2]),
+    () => fill(rows[3]),
+    () => rows[4].querySelector(".ap-sw").classList.add("on"),
+    () => fill(rows[5]),
+  ];
+  await W(900); if (!alive()) return;
+  for (const [i, f] of fills.entries()) {
+    if (!skip()) rows[i].classList.add("tap");
+    f();
+    await W(650); if (!alive()) return;
+    rows[i].classList.remove("tap");
+  }
+  await W(600); if (!alive()) return;
+
+  // ⑥ 云端保存：点保存，日程从手机飞到云端
+  if (!at(5)) return;
+  say("⑥", "点「保存并下发」：日程上传到飞奕云平台保存");
+  const save = schedEl.querySelector(".ap-save");
+  save.classList.add("done");
+  save.textContent = "✓ 已保存，正在下发…";
+  await W(250); if (!alive()) return;
+  if (!skip()) {
+    const r = save.getBoundingClientRect();
+    await packet(screenToWorld(r.left + r.width / 2, r.top + r.height / 2, 9), CLOUD_AT, "#00e5ff", 1.0, 1.2); if (!alive()) return;
+    cloudMat.emissiveIntensity = 1.2;
+    ripple(CLOUD_AT, "#00e5ff", 1.2);
+  }
+  const k = S.schedules.findIndex((s) => s.name === "2F 办公" || s.name === NOON.name);
+  if (k >= 0) S.schedules[k] = { ...NOON }; else S.schedules.unshift({ ...NOON });
+  log(`手机设置日程「${NOON.name}」：工作日 11:30 开 / 13:30 关，休息日关闭`, "ok");
+  render();
+  schedEl.classList.remove("in");
+  if (!skip()) libPop(world, "☁ 日程已保存", [CLOUD_AT.x, CLOUD_AT.y + 1.6, CLOUD_AT.z], "on");
+  await W(800); if (!alive()) return;
+  schedEl.hidden = true;
+  clearLibPops();
+
+  // ⑦ 下发：云端把日程下到 4 只 FD02G（柜机那条是 FD01G）
+  if (!at(6)) return;
+  say("⑦", kindCab ? "云端把日程下发到 4 只 FD01G：到点由 FD01G 经主板开关柜机，不用人到现场" : "云端把日程下发到 4 只 FD02G：到点由 FD02G 发红外开关空调，不用人到现场");
+  LIB_CAM.floor2();
+  await W(300); if (!alive()) return;
+  if (!skip()) { await Promise.all(list.map((u, i) => wait(i * 80).then(() => packet(CLOUD_AT, u.fdAt, "#00e5ff", 1.0, 0.8)))); if (!alive()) return; }
+  // 下发完成：每只 FD02G 收到后闪绿、发一下红外（和空调对上），空调闪绿，头上出「已生效」；云平台牌子、顶上的日程牌改成已下发
+  for (const u of list) {
+    if (!skip()) {
+      highlight(u.fdG, "#22c06b", 2.4);
+      ripple(u.fdAt, "#22c06b", 0.12);
+      ir(u);
+      highlight(U3[u.i].g, "#22c06b", 2.4);
+    }
+    libPop(U3[u.i].g, "✓ 日程已生效 · 下次 11:30 自动开机", POP(), "on");
+    await W(90); if (!alive()) return;
+  }
+  cloudTag.element.querySelector("b").textContent = `日程「${NOON.name}」已下发 ${list.length} 台`;
+  say("✓", `下发完成：4 只 ${DEV()} 都收到了日程，工作日 11:30 自动开、13:30 自动关，休息日不开`);
+  clockEl.hidden = false;
+  clockEl.classList.add("hit");
+  clockEl.innerHTML = `<span class="dc-d">日程 · ${NOON.name}</span><b>11:30</b><small>工作日开</small><b>13:30</b><small>关</small><em>✓ 已下发 ${list.length} 台</em>`;
+}
+
+// 虚化（2026-11-12 用户：方案库里只显示空调内机，其他和空调无关的都虚化）：
+//   留着：内机、FD02G、插座、插头和电源线、送风粒子、红外光束、云平台；其余网格换成半透明灰，房间发光这类特效藏掉，标签收起（内机、FD02G 自己的标签留着）。
+//   只在打开方案库时做一次，关掉还原；之后才加进来的东西（信号光束、提示牌）不受影响。
+const GHOST_M = new THREE.MeshBasicMaterial({ color: "#dfe4ea", transparent: true, opacity: 0.12, depthWrite: false }); // 配套数量里还虚着的内机
+// 楼体（楼板、墙、家具……）虚化单用一份材质：跟镜头远近联动（11-13 用户：壁挂机、柜机都要——拉近楼层消失，拉远保持现在的透明度）
+const GHOST_B = GHOST_M.clone();
+const GHOST_FADE = [3, 7]; // 镜头离看的点 3 米以内楼体全没，7 米以外是现在的 0.12，中间渐变
+function ghostFade() {
+  if (!ghostOn) return;
+  const d = camera.position.distanceTo(controls.target), [a, b] = GHOST_FADE;
+  const k = Math.min(1, Math.max(0, (d - a) / (b - a))), op = 0.12 * k * k * (3 - 2 * k);
+  GHOST_B.opacity = op;
+  GHOST_B.visible = op > 0.004; // 全透明时不画，省得还挡着别的半透明东西
+}
+const ghostSaved = [];
+let ghostOn = false;
+function libGhost(on) {
+  if (on === ghostOn) return;
+  ghostOn = on;
+  if (!on) {
+    for (const [o, k, v] of ghostSaved) o[k] = v;
+    ghostSaved.length = 0;
+    return;
+  }
+  const keep = new Set([CLOUD]);
+  for (const r of U3) if (r) [r.g, r.air, r.beam, r.u?.fdG, r.u?.plugG].forEach((o) => o && keep.add(o));
+  const kept = (o) => { for (let x = o; x && x !== world; x = x.parent) if (keep.has(x)) return true; return false; };
+  const sockets = S.units.map((u) => u.fdAt);
+  const c = new THREE.Vector3(), bb = new THREE.Box3();
+  world.updateMatrixWorld(true);
+  world.traverse((o) => {
+    if (kept(o)) return;
+    if (o.isCSS2DObject) {
+      if (o === cloudTag || o === libRowTag) return;
+      ghostSaved.push([o, "visible", o.visible]);
+      o.visible = false;
+      return;
+    }
+    if (!o.isMesh && !o.isPoints && !o.isLine) return;
+    if (o.isMesh && !o.material?.isShaderMaterial) {
+      bb.setFromObject(o).getCenter(c);
+      if (sockets.some((p) => p.distanceTo(c) < 0.2)) return; // 墙上插座
+      ghostSaved.push([o, "material", o.material], [o, "castShadow", o.castShadow]);
+      o.material = GHOST_B;
+      o.castShadow = false;
+      return;
+    }
+    ghostSaved.push([o, "visible", o.visible]); // 发光、流动这类特效：直接藏
+    o.visible = false;
+  });
+}
+// ---------- 配套数量（2026-11-12 用户：先只有一台内机，按填的台数增加，其余内机由虚转实，并有 FD02G 装上的动画）----------
+// 顺序：先 201（推荐产品里装的那台），再 2F 其余，再 1F 值班室、便利店，最后机房 A/B/C；楼里画了 9 台，超过的只在清单里算。
+const QTY_ORDER = () => [LIB_U(), ...S.units.filter((u) => u.f === 1 && u !== LIB_U()), ...S.units.filter((u) => u.f === 0 && !isMr(u)), ...MRU];
+const unitGhost = new Map(); // u.i → [[网格, 原材料]]（虚着的内机）
+const unitTok = new Map(); // u.i → 动画编号，加减快了旧的作废
+// 内机、插头虚化 / 还原；虚着的内机标签收起、空调关着（不出送风）
+function setUnitGhost(u, ghost) {
+  const r = U3[u.i];
+  if (!r) return;
+  if (ghost && !unitGhost.has(u.i)) {
+    const list = [];
+    for (const g of [r.g, u.plugG]) g?.traverse((o) => {
+      if (!o.isMesh || o === r.frame || o === r.led || o === r.beam) return; // 指示灯每帧要设发光色、柜机信号线每帧改透明度，不换材质（不然改到共用的 GHOST_M）
+      list.push([o, o.material]);
+      o.material = GHOST_M;
+    });
+    unitGhost.set(u.i, list);
+  }
+  if (!ghost && unitGhost.has(u.i)) {
+    for (const [o, m] of unitGhost.get(u.i)) o.material = m;
+    unitGhost.delete(u.i);
+  }
+  r.label.visible = !ghost;
+}
+// 由虚转实：每个网格先换成原材料的半透明副本，0.12 → 1 渐显，结束换回原材料
+function fadeIn(u, ms, tok) {
+  const r = U3[u.i];
+  const list = unitGhost.get(u.i) ?? [];
+  unitGhost.delete(u.i);
+  r.label.visible = true;
+  const tmp = list.map(([o, m]) => {
+    const c = [].concat(m).map((x) => Object.assign(x.clone(), { transparent: true, opacity: 0.12 }));
+    o.material = Array.isArray(m) ? c : c[0];
+    return [o, m, c];
+  });
+  return new Promise((done) => {
+    const t0 = performance.now();
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      if (unitTok.get(u.i) !== tok) return void (tmp.forEach(([, , c]) => c.forEach((x) => x.dispose())), done(false));
+      for (const [, , c] of tmp) for (const x of c) x.opacity = 0.12 + 0.88 * k;
+      if (k < 1) return void requestAnimationFrame(step);
+      for (const [o, m, c] of tmp) { o.material = m; c.forEach((x) => x.dispose()); }
+      done(true);
+    };
+    requestAnimationFrame(step);
+  });
+}
+const tweenMs = (ms, fn, ok) => new Promise((done) => {
+  const t0 = performance.now();
+  const step = () => {
+    if (!ok()) return done(false);
+    const k = Math.min(1, (performance.now() - t0) / ms);
+    fn(1 - (1 - k) ** 3);
+    k < 1 ? requestAnimationFrame(step) : done(true);
+  };
+  requestAnimationFrame(step);
+});
+// 一台装上：内机由虚转实 → FD02G 从前面推进插座 → 空调插头插到 FD02G 上 → 闪一下、开机
+async function qtyAdd(u, delay) {
+  const tok = (unitTok.get(u.i) ?? 0) + 1;
+  unitTok.set(u.i, tok);
+  const ok = () => unitTok.get(u.i) === tok && LIB.open && LIB.stage === 6;
+  libFd(u, false);
+  setPlug(u, PLUG.wall(u));
+  await wait(delay);
+  if (!ok()) return;
+  if (!(await fadeIn(u, 500, tok)) || !ok()) return;
+  if (kindCab && !(await tweenMs(400, (k) => setLid(u, k), ok))) return; // 柜机：先打开下面板
+  libFd(u, true);
+  setFd(u, FD_OUT);
+  fdScale(u, 0.01);
+  highlight(u.fdG, "#00e5ff", 1.2);
+  // 入场（11-12 用户：加放大缩小）：从无弹到 2.4 倍、回弹到 2 倍，再放大缩小两下，像在招手
+  const back = (k) => 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2; // 回弹曲线：冲过头再回来
+  if (!(await tweenMs(420, (k) => fdScale(u, 0.01 + 2.0 * back(k)), ok))) return fdScale(u, 1);
+  if (!(await tweenMs(700, (k) => fdScale(u, 2.0 + 0.45 * Math.sin(k * Math.PI * 2) * (1 - k * 0.5)), ok))) return fdScale(u, 1);
+  if (!(await tweenMs(500, (k) => (setFd(u, FD_OUT * (1 - k)), fdScale(u, 2.0 - 1.0 * k)), ok))) return fdScale(u, 1); // 推进插座、缩回原大
+  if (kindCab) { // 柜机：三根线依次接上，再合上面板
+    const C = CAB3[u.i];
+    setWires(C, 0);
+    if (!(await tweenMs(1200, (k) => setWires(C, k * C.ports.length), ok))) return;
+  }
+  if (!(await (kindCab ? tweenMs(400, (k) => setLid(u, 1 - k), ok) : tweenMs(300, (k) => setPlug(u, PLUG.wall(u) * (1 - k)), ok)))) return; // 柜机合上面板；挂机插上插头
+  tweenMs(380, (k) => fdScale(u, 1 + 0.35 * Math.sin(k * Math.PI)), ok).then(() => fdScale(u, 1)); // 插好再弹一下
+  highlight(u.fdG, "#00e5ff", 1.6);
+  ripple(u.fdAt, "#00e5ff", 0.1);
+  fdMark(u, true);
+  packet(u.fdAt, CLOUD_AT, "#00e5ff", 1.2, 1.4).then(() => ok() && ((cloudMat.emissiveIntensity = 1.2), ripple(CLOUD_AT, "#00e5ff", 0.8)));
+  const up = tag(world, `<span>${DEV()} 已上线 · 测温测电</span>`, u.fdAt.clone().add(new THREE.Vector3(0, 0.75, 0.05)).toArray(), "tag-pop on");
+  setTimeout(() => (up.element.remove(), up.removeFromParent()), 2500); // 弹一下就收，不叠在一起
+  Object.assign(u, { on: true, mode: "cool", set: 26 });
+  ir(u);
+  render();
+}
+function qtyRemove(u) {
+  unitTok.set(u.i, (unitTok.get(u.i) ?? 0) + 1);
+  fdMark(u, false);
+  fdScale(u, 1);
+  setLid(u, 0);
+  libFd(u, false);
+  setFd(u, 0);
+  setPlug(u, PLUG.wall(u));
+  u.on = false;
+  setUnitGhost(u, true);
+}
+// FD02G 表现力（2026-11-12 用户：配套数量里 FD02G 再醒目一点，镜头不变）：
+//   装好的每只 FD02G 位置一个呼吸闪烁的青色光点 + 一块「FD02G」小牌，镜头远也一眼看出装了几只；
+//   装上时先放大悬在插座前、推进去时缩回原大，插好后长亮、发波纹、往云平台发一道信号，头上弹「已上线」。
+const fdMarks = new Map(); // u.i → { sprite, tag, alive }
+function fdMark(u, on) {
+  const had = fdMarks.get(u.i);
+  if (!on) {
+    if (had) { had.alive = false; world.remove(had.sprite); had.tag.element.remove(); had.tag.removeFromParent(); fdMarks.delete(u.i); }
+    return;
+  }
+  if (had) return;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: "#00e5ff", transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+  sprite.position.copy(u.fdAt);
+  sprite.renderOrder = 12;
+  world.add(sprite);
+  const t = tag(world, `<i></i>${DEV()}`, u.fdAt.clone().add(new THREE.Vector3(0, 0.3, 0.05)).toArray(), "tag tag-fdq");
+  const m = { sprite, tag: t, alive: true };
+  fdMarks.set(u.i, m);
+  const ph = Math.random() * 6;
+  FXS.push({ t: 0, update(tt) {
+    if (!m.alive) return true;
+    const p = 0.5 + 0.5 * Math.sin(tt * 3.2 + ph), d = camera.position.distanceTo(u.fdAt);
+    sprite.material.opacity = 0.12 + 0.13 * p;
+    sprite.scale.setScalar(Math.max(0.16, d * 0.022) * (0.9 + 0.2 * p)); // 远了按距离放大，屏幕上大小差不多（11-12 用户：弱一点）
+    return false;
+  } });
+}
+const fdScale = (u, k) => { const g = u.fdG; g.userData.s0 ??= g.scale.x; g.scale.setScalar(g.userData.s0 * k); }; // 原大记在各自的 FD02G / FD01G 上（柜机那条换了 fdG）
+let qtyShown = null; // 现在实着的几台（u.i 的集合）；null = 刚进这一块
+function libQty(want) {
+  const order = QTY_ORDER(), n = Math.min(want, order.length), show = new Set(order.slice(0, n).map((u) => u.i));
+  const first = qtyShown == null;
+  let k = 0;
+  for (const u of order) {
+    const was = !first && qtyShown.has(u.i), now = show.has(u.i);
+    if (now && first) { // 刚进来：直接摆好，不放动画
+      unitTok.set(u.i, (unitTok.get(u.i) ?? 0) + 1);
+      setUnitGhost(u, false);
+      libFd(u, true); setFd(u, 0); setPlug(u, 0); fdMark(u, true);
+      Object.assign(u, { on: true, mode: "cool", set: 26 });
+    } else if (now && !was) qtyAdd(u, 160 * k++);
+    else if (!now && (was || first)) qtyRemove(u);
+  }
+  qtyShown = show;
+  render();
+  // 镜头：框住实着的这几台，再留一点余地（一台时贴近看，台数多了往后退）
+  const pts = order.slice(0, Math.max(1, n)).map((u) => U3[u.i].g.position);
+  const box = new THREE.Box3().setFromPoints(pts);
+  const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
+  c.y += kindCab ? 0.9 : -0.6; // 柜机落地，框的中心往上抬到机身中段
+  fly(c, c.clone().add(new THREE.Vector3(0.35, 0.45, 1).normalize().multiplyScalar(Math.max(4.5, size * 1.15 + 3))));
+  libRowTag.visible = true;
+  libRowTag.position.set(c.x, c.y + 2.2, c.z + 1.2);
+  libRowTag.element.innerHTML = `${kindCab ? "柜机" : "分体机"} <b>${want} 台</b> · ${DEV()} <b>× ${want}</b>${want > order.length ? `<br><small>楼里画了 ${order.length} 台，另 ${want - order.length} 台按同样装法</small>` : ""}`;
+}
+function libQtyLeave() {
+  if (qtyShown == null) return;
+  qtyShown = null;
+  for (const u of S.units) { unitTok.set(u.i, (unitTok.get(u.i) ?? 0) + 1); setUnitGhost(u, false); fdMark(u, false); fdScale(u, 1); }
+}
+function libScene(L) {
+  const on = L.open && !!L.plan, st = L.stage;
+  // 换块：先停掉正在放的动画
+  if (S.demo) {
+    demoRun++;
+    S.demo = false;
+    hideDemo();
+    document.querySelectorAll(".tag-pop").forEach((e) => e.remove());
+    S.speed = 1;
+  }
+  clearLibPops();
+  libRowTag.visible = false;
+  controls.minDistance = on ? 0.4 : 2; // 方案库要贴近看插座和 FD02G
+  // 柜机那条（lib=2）换成柜机：先收掉配套数量、还原虚化，换好再按新的内机虚化
+  const cab = on && L.plan === plan2;
+  if (cab !== kindCab) { libQtyLeave(); libGhost(false); libKind(cab); }
+  for (const r of CAB3) setWires(r, r.ports.length); // 换块时接线一律摆成接好的（动画半路切走的也还原）
+  libGhost(on);
+  if (!(on && st === 6)) libQtyLeave();
+  if (!on) {
+    S.units.forEach((u) => { libFd(u, true); setFd(u, 0); setPlug(u, 0); });
+    libCloud(true);
+    S.noCloud = false;
+    libRowWas = 0;
+    return;
+  }
+  if (S.strategy !== 0) setStrategy(0);
+  const n = st === 6 ? Math.min(L.qty.units ?? S.units.length, S.units.length) : S.units.length;
+  const fdOn = (u) => st === 5 || (st === 6 && u.i < n);
+  if (st !== 6) S.units.forEach((u) => { libFd(u, fdOn(u)); setFd(u, 0); setPlug(u, fdOn(u) ? 0 : PLUG.wall(u)); setLid(u, 0); });
+  libCloud(st === 5 || st === 6);
+  S.noCloud = st === 1 || st === 3; // 还没有云端日程
+  if (st !== 6) libRowWas = 0;
+  if (st === 1) {
+    // 痛点：想按日程开关空调，可只有遥控器、设不了；下班（工作日 19:30）没人关，2F 四台一直开着
+    let d = S.day;
+    while (!workday(dayAt(d).getDay())) d++;
+    S.day = d;
+    S.clock = 19 * 60 + 30;
+    for (const id of NOON.ids) Object.assign(U[id], { on: true, mode: "cool", set: 26, fault: null });
+    libPop(U3[LIB_U().i].g, kindCab ? "想按日程开关？遥控器、面板都设不了" : "想按日程开关？遥控器设不了", POP(), "warn");
+    for (const id of NOON.ids.slice(1)) libPop(U3[U[id].i].g, "下班没人关 · 还开着", POP(), "warn");
+    render();
+  }
+  if (st === 3) playProduct(0);
+  if (st === 5) playSchedule(6, { lib: true });
+  if (st === 6) libQty(L.qty.units ?? 1);
+}
+var LIBUI = mountLibrary({
+  PLANS: { 1: plan1, 2: plan2 },
+  fly: (key) => LIB_CAM[key]?.(),
+  onChange: libScene,
+  extra: (L) => (L.stage === 3 ? PROD_BAR(L.plan === plan2) : L.stage === 5 ? FX_BAR() : ""),
+});
+// 方案库底部产品小卡：点 FD02G → 镜头飞到 201 插座；点 FD01G → 201 柜机下面板（点右上角 ↗ 还是去产品页）
+$("[data-kit]").addEventListener("click", (e) => {
+  if (!LIB.open || e.target.closest("a")) return;
+  if (["FD02G", "FD01G"].includes(e.target.closest(".pcard[data-product]")?.dataset.product)) LIB_CAM.socket();
+});
+
 // ---------- 启动 ----------
 // 初始：机房 A/B 运行、C 关着；值班室开着；便利店一早就开门了
 Object.assign(U["104"], { on: true, set: 26 });
@@ -1821,6 +2605,7 @@ render();
 renderDash();
 // 演示：开场 12 秒后机房 A（主用）报开机无电流——方案 01 只能告警，机房会慢慢升温；方案 02 由 FQ12 立刻启动备机
 started = true;
+if (LIB_N) LIBUI.open(LIB_N); // 方案库：网址带 lib=N 直接打开第 N 条
 window.__scene = { THREE, scene, camera, controls, S, act };
 
 const clock = new THREE.Clock();
@@ -1844,6 +2629,7 @@ renderer.setAnimationLoop(() => {
   }
   controls.update();
   updateLod();
+  ghostFade();
   renderer.render(scene, camera);
   css.render(scene, camera);
 });
