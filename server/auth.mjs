@@ -5,10 +5,13 @@
 //   - 账号 → 角色 → 能看哪些页、看不看价格、打几折、能不能发分享链接（都在后台 admin 账号里改，不用改代码）；
 //   - 价格只在这里算：网页里不放任何单价，登录后按这个账号的折扣算好再给（GET /api/prices）；
 //   - 分享给客户：生成随机链接，客户不用登录，只能看这一条方案和它的 3D，一个价格都拿不到；
-//   - 方案的内部资料（2026-11-16 用户：如何准确评估节能空间、理想客户、不适合安装的情况、节能不及预期时的保底节能措施、保底需要追加的投资，
+//   - 方案的内部资料（2026-11-16 用户：如何准确评估节能空间、理想客户、不适合安装的情况、节能不及预期时的保底节能措施、保底需要追加的投资；
+//     11-18 用户「源文件里还有个 原文备注/限制条件 字段，也加上」，
 //     「不是展示给客户的」「分享给客户的链接里不显示」「内部的账号自己看允许看到」）：和价格一个做法，只在这里的库里，网页文件里没有；
 //     角色开了「能看内部资料」才给（GET /api/notes），没登录、没开的角色、客户分享链接一个字都拿不到。不受「显示价格」总开关管；
 //     对外的（单项节能率、能耗基准、占系统能耗、系统整体节能率、节能原理）在 3D「节能效益」里给客户看，不归这里；
+//     存法（2026-11-18 用户：「给每条记录赋一个 id……给确定的方案绑定上唯一的 id，这样后面随便怎么更新文档，都能对应上」）：
+//     《方案库整理》表的每一行是一条记录（编号 N001……，固定不变），首页方案绑定到编号上；拿不准的不绑，管理员在后台「内部资料」里绑；
 //   - /gate：给 nginx 的 auth_request 用（每个页面先问这里能不能看），只听本机，外面访问不到。
 //
 // 地址规范（2026-11-12）：网站根目录 <根> 线上是 https://3d.feiyikj.cn/baibaoxiang/（BBX_BASE=/baibaoxiang），本机是 http://127.0.0.1:5188/。
@@ -19,7 +22,7 @@
 //     GET  api/notes                       方案的内部资料（角色开了「能看内部资料」才有；没登录 401、没开 403）
 //     POST api/share                       发分享链接；GET api/share/<码>  客户打开分享链接
 //     GET  api/admin/state | audit         后台（只有管理员）
-//     POST api/admin/user | role | prices | settings | share | notes
+//     POST api/admin/user | role | prices | settings | share | notes | note-bind
 //     api/parse                            AI 找方案，是另一个程序（server/parse.mjs，8787），不在这里
 //   只给本机 nginx 用、外面访问不到：GET /gate（auth_request）、GET /health。
 //   页面：<根>/、<根>/login/、<根>/products/…、<根>/exhibits/<文件夹>/…；后台 <根>/?tab=admin；客户分享链接 <根>/?s=<码>。
@@ -27,7 +30,7 @@
 //   登录 cookie 是唯一不跟 /baibaoxiang 走的：线上用 __Host- 前缀（防同域名其他子域塞 cookie），浏览器规定这种 cookie 的 Path 必须是 /。
 //
 // 数据放在 BBX_DATA 目录（db.json、audit.log、backup/），不能放在网站目录里（放进去谁都能下载）。
-// 内部资料的初始内容在同目录 notes-seed.json（从用户给的方案库整理表导出），上线时和这个文件一起传，见下面 seedNotes。
+// 内部资料的初始内容在同目录 notes-seed.json（tools/notes-import.mjs 从用户给的方案库整理表导出），上线时和这个文件一起传，见下面 seedNotes。
 // 本机运行：npm run auth（数据在 server/.data/，不进 git）。库里还没有账号时，启动会自动建管理员 admin，初始密码 1（2026-11-12 用户定，先这样用），登录后在右上角「修改密码」改掉。
 // 服务器：systemd 带 /etc/bbx-api/env 启动（PORT、HOST、BBX_DATA、BBX_ORIGIN、BBX_BASE），见 16。
 //
@@ -45,6 +48,7 @@ import { randomBytes, scrypt, createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, appendFileSync, readdirSync, unlinkSync, openSync, fsyncSync, closeSync, copyFileSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { NOTE_FIELDS, NOTE_MAX } from "./note-fields.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENV = process.env;
@@ -87,15 +91,36 @@ const BUILTIN_ROLES = [
   { id: "admin", name: "管理员", admin: true, builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100 },
   { id: "default", name: "默认（原价）", builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100, notes: true },
 ];
-// 内部资料的字段（键 → 表头原文）。网页上的字段名也从接口拿，网页文件里不放
-export const NOTE_FIELDS = [
-  ["assess", "如何准确评估节能空间"],
-  ["ideal", "理想客户"],
-  ["unfit", "不适合安装的情况"],
-  ["fallback", "节能不及预期时的保底节能措施"],
-  ["fallbackCost", "保底需要追加的投资"],
-];
-const NOTE_MAX = 2000; // 每个字段最多几个字
+// 内部资料的各项（键 → 表头原文）和每项字数上限：在 note-fields.mjs（tools/notes-import.mjs 也用）。网页上的字段名从接口拿，网页文件里不放
+export { NOTE_FIELDS };
+// 记录 = 《方案库整理》表的一行（2026-11-18 用户：导出要和他给的参考表「一模一样」，导入也按这个表）：
+//   整行按列名存在 cols（内部资料那几列除外，那几列在 f）；后台列表、认编号常用的几项从 cols 里按列名取（和 src/home/notes-table.js 的 META 一致）
+const NOTE_META = { seq: "序号", name: "方案名称", brief: "方案简述", invest: "投资档", sys: "系统类型", scene: "应用场景", line: "原文件行号" };
+const noteMeta = (cols) => Object.fromEntries(Object.entries(NOTE_META).map(([k, h]) => [k, String(cols?.[h] ?? "")]));
+const sameObj = (a = {}, b = {}) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]);
+// 整行：列名 → 文字（最多 80 列、列名 60 字、每格 NOTE_MAX 字），空格子不存
+function cleanCols(x) {
+  const out = {};
+  if (!x || typeof x !== "object" || Array.isArray(x)) return out;
+  for (const [h, v] of Object.entries(x).slice(0, 80)) {
+    const k = String(h).trim().slice(0, 60), t = v == null ? "" : String(v).replace(/\r\n?/g, "\n").trim().slice(0, NOTE_MAX);
+    if (k && t) out[k] = t;
+  }
+  return out;
+}
+// 表格的样子（导出照它写）：[{ name 工作表名, head [列名，照原表顺序，含内部资料那几列], widths [列宽], freezeX 冻结左边几列 }]
+function cleanLayout(x) {
+  if (!Array.isArray(x)) return [];
+  return x
+    .slice(0, 10)
+    .map((t) => ({
+      name: String(t?.name ?? "").trim().slice(0, 31),
+      head: (Array.isArray(t?.head) ? t.head : []).slice(0, 80).map((h) => String(h ?? "").trim().slice(0, 60)).filter(Boolean),
+      widths: (Array.isArray(t?.widths) ? t.widths : []).slice(0, 80).map((v) => (Number.isFinite(+v) && +v > 0 && +v < 200 ? Math.round(+v * 10) / 10 : null)),
+      freezeX: Math.min(10, Math.max(0, Math.floor(+t?.freezeX || 0))),
+    }))
+    .filter((t) => t.name && t.head.length);
+}
 // 角色能不能看内部资料：老库的角色没有这一项（11-16 以前建的）——管理员一直能看，自带的「默认（原价）」当开，其余（例如用户自己建的「客户」）当关
 const notesOk = (r) => !!(r.admin || (r.notes ?? r.id === "default"));
 const fresh = () => ({
@@ -107,10 +132,29 @@ const fresh = () => ({
   prices: seedPrices(),
   shares: [],
   sessions: [],
-  // 内部资料：方案号（首页 ?node=，data/index-tree.json 的 schemes 键）→ { f: { 字段键: 内容 }, at, by（后台改的时间、谁）, seed（从哪一版导入表来的） }
-  notes: {},
-  notesSeed: null, // 导入过哪一版 notes-seed.json
+  // 内部资料（2026-11-18 起）：
+  //   noteRecs：编号 → { id, sheet（表里哪一页）, ord（页里第几行）, cols（整行，按列名；内部资料那几列除外）, seq, name, brief, invest, sys, scene, line（从 cols 取，后台列表用）,
+  //             f: { 字段键: 内容 }, at, by（后台改内容的时间、谁；为空 = 内容还是表里的）, seed（最近从哪一版种子来）, gone（新表里没有了：哪一版） }
+  //   noteLayout：表格的样子（工作表、列名、列序、列宽），导出照它写，见 cleanLayout
+  //   noteBind：首页方案号（?node=，data/index-tree.json 的 schemes 键）→ { id（绑哪条记录；null = 管理员解绑了）, at, by（为空 = 表里带来的绑定） }
+  noteRecs: {},
+  noteBind: {},
+  noteLayout: [],
+  notesSeed: null, // 导入过哪一版 notes-seed.json（"版本#内容摘要"，同一版改了内容也会重新导入）
 });
+// 11-16～11-17 的老库按方案号存（notes: { 方案号: { f, at, by, seed } }）：后台改过的转成一条记录（编号 L + 方案号）并绑回原方案；
+// 没改过的（都是 11-13 表导入的）丢掉，启动时由新表重新导入
+function migrateNotes(d) {
+  if (!d.notes || typeof d.notes !== "object" || Array.isArray(d.notes)) return void delete d.notes;
+  for (const [k, x] of Object.entries(d.notes)) {
+    if (!x?.at || !/^\d{1,6}$/.test(k)) continue;
+    const id = "L" + k;
+    const cols = { 方案名称: `方案 ${k} 原来的内部资料`, 方案简述: "11-18 改存法前在后台改过的" };
+    d.noteRecs[id] = { id, sheet: null, ord: null, cols, ...noteMeta(cols), f: x.f || {}, at: x.at, by: x.by ?? null, seed: null };
+    d.noteBind[k] ??= { id, at: x.at, by: x.by ?? null };
+  }
+  delete d.notes;
+}
 // 老数据补齐新字段（只补缺的，不改已有的）
 function shape(d) {
   if (!d || typeof d !== "object" || !Array.isArray(d.users)) throw new Error("不是百宝箱的数据文件");
@@ -121,8 +165,13 @@ function shape(d) {
   d.prices = d.prices && typeof d.prices === "object" ? d.prices : {};
   d.shares = Array.isArray(d.shares) ? d.shares : [];
   d.sessions = Array.isArray(d.sessions) ? d.sessions : [];
-  d.notes = d.notes && typeof d.notes === "object" && !Array.isArray(d.notes) ? d.notes : {};
+  const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
+  d.noteRecs = obj(d.noteRecs);
+  d.noteBind = obj(d.noteBind);
+  d.noteLayout = Array.isArray(d.noteLayout) ? d.noteLayout : [];
+  if ("notes" in d) migrateNotes(d);
   d.notesSeed ??= null;
+  delete d.notesImport; // 11-18 试过「后台导入 Excel」，当天用户说先去掉
   return d;
 }
 const backups = () => readdirSync(BK).filter((n) => /^db-.+\.json$/.test(n)).sort((a, b) => statSync(join(BK, a)).mtimeMs - statSync(join(BK, b)).mtimeMs);
@@ -201,32 +250,61 @@ if (HAD && existsSync(DB)) {
 backup();
 setInterval(backup, 3600e3).unref();
 
-// 内部资料初始导入（在「启动前」备份之后：升级出问题能退回导入前的那一份）。
-//   notes-seed.json 的 v 和库里记的 notesSeed 不一样就导入一次：只补库里还没有的方案，已经有的（后台改过的、上一版导入的）都不动。
-//   以后表格更新了：重新导出 notes-seed.json、v 改成新日期。要让新表盖掉「从来没在后台改过」的条（at 为空的），到时候在这里加上（现在没做）。
+// 内部资料导入（在「启动前」备份之后：升级出问题能退回导入前的那一份）。
+//   notes-seed.json（tools/notes-import.mjs 导出：records 每条有固定编号，bind 是确定的首页方案 → 编号）内容变了就导入一次：
+//   - 记录：库里没有的加上；有的，后台没改过内容就整条换成新表的，改过的只更新序号、名称这些表里的说法，内容不盖；
+//   - 上一版有、新表里没有的记录：没改过、没绑定的删掉，其余留着标「新表里没有了」（gone），给管理员看；
+//   - 绑定：表里带来的（by 为空）跟着新表走；管理员在后台绑过、解绑过的（by 有值）不动。
+//   以后表格更新了（2026-11-18 用户：后台导入「现在还闭环不了，先去掉，先由我上传」）：用户把表给到主理人，
+//   node tools/notes-import.mjs <新表.xlsx> --write 按原来的编号重新生成，传上去重启。
 //   文件没找到、读不出来：只在日志里说一句，网站照常跑（内部资料是空的），补传到这个目录后重启就会导入
 function seedNotes() {
   const f = ENV.BBX_SEED_NOTES ?? join(HERE, "notes-seed.json");
   if (!f) return;
   if (!existsSync(f)) return void (db.notesSeed || console.warn(`[bbx-api] 没找到 ${f}：内部资料还没导入（传到 auth.mjs 同一目录后重启）`));
-  let j;
+  let j, raw;
   try {
-    j = JSON.parse(readFileSync(f, "utf8"));
-    if (!j?.v || !j.notes || typeof j.notes !== "object") throw new Error("不是内部资料导入文件");
+    raw = readFileSync(f, "utf8");
+    j = JSON.parse(raw);
+    if (!/^\d{8}$/.test(String(j?.v)) || !Array.isArray(j.records)) throw new Error("不是 tools/notes-import.mjs 导出的内部资料文件（要有 v 和 records）");
   } catch (e) {
     return void console.error(`[bbx-api] ${f} 读不出来（${e.message}），内部资料没导入`);
   }
-  if (db.notesSeed === j.v) return;
-  let n = 0;
-  for (const [k, v] of Object.entries(j.notes)) {
-    if (!/^\d{1,6}$/.test(k) || db.notes[k] || !v || typeof v !== "object") continue;
-    const fields = Object.fromEntries(NOTE_FIELDS.map(([x]) => [x, typeof v[x] === "string" ? v[x].slice(0, NOTE_MAX) : ""]).filter(([, t]) => t.trim()));
-    if (Object.keys(fields).length) (db.notes[k] = { f: fields, at: null, by: null, seed: j.v }), n++;
+  const tag = `${j.v}#${createHash("sha256").update(raw).digest("hex").slice(0, 12)}`;
+  if (db.notesSeed === tag) return;
+  const s = (x, n = 400) => (x == null ? "" : String(x).slice(0, n));
+  const ids = new Set();
+  const c = { add: 0, upd: 0, kept: 0, gone: 0, drop: 0, bind: 0 };
+  for (const r of j.records) {
+    const id = s(r?.id, 20);
+    if (!/^N\d{3,6}$/.test(id) || ids.has(id)) continue;
+    ids.add(id);
+    const cols = cleanCols(r.cols);
+    const meta = { sheet: s(r.sheet, 31) || null, ord: Number.isFinite(+r.ord) ? +r.ord : null, cols, ...noteMeta(cols) };
+    const fields = Object.fromEntries(NOTE_FIELDS.map(([k]) => [k, s(r.f?.[k], NOTE_MAX).trim()]).filter(([, t]) => t));
+    const cur = db.noteRecs[id];
+    if (!cur) (db.noteRecs[id] = { id, ...meta, f: fields, at: null, by: null, seed: j.v }), c.add++;
+    else if (!cur.at) (Object.assign(cur, meta, { f: fields, seed: j.v }), delete cur.gone, c.upd++);
+    else (Object.assign(cur, meta, { seed: j.v }), delete cur.gone, c.kept++);
   }
-  db.notesSeed = j.v;
+  // 绑定：先撤掉上一版表带来的，再按新表绑；管理员动过的方案跳过
+  for (const [n, b] of Object.entries(db.noteBind)) if (!b?.by) delete db.noteBind[n];
+  for (const [n, id] of Object.entries(j.bind || {})) {
+    if (!/^\d{1,6}$/.test(n) || !ids.has(id) || db.noteBind[n]?.by) continue;
+    db.noteBind[n] = { id, at: null, by: null };
+    c.bind++;
+  }
+  const bound = new Set(Object.values(db.noteBind).map((b) => b?.id).filter(Boolean));
+  for (const r of Object.values(db.noteRecs)) {
+    if (ids.has(r.id) || !r.seed) continue; // 不是表里来的（L 开头、改存法前后台改过的）不管
+    if (!r.at && !bound.has(r.id)) (delete db.noteRecs[r.id], c.drop++);
+    else if (r.gone !== j.v) ((r.gone = j.v), c.gone++);
+  }
+  db.noteLayout = cleanLayout(j.layout);
+  db.notesSeed = tag;
   save();
-  audit({ headers: {}, socket: {} }, null, "导入内部资料", { v: j.v, n });
-  console.log(`[bbx-api] 内部资料：导入表 ${j.v}，新补 ${n} 条方案（库里已有的没动）`);
+  audit({ headers: {}, socket: {} }, null, "导入内部资料", { v: j.v, ...c });
+  console.log(`[bbx-api] 内部资料：导入表 ${j.v}（${j.records.length} 条）：新增 ${c.add}、按新表更新 ${c.upd}、后台改过没盖 ${c.kept}；新表里没有了 ${c.gone}、删掉没用的 ${c.drop}；表里带来的绑定 ${c.bind} 个（管理员绑过的没动）`);
 }
 
 const ipOf = (req) => String(req.headers["x-real-ip"] || req.socket.remoteAddress || "").slice(0, 64); // 只听本机，X-Real-IP 只会是 nginx 设的
@@ -496,7 +574,13 @@ const ROUTES = {
   // 方案的内部资料：角色开了「能看内部资料」才给（管理员一直有）。一次给全部有内容的方案（几十条，几十 KB 以内），网页按方案号取
   "GET /api/notes": ({ w }) => {
     need(w, w?.perm.notes);
-    return { fields: NOTE_FIELDS, notes: Object.fromEntries(Object.entries(db.notes).filter(([, x]) => Object.keys(x.f || {}).length).map(([k, x]) => [k, x.f])) };
+    // 按首页方案号给（网页 InternalNotes.jsx 按方案号取，和改存法前一样）：方案绑了哪条记录就给那条的内容，没绑、解绑了、内容空的不给
+    const notes = {};
+    for (const [n, b] of Object.entries(db.noteBind)) {
+      const f = b?.id && db.noteRecs[b.id]?.f;
+      if (f && Object.keys(f).length) notes[n] = f;
+    }
+    return { fields: NOTE_FIELDS, notes };
   },
 
   // 分享给客户：发的人要有分享权限；链接按后台设置的天数过期（0 = 不过期），后台能随时作废
@@ -523,8 +607,12 @@ const ROUTES = {
     const backup = { count: list.length, latest: last ? statSync(join(BK, last)).mtimeMs : null, savedAt: existsSync(DB) ? statSync(DB).mtimeMs : null };
     // 价格总开关关着时连原价表也不给（后台也不放价格页），打开后再拿
     // roles 里补上每个角色实际能不能看内部资料（老库没有这一项的按 notesOk 算），后台开关显示的就是实际情况
-    const notes = Object.fromEntries(Object.entries(db.notes).map(([k, x]) => [k, { f: x.f || {}, at: x.at ?? null, byName: x.by ? nameOf(x.by) : null, seed: x.seed ?? null }]));
-    return { me: w.user.id, users: db.users.map(publicUser), roles: db.roles.map((r) => ({ ...r, notes: notesOk(r) })), prices: db.settings.showPrices ? db.prices : {}, settings: db.settings, pages: PAGES, backup, shares: db.shares.map((s) => ({ ...s, byName: nameOf(s.by) })).reverse(), notes, noteFields: NOTE_FIELDS, noteMax: NOTE_MAX };
+    // 内部资料：全部记录（按编号排）+ 首页方案 → 绑哪条（null = 管理员解绑了）
+    const noteRecs = Object.values(db.noteRecs)
+      .map(({ by, ...r }) => ({ ...r, byName: by ? nameOf(by) : null }))
+      .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+    const noteBind = Object.fromEntries(Object.entries(db.noteBind).map(([n, b]) => [n, { id: b?.id ?? null, at: b?.at ?? null, byName: b?.by ? nameOf(b.by) : null }]));
+    return { me: w.user.id, users: db.users.map(publicUser), roles: db.roles.map((r) => ({ ...r, notes: notesOk(r) })), prices: db.settings.showPrices ? db.prices : {}, settings: db.settings, pages: PAGES, backup, shares: db.shares.map((s) => ({ ...s, byName: nameOf(s.by) })).reverse(), noteRecs, noteBind, noteLayout: db.noteLayout, notesSeed: String(db.notesSeed || "").split("#")[0] || null, noteFields: NOTE_FIELDS, noteMax: NOTE_MAX };
   },
   // 下载一份完整备份（账号、角色、价格、分享链接、设置；登录状态不带）。里面有密码散列，只给管理员，自己保管好
   "GET /api/admin/backup": ({ w, req, res }) => {
@@ -629,12 +717,13 @@ const ROUTES = {
     audit(req, w.user, "改价格", { ids }); // 只记改了哪几个，不记数字
     return { ok: true };
   },
-  // 改一条方案的内部资料：set 里写了的字段才改，空字符串 = 清掉这一项。操作记录只记改了哪条的哪几项，不记内容
+  // 改一条记录的内部资料：set 里写了的字段才改，空字符串 = 清掉这一项。改过的以后导入新表不盖。操作记录只记改了哪条的哪几项，不记内容
   "POST /api/admin/notes": ({ w, req, b }) => {
     adminOnly(w);
-    const k = String(int(b.node, 1, 999999, "方案号"));
+    const rec = db.noteRecs[str(b.id, 20)];
+    if (!rec) throw err(404, "没有这条内部资料（可能刚导入了新表，刷新一下）");
     const set = b.set && typeof b.set === "object" && !Array.isArray(b.set) ? b.set : {};
-    const cur = { ...(db.notes[k]?.f || {}) };
+    const cur = { ...(rec.f || {}) };
     const changed = [];
     for (const [x, label] of NOTE_FIELDS) {
       if (!(x in set)) continue;
@@ -647,10 +736,23 @@ const ROUTES = {
       changed.push(label);
     }
     if (!changed.length) return { ok: true, changed: 0 };
-    db.notes[k] = { ...(db.notes[k] || {}), f: cur, at: Date.now(), by: w.user.id };
+    Object.assign(rec, { f: cur, at: Date.now(), by: w.user.id });
     save();
-    audit(req, w.user, "改内部资料", { node: +k, title: str(b.title, 120), fields: changed });
+    audit(req, w.user, "改内部资料", { id: rec.id, title: (rec.name || rec.brief).slice(0, 120), fields: changed });
     return { ok: true, changed: changed.length };
+  },
+  // 首页方案绑哪条内部资料：id 为空 = 解绑（记下是管理员解的，以后导入新表也不再自动绑回去）。一个方案只绑一条，一条可以给好几个方案用
+  "POST /api/admin/note-bind": ({ w, req, b }) => {
+    adminOnly(w);
+    const n = String(int(b.node, 1, 999999, "方案号"));
+    const id = b.id ? str(b.id, 20) : null;
+    if (id && !db.noteRecs[id]) throw err(404, "没有这条内部资料（可能刚导入了新表，刷新一下）");
+    const was = db.noteBind[n]?.id ?? null;
+    if (was === id && db.noteBind[n]?.by) return { ok: true };
+    db.noteBind[n] = { id, at: Date.now(), by: w.user.id };
+    save();
+    audit(req, w.user, id ? "绑定内部资料" : "解绑内部资料", { node: +n, title: str(b.title, 120), id: id ?? was });
+    return { ok: true };
   },
   "POST /api/admin/settings": ({ w, req, b }) => {
     adminOnly(w);

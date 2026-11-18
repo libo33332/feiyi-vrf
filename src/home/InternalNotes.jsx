@@ -5,12 +5,12 @@
 // 默认收起（销售当着客户演示时不会一眼露出来），展开 / 收起记在这台电脑的浏览器里，所有方案一个样。
 // 内容一律当纯文字显示（React 自己转义），字段名也从接口拿，网页文件里没有。
 // 样式（2026-11-16 15:35 用户看了第 1 条：「太丑……全是字，非常不好看，不容易抓住重点」「虽然是内部看的、也要注意样式」）：
-//   五项各一块，按字段键配图标和颜色（LOOK）；内容一个字不改，只改怎么摆：
+//   每项一块（11-18 加了「原文备注/限制条件」，共六项），按字段键配图标和颜色（LOOK）；内容一个字不改，只改怎么摆：
 //   - 评估节能空间：一行一行看，结尾是「百分数」或「 0」的行排成速查表（左边情况、右边数字徽标），别的行照原样放在表下面当提示；
 //   - 理想客户：每条前面带对勾；不适合安装：每条一个红色小标签（带叉）；
 //     「一条」按编号算（2026-11-17 用户：「这里就2条，你根据换行自动给我变成4条了」）：有行以编号开头（1、 2. （1） ① 这类）时，
 //     每个编号起一条，后面没编号的行并进上一条，条内照原样换行、编号照原样留着；没有编号的照旧每行一条（items）。评估节能空间表下面的提示行同样处理；
-//   - 保底措施：一句醒目的提示；保底追加投资：普通一行；
+//   - 原文备注/限制条件：每条一个小圆点，灰字；保底措施：一句醒目的提示；保底追加投资：普通一行；
 //   - 没填的项只占一行淡色小字。头部五个小圆点表示哪几项填了（填了是那一项的颜色）。
 //   字段键不认识（以后接口加了新字段）：照普通一行显示，灰色。
 // 高度（2026-11-16 自查轮）：展开时先按内容高度来，最多占右栏 62%；交付清单（Cart.jsx）至少留 38%，两张卡加起来放不下时这一张先缩、里面滚动。
@@ -32,6 +32,7 @@ const ICON = {
   assess: <path d="M2.5 11a5.5 5.5 0 0 1 11 0M8 11l2.6-3.4M8 11h.01" />, // 仪表
   ideal: <><circle cx="8" cy="8" r="5.5" /><path d="M5.6 8.1l1.7 1.7 3.2-3.4" /></>, // 圆圈对勾
   unfit: <><circle cx="8" cy="8" r="5.5" /><path d="M4.1 11.9l7.8-7.8" /></>, // 禁止
+  remark: <path d="M4 2.5h5.5L12.5 5.5v8H4zM9.5 2.5v3h3M6 8.5h4.5M6 11h3" />, // 便签
   fallback: <path d="M8 2l4.8 1.8v3.6c0 3-2.1 5.4-4.8 6.6-2.7-1.2-4.8-3.6-4.8-6.6V3.8zM6 8.2l1.4 1.4L10.2 7" />, // 盾牌
   fallbackCost: <><ellipse cx="8" cy="5" rx="4.5" ry="2" /><path d="M3.5 5v3c0 1.1 2 2 4.5 2s4.5-.9 4.5-2V5M3.5 8v3c0 1.1 2 2 4.5 2s4.5-.9 4.5-2V8" /></>, // 钱币
 };
@@ -40,6 +41,7 @@ const LOOK = {
   assess: { tone: "text-brand", soft: "bg-brand-soft", dot: "bg-brand" },
   ideal: { tone: "text-emerald-600 dark:text-emerald-400", soft: "bg-emerald-50 dark:bg-emerald-950/60", dot: "bg-emerald-500" },
   unfit: { tone: "text-rose-600 dark:text-rose-400", soft: "bg-rose-50 dark:bg-rose-950/60", dot: "bg-rose-500" },
+  remark: { tone: "text-amber-700 dark:text-amber-400", soft: "bg-amber-50 dark:bg-amber-950/60", dot: "bg-amber-500" },
   fallback: { tone: "text-violet-600 dark:text-violet-400", soft: "bg-violet-50 dark:bg-violet-950/60", dot: "bg-violet-500" },
   fallbackCost: { tone: "text-zinc-600", soft: "bg-zinc-100", dot: "bg-zinc-500" },
 };
@@ -130,6 +132,17 @@ function Items({ text, k, look }) {
 function Body({ k, text, look }) {
   if (k === "assess") return <Assess text={text} />;
   if (k === "ideal" || k === "unfit") return <Items text={text} k={k} look={look} />;
+  if (k === "remark")
+    return (
+      <ul className="m-0 grid list-none gap-1 p-0">
+        {items(lines(text)).map((s, i) => (
+          <li key={i} className="flex gap-1.5 text-[12.5px] leading-snug text-zinc-700">
+            <span aria-hidden="true" className="mt-[6px] size-1 shrink-0 rounded-full bg-amber-500" />
+            <span className="min-w-0 whitespace-pre-line break-words">{s}</span>
+          </li>
+        ))}
+      </ul>
+    );
   if (k === "fallback")
     return (
       <p className="m-0 whitespace-pre-line break-words rounded-lg border-l-[3px] border-violet-500 bg-violet-50 px-2.5 py-2 text-[13px] font-medium leading-snug text-violet-900 dark:bg-violet-950/50 dark:text-violet-200">
@@ -163,7 +176,7 @@ export default function InternalNotes({ l }) {
         </svg>
         <b className="shrink-0 text-[15px] text-zinc-900">内部参考</b>
         <span className="min-w-0 flex-1 truncate text-xs text-zinc-500">仅内部可见 · 分享链接里没有</span>
-        {/* 五项填了哪几项：填了是那一项的颜色，没填是空心灰圈 */}
+        {/* 各项填了哪几项：填了是那一项的颜色，没填是空心灰圈 */}
         <span className="flex shrink-0 items-center gap-1" role="img" aria-label={filled ? `已填 ${filled}/${data.fields.length}` : "未填"} title={data.fields.map(([k, name]) => `${has(k) ? "●" : "○"} ${name}`).join("\n")}>
           {data.fields.map(([k]) => (
             <i key={k} className={"block size-[7px] rounded-full " + (has(k) ? (LOOK[k] ?? PLAIN).dot : "border border-zinc-300")} />
