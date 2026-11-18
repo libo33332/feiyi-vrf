@@ -34,7 +34,7 @@ export default function planC1(ctx) {
   wxTmr.position.set(3.2, ROOF + 3.0, 1.8);
   item("wxToday", [M], wxToday);
   item(() => LIB.fx && LIB.fxT > 0.02, [M], wxTmr);
-  const groups = mountGroups(ctx, { modes: [M], count: () => LIB.qty?.chillers ?? 1, inBox: isNew, cloudOut: true }); // cloudOut：⑤ 的云在楼外（lib-rows.js）
+  const groups = mountGroups(ctx, { modes: [M], count: () => LIB.qty?.chillers ?? 1, inBox: isNew, cloudOut: true, fyBox: () => ({ g: box.FB.g, tip: box.tip }) }); // cloudOut：⑤ 的云在楼外；fyBox：⑤ 复制的模块组方式二也各带一个飞奕箱（lib-rows.js）
   const box = mountBox(ctx, { M, isNew, pre: PRE });
   const spotO = ebSpot(ctx, { M, isOld });
   const fx1 = mountFx1(ctx, { M, isOld, isNew, box, CLOUD1, wxTmr, S_DIR, pre: PRE });

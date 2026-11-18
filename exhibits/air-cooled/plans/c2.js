@@ -30,7 +30,7 @@ export default function planC2(ctx) {
   // ① 客房其实已经够凉；屋面机组看不到房间温度
   for (const i of FIS) item(() => LIB.installed.has("rfeel") && (LIB.tourI ?? 0) === 0, [M], X.tag(world, loc(ROOM(i + 1), "其实已经 <b>24.5 ℃</b> · 够凉了"), [SX + 1.3, FLOORS[i] + 1.6, WZ + 0.3], `${TG} tag-warn`));
   item("nosee", [M], X.tag(world, loc(RF, "<b>？</b> 屋面机组看不到房间多冷，只能一直按最热天供冷"), [MC[0], ROOF - 0.55, 5.1], `${TG} tag-warn`));
-  const groups = mountGroups(ctx, { modes: [M], count: () => LIB.qty?.chillers ?? 1, inBox: isNew, cloudOut: true }); // cloudOut：⑤ 的云在楼外（lib-rows.js）
+  const groups = mountGroups(ctx, { modes: [M], count: () => LIB.qty?.chillers ?? 1, inBox: isNew, cloudOut: true, fyBox: () => ({ g: box.FB.g, tip: box.tip }), tagAt: { roof: [-4.6, ROOF + 4.3, -1.6], more: [6.4, ROOF + 1.9, 1.4] } }); // cloudOut：⑤ 的云在楼外；fyBox：⑤ 复制的模块组方式二也各带一个飞奕箱；tagAt：⑤ 镜头要框三层客房、退得远，「主机 1」「另有」两块牌上下拉开（lib-rows.js）
   const moreRooms = X.tag(world, "", [SX + 1.6, FLOORS[0] - 0.55, WZ + 0.5], `${TG} tag-warn`);
   const box = mountBox(ctx, { M, isNew, pre: PRE });
   const spotO = ebSpot(ctx, { M, isOld });

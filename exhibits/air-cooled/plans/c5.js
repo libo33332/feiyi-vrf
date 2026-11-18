@@ -63,8 +63,8 @@ export default function planC5(ctx) {
   for (const i of FIS) item(() => has("rfeel") && (LIB.tourI ?? 0) === 0, [M], X.tag(world, loc(ROOM(i + 1), "其实已经 <b>24.5 ℃</b> · 够凉了"), [SX + 1.3, FLOORS[i] + 1.6, WZ + 0.3], `${TG} tag-warn`));
   item(() => has("nosee") && (LIB.tourI ?? 0) === 0, [M], X.tag(world, loc(RF, "<b>？</b> 机组常年出 7 ℃、水泵一直 50 Hz：没人知道房间已经够凉"), [MC[0], ROOF - 0.55, 5.1], `${TG} tag-warn`));
   // ---------- 共用件 ----------
-  const groups = mountGroups(ctx, { modes: [M], count: () => LIB.qty?.chillers ?? 1, inBox: isNew, cloudOut: true }); // cloudOut：⑤ 的云在楼外（lib-rows.js）
-  const pr = mountPumpRow(ctx, { modes: [M], pumps: () => LIB.qty?.pumps ?? 2, systems: () => LIB.qty?.systems ?? 1 });
+  const groups = mountGroups(ctx, { modes: [M], count: () => LIB.qty?.chillers ?? 1, inBox: isNew, cloudOut: true, fyBox: () => ({ g: box.FB.g, tip: box.tip }) }); // cloudOut：⑤ 的云在楼外；fyBox：⑤ 复制的模块组方式二也各带一个飞奕箱（lib-rows.js）
+  const pr = mountPumpRow(ctx, { modes: [M], pumps: () => LIB.qty?.pumps ?? 2, systems: () => LIB.qty?.systems ?? 1, mergeSys: true }); // mergeSys：⑤ 水系统 2、3 的牌合成一块（lib-rows.js）
   const moreRooms = X.tag(world, "", [SX + 1.6, FLOORS[0] - 0.55, WZ + 0.5], `${TG} tag-warn`);
   const box = mountBox(ctx, { M, isNew, pre: PRE });
   const spotE = ebSpot(ctx, { M, isOld });

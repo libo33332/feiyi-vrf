@@ -36,7 +36,7 @@ export default function planC4(ctx) {
     if (cls) for (const [c, v] of Object.entries(cls)) t.element.classList.toggle(c, v);
   };
   let plan = null; // 下面定义；判断函数里每帧读（装法切换后 plan.steps 换成那种装法的）
-  const pr = mountPumpRow(ctx, { modes: [M], pumps: () => LIB.qty?.pumps ?? 2, systems: () => LIB.qty?.systems ?? 1 });
+  const pr = mountPumpRow(ctx, { modes: [M], pumps: () => LIB.qty?.pumps ?? 2, systems: () => LIB.qty?.systems ?? 1, mergeSys: true }); // mergeSys：⑤ 水系统 2、3 的牌合成一块（lib-rows.js）
 
   // ---------- 现在在哪一块 / 哪一站 / 哪一步 ----------
   const tourI = () => LIB.tourI ?? 0;
