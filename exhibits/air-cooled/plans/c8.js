@@ -29,6 +29,7 @@ import { FX_TABLE } from '../plan-fx-table.js';
 import { TL, S8, fx8, fx8Way, inSpan, camAt } from './c8-fx.js';
 import { createGuide } from '../fx-guide.js';
 import { doorShim } from './door-shim.js';
+import { spreadTags } from './ov-spread.js';
 
 export const META = { mode: 15, name: '风冷热泵 · 单台机组启停 + 电动阀关多余水路', products: ['W01P', '30W开关电源', '电动阀', '变频器'] };
 // 台数算法（右边配置清单：W01P = 系统数，WTEE、电动阀 = 主机台数（每台模块），变频器 = 常用水泵台数）
@@ -460,12 +461,13 @@ export default function planC8(ctx) {
   item(() => ovOn() && OLD(), ME, SP.eb, ...SP.boxes, SP.sc);
   item(() => ovOn() && !OLD(), ME, SP.nb, SP.vc);
   item(() => ovOn(), ME, ...SP.valves);
-  const ovT = (html, at, way) => item(() => ovOn() && (way == null || (way === 'old') === OLD()), ME, X.tag(world, html, at, `${TG} tag-note`));
+  const OVT = []; // ④ 总览的编号牌（tick 里让开彼此和面板，plans/ov-spread.js）
+  const ovT = (html, at, way) => { const t = item(() => ovOn() && (way == null || (way === 'old') === OLD()), ME, X.tag(world, html, at, `${TG} tag-note`)); OVT.push(t); return t; };
   ovT(L(`${RF} · 8# 主控模块电控箱`, '<b>①</b> W01P + 30W开关电源'), [MODS[7].g.position.x + 2.6, ROOF + 3.0, MODS[7].g.position.z + 0.6], 'old');
-  ovT(L(`${RF} · 8 台模块各自的电控箱`, '<b>②</b> WTEE × 8（每台一个）'), [-2.6, ROOF + 3.8, -3.2], 'old');
+  ovT(L(`${RF} · 8 台模块各自的电控箱`, '<b>②</b> WTEE × 8（每台一个）'), [-2.0, ROOF + 2.7, -3.6], 'old'); // 两列模块中间、后排上方（11-18 复核：原来 ROOF + 3.8，首页嵌着时被安装进度卡盖住）
   ovT(L(`${RF} · 原有水泵柜 1# 回路`, '<b>④</b> 变频器（换掉工频启动器）'), [SCAB.x + 1.6, ROOF + 1.9, SCAB.z + 0.4], 'old');
-  ovT(L(`${RF} · 8# 主控模块旁边新加的飞奕箱`, '<b>①</b> W01P + 8 个 WTEE + 开关电源'), [NB.x + 1.8, ROOF + 3.0, NB.z], 'new');
-  ovT(L(`${RF} · 原有水泵柜西边新加的变频柜`, '<b>③</b> 变频器（常用水泵一个）'), [VC.x - 1.6, ROOF + 2.6, VC.z + 0.4], 'new');
+  ovT(L(`${RF} · 8# 主控模块旁边新加的飞奕箱`, '<b>①</b> W01P + 8 个 WTEE + 开关电源'), [NB.x + 2.2, ROOF + 3.2, NB.z], 'new');
+  ovT(L(`${RF} · 原有水泵柜西边新加的变频柜`, '<b>③</b> 变频器（常用水泵一个）'), [VC.x - 1.6, ROOF + 1.9, VC.z + 0.4], 'new'); // 11-18 复核：原来 ROOF + 2.6，窄框里和 ① 叠
   const ovV = ovT('', [-6.4, ROOF + 2.4, 1.6]); // 电动阀（两种装法编号不一样，tick 里写字）
   // 新加的飞奕箱、新变频柜：落位后浅蓝闪两下（照 01 挂新飞奕箱那一步）
   ctx.newBox?.('nBox', nb.g, () => true, 900);
@@ -484,7 +486,8 @@ export default function planC8(ctx) {
   VIEW.c8fxW = () => ({ box: union(ebOf(7, 0.2), ptBox(V(EB, [0.07, -0.2, 0.04]), 0.12)), dir: [1, 0.3, 0.55], pad: 1.3 }); // 方式一：8# 电控箱开门看 W01P
   VIEW.c8fxWN = () => ({ box: cabBox(nb, 0.15), dir: [-0.2, 0.3, 1], pad: 1.05 }); // 方式二：飞奕箱开门看 W01P
   VIEW.c8fxAll = () => ({ box: union(modsBox(), pumpsBox(), ptBox(modTag.position.toArray(), 0.4)), dir: [0.35, 0.55, 1] }); // ③ 第 8 步、全显示：模块组 + 冷冻泵的结果牌
-  VIEW.c8inst0 = () => ({ box: union(modsBox(), pumpsBox(), cabBox(SC, 0.6), ...(OLD() ? [] : [cabBox(nb, 0.6), cabBox(vc, 0.6)])), dir: [0.3, 0.6, 1], pad: 1.03 }); // ④ 总览
+  // ④ 总览：头顶多框一截空（ROOF + 4.6）——首页嵌着时左上角方案小卡藏掉，取景从顶上 86 px 起，正好压在安装进度卡底下，编号牌会被它盖住（11-18 复核）
+  VIEW.c8inst0 = () => ({ box: union(modsBox(), pumpsBox(), cabBox(SC, 0.6), ...(OLD() ? [] : [cabBox(nb, 0.6), cabBox(vc, 0.6)]), ptBox([-1.0, ROOF + 4.6, -2.0], 0.05)), dir: [0.3, 0.6, 1], pad: 1.03 });
   VIEW.c8upAll = () => ({ box: union(modsBox(), ...(OLD() ? [ebOf(7, 0.7)] : [cabBox(nb, 0.4)]), ptBox(CLOUD8, 0.8)), dir: [0.3, 0.45, 1] }); // ④ 最后「N 处都装好」上云
   VIEW.c8boxes = () => ({ box: union(...MODS.map((_, k) => ebOf(k, 0.2))), dir: [0.75, 1.0, 0.8] });
   VIEW.c8box4 = () => ({ box: union(ebOf(3, 0.6), ptBox(boxW(3, [-0.3, 0.55, 0.25]), 0.25)), dir: [1, 0.35, 0.55], pad: 1.4 });
@@ -745,6 +748,8 @@ export default function planC8(ctx) {
     const fUp = inSpan(LIB, M, TL.up) ? 1 : 0, fDn = inSpan(LIB, M, TL.dn) ? 1 : 0;
     fxArc.forEach((a, i) => { const mine = on && (i === 0) === old; a.up(dt, mine ? fUp : 0, X.camera); a.dn(dt, mine ? fDn : 0, X.camera); });
     fxGuide.tick(dt);
+    // ④ 总览：处数多、挤在屋面上，编号牌不做气泡；叠住了就只挪开叠住的那块（照 01 第 4 条；11-18 协调窗口复核：③ 电动阀那块被 ① 压住半截）
+    spreadTags(OVT, [], undefined, on && ovOn());
     const bu = fx && t > TL.bus[0] && t < TL.bus[1] ? (t - TL.bus[0]) / (TL.bus[1] - TL.bus[0]) : null;
     stopDots.old.forEach((f) => f(old ? bu : null)), stopDots.new.forEach((f) => f(on && !old ? bu : null));
     BUS_GLOW.opacity = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(T * 6));

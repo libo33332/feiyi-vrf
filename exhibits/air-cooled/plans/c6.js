@@ -18,6 +18,7 @@ import { TL, S6, fx6, fx6Way, inSpan } from "./c6-fx.js";
 import { createGuide } from "../fx-guide.js";
 import { doorShim } from "./door-shim.js";
 import { lcd } from "./c7-parts.js";
+import { spreadTags } from "./ov-spread.js";
 
 export const META = { mode: 12, name: "风冷热泵 · 主机 + 已有变频器 + 4G 风盘温控器", products: ["W01P", "30W开关电源", "F18G", "FQ24", "温度传感器"] };
 
@@ -157,6 +158,7 @@ export default function planC6(ctx) {
   item(() => ovOn() && OLD(), [M], ...[SP.eb, SP.pcab, ...SP.rooms].filter(Boolean));
   item(() => ovOn() && !OLD(), [M], ...[SP.nb, ...SP.roomsN].filter(Boolean));
   item(() => ovOn(), [M], ...SP.hdr);
+  const OV_AT = { eb: [-0.6, ROOF + 4.2, 0.4], pcab: [6.6, ROOF + 1.1, 3.6], hdr: [S_AT[0] - 1.4, ROOF + 1.9, S_AT[2]] };
   const ovT = (txt, at, way = null) => item(() => ovOn() && (way === null || (way === "old") === OLD()), [M], X.tag(world, txt, at, `${TG} tag-note`));
   const OV = {
     eb: ovT(L(`${RF} · 8# 主控模块电控箱`, "<b>①</b> W01P + 30W开关电源"), [0, 0, 0], "old"),
@@ -212,7 +214,8 @@ export default function planC6(ctx) {
   VIEW.c6fxSen = () => ({ box: union(ptBox(S_AT, 0.5), ptBox(R_AT, 0.5), cabBox(LPC, 0.15)), dir: [0.2, 0.55, 1] });
   VIEW.c6fxSenN = () => ({ box: union(ptBox(S_AT, 0.5), ptBox(R_AT, 0.5), cabBox(NB, 0.15)), dir: [0.2, 0.55, 1] });
   VIEW.c6fxVfd = () => ({ box: union(...VX.map((x) => ptBox(V(LPC.g, [x, 1.58, VFD_Z]), 0.22)), ptBox(V(LPC.g, [0, 2.14, 0]), 0.08)), dir: [0.1, 0.1, 1] }); // 两台变频器正面（屏幕、读数牌），差不多正对着
-  VIEW.c6inst0 = () => ({ box: union(roomsBox(2), modsBox(), ptBox(S_AT, 0.4), ptBox(R_AT, 0.4), ...(OLD() ? [cabBox(LPC, 0.4)] : [cabBox(NB, 0.6)])), dir: S_DIR, pad: 1.04 }); // ④ 总览
+  // ④ 总览：头顶多框一截空（ROOF + 5.2）——首页嵌着时取景从顶上 86 px 起，屋面那几块编号牌正好压在安装进度卡底下（11-18 复核）
+  VIEW.c6inst0 = () => ({ box: union(roomsBox(2), modsBox(), ptBox(S_AT, 0.4), ptBox(R_AT, 0.4), ...(OLD() ? [cabBox(LPC, 0.4)] : [cabBox(NB, 0.6)]), ...Object.values(OV_AT).map((p) => ptBox(p, 0.5)), ptBox([MC[0], ROOF + 5.2, MC[2]], 0.05)), dir: S_DIR, pad: 1.04 });
   VIEW.c6row = () => ({ box: union(groups.box(), pr.box()), dir: [0.35, 0.7, 1] });
   VIEW.c6stat6 = () => ({ box: union(roomsBox(3), ptBox(CLOUD6, 0.6)), dir: [0.3, 0.12, 1] });
   VIEW.c6pump6 = () => ({ box: pr.box(), dir: [0.3, 0.6, 1] });
@@ -351,6 +354,8 @@ export default function planC6(ctx) {
     for (const pair of f18Arcs) pair.forEach((a, i) => { const mine = on && (i === 1) === !old; a.up(dt, mine ? upF : 0, X.camera); a.dn(dt, mine ? dnF : 0, X.camera); });
     wArcs.forEach((l, i) => l(dt, on && (i === 0) === old ? dnW : 0, X.camera));
     fxGuide.tick(dt);
+    // ④ 总览：屋面几块编号牌（不做气泡）让开两间客房的气泡牌、安装进度卡、讲解条，互相也让开（plans/ov-spread.js；fxGuide 摆完气泡以后再量）
+    spreadTags([OV.eb, OV.nb, OV.pcab, OV.hdr], [OV.r1, OV.r2], undefined, on && ovOn());
     if (!on) { if (glows) for (const g of [...glows.old, ...glows.new]) g.visible = false; return; }
     LIB.nbW = old ? 0 : LIB.stage === 6 ? Math.max(1, Math.round(LIB.qty?.chillers ?? 1)) : 1;
     // 读数：出水设定 7 → 9 ℃ 一格（0.5 ℃）一格、机组功率滚动；变频器 50 → 40 Hz；泵、温差
@@ -392,12 +397,16 @@ export default function planC6(ctx) {
     runTag.position.set(...(old ? V(LPC.g, [0, 2.5, 0.35]) : V(NB.g, [0, NB.h + 0.45, 0.1])));
     // ④ 总览编号牌（方式一 5 处、方式二 4 处）
     if (ovOn()) {
-      OV.eb.position.set(0.0, ROOF + 3.9, 0.4);
-      OV.nb.position.set(5.4, ROOF + 2.6, 3.6);
-      OV.pcab.position.set(6.2, ROOF + 1.7, 3.6);
-      OV.hdr.position.set(S_AT[0] - 0.8, ROOF + 2.8, S_AT[2]);
-      html(OV.r1, L(`${RM1} · 床头墙上`, `<b>②</b> 普通温控器换 <b>F18G</b>${old ? "（装回原 86 盒）" : "（装在旁边明装盒上）"}`));
-      html(OV.r2, L(`${RM2} · 床头墙上`, `<b>③</b> 普通温控器换 <b>F18G</b>`));
+      // 屋面三块编号牌往三个方向散开（11-18 复核：一屏 5 处挤在一起，800 宽时互相压；照 01 第 4 条只挪开叠住的牌子，不做气泡）：
+      //   总管那块往西、电控箱那块在模块组正上方高处、水泵柜 / 飞奕箱那块往东（还在屋面上）；c6inst0 把这几点也框进来
+      OV.eb.position.set(...OV_AT.eb);
+      OV.nb.position.set(...OV_AT.pcab);
+      OV.pcab.position.set(...OV_AT.pcab);
+      OV.hdr.position.set(...OV_AT.hdr);
+      // 两间客房上下只隔一层（3.3 m），两行的气泡牌在窄框里上下碰在一起：改成一行（装在哪个盒里，讲解里写了）
+      const L1 = ctx.loc1 ?? ((a, b) => `${a}｜${b}`);
+      html(OV.r1, L1(`${RM1} · 床头墙上`, `<b>②</b> 换 <b>F18G</b>`));
+      html(OV.r2, L1(`${RM2} · 床头墙上`, `<b>③</b> 换 <b>F18G</b>`));
       html(OV.hdr, L(`${RF} · 供水、回水总管`, `<b>${old ? "⑤" : "④"}</b> 温度传感器 × 2`));
     }
     // 变频器屏幕：485 指令一到先闪两下「40.00」，再按减速时间显示输出频率，50.00 连续降到 40.00
