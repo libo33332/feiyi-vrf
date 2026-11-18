@@ -239,7 +239,8 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
         <div class="lib-bom">${bomRows(p.seq)}</div>`;
     // ③ 节能效益不出「室内温度计」切换（11-17 用户截图：「节能效益这里不需要显示 温度计的切换吧？」）：这一步讲的是原理，不看选了哪款；②④⑤ 照旧
     // 第 1～4 条的 ③：讲解是表里「节能原理」（按原话缩写，11-17 用户定两行以内），前面标一个「节能原理」（tourGo 换站时只换后面那段字，见 sayOf）
-    const why = S.stage === 5 && FX(p.seq) ? `<span class="lib-say-k">节能原理</span>` : "";
+    // sayKey（plan-fx-table.js 可写，默认「节能原理」）：非节能的条（第 13 条本地系统）讲的不是省电，标「讲什么」（2026-11-18 晚加，第 1～4 条没写，照旧）
+    const why = S.stage === 5 && FX(p.seq) ? `<span class="lib-say-k">${esc(FX(p.seq).sayKey ?? "节能原理")}</span>` : "";
     detail.innerHTML = `${flow.grouped ? installationNavigation(S.stage) : ""}<div class="lib-eye"><span>${eye}${replay}</span>${S.stage >= 2 && (!flow.grouped || S.stage !== 5) ? `<span class="lib-opts">${wayHtml(P, "lib-ways")}${S.stage === 5 ? "" : pickHtml(P)}</span>` : ""}</div><p class="lib-say">${why}<span class="lib-say-t">${esc(say)}</span></p>${more}`;
     prevBtn.disabled = S.stage === 1;
     nextBtn.disabled = S.stage === flow.afterInstallation;
@@ -548,7 +549,7 @@ export function mountLibrary(X, { A, retro, campus, lite = false }) {
       <small>系统整体节能率是换算值，不是实测</small></div></div>`;
   };
   const bannerHtml = (p, P) => {
-    if (FX(p.seq)) return fxBannerHtml(FX(p.seq));
+    if (FX(p.seq)) return FX(p.seq).N == null ? "" : fxBannerHtml(FX(p.seq)); // N 不写（非节能的条）：不出节能横条，左上角照旧「不算节能」（11-18 晚加，第 1～4 条都写了 N，照旧）
     if ([6, 8].includes(p.seq)) return p.a == null || P.noEnergyPromise ? "" : `<div class="lib-eqn">
       <div><span>${esc(P.item)}预计节能率 <b>${pct(p.a)}</b></span></div>
       <small>原方案预估，实际节能效果以项目计量为准。</small></div>`;
