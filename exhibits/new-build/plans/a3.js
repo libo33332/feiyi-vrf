@@ -199,7 +199,7 @@ export default function planA3(ctx) {
   item('slots', B6, ...slotTags, ...rings);
   // ② 第 1 站（门关着）：柜门上两套转换开关（共用部分 main.js 画在门板 x 0.285、0.665，y 0.58）上方一块说明牌
   if (DUTY4) item(() => LIB.stage === 2 && tourI() === 0, B6, X.tag(DUTY4.pivot, loc(`${PD} · 4# 柜门（每台泵一组按钮）`, '<b>已有</b>：「本地 / 飞奕」旋钮——本地照原来的柜门按钮，飞奕交给 FQ24'), [CW / 2, 0.76, 0.05], `${TG} tag-note`));
-  item('pRuleSen', B6, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管各一支`, '<b>温度传感器 × 2</b> · 每个水系统一套：测供回水温差，485 接 FQ31'), ruleAt(), `${TG} tag-rule`));
+  item('pRuleSen', B6, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管各一支`, '<b>温度传感器 × 2</b> · 每个水系统一套：测供回水温差<br>读数走 <b>485 信号线（接线，不是无线）</b>到 FQ31'), ruleAt(), `${TG} tag-rule`));
 
   // =====================================================================================================
   // 方式一「原有柜子里加装」：产品装进客户原有的 4# 柜（不另加箱子、不加空气开关：柜里左上原有 QF1、QF2 两只空气开关，220V 从 X0 控制电源端子取）。
@@ -540,8 +540,10 @@ export default function planA3(ctx) {
     m.material = GLOW;
     return m;
   };
-  item(() => has('tCSw') && stepIs('tCSw'), B6, ...senKeys.map((k) => glow(senPts(k))));
-  if (DUTY4) item(() => has('otw') && stepIs('otw'), B6, ...senKeys.map((k) => glow(oOut(k))));
+  //   ③ 第 3 步（11-18）：读数从传感器送往 FQ31 那一段也叠这根亮线，看得出数据是顺着线走的（接线，不是无线）；FQ31 往云上发（蓝色弧线）以后收起
+  const senGlow3 = () => inSpan(LIB, M, [TL.at[S3.up], TL.up[0] + 0.2]);
+  item(() => has('tCSw') && (stepIs('tCSw') || senGlow3()), B6, ...senKeys.map((k) => glow(senPts(k))));
+  if (DUTY4) item(() => has('otw') && (stepIs('otw') || senGlow3()), B6, ...senKeys.map((k) => glow(oOut(k))));
   // 方式二：FQ24 → 4# 柜变频器（箱外那段和 lib-a.js 的 pbw 线同一条路，进柜后接 tail485）
   const D4T = DUTY4 ? V(DUTY4, [0.3, CH, -CD / 2 + 0.13]) : [AX0 + 0.16, 2.2, 1.09], PBWY = Math.max(2.36, D4T[1] + 0.16) - (DUTY4?.lay ? 0.25 : 0);
   const pbwPts = [[AX0 + 0.16, 1.91, PB.z - 0.12], [AX0 + 0.16, PBWY, PB.z - 0.12], [AX0 + 0.16, PBWY, D4T[2]], [D4T[0], PBWY, D4T[2]], D4T,
@@ -572,7 +574,11 @@ export default function planA3(ctx) {
   const PUMPS_AT = [(CHWP[0].gx + CHWP[1].gx) / 2, 1.2, PZ];
   const ARC = { dots: 3, speed: TL.dotSpeed, opacity: 0.9, near: 0.07, far: 0.24 };
   const flowArc = link(SIG, new V3(...PUMPS_AT), new V3(...sp('CS')), { ...ARC, color: SUP, lift: 0.8 }); // 第 1 步：冷冻泵 → 冷冻水总管（供水色）
-  const senArc = [PC.o31, PC.n31].map((to) => (to ? link(SIG, new V3(...sp('CS')), to, { ...ARC, color: GREEN, lift: 0.8 }) : null)); // 第 3 步：总管传感器 → FQ31（485，绿；照 a4.js 的 wireArcO / wireArcN）
+  // 第 3 步：总管传感器 → FQ31 不再画飞过去的绿色弧线（11-18 用户两次问「温度传感器测出来的数据是无线传递还是接线？」——弧线看着像无线）：
+  //   改成光点沿着真实的 485 线跑（tick 里的 senDots / senDotsO），这一步线不收起；FQ31 → 云那段 4G 照旧画弧线（那段真是无线）
+  // ② 看总管那一站、③ 第 2 步：线旁边写明是 485 信号线（接线），光点沿线往配电室跑
+  const wireNote = () => LIB.open && LIB.plan?.mode === M && ((LIB.stage === 3 && onHdr()) || (fxNow() && inStep3(S3.hdr)));
+  item(() => wireNote() && (has('tCSw') || has('otw')), B6, X.tag(world, loc(`${B1} · 总管上方`, '<b>485 信号线 · 接线</b>：温度读数沿这根线送到配电室 FQ31，FQ31 再经 4G 上云'), [sp('EV')[0] - 2.8, 3.85, sp('EV')[2]], `${TG} tag-note`)); // 往西挪开，不和右边的「温度传感器 × 2」配套牌叠
   // 全局里两头的位置牌（只在全局镜头时出）
   const PUMP_TOP = [PUMPS_AT[0], 2.6, PZ + 0.3], HDR_TOP = [mid()[0], 3.95, mid()[2]];
   const CAB_TOP = DUTY4 ? V(DUTY4, [0, CH + 0.45, 0]) : [AX0 + 0.3, 2.6, 1.0], BOX_TOP3 = [ANT.x, ANT.y + 0.35, ANT.z], OANT_TOP = [OANT.x, OANT.y + 0.35, OANT.z];
@@ -847,7 +853,7 @@ export default function planA3(ctx) {
     // 顶板那两根线（方式二）：镜头贴近就收起（lib-a.js 的共用件在共用部分每帧先开好，这里本条再关掉，只在本条生效）
     runObjs ??= window.__libA?.ITEMS.filter((it) => (it.key === 'tCSw' || it.key === 'tEVw') && it.objs[0]?.geometry?.attributes?.along && !MINE.has(it.objs[0])).flatMap((it) => it.objs) ?? null; // 园区会把它们挪进「楼 A」组，按管子找、排除本条箱内那两根
     // 镜头在柜子这边（从东往西看）时，这两根线正好朝镜头伸过来、斜着劈开画面，也收起
-    const atCab = onBox() || camIn('p3nCab', 'p3door3') || stepIs('pant') || stepIs('cloud') || (LIB.stage === 5 && (inCloud() || inLink() || inVfd()));
+    const atCab = onBox() || camIn('p3nCab', 'p3door3') || stepIs('pant') || stepIs('cloud') || (LIB.stage === 5 && ((inCloud() && !inStep3(S3.up)) || inLink() || inVfd())); // ③ 第 3 步不收：光点要贴着这两根线跑（11-18）
     hideRun = on && has('tCSw') && (nearRun() || atCab);
     if (hideRun) for (const o of runObjs ?? []) o.visible = false;
     if (old && atCabO()) for (const o of oRuns) o.visible = false;
@@ -888,8 +894,10 @@ export default function planA3(ctx) {
     // 485 光点：⑤ 按时间线单程；④ 接 485 那一步起 FQ24 → 变频器那根线里来回跑；④ 拉温度传感器线那一步温度读数一路跑回装 FQ31 的箱 / 柜
     const hand = on && LIB.handOn;
     const k = (T % 2.4) / 1.2, u = k <= 1 ? k : 2 - k;
-    const wired = on && (stepIs('tCSw') || stepIs('otw')), w = (T % 2.6) / 2.2;
-    const sen = (f, i) => f(!fx && wired && w <= 1 ? w - i * 0.15 : null); // ③ 里传感器 → FQ31 改成全局的绿色弧线（senArc），贴线跑的小点只在 ④ 拉线那一步
+    // 传感器 → FQ31 的 485 光点贴着线跑：④ 拉线那一步、② 看总管那一站、③ 第 2 步（来回循环）；③ 第 3 步按时间线 TL.sen 单程跑一趟（11-18 起替掉原来的绿色弧线）
+    const wired = on && (stepIs('tCSw') || stepIs('otw') || wireNote()), w = (T % 2.6) / 2.2;
+    const sen3 = fx && inSpan(LIB, M, TL.sen) ? (t - TL.sen[0]) / (TL.sen[1] - TL.sen[0]) : null;
+    const sen = (f, i) => f(sen3 !== null ? sen3 * 1.3 - i * 0.15 : wired && w <= 1 ? w - i * 0.15 : null);
 
     senDots.forEach((ds) => ds.forEach((f, i) => (old ? f(null) : sen(f, i))));
     senDotsO.forEach((ds) => ds.forEach((f, i) => (old ? sen(f, i) : f(null))));
@@ -909,7 +917,6 @@ export default function planA3(ctx) {
     }
     // ③ 全局段的弧线（a3-fx.js 的 TL.flow / TL.sen）、指引；全局里泵那块读数牌收起（只挂两头的位置牌；lib-a.js 每帧先按步骤键开好，这里同一帧再关）
     flowArc(dt, fx && inSpan(LIB, M, TL.flow) ? 1 : 0, X.camera);
-    { const [ao, an] = senArc, s3 = fx && inSpan(LIB, M, TL.sen) ? 1 : 0; ao?.(dt, old ? s3 : 0, X.camera); an?.(dt, !old ? s3 : 0, X.camera); }
     if (on && wide3()) pumpTag.userData.hidden = true;
     fxGuide.tick(dt);
     row.tick(dt, mode);
