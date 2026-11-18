@@ -58,8 +58,12 @@ export default function planA3(ctx) {
   const ruleAt = () => [sp('EV')[0] + 1.5, 3.4, sp('EV')[2]]; // 「温度传感器 × 2」规则牌：放在回水那支的东边，不压住两支传感器自己的牌
   // 本条的云挪到楼外（2026-11-17 晚照第 2、4 条：11-13 用户「云放在建筑外面，别让客户误以为是加装的」；原来在配电室里、天线旁边）：
   //   配电室那一侧——A 楼西墙（x = AX0）外 2.2 m，约 B1 顶板高（照 a4.js 的 CLOUD6 那样低、近）；云图标、飞线都不被墙挡（depthTest 关）
-  const CLOUD = [AX0 - 2.2, 3.3, PB.z + 0.4]; // 方式二：飞奕箱那一段西墙外
-  const OCLOUD = [AX0 - 2.2, 3.3, 0.2]; // 方式一：4# 柜那一段西墙外
+  //   11-18 照第 1 条抬高：原来 3.3 m 比室外地坪（3.8 m）还低，从南边看剖面像埋在地下；抬到地坪上面 1.4 m
+  const CLOUD = [AX0 - 2.2, 5.2, PB.z + 0.4]; // 方式二：飞奕箱那一段西墙外
+  const OCLOUD = [AX0 - 2.2, 5.2, 0.2]; // 方式一：4# 柜那一段西墙外
+  // 镜头不隔着楼板看 B1（11-18 照第 1 条：用户「初始化 默认的角度不行，前面有遮挡物（虽然做了透明处理）」）：
+  //   全局、最后上云从南边、略偏东、略高看剖面（前墙落下，照第 2 条 a2.js 的 S_DIR）；冷冻泵、总管的近景压低到 B1 层高（4 m）以内
+  const S_DIR = [0.22, 0.2, 1], LOW = [0.3, 0.16, 1];
   const CVN = new V3(...CLOUD), CVO = new V3(...OCLOUD);
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   const ease = (x) => x * x * (3 - 2 * x);
@@ -572,7 +576,8 @@ export default function planA3(ctx) {
   const local3 = (i) => playing3() && !wide3() && inStep3(i);
   const hdrG = () => senKeys.map((k) => HDR[k]?.g).filter(Boolean);
   const fxGuide = createGuide(ctx)
-    .arrow(() => local3(S3.pump), pumpTag, () => CHWP[0]?.g) // 第 1 步局部：泵牌 → 冷冻泵
+    // 冷冻泵不是我们的产品：泵牌只做气泡贴在泵上、泵不发浅蓝光（照第 1 条贴在主机上的效果牌，11-18）
+    .arrow(() => local3(S3.pump), pumpTag, () => CHWP[0]?.g, { glow: false }) // 第 1 步局部：泵牌 → 冷冻泵
     .arrow(() => playing3() && LIB.fxT >= TL.hot[0] && inStep3(S3.hdr), dtTag, () => HDR.CS?.g) // 第 2 步：温差牌 → 两支温度传感器
     .arrow(() => playing3() && LIB.fxT >= TL.hot[0] && inStep3(S3.hdr), dtTag, () => HDR.EV?.g)
     .focus(() => playing3() && LIB.fxT >= TL.hot[0] && inStep3(S3.hdr), hdrG())
@@ -582,8 +587,9 @@ export default function planA3(ctx) {
     .focus(() => inLink() && !OLD(), [PC.n31, PC.n24].filter(Boolean))
     .arrow(() => wide3() && inStep3(S3.slow) && OLD(), pdOld, pumpWide) // 第 5 步全局：配电室 FQ24 那块 → 泵旁那块
     .arrow(() => wide3() && inStep3(S3.slow) && !OLD(), pdNew, pumpWide)
-    .arrow(() => local3(S3.slow), pumpTag, () => CHWP[0]?.g, { dash: () => LIB.fxT < TL.pump[1] }) // 第 5 步局部：效果牌 → 两台泵
-    .arrow(() => local3(S3.slow), pumpTag, () => CHWP[1]?.g, { dash: () => LIB.fxT < TL.pump[1] });
+    // 第 5 步局部：效果牌 → 两台泵。dim false：这一步讲的是泵转慢，画面不蒙白（照第 1 条，11-18 用户：「为什么页面整体漂白？」）
+    .arrow(() => local3(S3.slow), pumpTag, () => CHWP[0]?.g, { dash: () => LIB.fxT < TL.pump[1], glow: false, dim: false })
+    .arrow(() => local3(S3.slow), pumpTag, () => CHWP[1]?.g, { dash: () => LIB.fxT < TL.pump[1], glow: false, dim: false });
   const row = mountPumpRow(ctx, { modes: [M], inCab: () => OLD(), breaker: true }); // breaker：⑤ 一排里每个柜 / 箱也画空气开关（11-13）
   // 顶板上那两根温度传感器线（lib-a.js 画的，一直走到控制箱顶）：镜头贴着它时会从眼前斜穿过画面，这时先收起，箱顶换成两小段接头 + 说明牌
   const RUN = { x0: AX0 + 0.06, x1: sp('CS')[0], y: 3.55, z: PB.z }, cp = new V3();
@@ -597,14 +603,14 @@ export default function planA3(ctx) {
   item(() => has('tCSw') && hideRun && LIB.stage !== 5 && !stepIs('cloud'), B6, X.tag(world, loc(`${PD} · 西墙`, '温度传感器的 485 线（来自机房供 / 回水总管）'), [AX0 + 0.06, 2.62, PB.z], `${TG} tag-note`)); // 上云那一步、⑤ 云平台那一站不出：会压在云图标上
 
   // ---------- 镜头（自动取景） ----------
-  VIEW.p3pumps = () => ({ box: union(bx(-8.8, 0, PZ - 1.1, -3.9, 3.7, PZ + 1.0), ptBox(sp('CS'), 0.5)), dir: [0.45, 0.5, 1] });
+  VIEW.p3pumps = () => ({ box: union(bx(-8.8, 0, PZ - 1.1, -3.9, 3.7, PZ + 1.0), ptBox(sp('CS'), 0.5)), dir: LOW }); // 11-18：原来 [0.45, 0.5, 1] 镜头在 14.7 m 高，隔着 1F 楼板看泵
   VIEW.p3duty = () => ({ box: cabBox(DUTY4, 0.1), dir: [1, 0.25, -0.3] });
   // 全局（P.wide）：这一条涉及的地方——B1 机房的冷冻泵和供 / 回水总管（装温度传感器的地方）、B1 配电室的 4# 柜（方式二连 4# 柜旁的飞奕箱）、那种装法的云。
   //   从东南上方看，配电室在画面左边、机房在右边；④ 在「总管 ↔ 配电室」换地方时先看它（plan-library.js 的 installWide）
   //   ③ 的全局段用它：云在楼外，只在上云 / 下发那两步（第 3、4 步）框进来（VIEW 是飞镜头时才算的函数，按当前步决定）
   VIEW.p3wide = () => {
     const t = LIB.fxT + 0.05, sky = fxNow() && LIB.plan?.mode === M && t >= TL.at[S3.up] && t < TL.at[S3.slow];
-    return { box: union(VIEW.p3pumps().box, ptBox(sp('CS'), 0.6), ptBox(sp('EV'), 0.6), ptBox(HDR_TOP, 0.3), ptBox(PUMP_TOP, 0.3), cabBox(DUTY4, 0.2), ...(OLD() ? [] : [cabBox(pbox, 0.2)]), ...(sky ? [ptBox(OLD() ? OCLOUD : CLOUD, 0.8)] : [])), dir: [0.45, 0.62, 1] };
+    return { box: union(VIEW.p3pumps().box, ptBox(sp('CS'), 0.6), ptBox(sp('EV'), 0.6), ptBox(HDR_TOP, 0.3), ptBox(PUMP_TOP, 0.3), cabBox(DUTY4, 0.2), ...(OLD() ? [] : [cabBox(pbox, 0.2)]), ...(sky ? [ptBox(OLD() ? OCLOUD : CLOUD, 0.8)] : [])), dir: S_DIR }; // 11-18：原来 [0.45, 0.62, 1] 从东南高处隔着 1F 楼板看
   };
   VIEW.p3vfd = () => ({ box: union(ptBox(V(DUTY4, [VX[0], (L.vfdTop + L.vfdBot) / 2, 0]), 0.27), ptBox(V(DUTY4, [VX[1], (L.vfdTop + L.vfdBot) / 2, 0]), 0.27), ptBox(V(DUTY4, [0, L.vfdBot - 0.045, L.vfdFront]), 0.12), ptBox(V(DUTY4, [0, L.vfdTop + 0.045, L.vfdFront]), 0.1)), dir: [1, 0.15, -0.25] }); // ② 两台变频器近景，看得清 485 口
   // 2026-11-16 产品挪到柜子下部后，看柜子下部的镜头都从略低处平着看：两台变频器很深（伸出 0.43 m），从上往下看会挡住它们下面那根导轨
@@ -614,8 +620,7 @@ export default function planA3(ctx) {
   // 柜子左下角那三件（11-16 并排装在下面那根导轨左头）：从略低处、偏左一点看（两台变频器很深，从上往下看会挡住它们下面那根导轨）
   const LBX = [-L.sideX - 0.07, -0.13]; // 取景盒左右（柜子坐标 x）：左壁上的名字牌到 FQ24 右边落进线槽的那几根线
   VIEW.p3oIn = () => ({ box: union(bxc(DUTY4, [LBX[0], OX.rail - 0.1, ZP], [LBX[1], OX.rail + 0.1, ZP + 0.08]), ptBox(V(DUTY4, [-0.16, -0.03, CD / 2]), 0.02), ptBox(V(DUTY4, [-0.16, -0.1, CD / 2]), 0.035)), dir: [1, -0.03, 0.06], pad: 1.05 }); // 方式一 ③：柜子左下角三件 + 柜子下面的说明牌、配套原则牌
-  VIEW.p3oIn4 = () => ({ box: bxc(DUTY4, [LBX[0], OX.rail - 0.15, ZP], [LBX[1], OX.rail + 0.1, ZP + 0.1]), dir: [1, -0.03, 0.06], pad: 1.05 }); // 方式一 ④ 第 1 步：只框柜子左下角（三件、名字牌）
-  VIEW.p3oPow = () => ({ box: bxc(DUTY4, [LBX[0], DB - 0.02, ZP], [LBX[1], OX.rail + 0.15, ZP + 0.08]), dir: [1, -0.03, 0.06], pad: 1.02 }); // 方式一 接电：柜子左下角（电源、FQ31 / FQ24 顶上、左边竖线槽和柜底线槽盖上的虚线），拉近到线分得清；上面的 X0 端子在 ② 看过
+  VIEW.p3oPow = () => ({ box: bxc(DUTY4, [LBX[0], DB - 0.02, ZP], [LBX[1], OX.rail + 0.15, ZP + 0.08]), dir: [1, -0.03, 0.06], pad: 1.02 }); // 方式一 卡装三件 + 接电（11-18 并成一步，原来卡装那步的 p3oIn4 去掉）：柜子左下角（电源、FQ31 / FQ24 顶上、左边竖线槽和柜底线槽盖上的虚线），拉近到线分得清；上面的 X0 端子在 ② 看过
   // 方式一 插板出线：正对着 FQ24 下面 4 个插板、8 根线、下线槽盖上的插板名，连下面那块说明牌
   VIEW.p3oCtl = () => ({ box: bxc(DUTY4, [-L.sideX - 0.02, -0.13, ZP], [OX.fq24 + 0.2, OX.rail + 0.06, ZP + 0.07]), dir: [1, -0.04, 0.04], pad: 1.0 }); // 柜子左下角：FQ24 的 4 个插板、柜底线槽、左边竖线槽，连柜子下面那块牌
   // 过门 + 门背面：柜门开着（约 112°），门里面朝北偏东；从门里面那一侧看，沿侧板的软管、过门那一段余量、门背面一排线和两组按钮一屏
@@ -624,7 +629,7 @@ export default function planA3(ctx) {
     return { box: union(...[[0, 0.455], [0, 0.845], [0.64, 0.455], [0.64, 0.845]].map(([u, y]) => ptBox(V(DUTY4, doorPt(u, y)), 0.01))), dir: [n[0] - o[0], 0.2, n[2] - o[2]], pad: 1.0 }; // 从门轴（过门软管）框到 2# 泵那组按钮，上面留出说明牌的位置；首页嵌着时框更大、镜头更近，也要框得住
   };
   VIEW.p3oVfd = () => ({ box: union(ptBox(V(DUTY4, [OX.fq24, OX.rail, ZP]), 0.08), ptBox(V(DUTY4, [L.sideX, DB, ZW]), 0.04), ptBox(V(DUTY4, [L.sideX, PY485, ZW]), 0.05), ptBox(V(DUTY4, [VX[0], PY485, PZ485]), 0.1), ptBox(V(DUTY4, [VX[1], PY485, PZ485]), 0.1)), dir: [1, -0.02, 0.06] }); // 方式一：FQ24 → 左边竖线槽 → 柜底线槽 → 右边竖线槽 → 两台变频器的 485 线（右边那块「绿色虚线」说明牌不算进取景）
-  VIEW.p3hdr = () => ({ box: union(ptBox(sp('CS'), 0.7), ptBox(sp('EV'), 0.7), ptBox(ruleAt(), 0.35)), dir: [0.45, 0.55, 1], pad: 1.25 });
+  VIEW.p3hdr = () => ({ box: union(ptBox(sp('CS'), 0.7), ptBox(sp('EV'), 0.7), ptBox(ruleAt(), 0.35)), dir: LOW, pad: 1.25 }); // 11-18：原来 [0.45, 0.55, 1]
   VIEW.p3sCS = () => ({ box: ptBox(sp('CS'), 0.9), dir: [0.3, 0.45, 1] });
   VIEW.p3sEV = () => ({ box: ptBox(sp('EV'), 0.9), dir: [0.3, 0.45, 1] });
   VIEW.p3door2 = () => ({ box: union(ptBox(V(DUTY4, [0, 0.52, CD / 2 + 0.02]), 0.26), ptBox(V(DUTY4, [0, 0.76, CD / 2 + 0.02]), 0.1)), dir: [1, 0.15, -0.2], pad: 1.05 }); // ② 4# 柜门正面（门关着）：每台变频器一组按钮
@@ -642,8 +647,8 @@ export default function planA3(ctx) {
   VIEW.p3fx = () => ({ box: union(cabBox(pbox, 0.15), ptBox(ANT.toArray(), 0.2)), dir: [1, 0.3, -0.3] });
   VIEW.p3oFx = () => ({ box: union(ptBox(V(DUTY4, [OX.fq24 - 0.03, OX.rail, ZP]), 0.13), ptBox(OANT.toArray(), 0.15)), dir: [1, 0.25, 0.05] });
   // ④ 最后一步「2 处都装好」（照 a4.js 的 a4up：框这种装法的天线和楼外的云）：从东边、略高处看，西墙外的云在天线后面（云、飞线不被墙挡）
-  VIEW.p3up = () => ({ box: union(cabBox(pbox, 0.25), ptBox(ANT.toArray(), 0.2), ptBox(CLOUD, 0.9)), dir: [1, 0.35, 0.3] });
-  VIEW.p3upO = () => ({ box: union(cabBox(DUTY4, 0.15), ptBox(OANT.toArray(), 0.2), ptBox(OCLOUD, 0.9)), dir: [1, 0.35, 0.3] });
+  VIEW.p3up = () => ({ box: union(cabBox(pbox, 0.25), ptBox(ANT.toArray(), 0.2), ptBox(CLOUD, 0.9)), dir: S_DIR }); // 11-18 照第 1 条 up1 从南边看剖面（原来从东边高处 [1, 0.35, 0.3]）
+  VIEW.p3upO = () => ({ box: union(cabBox(DUTY4, 0.15), ptBox(OANT.toArray(), 0.2), ptBox(OCLOUD, 0.9)), dir: S_DIR });
   // ④ 第 1 步总览「要装 2 处」：配电室 4# 柜（方式二连飞奕箱）+ 机房冷冻水总管两支传感器 + 两块编号牌，不框云（④ 第 1 步云还没装，照 a2.js 的 b2inst0）
   VIEW.p3inst0 = () => ({ box: union(cabBox(DUTY4, 0.2), ...(OLD() ? [] : [cabBox(pbox, 0.2)]), ptBox(sp('CS'), 0.6), ptBox(sp('EV'), 0.6), ptBox(OLD() ? CAB_TOP : BOX_TOP3, 0.3), ptBox(HDR_TOP, 0.3)), dir: [0.45, 0.62, 1], pad: 1.06 });
   VIEW.p3row = row.view;
@@ -699,8 +704,8 @@ export default function planA3(ctx) {
         },
         steps: [
           OV_STEP('old'),
-          siteStep(1, { text: '打开 4# 变频器柜，下面导轨左头依次卡上 75W开关电源、FQ31、FQ24（每 2 台泵一个），不另加箱子', show: ['o24'], cam: 'p3oIn4', at: 'B1 配电室', doors: ['duty4'], phase: '卡装电源、FQ31、FQ24' }),
-          siteStep(1, { text: '接电：柜里原有 X0 端子引 220V 到 75W开关电源，电源出 24V（红 +、黑 −）接 FQ31 和 FQ24 顶上 DC24V', show: ['opw'], cam: 'p3oPow', at: 'B1 配电室', doors: ['duty4'], phase: '接电 220V → 24V' }),
+          // 11-18 照第 1 条（第 1 条照第 2 条 OLD_STEPS）：卡装产品和接电并成一步，先卡好三件、再一根根接线（lib-a.js sharedTick：产品卡好了再长线）
+          siteStep(1, { text: '打开 4# 变频器柜，下面导轨左头卡上 75W开关电源、FQ31、FQ24，再接线：原有 X0 端子 220V → 电源 → 24V → FQ31、FQ24', show: ['o24', 'opw'], cam: 'p3oPow', at: 'B1 配电室', doors: ['duty4'], phase: '卡装电源、FQ31、FQ24，接电' }),
           siteStep(1, { text: '接 485：FQ24 顶上「下行」Y X 经线槽手拉手接 2#、1# 变频器；「上行」P1 P2 接 FQ31', show: ['o485'], cam: 'p3oVfd', at: 'B1 配电室', doors: ['duty4'], hand: true, phase: '接 485 线' }),
           siteStep(1, { text: '接柜门按钮：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线沿线槽走到左边，准备过门', show: ['octl'], cam: 'p3oCtl', at: 'B1 配电室', doors: ['duty4'], phase: 'FQ24 插板出线' }),
           siteStep(1, { text: '线穿过门软管接到门背面：蓝线接「工频 / 变频」旋钮和启动按钮，红线接「本地 / 飞奕」旋钮', show: ['octlDoor'], cam: 'p3door3', at: 'B1 配电室', doors: ['duty4'], phase: '过门接柜门按钮' }),
@@ -769,8 +774,8 @@ export default function planA3(ctx) {
   // 冷冻水供、回水总管（main.js 画的整根粗管，一头在保留区里所以不虚化）：镜头在配电室、控制箱这边时正好横在镜头前面，这几站先收起
   let mains = null, mainsHid = false;
   const findMains = () => (window.__scene?.PIPES ?? []).filter((e) => (e.color === SUP || e.color === RET) && e.r > 0.1 && e.points.some((p) => p.x < -15) && e.points.some((p) => p.x > -9)).map((e) => e.mesh);
-  const atDuty = () => (LIB.stage !== 6 && camIn('p3duty', 'p3door2', 'p3box', 'p3boxIn', 'p3link', 'p3fx', 'p3door', 'p3vfdO', 'p3spot', 'p3oIn', 'p3oIn4', 'p3oPow', 'p3oCtl', 'p3nBoxCtl', 'p3nCab', 'p3door3', 'p3oVfd', 'p3oFx', 'p3oLink', 'p3up', 'p3upO'));
-  const atCabO = () => camIn('p3oIn', 'p3oIn4', 'p3oPow', 'p3oCtl', 'p3door3', 'p3oVfd', 'p3oFx', 'p3oLink', 'p3door', 'p3upO'); // 方式一：镜头在 4# 柜前
+  const atDuty = () => (LIB.stage !== 6 && camIn('p3duty', 'p3door2', 'p3box', 'p3boxIn', 'p3link', 'p3fx', 'p3door', 'p3vfdO', 'p3spot', 'p3oIn', 'p3oPow', 'p3oCtl', 'p3nBoxCtl', 'p3nCab', 'p3door3', 'p3oVfd', 'p3oFx', 'p3oLink', 'p3up', 'p3upO'));
+  const atCabO = () => camIn('p3oIn', 'p3oPow', 'p3oCtl', 'p3door3', 'p3oVfd', 'p3oFx', 'p3oLink', 'p3door', 'p3upO'); // 方式一：镜头在 4# 柜前
   let T = 0, doorOpen = null, lastSeg3 = null;
   function tick(dt, mode) {
     knobGuide.tick(dt); // ④ 旋钮那一步的箭头
