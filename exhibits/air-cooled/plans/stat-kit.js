@@ -6,7 +6,11 @@
 //   明装盒、盲板、线槽是辅材，不进清单；F18G 接原来的 220V，不配开关电源。
 // 步骤键（k = 1～3 对应 1F～3F；和 W01P 的 w1 等错开，第 6 条两样都有）：sr{k} 拆旧温控器、sw{k} 接线、sf{k} F18G 装好、sb{k} 装空明装盒、st{k} 线槽 + 盲板；
 //   has86 ② 已有 86 盒牌、nSpot86 ② 明装盒预留位、feel ① 牌、f18rule / f18rec ③ 配套牌 / 说明牌。
-// mountStats(ctx, { M, floors, way, cloud })：floors 这一条换哪几间（默认 [0, 1]）；way() 当前装法（"old" / "new"）；返回 { R, tick(dt, mode, { fx, t, after }), sigOn }。
+// mountStats(ctx, { M, floors, way, cloud })：floors 这一条换哪几间（默认 [0, 1]）；way() 当前装法（"old" / "new"）；返回 { R, tick(dt, mode, { after, upOn, dnOn, face }), views, … }。
+//   tick 的 dnOn：给了就按它画「云 → F18G」下发（第 3 条 ③ 分步演示自己排时间、自己画，传 false）；不给照原来 ③ 第 1.3～2.8 秒。
+//   face(r, 原来要画的屏幕)：给了就按它返回的画 F18G 屏幕（第 3 条 ③ 第 5 步：设定闪两下 26、风速 高 → 自动）。
+// 2026-11-18 晚（bbx-03b，照 01 小投资四条 11-18 定型）：牌子先写在哪（ctx.loc）；④ 接线那一步 6 根线用 ctx.wire 画、登记成步骤键 sw{k}，照 01 一根根长出来；
+//   拆旧、装 F18G、装明装盒这几样等镜头飞到（LEAD 秒）再动，不然镜头还在路上就装完了。
 //   ⑤ 配套数量（这一块写 row: true 或 statRow: true）：前 n 间（LIB.qty.stats）画成换好的样子，其余还是旧温控器；多于 3 间写「另有」（方案自己写）。
 import { THREE } from "../kit/exhibit-kit.js";
 import { block, cyl, pipe, mat } from "../kit/equipment.js";
@@ -15,6 +19,9 @@ import logoUrl from "../../../src/assets/feiyi-logo.svg";
 const DX = 0.3, HALF = 0.069, BW = 0.15, BD = 0.05; // 明装盒在原 86 盒西边 0.3 m（盒心到盒心）；明装盒外形 0.15 × 0.15、厚 0.05；F18G（1.6 倍）半个身高
 const WIRES = [["#8b4a1c", -0.022, 0.012], ["#2a5bd7", 0, 0.012], ["#d73a2a", 0.022, 0.012], ["#e0b21a", -0.022, -0.012], ["#2f9e44", 0, -0.012], ["#e9e9e9", 0.022, -0.012]]; // L、N、高、中、低、水阀
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
+// ④ 拆旧、装 F18G、装明装盒、走线槽：进这一步先等 LEAD 秒（镜头飞过去约 1 秒）再动。anim 的总时长 = 动作 + LEAD，late 把前 LEAD 秒压成 0
+const LEAD = 0.9;
+const late = (u, dur) => clamp01((u * (dur + LEAD) - LEAD) / dur);
 
 // stTour(巡看第几站, 第几间)：③ 里每间房的状态牌在哪几站出（默认：第 0 站两间都出，第 1 站 1F、第 2 站 2F——镜头凑近哪间出哪间，免得压在节能横条下；第 6 条只在第 0 站出）
 // feelTour(巡看第几站)：① 里「客人拧到 16 ℃」这几块在哪几站出（默认都出）
@@ -23,6 +30,8 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey 
   const { X, THREE: T3 = THREE, LIB, world, item, anim, FLOORS, OLDT, TX, TY, WZ, SIG, CLOUDV, link, waves, BLUE, ORANGE, TG } = ctx;
   const V3 = T3.Vector3;
   const has = (k) => LIB.installed.has(k);
+  const line = ctx.wire ?? ((parent, pts, r, col) => pipe(parent, pts, r, col)); // 柜里那种细导线（哑光、圆弧拐角），没有就用 pipe
+  const L = ctx.loc ?? ((a, b) => `${a}｜${b}`), RM = ctx.ROOM ?? ((n) => `${n}F 客房`), WALL = (k) => `${RM(k)} · 床头墙上`; // 牌子先写在哪（plans/loc-tag.js）
   const NEW = () => way() === "new";
   const rowStage = () => !!LIB.plan?.stages?.[LIB.stage]?.statRow;
   const nRow = () => Math.round(LIB.qty?.[rowKey] ?? floors.length);
@@ -137,18 +146,19 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey 
   const R = FLOORS.map((y, j) => {
     const k = j + 1, use = floors.includes(j);
     const r = { j, k, y, use, uRm: 0, uF: 0, uNb: 0, uNt: 0 };
-    anim(`sr${k}`, [M], (u) => (r.uRm = u), 1.0);
-    anim(`sf${k}`, [M], (u) => (r.uF = u), 0.9);
-    anim(`sb${k}`, [M], (u) => (r.uNb = u), 0.9);
+    anim(`sr${k}`, [M], (u) => (r.uRm = late(u, 1.0)), 1.0 + LEAD);
+    anim(`sf${k}`, [M], (u) => (r.uF = late(u, 0.9)), 0.9 + LEAD);
+    anim(`sb${k}`, [M], (u) => (r.uNb = late(u, 0.9)), 0.9 + LEAD);
     // 线槽 + 盲板：自己占一步时 1.4 秒；和「装空明装盒」同一步时先等盒子装好（0.9 秒）再走线槽（照 01 第 6 条 4F）
     r.ntDur = 2.3;
     r.ntDelay = 0.9;
-    anim(`st${k}`, [M], (u) => (r.uNt = u), r.ntDur);
+    anim(`st${k}`, [M], (u) => (r.uNt = late(u, r.ntDur)), r.ntDur + LEAD);
     // 86 盒 + 露在外面往下垂的线头；接到 F18G 背面的线
     r.box = grp(), r.tails = grp(), r.wires = grp();
     block(r.box, [TX - 0.042, y + TY - 0.042, WZ], [TX + 0.042, y + TY + 0.042, WZ + 0.005], BOXM);
     for (const [col, dx, dy] of WIRES) pipe(r.tails, [[TX + dx, y + TY + dy, WZ + 0.005], [TX + dx, y + TY + dy, WZ + 0.044], [TX + dx, y + TY + dy - 0.035, WZ + 0.044]], 0.0028, col);
-    for (const [col, dx, dy] of WIRES) pipe(r.wires, [[TX + dx, y + TY + dy, WZ + 0.005], [TX + dx, y + TY + dy, WZ + 0.13]], 0.0028, col);
+    // 接到 F18G 背面的 6 根线：ctx.wire 画（④ 接线那一步照 01 一根根长出来，lib-ac.js 的 growWire 认 item 登记的步骤键）
+    item(`sw${k}`, [M], ...WIRES.map(([col, dx, dy]) => line(r.wires, [[TX + dx, y + TY + dy, WZ + 0.005], [TX + dx, y + TY + dy, WZ + 0.13]], 0.0028, col)));
     // F18G（方式一：装在原 86 盒的位置）
     r.g = X.piece("F18G");
     Object.assign(r.g.userData, { lib: [M], libOnly: true, when: () => (rowStage() ? j < nRow() : has(`sw${k}`)) && !NEW(), lift: 0.12 });
@@ -163,7 +173,7 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey 
     for (const [col, , dy] of WIRES) pipe(r.bridge, [[TX - 0.03, y + TY + dy * 0.8, WZ + 0.005], [TX - 0.074, y + TY + dy * 0.8, WZ + 0.005]], 0.0028, col);
     r.tailsN = grp(), r.wiresN = grp();
     for (const [col, dx, dy] of WIRES) pipe(r.tailsN, [[XB + dx, y + TY + dy, WZ + 0.012], [XB + dx, y + TY + dy, WZ + BD + 0.016], [XB + dx, y + TY + dy - 0.035, WZ + BD + 0.016]], 0.0028, col);
-    for (const [col, dx, dy] of WIRES) pipe(r.wiresN, [[XB + dx, y + TY + dy, WZ + 0.012], [XB + dx, y + TY + dy, ZN + 0.12]], 0.0028, col);
+    item(`sw${k}`, [M], ...WIRES.map(([col, dx, dy]) => line(r.wiresN, [[XB + dx, y + TY + dy, WZ + 0.012], [XB + dx, y + TY + dy, ZN + 0.12]], 0.0028, col)));
     r.gN = X.piece("F18G");
     Object.assign(r.gN.userData, { lib: [M], libOnly: true, when: () => (rowStage() ? j < nRow() : has(`sw${k}`)) && NEW(), lift: 0.12 });
     r.gN.position.set(XB, y + TY - HALF, ZN);
@@ -190,24 +200,24 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey 
     const at = (dx, dy) => [TX + dx, y + TY + dy, WZ + 0.1];
     const NOTE = `${TG} tag-note`;
     if (use) {
-      item(() => has("feel") && feelTour(LIB.tourI ?? 0), [M], X.tag(world, j ? `2F 今天没人住 · 风盘还 <b>24 ℃ · 中速</b> 开着` : `客人把普通温控器拧到 <b>16 ℃ · 高速</b>`, at(0, 0.18), `${TG} tag-warn`));
-      item(() => has(`sr${k}`) && !has(NEW() ? `sb${k}` : `sw${k}`) && r.uRm > 0.9, [M], X.tag(world, "86 盒里原来的线：电源 L / N · 风机高 / 中 / 低 · 水阀", at(0, -0.14), TG));
-      item(() => has(`sw${k}`) && !has(`sf${k}`), [M], X.tag(world, "原来的线接到 F18G 对应的端子", at(NEW() ? -DX : 0, -0.14), TG));
-      item(() => NEW() && LIB.stage === 4 && has(`sb${k}`) && !has(`st${k}`), [M], X.tag(world, "<b>飞奕明装盒</b> · 先装空盒（辅材）· 侧面贴飞奕标", at(-DX, 0.15), NOTE));
-      item(() => NEW() && LIB.stage === 4 && has(`st${k}`) && !has(`sw${k}`), [M], X.tag(world, "原 86 盒<b>盖盲板</b> · 线经<b>明装线槽</b>引到明装盒", at(-0.03, -0.13), NOTE));
-      item(() => has("f18rule") && !NEW(), [M], X.tag(world, "<b>F18G × 1</b> · 每个原温控器一个", at(0, 0.17), `${TG} tag-rule`));
-      item(() => has("f18rule") && NEW(), [M], X.tag(world, "<b>F18G × 1</b> · 每个原温控器一个", at(-DX, 0.13), `${TG} tag-rule`));
+      item(() => has("feel") && feelTour(LIB.tourI ?? 0), [M], X.tag(world, L(RM(k), j ? "今天没人住 · 风盘还 <b>24 ℃ · 中速</b> 开着" : "客人把普通温控器拧到 <b>16 ℃ · 高速</b>"), at(0, 0.18), `${TG} tag-warn`));
+      item(() => has(`sr${k}`) && !has(NEW() ? `sb${k}` : `sw${k}`) && r.uRm > 0.9, [M], X.tag(world, L(`${WALL(k)} 86 盒`, "原来的线：电源 L / N · 风机高 / 中 / 低 · 水阀"), at(0, -0.14), TG));
+      item(() => has(`sw${k}`) && !has(`sf${k}`), [M], X.tag(world, L(WALL(k), "原来的线接到 F18G 对应的端子"), at(NEW() ? -DX : 0, -0.14), TG));
+      item(() => NEW() && LIB.stage === 4 && has(`sb${k}`) && !has(`st${k}`), [M], X.tag(world, L(`${WALL(k)}（86 盒左边）`, "<b>飞奕明装盒</b>：先装空盒（辅材）· 侧面贴飞奕标"), at(-DX, 0.15), NOTE));
+      item(() => NEW() && LIB.stage === 4 && has(`st${k}`) && !has(`sw${k}`), [M], X.tag(world, L(`${WALL(k)} 86 盒`, "原 86 盒<b>盖盲板</b> · 线经<b>明装线槽</b>引到明装盒"), at(-0.03, -0.13), NOTE));
+      item(() => has("f18rule") && !NEW(), [M], X.tag(world, L(RM(k), "<b>F18G × 1</b> · 每个原温控器一个"), at(0, 0.17), `${TG} tag-rule`));
+      item(() => has("f18rule") && NEW(), [M], X.tag(world, L(RM(k), "<b>F18G × 1</b> · 每个原温控器一个"), at(-DX, 0.13), `${TG} tag-rule`));
     }
     if (j === floors[0]) {
-      item(() => has("has86") && !NEW() && ctx.onCam(/has|th\d|nSpot/), [M], X.tag(world, "<b>已有：旧温控器后面的 86 盒 + 原来的线</b><br>电源 L / N · 风机高 / 中 / 低 · 水阀<br>F18G 直接换上去，不用另外布线", at(0.42, -0.02), NOTE));
-      item(() => has("has86") && NEW() && ctx.onCam(/has|th\d|nSpot/), [M], X.tag(world, "<b>已有：旧温控器后面的 86 盒 + 原来的线</b><br>电源 L / N · 风机高 / 中 / 低 · 水阀<br>86 盒不动，线引到旁边新装的明装盒", at(0.42, -0.02), NOTE));
-      item(() => has("nSpot86") && ctx.onCam(/nSpot|nBox/), [M], X.tag(world, "<b>预留</b> · 飞奕明装盒装这里", at(-DX, 0.15), NOTE));
+      item(() => has("has86") && !NEW() && ctx.onCam(/has|th\d|nSpot/), [M], X.tag(world, L(`${WALL(k)} · 旧温控器后面`, "<b>已有</b> 86 盒 + 原来的线（电源、风机三速、水阀）：F18G 直接换上去"), at(0.42, -0.02), NOTE));
+      item(() => has("has86") && NEW() && ctx.onCam(/has|th\d|nSpot/), [M], X.tag(world, L(`${WALL(k)} · 旧温控器后面`, "<b>已有</b> 86 盒 + 原来的线（电源、风机三速、水阀）：线引到旁边明装盒"), at(0.42, -0.02), NOTE));
+      item(() => has("nSpot86") && ctx.onCam(/nSpot|nBox/), [M], X.tag(world, L(`${WALL(k)}（86 盒左边）`, "<b>预留</b>：飞奕明装盒装这里"), at(-DX, 0.15), NOTE));
       const recOn = () => has("f18rec") && !(LIB.stage === 3 && (LIB.tourI ?? 0) > 0);
-      item(() => recOn() && !NEW(), [M], X.tag(world, "<b>F18G 4G 温控器</b><br>控风盘高 / 中 / 低速和水阀<br>装在原来的 86 盒里 · 自带 4G 上云", at(0.45, -0.02), `${NOTE} tag-rec`));
-      item(() => recOn() && NEW(), [M], X.tag(world, "<b>F18G 4G 温控器</b><br>控风盘高 / 中 / 低速和水阀<br>装在新加的飞奕明装盒上 · 自带 4G 上云<br>原 86 盒盖盲板 · 线走明装线槽", at(0.45, -0.02), `${NOTE} tag-rec`));
+      item(() => recOn() && !NEW(), [M], X.tag(world, L(`${WALL(k)} · 原来的 86 盒里`, "<b>F18G 4G 温控器</b>：控风盘三速和水阀 · 自带 4G 上云"), at(0.45, -0.02), `${NOTE} tag-rec`));
+      item(() => recOn() && NEW(), [M], X.tag(world, L(`${WALL(k)} · 新加的飞奕明装盒上`, "<b>F18G 4G 温控器</b>：控风盘三速和水阀 · 自带 4G 上云（原 86 盒盖盲板）"), at(0.45, -0.02), `${NOTE} tag-rec`));
     }
     // ⑤ 配套数量：换好的那几间头上一块「nF · F18G × 1」
-    const rowTag = X.tag(world, `<b>${k}F 客房</b> · F18G × 1`, [TX, y + 2.3, WZ + 0.3], `${TG} tag-rule`);
+    const rowTag = X.tag(world, L(RM(k), "<b>F18G × 1</b>"), [TX, y + 2.3, WZ + 0.3], `${TG} tag-rule`);
     item(() => rowStage() && j < nRow(), [M], rowTag);
     // ③ 状态牌（文字随时间变）：两种装法各一块
     r.st = [X.tag(world, "", at(0, 0.17), TG), X.tag(world, "", at(-DX, 0.13), TG)];
@@ -220,10 +230,10 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey 
   });
   const NOTE = `${TG} tag-note`;
   // noseeAt 给了就放那里（第 6 条放到 1F 牌子下面）；① 有巡看时只在第一站（全景）出，拉近看温控器那站不出
-  item(() => has("nosee") && (LIB.stage !== 1 || (LIB.tourI ?? 0) === 0), [M], X.tag(world, "<b>？</b> 普通温控器不联网：工程部看不到、也管不了每间房", noseeAt ?? [TX + 0.4, FLOORS[floors[floors.length - 1]] + 2.45, WZ + 0.6], `${TG} tag-warn`));
+  item(() => has("nosee") && (LIB.stage !== 1 || (LIB.tourI ?? 0) === 0), [M], X.tag(world, L(`${floors.map((f) => `${f + 1}F`).join("、")} 客房`, "<b>？</b> 普通温控器不联网：工程部看不到、也管不了每间房"), noseeAt ?? [TX + 0.4, FLOORS[floors[floors.length - 1]] + 2.45, WZ + 0.6], `${TG} tag-warn`));
   // 2F 风盘停掉：借场景原来的房间开关（main.js 的 state.rooms：风盘指示灯、送风、水流都跟着它），离开本条恢复
   let held = false;
-  function tick(dt, mode, { after = false, upOn = true } = {}) {
+  function tick(dt, mode, { after = false, upOn = true, dnOn = null, face: faceOf = null } = {}) {
     const on = LIB.open && mode === M, neu = on && NEW(), row = on && rowStage(), n = nRow();
     if (on) (X.state.rooms[1] = !after), (held = true);
     else if (held) (X.state.rooms[1] = true), (held = false);
@@ -258,12 +268,13 @@ export function mountStats(ctx, { M, floors = [0, 1], way = () => "old", rowKey 
       r.gN.position.z = ZN + (on ? (1 - uF) * 0.14 : 0);
       r.scr.scr.visible = on && r.scr.fit();
       r.scrN.scr.visible = on && r.scrN.fit();
-      r.scr.draw(face);
-      r.scrN.draw(face);
+      const shownFace = faceOf && on ? faceOf(r, face) : face; // 第 3 条 ③ 第 5 步自己排屏幕上的字
+      r.scr.draw(shownFace);
+      r.scrN.draw(shownFace);
       // 上云（④ 上云以后、③ 前半）、下发（③ 1.3～2.8 秒）
       const live = on && (row ? r.j < n : r.use);
       const up = live && has("cloud") && upOn && powered;
-      const dn = live && !row && LIB.fx && LIB.fxT > 1.3 && LIB.fxT < 2.8;
+      const dn = dnOn ?? (live && !row && LIB.fx && LIB.fxT > 1.3 && LIB.fxT < 2.8);
       r.sigs.forEach((S, i) => {
         const mine = i === (neu ? 1 : 0);
         S.wv(dt, up && mine ? 1 : 0, X.camera);
