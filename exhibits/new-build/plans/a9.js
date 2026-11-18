@@ -542,7 +542,7 @@ export default function planA9(ctx) {
       sl.bar.scale.y = sl.kw * BAR_K * k;
       sl.bar.position.y = 0.13 + (sl.kw * BAR_K * k) / 2;
       sl.bar.material.color.set(fx && u >= 1 ? "#22c55e" : "#9aa3ad");
-      hide(sl.tKw, !(fx && !wide9()));
+      hide(sl.tKw, !(fx && !wide9() && !inStep9(S9.now))); // ③ 第 1 步只讲合计 19 kW：每根柱子上的小牌先收起（和合计牌叠在一起，0118-audit 量过 77%）
       if (fx) {
         sl.tKw.position.y = 0.13 + sl.kw * BAR_K * k + 0.18;
         const h = u > 0 ? `<s class="a3old">${sl.kw}</s> → <b>${+(sl.kw * k).toFixed(1)} kW</b>` : `${sl.kw} kW`;
