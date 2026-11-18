@@ -1,3 +1,4 @@
+// 2026-11-16 用户：W03G 换成 W01P（4G 版：上云走 4G 天线，原来的网线不要了），电箱里旁边的导轨电源换成 30W 开关电源（24V）。下面注释里的 W03G 是当时的记录。
 // 场景 09：直膨机控制 —— 医药阴凉库恒温恒湿（工程师建议的场景）。一间平面药品仓库（三排横梁式货架 + 收货暂存区），一拖一：吊顶里一台风管送风式
 //   恒温恒湿直膨机（冷媒在内机盘管里直接蒸发，GB/T 18836），屋面一台外机；冷凝水管、加湿进水管就近穿后墙，不从货架上方过。
 // 恒温恒湿靠四个动作（照吊顶式恒温恒湿机组的结构：表冷段、电加热段、加湿段、风机段）：
@@ -29,8 +30,6 @@
 import { createExhibit, modesOf, ease, clamp, THREE } from "./kit/exhibit-kit.js";
 import { waves } from "./signals.js";
 import { M as MAT, REFRIG, CABLE, DRAIN, outdoorUnit, duct, pipe, block, box, cyl, ball, mat, label } from "./kit/equipment.js";
-import { w03Model, psuModel, W03_T, PSU_T } from "./w03.js";
-import w03Thumb from "./w03.png";
 import { weatherFx, mistFx } from "./weather.js";
 // 方案库（网址带 lib=N）：底部讲解条照 11 号多联机复制（plan-library.js），每条方案写在 plans/dN.js；不带 lib 就是原来的场景
 import { mountLibrary, LIB } from "./plan-library.js";
@@ -39,7 +38,7 @@ import plan2 from "./plans/d2.js";
 
 // 方案名、卖给谁读 data/scenarios.json（矩阵）；产品在本场景把矩阵里的 B25LG 换成 W03G（用户 2026-11-05 要求；矩阵本身没改，要改矩阵找主理人）：
 //   方案 1 W03G + 4G温湿度；方案 2 W03G + FQ12 + 4G温湿度
-const MODES = modesOf("直膨机控制").map((m) => ({ ...m, products: m.products.map((p) => (p === "B25LG" ? "W03G" : p)) }));
+const MODES = modesOf("直膨机控制").map((m) => ({ ...m, products: m.products.map((p) => (p === "B25LG" ? "W01P" : p)) }));
 const fmt = (v, d = 1) => v.toFixed(d);
 const day = (m) => ((m % 1440) + 1440) % 1440;
 const hhmm = (m) => {
@@ -159,7 +158,7 @@ function solve(st) {
     flowSpeed: 1,
     screens: {
       sens: `${fmt(R.T)} ℃ · ${Math.round(rh)}%${lost ? " · 传不上去" : ""}`,
-      w03: !SIM.online ? (SIM.powered ? "等待配置" : "未上电") : lost ? `断网 · 停在「${cmdText(SIM.cmd)}」` : `${cmdText(SIM.cmd)} · ${st.mode === 2 ? "485 ← FQ12" : "网线"}`,
+      w03: !SIM.online ? (SIM.powered ? "等待配置" : "未上电") : lost ? `断网 · 停在「${cmdText(SIM.cmd)}」` : `${cmdText(SIM.cmd)} · ${st.mode === 2 ? "485 ← FQ12" : "4G"}`,
       wc: `设定 ${R.cmd.Ts} ℃`,
       ret: `${fmt(R.T + STRAT)} ℃`,
       odu: `压缩机${R.cool || R.dry ? "开" : "停"}`,
@@ -176,7 +175,7 @@ function solve(st) {
 }
 
 const VIEW0 = { pos: [8.4, 7.4, 19.4], target: [0.1, 1.85, -1.0] };
-const NET_C = "#3d6fb0"; // 网线（蓝色）
+const NET_C = "#25282b"; // 4G 天线（黑色）
 const X = createExhibit({
   modes: MODES,
   state: { season: 0, play: true, door: false, cloud: true, pip: false, ids: true }, // 特写框默认不显示（用户 2026-11-06：没啥用）
@@ -185,12 +184,12 @@ const X = createExhibit({
   inputs: [
     { type: "choice", key: "season", label: "天气", options: SEASONS.map((s) => s.name) },
     { type: "button", key: "cloud", label: "", on: "模拟断网", off: "恢复联网" },
-    { type: "action", key: "story", text: "▶ 演示：W03G 解决什么问题", only: [1], run: () => story.start() },
+    { type: "action", key: "story", text: "▶ 演示：W01P 解决什么问题", only: [1], run: () => story.start() },
   ],
-  legend: [["降温", "#2f7fe0"], ["加温", "#e8622c"], ["加湿", "#13a3b8"], ["除湿", "#8e6bd8"], "冷媒管", "冷凝水", ["加湿进水", "#6fb6e8"], ["电线（黑护套）", "#1e2124"], ["网线", "#3d6fb0"], ["4G 上云", "#3fb6ff"], ["本地数据", "#2fbf71"]],
+  legend: [["降温", "#2f7fe0"], ["加温", "#e8622c"], ["加湿", "#13a3b8"], ["除湿", "#8e6bd8"], "冷媒管", "冷凝水", ["加湿进水", "#6fb6e8"], ["电线（黑护套）", "#1e2124"], ["4G 上云", "#3fb6ff"], ["本地数据", "#2fbf71"]],
   solve,
   // 点 W03G 卡片的说明：产品库里写的是接风冷模块机（通用说法），这里讲它在直膨机上干什么（照手册 V1.4，11-09 用户要卡片换成直膨机的说法）
-  roles: { W03G: "接直膨机内机电控盒的线控通讯口（空调 X1 Y1），控制开关机、模式、制冷 / 制热目标温度，读回运行状态和报警；网线 WAN 上云，设备口可接 485 设备（手册 V1.4；接直膨机待核）" },
+  roles: { W01P: "接直膨机内机电控盒的线控通讯口（接 W01P 的 RTU 485 口 A B），控制开关机、模式、目标温度，读回运行状态和报警；内置 4G 上云（2026-11-16 用户把本场景的 W01P 换成 W01P；接直膨机的协议待核）" },
 });
 const { world, piece, tag, din, cabinet, focusable, airFlow, onFrame, camera } = X;
 const THUMB = document.body.classList.contains("is-thumb");
@@ -667,16 +666,51 @@ const TERM = { x: 0.026, y: 0.071 };
 const WBX = 1.45, WBY = 1.0, WBW = 0.42, WBH = 0.5, WBD = 0.18; // 电箱底边中点 x、离地高度、宽、高、深（背面贴后墙）
 const IN0 = [WBX, WBY, Z0 + 0.1 - WBD / 2 + 0.03]; //              箱里安装板正面（cabinet 的 inside 原点）
 const IN = (x, y, z) => [IN0[0] + x, IN0[1] + y, IN0[2] + z]; //   箱里的点 → 世界坐标
-const WS = 1.8, WK = 0.001 * WS;
-const W_AT = [-0.06, 0.17, 0.012], P_AT = [0.09, 0.17, 0.012]; //   W03G、电源的底边背面中点（相对安装板）
+// 2026-11-16 用户：W03G 换成 W01P（产品库模型，导轨式 27 × 135 × 86 mm），旁边的导轨电源换成 30W 开关电源（产品库模型，35 × 90 × 58 mm）；都放大 1.5 倍
+const WS = 1.5, WK = 0.001 * WS;
+const W_H = 120, W_D = 77, P_H = 90, P_D = 58; //                         11-17 产品库按 W01P 手册把模型改成 120 mm 高（原来 135），下面 W01P 上的位置都按 WQ 比例跟着缩 //                     W01P、30W 开关电源的高、深（毫米，模型原点在底边背面中点）
+// 11-16 照参考 22（W01 接线现场照片）：开关电源在左、W01P 在右；W01P 顶上靠后一个绿色 2 芯插头接电源，底下一排绿色端子接通讯线（线从下面上来）
+const W_AT = [0.05, 0.15, 0.012], P_AT = [-0.07, 0.15 + (W_H - P_H) / 2 * WK, 0.012]; // 底边背面中点（相对安装板）；两件的中线对齐导轨
 const toIN = (at) => (lx, ly, lz) => IN(at[0] + lx * WK, at[1] + ly * WK, at[2] + lz * WK);
 const wAt = toIN(W_AT), pAt = toIN(P_AT);
-// 端子（世界坐标）：W03G 上排电源 + −、WAN 网口在顶面，下排 X1 Y1、A2 B2 在底面（芯线从开孔插进去）；导轨电源 L N、V+ V− 都在顶面
-const W_P = wAt(W03_T.top["+"], 90, W03_T.holeZ), W_N = wAt(W03_T.top["−"], 90, W03_T.holeZ);
-const W_X1 = wAt(W03_T.bottom.X1, 0, W03_T.holeZ), W_Y1 = wAt(W03_T.bottom.Y1, 0, W03_T.holeZ);
-const W_A2 = wAt(W03_T.bottom.A2, 0, W03_T.holeZ), W_B2 = wAt(W03_T.bottom.B2, 0, W03_T.holeZ);
-const W_WAN = wAt(W03_T.rj45.WAN, 90, W03_T.rjZ);
-const P_L = pAt(PSU_T.L, 90, PSU_T.holeZ), P_N = pAt(PSU_T.N, 90, PSU_T.holeZ), P_VP = pAt(PSU_T["V+"], 90, PSU_T.holeZ), P_VN = pAt(PSU_T["V−"], 90, PSU_T.holeZ);
+// 端子（世界坐标，按产品缩略图估的位置，不读模型里面的零件）：W01P 顶上一排插头 电源 + −、RTU（485）A B；底下 4G 天线座；
+//   方案 2 FQ12 的 485 线接在 W01P 底面（W01P 只有一路 RTU，待核）。30W 开关电源：−V +V 在顶面，N L 在底面
+// 11-16 用户「中间有隔空，没接上」：按射线量的模型表面重新对（W01P 机身顶面 127、底面 19 mm，顶上靠后插座 x ±5、z 22 高到 135；底下中间 z 60 金色天线座下到 0；
+//   30W 电源顶上、底下的端子在台阶面上 z 36～42，高 77 和 13 mm）。照参考 22 在 W01P 顶上插一个绿色 2 芯插头、底下前面加一排绿色端子，芯线插进它们
+// 11-19 重量（模型 120 mm 高）：机身 x ±12、深 77，顶面 113、顶上靠后插座到 120（z 15 左右），底面 17，底下中间天线座 z 53；按 135 mm 时量的位置 × WQ
+const WQ = W_H / 135;
+const PLUG = { x: 5, y0: W_H, y1: W_H + 6, z0: 14, z1: 25 }, STRIP = { x: 11, y0: 10, y1: 17, z0: 59, z1: 75 }; // 绿色插头、端子排（毫米，相对 W01P）
+const W_P = wAt(-2.5, PLUG.y1, 19.5), W_N = wAt(2.5, PLUG.y1, 19.5); //       顶上绿色插头 + −
+// 11-16 照参考 35（用户圈的）：空调通讯线接在端子排右边那几个端子上，左边留给 485
+const W_X1 = wAt(5, STRIP.y0, 67), W_Y1 = wAt(9, STRIP.y0, 67); //            底下端子排右边：空调通讯 A B
+const W_A2 = wAt(-9, STRIP.y0, 67), W_B2 = wAt(-5, STRIP.y0, 67); //          左边：485（方案 2 接 FQ12）
+const W_WAN = wAt(0, 0, 53); //                                               4G 天线座：底下中间（模型里的金色接头），天线竖着朝下
+const P_VN = pAt(-6, 77, 39), P_VP = pAt(6, 77, 39), P_N = pAt(-6, 13, 39), P_L = pAt(6, 13, 39);
+// 产品造型（毫米单位的组，外面再按 WK 缩放，和原来手画的 W03G 一样用法）；指示灯自己在机身前面贴小灯，不找模型里的零件
+const LED_GEO = new THREE.SphereGeometry(1.4, 10, 8);
+const ledOn = (g, at) => { const m = new THREE.Mesh(LED_GEO, new THREE.MeshStandardMaterial({ color: "#4a5055", emissive: "#2fbf71", emissiveIntensity: 0 })); m.position.set(...at); g.add(m); return m; };
+const GREEN_M = new THREE.MeshStandardMaterial({ color: "#2fa24a", roughness: 0.55 });
+const mmBox = (g, [x0, y0, z0], [x1, y1, z1], m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.add(b); return b; };
+function w01Model() {
+  const g = new THREE.Group();
+  // 产品库的 W01P 模型高度改过（main 是 135 mm，11-17 本地按手册改成 120 mm）：载入后量一下，统一缩成 W_H 高，接线位置才对得上
+  const p = X.product("W01P", 1000);
+  g.add(p);
+  p.userData.ready?.then(() => {
+    const bb = new THREE.Box3().setFromObject(p), ws = p.getWorldScale(new THREE.Vector3());
+    const h = (bb.max.y - bb.min.y) / ws.y;
+    if (h > 1) p.scale.multiplyScalar(W_H / h);
+  }).catch((err) => console.warn("W01P 模型没载入，接线位置可能对不上：", err));
+  mmBox(g, [-PLUG.x, PLUG.y0, PLUG.z0], [PLUG.x, PLUG.y1, PLUG.z1], GREEN_M); //       顶上电源插头（参考 22 左上红框）
+  mmBox(g, [-STRIP.x, STRIP.y0, STRIP.z0], [STRIP.x, STRIP.y1, STRIP.z1], GREEN_M); // 底下一排端子（参考 22 下面红框）
+  const leds = { pwr: ledOn(g, [4.5, 84 * WQ, W_D + 0.6]), run: ledOn(g, [4.5, 77 * WQ, W_D + 0.6]), net: ledOn(g, [4.5, 70 * WQ, W_D + 0.6]) }; // 前面板：电源、运行、4G 三个灯
+  return { g, leds, lcd: () => {} }; // W01P 没有屏幕
+}
+function psuModel() {
+  const g = new THREE.Group();
+  g.add(X.product("30W开关电源", 1000));
+  return { g, led: ledOn(g, [11, P_H - 14, P_D + 0.6]) };
+}
 const BOX_TOP = WBY + WBH + 0.06; // 电箱顶上：线从这里进墙
 // 镜头：BOXV 正对墙上电箱；MIDV 电控盒和电箱同时入画（安装演示拉通讯线时用）
 const BOXV = (() => { const t = new THREE.Vector3(...IN(0.0, 0.27, 0.08)); return { pos: t.clone().add(new THREE.Vector3(0.35, 0.12, 1).normalize().multiplyScalar(1.05)).toArray(), target: t.toArray() }; })();
@@ -741,27 +775,28 @@ const ebFocus = focusable(bg, { dir: [0.85, 0.12, 0.5], dist: 0.85, tag: ebTag, 
 const inTags = [tag(bg, "主板线控通讯端子", [0.03, 0.1, 0.2], "tag tag-dim")];
 
 // 墙上 W03G 电箱：照本地控制箱（FQ12）的画法（cabinet），门一直开着；两个方案都有
-const WBOX = cabinet({ at: [WBX, WBY, Z0 + 0.1], w: WBW, h: WBH, d: WBD, plate: ["空调控制", "电箱"], name: "W03G 电箱", rails: [W_AT[1] + 45 * WK - 0.015] });
+const WBOX = cabinet({ at: [WBX, WBY, Z0 + 0.1], w: WBW, h: WBH, d: WBD, plate: ["空调控制", "电箱"], name: "W01P 电箱", rails: [W_AT[1] + (W_H / 2) * WK - 0.015] });
 X.toggle(WBOX, true);
 WBOX.tag.userData.hidden = WBOX.tag.userData.noId = true;
 // W03G：装好之前不显示（安装演示）；点产品卡片飞到它、只让它闪
-const w03 = piece("W03G", WBOX.inside);
+const w03 = piece("W01P", WBOX.inside);
 w03.position.set(...W_AT);
 w03.userData.lift = 0.12;
-const W = w03Model();
+const W = w01Model();
 W.g.scale.setScalar(WK);
 // 演示第 ③ 章：W03G 先浮在电箱前面慢慢转着亮相，第 ④ 章第 1 步才卡到导轨上（照 10 的 B25LG）。转轴放在机身中心（模型原点在底边背面，机身 108 × 90 × 68 mm）
-const W_MID = [0, 45 * WK, 34 * WK];
+const W_MID = [0, (W_H / 2) * WK, (W_D / 2) * WK];
 const wPivot = new THREE.Group();
 wPivot.position.set(...W_MID);
 w03.add(wPivot);
 W.g.position.set(-W_MID[0], -W_MID[1], -W_MID[2]);
 wPivot.add(W.g);
 const WF = { t: 1, goal: 1 }; // 0 浮在电箱前面，1 卡在导轨上
-const w03Tag = tag(w03, `W03G · 墙上电箱 <b data-screen="w03"></b>`, [0.06, WBH - W_AT[1] + 0.1, 0.17], "tag tag-hl"); // 放在电箱上方：电箱下方的高度上是 4G 温湿度的标签
+const w03Tag = tag(w03, `W01P · 墙上电箱 <b data-screen="w03"></b>`, [0.06, WBH - W_AT[1] + 0.1, 0.17], "tag tag-hl"); // 放在电箱上方：电箱下方的高度上是 4G 温湿度的标签
 focusable(w03, { dir: [0.35, 0.12, 1], dist: 0.9, tag: w03Tag });
-w03Tag.userData.rank = 75; // 和 4G 温湿度的标签挤在一起时，留 W03G 的
+w03Tag.userData.rank = 75; // 和 4G 温湿度的标签挤在一起时，留 W01P 的
 const PS = psuModel();
+window.__box = { T: { W_P, W_N, W_X1, W_Y1, W_A2, W_B2, W_WAN, P_VN, P_VP, P_N, P_L }, w03, W, PS: () => PS, W_AT, P_AT, WK, W_H, P_H, IN0 }; // 调试：量接线头和模型表面
 PS.g.position.set(...P_AT);
 PS.g.scale.setScalar(WK);
 WBOX.inside.add(PS.g);
@@ -771,14 +806,14 @@ world.add(dcG);
 const acG = new THREE.Group(); // 电箱就近取电那根线：电箱没装之前（演示第 ① ② 章）一起藏起来
 world.add(acG);
 {
-  const top = P_VP[1], VY = top + 0.045, VY2 = top + 0.03;
-  core(dcG, [[P_VP[0], top - 0.004, P_VP[2]], [P_VP[0], VY, P_VP[2]], [W_P[0], VY, P_VP[2]], [W_P[0], VY, W_P[2]], W_P], CORE_R);
-  core(dcG, [[P_VN[0], top - 0.004, P_VN[2]], [P_VN[0], VY2, P_VN[2]], [W_N[0], VY2, P_VN[2]], [W_N[0], VY2, W_N[2]], W_N], CORE_N);
+  const VY = W_P[1] + 0.03, VY2 = W_P[1] + 0.018; // 直流线先往上越过 W01P 顶上的插头，再落进去
+  core(dcG, [[P_VP[0], P_VP[1] - 0.004, P_VP[2]], [P_VP[0], VY, P_VP[2]], [W_P[0], VY, P_VP[2]], [W_P[0], VY, W_P[2]], W_P], CORE_R);
+  core(dcG, [[P_VN[0], P_VN[1] - 0.004, P_VN[2]], [P_VN[0], VY2, P_VN[2]], [W_N[0], VY2, P_VN[2]], [W_N[0], VY2, W_N[2]], W_N], CORE_N);
   // 电箱就近取 220V：护套线从墙里出来、穿箱顶，芯线插导轨电源 L N（墙里那段不画）
-  const xs = (P_L[0] + P_N[0]) / 2, zs = P_L[2], acy = top + 0.07, sc2 = 0.0022;
+  const xs = P_N[0] - 0.045, zs = P_L[2], acy = P_L[1] - 0.04, sc2 = 0.0022;
   cable(acG, [[xs, acy, zs], [xs, BOX_TOP, zs], [xs, BOX_TOP, Z0 - 0.05]], { r: 0.0034, bend: 0.02 });
-  core(acG, [[xs + sc2, acy + 0.003, zs], [xs + sc2, acy - 0.012, zs], [P_L[0], acy - 0.012, zs], P_L], "#2f6fd6");
-  core(acG, [[xs - sc2, acy + 0.003, zs], [xs - sc2, acy - 0.012, zs], [P_N[0], acy - 0.012, zs], P_N], "#2b2d30");
+  core(acG, [[xs + sc2, acy - 0.003, zs], [xs + sc2, acy - 0.012, zs], [P_L[0], acy - 0.012, zs], P_L], "#2f6fd6");
+  core(acG, [[xs - sc2, acy - 0.003, zs], [xs - sc2, acy - 0.018, zs], [P_N[0], acy - 0.018, zs], P_N], "#2b2d30");
   tag(acG, "220V 就近取电", [xs + 0.05, BOX_TOP + 0.06, zs], "tag tag-dim tag-close");
 }
 
@@ -789,24 +824,24 @@ world.add(acG);
 const sc = 0.0022; // 一对芯线的间距（半个）
 const zF1 = 0.2418, zF2 = 0.1953, zWa = 0.186, zWb = 0.178; // 端子排、主板插座上各个接点（对着贴图）
 const busIn = [core(world, [ERb(WB, 0.13 + sc, 0.268), ERb(WB, 0.13 + sc, zWa), ERb(0.008, 0.13 + sc, zWa)], CORE_A), core(world, [ERb(WB, 0.13 - sc, 0.268), ERb(WB, 0.13 - sc, zWb), ERb(0.008, 0.13 - sc, zWb)], CORE_B), foil(world, ERb(WB, 0.13, 0.265), [0, 0, -1])];
-const SE = IN(-0.15, 0.12, 0.01); // 通讯线在电箱里剥开的位置（W03G 左下方）
-const busSheath = [ERb(WB, 0.13, 0.265), ER(WB, 0.13, 0.1), ER(0.076, 0.13, 0.1), ER(0.076, -0.035, 0.1), ER(0.076, -0.035, Z0 + 0.015 - UZ), [WBX - 0.175, UY - 0.035, Z0 + 0.015], [WBX - 0.175, BOX_TOP - 0.01, Z0 + 0.015], [WBX - 0.175, BOX_TOP - 0.01, SE[2]], IN(-0.175, 0.12, 0.01), SE];
+const SE_Y = W_AT[1] - 0.07;
+const SE = IN(W_AT[0] + 0.03, SE_Y, 0.06); // 通讯线在电箱里剥开的位置（W01P 右下方，芯线往上插端子排右边）
+const busSheath = [ERb(WB, 0.13, 0.265), ER(WB, 0.13, 0.1), ER(0.076, 0.13, 0.1), ER(0.076, -0.035, 0.1), ER(0.076, -0.035, Z0 + 0.015 - UZ), [WBX - 0.175, UY - 0.035, Z0 + 0.015], [WBX - 0.175, BOX_TOP - 0.01, Z0 + 0.015], [WBX - 0.175, BOX_TOP - 0.01, SE[2]], IN(-0.175, SE_Y, 0.06), SE];
 const busOut = [core(world, [[SE[0] - 0.003, SE[1] - sc, SE[2]], [W_X1[0], SE[1] - sc, SE[2]], [W_X1[0], SE[1] - sc, W_X1[2]], W_X1], CORE_A), core(world, [[SE[0] - 0.003, SE[1] + sc, SE[2]], [W_Y1[0], SE[1] + sc, SE[2]], [W_Y1[0], SE[1] + sc, W_Y1[2]], W_Y1], CORE_B), foil(world, SE, [1, 0, 0])];
 const bus = growable(cable(world, busSheath, { own: true, r: 0.003, bend: 0.03 }), G_BUS, { starts: busIn, ends: busOut });
 const XY = [(W_X1[0] + W_Y1[0]) / 2, SE[1], SE[2]];
 const busRoute = [ERb(0.008, 0.13, zWa), ERb(WB, 0.13, zWa), ...busSheath, XY, [XY[0], XY[1], W_X1[2]], [XY[0], W_X1[1], W_X1[2]]]; // 指令光点走的路
 const busTag = tag(world, "通讯线（2 芯屏蔽双绞线）→ 内机电控盒", [WBX - 0.175, 2.25, Z0 + 0.06], "tag tag-dim");
 // 网线（方案 1）：W03G WAN 口 → 穿电箱顶 → 进墙（库房网络，墙里那段不画）。蓝色网线，安装演示时「长出来」
-const NET_PATH = [[W_WAN[0], W_WAN[1] + 0.02, W_WAN[2]], [W_WAN[0], BOX_TOP, W_WAN[2]], [W_WAN[0], BOX_TOP, Z0 + 0.02], [W_WAN[0], BOX_TOP, Z0 - 0.06]];
-const NETP = [W_WAN[0], BOX_TOP, Z0 + 0.01]; // 上云弧线的起点：网线进墙的地方
+// 2026-11-16：W01P 是 4G 版，没有网口——原来的网线换成 4G 天线（天线座在机身底下，天线竖着朝下），安装演示时「长出来」
+const NET_PATH = [[W_WAN[0], W_WAN[1] - 0.012, W_WAN[2]], [W_WAN[0], W_WAN[1] - 0.09, W_WAN[2]]];
+const NETP = NET_PATH[1]; // 上云弧线的起点：天线头
 const netG = new THREE.Group();
 world.add(netG);
-const plug = [
-  block(netG, [W_WAN[0] - 0.011, W_WAN[1] - 0.002, W_WAN[2] - 0.009], [W_WAN[0] + 0.011, W_WAN[1] + 0.012, W_WAN[2] + 0.009], new THREE.MeshStandardMaterial({ color: "#dfe6ea", roughness: 0.2, transparent: true, opacity: 0.85 })), // 水晶头
-  block(netG, [W_WAN[0] - 0.007, W_WAN[1] + 0.012, W_WAN[2] - 0.007], [W_WAN[0] + 0.007, W_WAN[1] + 0.024, W_WAN[2] + 0.007], mat(NET_C, { rough: 0.5 })), //                                                          护套
-];
-const netC = growable(wireTube(netG, NET_PATH, 0.0028, new THREE.MeshStandardMaterial({ color: NET_C, roughness: 0.45, emissive: "#000000", emissiveIntensity: 0 }), 0.02), "#7cc6ff", { starts: plug });
-tag(netG, "网线 → 库房网络（WAN）", [W_WAN[0] - 0.16, BOX_TOP + 0.32, Z0 + 0.06], "tag tag-dim");
+// 天线接头：金色 SMA 螺母拧在 W01P 底下的天线座上（11-16 把原来网线的水晶头换掉），天线从它下面伸出来
+const plug = [cyl(netG, 0.006, 0.012, [W_WAN[0], W_WAN[1] - 0.006, W_WAN[2]], mat("#d3a73a", { rough: 0.3, metal: 0.8 }), { segments: 6 })];
+const netC = growable(wireTube(netG, NET_PATH, 0.0045, new THREE.MeshStandardMaterial({ color: NET_C, roughness: 0.45, emissive: "#000000", emissiveIntensity: 0 }), 0.02), "#7cc6ff", { starts: plug });
+tag(netG, "4G 天线", [W_WAN[0] + 0.07, W_WAN[1] - 0.07, W_WAN[2] + 0.04], "tag tag-dim");
 // F1 F2：芯线从端子往外、往上一点，沿端子排上方往里走，顺着盒子里头往上（护套线在冷媒管那段画）
 core(world, [ERb(0.026, TERM.y, zF1), ERb(0.075, TERM.y, zF1), ERb(0.075, 0.089, zF1), ERb(0.075, 0.089, -0.058), ERb(0.075, 0.205, -0.058)], "#3b6fc9");
 core(world, [ERb(0.026, TERM.y, zF2), ERb(0.075, TERM.y, zF2), ERb(0.075, 0.085, zF2), ERb(0.075, 0.085, -0.062), ERb(0.075, 0.205, -0.062)], "#e0b33a");
@@ -1029,7 +1064,7 @@ const A485 = [(W_A2[0] + W_B2[0]) / 2, WBY + 0.05, IN0[2] + 0.03];
 const FQ_PATH = [[FQX + 0.12, 1.0, Z0 + 0.06], [FQX + 0.12, 0.93, Z0 + 0.06], [FQX + 0.12, 0.93, Z0 + 0.015], [A485[0], 0.93, Z0 + 0.015], [A485[0], 0.93, A485[2]], A485];
 const fqEnds = [W_A2, W_B2].map((T, j) => core(BUS, [[A485[0] + (j ? 0.0015 : -0.0015), A485[1] - 0.003, A485[2]], [A485[0] + (j ? 0.0015 : -0.0015), A485[1] + 0.02, A485[2]], [T[0], A485[1] + 0.02, A485[2]], [T[0], A485[1] + 0.02, T[2]], T], j ? CORE_B : CORE_A));
 const fqC = growable(cable(BUS, FQ_PATH, { own: true, bend: 0.03 }), G_BUS, { ends: fqEnds });
-const rsTag = tag(BUS, "485 通讯线 FQ12 → W03G", [(FQX + WBX) / 2, 0.85, Z0 + 0.06], "tag tag-dim");
+const rsTag = tag(BUS, "485 通讯线 FQ12 → W01P", [(FQX + WBX) / 2, 0.85, Z0 + 0.06], "tag tag-dim");
 
 // ---------- 数据流（和 10 一样）：4G 链路画成会流动的光带；电线上不另画线，指令光点沿真实电线走，走过的那根线亮一下。云端蓝、本地绿，断网变灰 ----------
 // 方案 1：4G 温湿度 →（4G）→ 云平台；云平台 ⇄（库房网络 + 网线 WAN）⇄ W03G →（通讯线 X1 Y1）→ 内机
@@ -1106,16 +1141,16 @@ function along(Lk, u) {
 }
 // 发射点：4G 温湿度天线顶上、FQ12 控制箱顶上；W03G 不发 4G：网线在电箱顶上进墙的地方（库房网络）当上云的起点（NETP），这条弧线不画电波
 const SENP = [SNX - 0.051, SNY + 0.176, SNZ + 0.014], FQP = [FQX, 1.32, Z0 + 0.12];
-const L_S2C = link([SENP, CLOUD_AT], { kind: "cloud", wireless: true, wave: true, show: (m) => m === 1 && SIM.online && !sens.userData.only }); // 演示里 W03G 上线（第 ⑤ 章）才有云平台
-const L_W2C = link([NETP, CLOUD_AT], { kind: "cloud", wireless: true, lift: 0.5, show: (m) => m === 1 && SIM.online });
-const L_NET = link(NET_PATH, { kind: "cloud", cable: netC, show: () => false }); // W03G WAN →（网线）→ 后墙网络口，只跑光点
+const L_S2C = link([SENP, CLOUD_AT], { kind: "cloud", wireless: true, wave: true, show: (m) => m === 1 && SIM.online && !sens.userData.only }); // 演示里 W01P 上线（第 ⑤ 章）才有云平台
+const L_W2C = link([NETP, CLOUD_AT], { kind: "cloud", wireless: true, wave: true, lift: 0.5, show: (m) => m === 1 && SIM.online });
+const L_NET = link(NET_PATH, { kind: "cloud", cable: netC, show: () => false }); // W01P WAN →（网线）→ 后墙网络口，只跑光点
 const L_S2F = link([SENP, FQP], { kind: "local", wireless: true, lift: 0.25, show: (m) => m === 2 });
 const L_F2B = link([...FQ_PATH, A485], { kind: "local", cable: fqC, show: (m) => m === 2 && SIM.online, beat: -1, period: 2.4 });
 const L_F2C = link([FQP, CLOUD_AT], { kind: "cloud", wireless: true, wave: true, show: (m) => m === 2 });
-const L_BUS = link(busRoute.slice().reverse(), { kind: "local", cable: bus, show: () => false }); // W03G →（通讯线）→ 内机主板，只跑指令光点
+const L_BUS = link(busRoute.slice().reverse(), { kind: "local", cable: bus, show: () => false }); // W01P →（通讯线）→ 内机主板，只跑指令光点
 // 弧线上的小标签（4G 无线 / 有线网络）：链路亮着才显示
 // 云平台挪到右上后两条弧线挨得近：「网线」标在弧线前段、「4G 无线」标在后段，免得叠在一起
-const CHIPS = [[L_S2C, 0.72, "4G 无线"], [L_W2C, 0.32, "网线 · 有线网络"], [L_F2C, 0.3, "4G 无线"]].map(([Lk, u, text]) => {
+const CHIPS = [[L_S2C, 0.72, "4G 无线"], [L_W2C, 0.32, "4G 无线"], [L_F2C, 0.3, "4G 无线"]].map(([Lk, u, text]) => {
   const t = tag(world, text, Lk.curve.getPoint(u).toArray(), "tag tag-4g");
   t.userData.noId = true; // 小标签不占编号
   return { Lk, t };
@@ -1219,7 +1254,7 @@ function control(st, rd, who) {
 }
 function report(st) {
   if (sens.userData.only) return; // 4G 温湿度还没装（演示前两章、方案库「传感器联动」原本状态）：没有读数可报
-  if (!SIM.online) return; // 演示里 W03G 还没装好上线：没人按读数管，机组照墙上原线控器的设定跑
+  if (!SIM.online) return; // 演示里 W01P 还没装好上线：没人按读数管，机组照墙上原线控器的设定跑
   const rd = reading();
   if (st.mode === 2) return control(st, rd, "fq");
   if (!SIM.cloud) return; // 断网：读数传不上去，云端策略停着
@@ -1328,7 +1363,7 @@ function step(dt, st) {
     const first = SIM.season < 0;
     SIM.mode = st.mode;
     enterSeason(st, first ? "进场 · " : "换方案 · ");
-    if (st.mode === 1 && !LIB.open && !new URLSearchParams(location.search).has("lib")) cap("W03G 已经装好在运行；想看它解决什么问题，点底部「▶ 演示」", { hold: 4.5 });
+    if (st.mode === 1 && !LIB.open && !new URLSearchParams(location.search).has("lib")) cap("W01P 已经装好在运行；想看它解决什么问题，点底部「▶ 演示」", { hold: 4.5 });
   }
   else if (st.season !== SIM.season) enterSeason(st, "天气换成");
   if (st.door !== SIM.door) st.door ? openDoor(st, "手动开门拣货") : closeDoor(st);
@@ -1411,7 +1446,7 @@ function updateBoard(st) {
   const R = SIM.R, rh = rhOf(R.T, R.w), S = S_();
   const badT = Math.abs(R.T - TGT_T) > BAND_T, badH = Math.abs(rh - TGT_RH) > BAND_RH;
   const set = (k, v) => refs[k].textContent !== v && (refs[k].textContent = v);
-  set("who", story.running ? "W03G 演示" : st.mode === 2 ? "FQ12 · 现场控制" : "云平台 · 远程监控");
+  set("who", story.running ? "W01P 演示" : st.mode === 2 ? "FQ12 · 现场控制" : "云平台 · 远程监控");
   set("title", `医药阴凉库 · ${S.name}`);
   set("clock", hhmm(SIM.t));
   set("sub", `室外 ${S.out[0]} ℃ / ${S.out[1]}%${SIM.door ? " · 库门开着（拣货）" : ""}`);
@@ -1423,7 +1458,7 @@ function updateBoard(st) {
   const ak = ACTS.map(([k]) => +(live && R[k])).join("");
   if (ak !== actKey) (actKey = ak), refs.acts.querySelectorAll("i").forEach((e) => e.classList.toggle("on", live && !!R[e.dataset.a]));
   // 一行状态：在线时说策略在哪儿跑；断网时直接说后果
-  const net = !SIM.online ? ["loc", "W03G 上线中…", ""] : st.mode === 1
+  const net = !SIM.online ? ["loc", "W01P 上线中…", ""] : st.mode === 1
     ? SIM.cloud ? ["ok", "云平台控制 · 在线", ""] : ["bad", `断网 · 机组停在「${cmdText(SIM.cmd)}」`, SIM.alarmed ? "已超出范围，告警发不出去" : fcText()]
     : SIM.cloud ? ["loc", "FQ12 现场控制 · 在线", ""] : ["loc", "断网 · FQ12 照常控制", `${SIM.pending} 条记录等联网补传`];
   const nk = net.join("|");
@@ -1489,7 +1524,7 @@ const closeView = (dist) => {
 const CLOSE = closeView(1.35);
 const PIP_VIEWS = {
   unit: { pos: U(-0.1, 0.22, 1.55), target: U(-0.1, 0.13, 0.1), fov: 36, title: "剖开的内机 · 哪段在工作" },
-  w03: { ...BOXV, fov: 36, title: "W03G 在墙上电箱里 · 一根通讯线接电控盒" },
+  w03: { ...BOXV, fov: 36, title: "W01P 在墙上电箱里 · 一根通讯线接电控盒" },
 };
 const pipCam = new THREE.PerspectiveCamera(36, 1.5, 0.02, 60);
 let pipTab = "unit";
@@ -1503,7 +1538,7 @@ aimPip();
 window.__pip = { cam: pipCam, PIP_VIEWS }; // 调试：控制台里调画中画镜头
 const pipEl = document.createElement("div");
 pipEl.className = "dx-pip";
-pipEl.innerHTML = `<header><span>${Object.entries({ unit: "机组怎么调", w03: "W03G 怎么装" }).map(([k, t]) => `<button type="button" data-tab="${k}" class="${k === pipTab ? "on" : ""}">${t}</button>`).join("")}</span><span>点击放大</span></header>`;
+pipEl.innerHTML = `<header><span>${Object.entries({ unit: "机组怎么调", w03: "W01P 怎么装" }).map(([k, t]) => `<button type="button" data-tab="${k}" class="${k === pipTab ? "on" : ""}">${t}</button>`).join("")}</span><span>点击放大</span></header>`;
 document.body.appendChild(pipEl);
 pipEl.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -1527,10 +1562,10 @@ const PIPL = [
   { tab: "unit", at: U(-0.43, 0.31, 0.36), text: (R) => `风机 · ${R.dry ? "低速" : "高速"}` },
   { tab: "unit", at: U(-0.62, 0.155, 0.36), text: "← 送风" },
   { tab: "w03", at: IN(-0.175, 0.56, 0.0), text: "通讯线 → 内机电控盒", cls: "up" },
-  { tab: "w03", at: IN(-0.073, 0.46, 0.05), text: "网线 → WAN", cls: "up", only: 1 },
-  { tab: "w03", at: IN(0.09, 0.38, 0.1), text: "12V 电源", cls: "up" },
-  { tab: "w03", at: IN(-0.06, 0.15, 0.13), text: "W03G · X1 Y1 接通讯线", cls: "hl lo", only: 1 },
-  { tab: "w03", at: IN(-0.06, 0.15, 0.13), text: "W03G · A2 B2 ← FQ12", cls: "hl lo", only: 2 },
+  { tab: "w03", at: IN(W_WAN[0] - IN0[0], W_WAN[1] - IN0[1] - 0.09, 0.08), text: "4G 天线", cls: "lo", only: 1 },
+  { tab: "w03", at: IN(0.09, 0.38, 0.1), text: "30W 开关电源", cls: "up" },
+  { tab: "w03", at: IN(W_AT[0], W_AT[1], 0.13), text: "W01P · 底下端子接通讯线", cls: "hl lo", only: 1 },
+  { tab: "w03", at: IN(W_AT[0], W_AT[1], 0.13), text: "W01P · 485 ← FQ12", cls: "hl lo", only: 2 },
 ].map((d) => {
   const el = document.createElement("i");
   el.className = `pl ${d.cls ?? ""}`;
@@ -1658,9 +1693,9 @@ function frame(at, dir, dist) {
 const V = {
   wc: () => frame([WCX - 0.1, WCY, Z0], [0.25, 0.1, 1], 1.5), //                原线控器
   room: () => frame([-1.0, 1.1, -0.9], [0.42, 0.45, 1], 15), //                 整间库房：货架、后墙上的两个 GSP 测点
-  w3: () => frame(IN(-0.03, 0.26, 0.16), [0.35, 0.12, 1], 1.7), //                 第 ③ 章：W03G 浮在电箱前面亮相
-  wall: () => frame([2.0, 1.3, Z0], [0.3, 0.12, 1], 3.0), //                   后墙：W03G 电箱、4G 温湿度、原线控器
-  box: () => frame(IN(0, 0.27, 0.06), [0.35, 0.12, 1], 1.45), //                 墙上电箱里：W03G、导轨电源、进箱的线
+  w3: () => frame(IN(-0.03, 0.26, 0.16), [0.35, 0.12, 1], 1.7), //                 第 ③ 章：W01P 浮在电箱前面亮相
+  wall: () => frame([2.0, 1.3, Z0], [0.3, 0.12, 1], 3.0), //                   后墙：W01P 电箱、4G 温湿度、原线控器
+  box: () => frame(IN(0, 0.27, 0.06), [0.35, 0.12, 1], 1.45), //                 墙上电箱里：W01P、导轨电源、进箱的线
   unit: () => frame(ERb(0.06, 0.13, 0.11), [0.85, 0.12, 0.5], 1.6), // 内机电控盒（开盖后看得到盒里）
   all: () => VIEW0, //                                                        全景
   wire: () => frame([1.62, 2.12, -2.62], [0.5, 0.14, 1], 8.5), //              通讯线全程：吊顶里的电控盒 → 后墙 → 墙上电箱；镜头在前方、略高于吊顶，垂下来的检修口盖板挡不住
@@ -1766,31 +1801,31 @@ const CHAPTERS = [
   { name: "需要", steps: [
     { d: 2.2, view: V.all, text: "需要：按货架区温湿度自动调，人不在也能管，不换空调" },
   ] },
-  { name: "W03G", steps: [
+  { name: "W01P", steps: [
     // 第 ③ 章第 1 步自己把 W03G、4G 温湿度放出来：一路点「下一步」进来时不会经过 prep（10 号踩过同一个坑）
-    { d: 1.6, view: V.w3, text: "飞奕 W03G 中央空调智能控制器，装在墙上电箱里", go: () => (showW03(true), showSens(true), (WF.goal = WF.t = 0)), end: () => (showW03(true), showSens(true)) },
+    { d: 1.6, view: V.w3, text: "飞奕 W01P 4G 空调控制器，卡在墙上电箱的导轨上", go: () => (showW03(true), showSens(true), (WF.goal = WF.t = 0)), end: () => (showW03(true), showSens(true)) },
     { d: 1.4, view: V.wall, text: "一根通讯线接内机就能控制；再配 4G 温湿度测货架区", go: () => flash(sensTag.element) },
   ] },
   // 安装：电箱 → 内机 → 顺着线走回电箱 → 内机，镜头每次挪动都跟着要做的事走；线从内机这头一路长到电箱，那一步镜头拉远看全程
   { name: "安装", steps: [
-    { d: 1.4, view: V.box, text: "W03G 卡到电箱导轨上，12V 电源就近取 220V", go: () => (WF.goal = 1), end: () => (WF.goal = WF.t = 1) },
+    { d: 1.4, view: V.box, text: "W01P、30W 开关电源卡到电箱导轨上，电源就近取 220V", go: () => (WF.goal = 1), end: () => (WF.goal = WF.t = 1) },
     { d: 1.8, view: V.unit, text: "内机断电，打开检修口，取下电控盒外壳", go: () => ((SIM.cut = true), (COVER.goal = COVER.hatchGoal = 1)), end: () => ((SIM.cut = true), (COVER.goal = COVER.hatchGoal = COVER.t = COVER.hatchT = 1)) },
     { d: 1.6, text: "2 芯屏蔽线一头并到主板线控通讯端子，从电控盒引出", go: () => (bus.goal = BUS_OUT), end: () => (bus.goal = bus.f = BUS_OUT) },
     { d: 1.2, view: V.wire, wait: () => (story.t > 1.1 && (bus.goal = 1), bus.f < 0.999), text: "沿吊顶、顺后墙走到墙上电箱", end: () => (bus.goal = bus.f = 1) }, // 镜头先拉远（1.1 秒），线再从电控盒一路长到电箱
-    { d: 1.8, view: V.box, text: "芯线接 W03G 空调口 X1 Y1，网线插 WAN 口", go: () => ((bus.endOn = true), (netC.goal = 1)), end: () => ((bus.endOn = true), (netC.goal = netC.f = 1)) },
-    { d: 2.2, text: "上电（外壳先不装），小程序蓝牙配置 W03G，试开关机", go: () => ((SIM.cut = false), (SIM.powered = true), (SIM.powerT = 0)), end: () => ((SIM.cut = false), (SIM.powered = true), (SIM.powerT = 2)) },
+    { d: 1.8, view: V.box, text: "芯线从下面接进 W01P 底下的端子排，顶上插电源，底下拧 4G 天线", go: () => ((bus.endOn = true), (netC.goal = 1)), end: () => ((bus.endOn = true), (netC.goal = netC.f = 1)) },
+    { d: 2.2, text: "上电（外壳先不装），小程序蓝牙配置 W01P，试开关机", go: () => ((SIM.cut = false), (SIM.powered = true), (SIM.powerT = 0)), end: () => ((SIM.cut = false), (SIM.powered = true), (SIM.powerT = 2)) },
     { d: 1.6, view: V.unit, text: "没问题了，装回外壳，盖上检修口", go: () => (COVER.goal = COVER.hatchGoal = 0), end: () => (COVER.goal = COVER.hatchGoal = COVER.t = COVER.hatchT = 0) },
   ] },
   { name: "效果", steps: [
-    { d: 2.4, wait: () => !SIM.online || PULSES.length > 0, text: "W03G 经网线连上云平台，4G 温湿度开始上报", go: goOnline, end: () => ((SIM.online = true), (SIM.lastSeen = SIM.t)) },
-    { d: 3.0, view: V.all, text: "同样的回南天夜里：湿度一过 60%，云平台就经 W03G 开除湿", clock: [[100, NIGHT]], end: () => runTo(NIGHT) },
+    { d: 2.4, wait: () => !SIM.online || PULSES.length > 0, text: "W01P 经 4G 连上云平台，4G 温湿度开始上报", go: goOnline, end: () => ((SIM.online = true), (SIM.lastSeen = SIM.t)) },
+    { d: 3.0, view: V.all, text: "同样的回南天夜里：湿度一过 60%，云平台就经 W01P 开除湿", clock: [[100, NIGHT]], end: () => runTo(NIGHT) },
     { d: 2.0, text: "换到冬季：云平台自动改成加温 + 加湿，不用人去墙上改", go: toWinter, clock: [[8, () => SIM.settled]], end: () => (SIM.season === WINTER || toWinter(), runUntil(() => SIM.settled)) },
     { d: 0.5, text: "演示完了：底部可以自己换天气、模拟断网" },
   ] },
   // ---- 下面两章只给方案库第 2 条「传感器联动」（?lib=2，原文 288）用：整段「▶ 演示」只放上面 5 章（DEMO_N） ----
   // 前提：集中控制已经做好（W03G 装好、上线，原文备注「正常集中控制」）；原本状态墙上没有温湿度传感器，推荐产品装上 4G 温湿度
   { name: "没有传感器", lib: true, steps: [
-    { d: 1.8, view: V.all, text: "集中控制已经接上：W03G 在线，平台能远程开关机、改温度", go: () => flash(w03Tag.element) },
+    { d: 1.8, view: V.all, text: "集中控制已经接上：W01P 在线，平台能远程开关机、改温度", go: () => flash(w03Tag.element) },
     { d: 1.8, view: V.wall, text: "但墙上没有温湿度传感器：平台不知道货架区实际多少度", go: () => flash(wcTag.element) },
     { d: 2.2, view: V.all, text: "机组只按吊顶里自己测的回风控：回风比货架区高约 1 ℃，货架区常被冷过头", go: () => flash(retTag.element), clock: [[30, EVE + 60]] },
     { d: 1.8, text: "没人值守时也照样按回风开着，开多开少全凭设定，浪费看不见" },
@@ -1798,7 +1833,7 @@ const CHAPTERS = [
   { name: "装 4G 温湿度", lib: true, steps: [
     { d: 1.8, view: V.wall, text: "后墙装上飞奕 4G 温湿度，挨着原线控器，测货架区实际温湿度", go: () => (showSens(true), flash(sensTag.element)), end: () => showSens(true) },
     { d: 2.0, text: "内置 4G，不用布线：读数每 5 分钟报上云平台", go: () => pulse(L_S2C, { dur: 1.4, onArrive: () => flash(cloudTag.element) }) },
-    { d: 2.6, view: V.all, text: "云平台按货架区实际温湿度，经 W03G 联动空调：到了就停、偏了再开", go: () => pulse(L_W2C, { reverse: true, dur: 1.0, onArrive: () => pulse(L_BUS, { dur: 1.0 }) }), clock: [[30, EVE + 120]] },
+    { d: 2.6, view: V.all, text: "云平台按货架区实际温湿度，经 W01P 联动空调：到了就停、偏了再开", go: () => pulse(L_W2C, { reverse: true, dur: 1.0, onArrive: () => pulse(L_BUS, { dur: 1.0 }) }), clock: [[30, EVE + 120]] },
     { d: 1.6, text: "节能在减少浪费：不再冷过头，没人时不白开" },
   ] },
 ];
@@ -1937,7 +1972,7 @@ document.body.appendChild(stEl);
 let stHtml = "";
 function storyCard() {
   const ch = story.ch, si = FLAT[story.k]?.si ?? 0;
-  const head = `<div class="ph-head"><span class="ph-who">W03G 演示</span><span class="ph-clock">场景时间 <b data-st-clock></b></span></div>${chipsHtml()}`;
+  const head = `<div class="ph-head"><span class="ph-who">W01P 演示</span><span class="ph-clock">场景时间 <b data-st-clock></b></span></div>${chipsHtml()}`;
   if (ch === 1)
     return `${head}<div class="ph-title"><small>原来</small>只有墙上的原线控器</div>
       <div class="st-big" data-st-big><b data-st-now></b><span>货架区 · GSP 监测测点读数</span></div>
@@ -1947,16 +1982,16 @@ function storyCard() {
     return `${head}<div class="ph-title"><small>需要</small>想让这间库房做到</div>
       ${["按货架区实际温湿度，自动降温、加温、加湿、除湿", "天气变了、换季了，不用人去墙上改", "人不在库房，也能看到温湿度、远程调空调", "不换空调、不重新布线"].map((x, i) => `<div class="st-need" style="animation-delay:${i * 0.5}s">${x}</div>`).join("")}${endBtn}`;
   if (ch === 3)
-    return `${head}<div class="st-prod"><img src="${w03Thumb}" alt=""><div><small>飞奕产品</small><b>W03G</b><span>中央空调智能控制器</span></div></div>
+    return `${head}<div class="st-prod"><img src="../../thumbs/W01P.png" alt=""><div><small>飞奕产品</small><b>W01P</b><span>4G 空调控制器（导轨式）</span></div></div>
       <div class="st-fns">
         <div class="st-fn"><b>接线</b><span>一根通讯线接内机线控通讯端子</span></div>
         <div class="st-fn"><b>控制</b><span>开关机、模式、目标温度</span></div>
         <div class="st-fn"><b>读数</b><span>读回运行状态和报警</span></div>
-        <div class="st-fn"><b>上云</b><span>网线插 WAN 口，连云平台</span></div>
+        <div class="st-fn"><b>上云</b><span>内置 4G，拧上天线就连云平台</span></div>
         <div class="st-fn"><b>配套</b><span>4G 温湿度测货架区温湿度</span></div>
       </div>${endBtn}`;
   const steps = CHAPTERS[3].steps;
-  return `${head}<div class="ph-title"><small>安装（照飞奕 W03G 产品手册）</small>装在墙上电箱里</div>
+  return `${head}<div class="ph-title"><small>安装（照飞奕 W01P 产品手册）</small>装在墙上电箱里</div>
     ${steps.map((x, i) => `<div class="ph-step ${i < si ? "ok" : i === si ? "run" : ""}">${x.text.replace(/（.*?）/g, "")}</div>`).join("")}${endBtn}`;
 }
 // 卡片里会一直变的数字（时钟、温湿度、超了几小时）单独刷新，不重画整块：重画会让正在点的按钮失效
@@ -2115,7 +2150,7 @@ onFrame((dt, r, st) => {
   setLed(W.leds.net, "#2fbf71", netOn && T_ % 0.6 < 0.3);
   setLed(PS.led, "#2fbf71", up);
   // W03G 屏幕（手册 2.3）：上电先显示本机，再显示通讯状态、搜到几台空调；方案 1 加一行网络状态
-  W.lcd(SIM.powerT < 1.5 ? ["飞奕 W03G", "启动中…"] : ["空调通道 · 1 台", "通讯正常", st.mode === 2 ? "485 ← FQ12" : netOn ? "网络 已连接" : "网络 未连接"], up);
+  W.lcd(SIM.powerT < 1.5 ? ["飞奕 W01P", "启动中…"] : ["空调通道 · 1 台", "通讯正常", st.mode === 2 ? "485 ← FQ12" : netOn ? "网络 已连接" : "网络 未连接"], up);
   // 演示第 ① ② 章还没装：电箱、W03G、取电线、通讯线、网线都不显示；云平台第 ⑤ 章上线才出现
   const bx = boxOn();
   WBOX.g.visible = acG.visible = bx;
@@ -2190,8 +2225,8 @@ function libScene(L) {
     const sensor = on && L.plan.name === "传感器联动";
     LIBV.pre = on && !sensor && L.stage === 1;
     if (sensor) prep(6); //                     集中控制已经装好、上线，墙上还没有 4G 温湿度（原本状态、推荐产品点了再装）
-    else if (on && L.stage === 1) prep(1); //  原来：还没装电箱、W03G，回南天傍晚
-    else if (on && L.stage === 3) prep(3); //  W03G 浮在电箱前面，等点了再装
+    else if (on && L.stage === 1) prep(1); //  原来：还没装电箱、W01P，回南天傍晚
+    else if (on && L.stage === 3) prep(3); //  W01P 浮在电箱前面，等点了再装
     else libInstalled();
     guideDraw();
   }
@@ -2243,11 +2278,11 @@ function makeSlot(i) {
   pipe(s.lines, [[px + 0.06, UY + 0.29, pz], [px + 0.06, H + 0.2, pz], [px + 0.06, H + 0.2, ODZ + 0.08], [x + 0.47, H + 0.2, ODZ + 0.08]], 0.013, REFRIG);
   block(s.lines, [px - 0.08, H - SLAB - 0.01, pz - 0.08], [px + 0.14, H + 0.04, pz + 0.08], MAT.conc); // 穿屋面套管
   // 后墙上的电箱（门开着）+ W03G + 导轨电源
-  s.box = cabinet({ at: [x, WBY, Z0 + 0.1], w: WBW, h: WBH, d: WBD, plate: ["空调控制", "电箱"], name: "W03G 电箱", rails: [W_AT[1] + 45 * WK - 0.015] });
+  s.box = cabinet({ at: [x, WBY, Z0 + 0.1], w: WBW, h: WBH, d: WBD, plate: ["空调控制", "电箱"], name: "W01P 电箱", rails: [W_AT[1] + (W_H / 2) * WK - 0.015] });
   X.toggle(s.box, true);
   s.box.tag.userData.hidden = s.box.tag.userData.noId = true;
   s.box.tag.visible = false;
-  const wm = w03Model();
+  const wm = w01Model();
   wm.g.scale.setScalar(WK);
   s.w = new THREE.Group();
   s.w.position.set(...W_AT);
@@ -2256,7 +2291,7 @@ function makeSlot(i) {
   try {
     for (const k of ["pwr", "run", "net"]) setLed(wm.leds[k], "#2fbf71", true);
     wm.lcd(["空调通道 · 1 台", "通讯正常", "网络 已连接"], true);
-  } catch (err) { console.warn("方案库 ⑥：W03G 指示灯 / 屏幕没画上，已跳过：", err); }
+  } catch (err) { console.warn("方案库 ⑥：W01P 指示灯 / 屏幕没画上，已跳过：", err); }
   const ps = psuModel();
   ps.g.position.set(...P_AT);
   ps.g.scale.setScalar(WK);
@@ -2268,7 +2303,7 @@ function makeSlot(i) {
   for (const o of [s.unit, s.odu, s.box.g, s.lines]) setVis(o, false);
   return s;
 }
-const tag1 = tag(world, `<b>1</b> 机组 · W03G × 1`, [UX + 0.35, CEIL - 0.55, UZ + 0.45], "tag tag-main"); // 让开内机自己的「恒温恒湿内机」标签
+const tag1 = tag(world, `<b>1</b> 机组 · W01P × 1`, [UX + 0.35, CEIL - 0.55, UZ + 0.45], "tag tag-main"); // 让开内机自己的「恒温恒湿内机」标签
 const rowTag = tag(world, "", [-1.1, H + 0.15, ZS + 0.1], "tag tag-main"); // 屋面前沿（太高会顶到右上角的工具条）
 const gwFlash = tag(world, "", [0, 0, 0], "tag tag-main tag-gwnew");
 [tag1, rowTag, gwFlash].forEach((t) => showTag(t, false));
@@ -2336,14 +2371,14 @@ function w03Fly(real, text) {
   const to = real.parent.localToWorld(real.position.clone().add(new THREE.Vector3(...W_MID)));
   const toCam = camera.position.clone().sub(to).setY(0).normalize();
   const from = to.clone().addScaledVector(toCam, 0.9).add(new THREE.Vector3(0, 0.55, 0)); // 电箱前上方、朝镜头这边
-  const m = new THREE.Group(), g = w03Model().g;
+  const m = new THREE.Group(), g = w01Model().g;
   g.position.set(...W_MID.map((v) => -v / WK));
   m.add(g);
   world.add(m);
   m.position.copy(from);
   gwFlash.element.innerHTML = text;
   showTag(gwFlash, true);
-  ROW.fly.push({ m, real, from, to, mag: 3.5, t: 0 }); // W03G 本身就放大了 1.8 倍，再大就成一大块了
+  ROW.fly.push({ m, real, from, to, mag: 3.5, t: 0 }); // W01P 本身就放大了 1.8 倍，再大就成一大块了
 }
 function w03FlyStop() {
   for (const f of ROW.fly) (f.m.removeFromParent(), setVis(f.real, true));
@@ -2363,7 +2398,7 @@ function libRow(n) {
       if (!want && !ROW.slots[i]) return;
       const s = (ROW.slots[i] ??= makeSlot(i));
       if (want) {
-        s.tag.element.innerHTML = `<b>${no}</b> 新增机组 · W03G × 1`;
+        s.tag.element.innerHTML = `<b>${no}</b> 新增机组 · W01P × 1`;
         s.tag.element.style.background = "#0151A4";
         s.tag.element.style.color = "#fff";
         setVis(s.lines, true);
@@ -2372,7 +2407,7 @@ function libRow(n) {
           rowPop(s.unit, true, { glow: [1.35, 0.4, 0.82] });
           rowPop(s.odu, true, { glow: [1.2, 1.0, 0.8] });
           rowPop(s.box.g, true, { glow: [0.5, 0.6, 0.26] });
-          if (no === drawn) w03Fly(s.w, `+1 W03G · 第 ${n} 个`); // 新加的最后一台：W03G 放大飞进电箱
+          if (no === drawn) w03Fly(s.w, `+1 W01P · 第 ${n} 个`); // 新加的最后一台：W01P 放大飞进电箱
         } else for (const o of [s.unit, s.odu, s.box.g]) if (ROW.fx.find((f) => f.g === o)?.t == null) setVis(o, true);
       } else {
         setVis(s.lines, false);
@@ -2384,7 +2419,7 @@ function libRow(n) {
     showTag(rowTag, on);
     if (!on) return void (ROW.view = false);
     const d = n - prev;
-    rowTag.element.innerHTML = `主机 <b>${n} 台</b> · W03G <b>× ${n}</b>（每 1 个机组一个）${anim && d ? ` <span style="color:${d > 0 ? "#16a34a" : "#dc2626"}">${d > 0 ? "+" : "−"}${Math.abs(d)} 台</span>` : ""}${n > DRAWN ? `<br><small>库房里画了 ${DRAWN} 台，其余 ${n - DRAWN} 台一样每台一个 W03G</small>` : ""}`;
+    rowTag.element.innerHTML = `主机 <b>${n} 台</b> · W01P <b>× ${n}</b>（每 1 个机组一个）${anim && d ? ` <span style="color:${d > 0 ? "#16a34a" : "#dc2626"}">${d > 0 ? "+" : "−"}${Math.abs(d)} 台</span>` : ""}${n > DRAWN ? `<br><small>库房里画了 ${DRAWN} 台，其余 ${n - DRAWN} 台一样每台一个 W01P</small>` : ""}`;
     // 镜头：刚进 ⑥ 时一次框住 4 个机组的位置（吊顶里的内机、屋面外机、后墙电箱），之后加减不动
     if (!ROW.view) {
       ROW.view = true;
@@ -2392,7 +2427,7 @@ function libRow(n) {
       X.flyTo(v.pos, v.target);
     }
   } catch (err) {
-    console.warn("方案库 ⑥：加减机组、W03G 出错，已跳过：", err);
+    console.warn("方案库 ⑥：加减机组、W01P 出错，已跳过：", err);
   }
 }
 // 底部产品小卡：点 W03G 镜头飞到墙上电箱（「原本状态」还没装，看全景）；右上角 ↗ 还是去产品页
