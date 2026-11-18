@@ -84,6 +84,10 @@ export function buildLibA(X, ctx0) {
   //   别的条（第 5 条起借了这几块牌）、不开方案库时照原来的字。locSwap(牌, 新字)：牌是 X.tag / din 的名字牌 / label()；
   //   柜子的「点击开门」牌只换前面的柜名（后面的「点击开门 / 关门」由柜门管）。牌里有 data-screen 读数的不能换（换了读数就断了），另建一块
   const LOC_MODES = [4, 5, 6, 7], LOC = [];
+  // 开关（2026-11-18 晚，01 中投资 / 大投资 / 非节能几条照小投资第 1～4 条改）：方案写了 std: true，这一条的方案号也算进 LOC_MODES 那几样
+  //   （牌子写位置、30W开关电源小字牌收起、② 产品忽闪、④ 卡装 + 线一根根接、点产品卡的说明让开进度卡）。STD_MODES 在下面读完各条方案后填；没写 std 的条照旧
+  const STD_MODES = new Set();
+  const locOn = (mode) => LOC_MODES.includes(mode) || STD_MODES.has(mode);
   const locSwap = (t, html) => {
     const el = t?.element ?? t;
     if (!el) return t;
@@ -92,7 +96,7 @@ export function buildLibA(X, ctx0) {
     return t;
   };
   updates.push((dt, camera, mode) => {
-    const on = LIB.open && LOC_MODES.includes(mode) && LIB.stage !== 5; // ③ 节能效益的牌子归 01-1（演示里另有一套），这里不动
+    const on = LIB.open && locOn(mode) && LIB.stage !== 5; // ③ 节能效益的牌子归 01-1（演示里另有一套），这里不动
     for (const L of LOC) if (L.on !== on) (L.on = on), L.tn ? (L.tn.nodeValue = on ? L.b : L.a) : (L.el.innerHTML = on ? L.b : L.a);
   });
   // 加装件按时间长出来：anim(步骤键, 方案号列表, set(u), 秒)
@@ -240,7 +244,7 @@ export function buildLibA(X, ctx0) {
   //   灰色小字（tag-dim）贴在柜子底边，看不清；电源是什么、给谁供电，柜顶的配套牌、下面的产品卡片已经写了，② 里电源自己会闪，④ 装的那一步有 L / N / +V / −V 端子小字
   const P30_LBS = [];
   updates.push((dt, cam, mode) => {
-    const off = LIB.open && LOC_MODES.includes(mode);
+    const off = LIB.open && locOn(mode);
     for (const lb of P30_LBS) {
       if (!lb) continue;
       if (off) (lb.userData.hidden = true), (lb.userData.p30Off = true);
@@ -309,7 +313,7 @@ export function buildLibA(X, ctx0) {
       m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: "#1f9a50", toneMapped: false })));
       cc.inside.add(m);
       const st = locSwap(X.tag(cc.inside, "<b>已有：</b>柜子上部装满了 · 下部这里空着", [-0.023, -0.03, 0.08], "tag tag-main tag-lib tag-note"), loc(`${B1} · ${n}# 主机控制柜下部`, "<b>已有空位</b>：上部装满了，W01P 装这里"));
-      updates.push((dt, cam, mode) => (st.position.y = LIB.open && LOC_MODES.includes(mode) && LIB.stage !== 5 ? 0.05 : -0.03)); // 写了位置变两行：贴在绿框下半截（原来在框下面，② 近景压到讲解条被收起，11-17）
+      updates.push((dt, cam, mode) => (st.position.y = LIB.open && locOn(mode) && LIB.stage !== 5 ? 0.05 : -0.03)); // 写了位置变两行：贴在绿框下半截（原来在框下面，② 近景压到讲解条被收起，11-17）
       item(`w${n}spot`, W_S, st);
       // 这块空位 ④ 总览（方式一）也出：方案写了 ovCabBlink: false（不闪柜子，改成气泡指着柜里的安装位，照第 3 条，11-18）时，下面 ovSpot 换浅蓝、透过柜门看得见
       item(() => LIB.installed.has(`w${n}spot`) || ovCabSpot(), W_S, m); }
@@ -338,7 +342,7 @@ export function buildLibA(X, ctx0) {
   const recTag = X.tag(c1.g, `<b>W01P 水机控制器</b><br>接主控板 485 口 · 读运行数据<br>远程改出水温度 · 自带 4G 上云<br>30W开关电源供 24V`, [-c1.w / 2 - 0.45, c1.h * 0.6, c1.d / 2 + 0.3], "tag tag-main tag-lib tag-note tag-rec");
   item("rec", W_S, locSwap(recTag, loc(`${B1} · 1# 主机控制柜下部`, "<b>W01P 水机控制器</b>：读主机数据、远程改出水温度，4G 上云")));
   // 写了位置变宽：右边对着锚点往左排（锚点在柜子左边 0.45 m），不压柜里 W01P 的名字牌（11-17 第 1 条 ② 首页嵌着查到）；别的条照旧居中
-  updates.push((dt, cam, mode) => { const cx = LIB.open && LOC_MODES.includes(mode) && LIB.stage !== 5 ? 1 : 0.5; if (recTag.center.x !== cx) recTag.center.x = cx; });
+  updates.push((dt, cam, mode) => { const cx = LIB.open && locOn(mode) && LIB.stage !== 5 ? 1 : 0.5; if (recTag.center.x !== cx) recTag.center.x = cx; });
 
   // ---------- 3F、4F 客房后墙 1.5 m 各一台 4G 温湿度，下面插座插 24V 电源适配器。步骤键：r1 / r1p（3F）、r2 / r2p（4F） ----------
   // roomRow：某一块（stages[n].roomRow）由方案自己画一排「典型房间」（第 2、4 条 ⑥ 房间数跟着变），这时原来 3F、4F 的件和上云飞线收起
@@ -514,7 +518,7 @@ export function buildLibA(X, ctx0) {
     try { more = [].concat(P?.blinkMore?.() ?? []); } catch (err) { console.warn("产品忽闪：方案的 blinkMore 出错，跳过", err); }
     return [...names.filter((n) => !(pick && SENSOR_IDS.includes(n) && n !== pick)).flatMap((n) => X.pieces?.[n] ?? []), ...more];
   };
-  const prodBlink = createGuide({ X, THREE }).blink(() => LIB.open && LIB.stage === 3 && LOC_MODES.includes(LIB.plan?.mode), blinkList);
+  const prodBlink = createGuide({ X, THREE }).blink(() => LIB.open && LIB.stage === 3 && locOn(LIB.plan?.mode), blinkList);
   updates.push(() => prodBlink.tick(0));
   // ④ 挂飞奕箱（新加的箱子）：箱子落到位那一刻起浅蓝闪两下（约 1.2 秒），表示是新加的（2026-11-18 用户截图圈了 1# 主机旁的飞奕箱：「挂飞弈箱，让飞弈箱新增这块 蓝色闪两下表示是新加的」）。
   //   newBox(步骤键, 箱子三维组, 落没落到位, 延后几毫秒)：a1-box.js（第 1、2、4 条主机旁的箱子，落箱动画完了算到位）、下面配电室的 pbox（第 3、4 条，没有落箱动画，镜头飞到再闪）登记；
@@ -536,7 +540,8 @@ export function buildLibA(X, ctx0) {
   //   - 方式二「新加飞奕箱」：箱子要挂的地方出一个箱子大小的浅蓝占位框（框 + 半透明块，一亮一暗），用 ② 现场预设那个预留位，换成浅蓝（ovSpot）。
   //     占位框比闪原有柜子好：箱子这时还没挂上，闪旁边的柜子会以为装进柜子里
   const OV_KEYS = ["a1ov", "ov", "p3ov", "a4ov"]; // 第 1～4 条总览那一步的步骤键
-  const ovNow = () => LIB.open && LIB.stage === 4 && OV_KEYS.some((k) => LIB.anim?.has(k)) && !LIB.installWide;
+  //   别的条（std: true 的）在方案里写 ovKey：自己总览那一步的步骤键，也算总览（默认没写，第 1～4 条照旧）
+  const ovNow = () => LIB.open && LIB.stage === 4 && (OV_KEYS.some((k) => LIB.anim?.has(k)) || (!!LIB.plan?.ovKey && !!LIB.anim?.has(LIB.plan.ovKey))) && !LIB.installWide;
   {
     const e = { t0: 0, ser: -1 };
     const on = () => {
@@ -578,7 +583,7 @@ export function buildLibA(X, ctx0) {
       const el = document.querySelector(".tag.tag-callout");
       if (!el) return;
       el.style.translate = "";
-      if (!LIB.open || !LOC_MODES.includes(LIB.plan?.mode)) return;
+      if (!LIB.open || !locOn(LIB.plan?.mode)) return;
       const r = el.getBoundingClientRect(), W = innerWidth;
       if (!r.width) return;
       // 碰到顶上这几块：往下挪到刚好让开（尖角还是朝下指着产品；整块翻到产品下面会盖住产品、尖角指错方向，11-18 截图核过）
@@ -615,6 +620,7 @@ export function buildLibA(X, ctx0) {
     }
   }
   CUR = 0;
+  for (const P of Object.values(PLANS)) if (P?.std && Number.isFinite(P.mode) && !LOC_MODES.includes(P.mode)) STD_MODES.add(P.mode); // 开关见上面 locOn
   // 借用自查：每条方案写到的镜头、件、柜门名，是不是都有人登记了；借用了哪几条（调试：网址加 &libAll 全建，控制台 __lib.deps() 看全表）
   const refsOf = (P) => {
     const out = { cam: new Set(), key: new Set(), door: new Set() };
@@ -683,7 +689,7 @@ export function buildLibA(X, ctx0) {
   const easeIO = (x) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
   const sharedTick = (dt, mode) => {
     const P = LIB.plan, st = P?.stages?.[LIB.stage];
-    const showcase = LIB.open && LIB.stage === 4 && LOC_MODES.includes(mode);
+    const showcase = LIB.open && LIB.stage === 4 && locOn(mode);
     // 这一步里先装导轨（ANIMS 里 rail 开头的键，0.9 秒），再卡产品，最后接线：排时间
     let railLead = 0;
     if (showcase) for (const a of ANIMS) if (LIB.anim.has(a.key) && /^rail/.test(a.key) && a.schemes.includes(mode)) railLead = Math.max(railLead, a.dur);
