@@ -91,7 +91,7 @@ export default function planC5(ctx) {
   const ROOM_SIDE = [SX + 1.4, FLOORS[1] + 1.9, WZ + 0.4];
   const WIRE_AT = [-1.6, ROOF + 0.55, 1.9];
   const DT_AT = [S_AT[0] + 2.6, S_AT[1] + 1.35, S_AT[2] + 0.2];
-  const DT_END = [S_AT[0] - 1.8, ROOF + 3.6, S_AT[2]]; // ③ 最后一步、全显示：挪到供水总管西边上方，不和机组读数牌叠（原来叠了 39%）
+  const DT_END = [S_AT[0] - 1.8, ROOF + 4.4, S_AT[2]]; // ③ 最后一步、全显示：挪到机组读数牌左上方（画面里机组读数牌、泵牌已经占了中间两行，11-18 自测原来叠 359 px²）
   const CZ_FRONT = () => LPC.g.position.z + LPC.inside.position.z + 0.045;
 
   // ---------- ③ 牌子 ----------
@@ -190,9 +190,12 @@ export default function planC5(ctx) {
   VIEW.c5wireO = () => ({ box: union(ptBox(S_AT, 0.5), ptBox(R_AT, 0.5), cabBox(LPC, 0), ptBox(WIRE_AT, 0.3)), dir: [0.12, 0.75, 1] });
   VIEW.c5wireN = () => ({ box: union(ptBox(S_AT, 0.5), ptBox(R_AT, 0.5), cabBox(NB, 0), cabBox(LPC, 0), ptBox(WIRE_AT, 0.3)), dir: [0.12, 0.75, 1] });
   VIEW.c5vfdFx = () => ({ box: union(vfdBox(), ptBox(V(LPC.g, [0, 2.14, 0]), 0.08)), dir: [0.06, 0.08, 1], pad: 1.06 });
-  VIEW.c5fx = () => ({ box: union(modsBox(), pumpsBox(), ebBox(0.3), cabBox(LPC, 0.4), ptBox(MC, 0.4), ptBox(DT_END, 0.3)), dir: [0.25, 0.55, 1] });
+  VIEW.c5fx = () => ({ box: union(modsBox(), pumpsBox(), ebBox(0.3), cabBox(LPC, 0.4), ptBox(MC, 0.4)), dir: [0.25, 0.55, 1] }); // 不框 DT_END：框进来镜头就退远、牌子又挤回一起
   VIEW.c5wide = () => ({ box: union(modsBox(), pumpsBox(), ebBox(0.3), rooms2(), boxOf(), ptBox(MODS_TOP, 0.3), ptBox(ROOM_SIDE, 0.3), ptBox(CLOUD5, 0.7), ptBox(CLOUD_SAY, 0.4)), dir: S_DIR });
-  VIEW.c5inst0 = () => ({ box: union(modsBox(), ebBox(0.3), box.ebAndBox(), rooms2(), boxOf(), ptBox(S_AT, 0.5), ptBox(R_AT, 0.5), ptBox(V(EB, [0.0, 2.6, 0.2]), 0.3), ptBox([S_AT[0] - 1.4, ROOF + 1.4, S_AT[2]], 0.3)), dir: S_DIR });
+  // ④ 总览（11-18 晚协调窗口复核：楼只占画面中间一小块、5 块编号牌挤成一摞）：画面又宽又矮（讲解条和上面之间只剩二百多像素），楼是高的，
+  //   所以按高度取景——只框 5 处安装位本身（屋面 · 电控箱 / 水泵柜 / 总管，1F、2F 客房后墙），不框屋面上空那块牌子；从南边、仰角放低一点（0.2）看，
+  //   屋面那一截不占太多高度。编号牌摆在各自安装位的左右两边（画面横着有空），不叠在一起
+  VIEW.c5inst0 = () => ({ box: union(ebBox(0.1), boxOf(), ptBox(S_AT, 0.4), ptBox(R_AT, 0.4), box3([SX - 0.6, FLOORS[0] + 1.0, WZ], [SX + 0.6, FLOORS[1] + 2.0, WZ + 0.3]), ptBox(V(EB, [0.0, 2.8, 0.2]), 0.3)), dir: [0.25, 0.2, 1], pad: 1.02 }); // 最后一项：① 那块牌（挂在电控箱上方 1.9 m），首页嵌着时不被进度卡盖
   VIEW.c5row = () => ({ box: union(groups.box(), pr.box(), ptBox(groups.cloud, 0.6)), dir: [0.35, 0.7, 1] }); // 云在楼外（cloudOut），一起框进来
   VIEW.c5rooms6 = () => ({ box: rooms3(), dir: [0.3, 0.2, 1] });
   VIEW.c5pump6 = () => ({ box: pr.box(), dir: [0.3, 0.6, 1] });
@@ -211,11 +214,12 @@ export default function planC5(ctx) {
     return g;
   });
   // 5 处一屏太挤（照 01 第 4 条 11-18：编号牌不做气泡，只把牌子摆开、不互相压）；安装位照样浅蓝一亮一暗
-  const OV_E = V(EB, [0.0, 2.6, 0.2]), OV_H = [S_AT[0] - 1.4, ROOF + 1.4, S_AT[2]];
+  // 编号牌位置：① 电控箱正上方一点（屋面模块顶上）；② 水泵柜东边；③ 供水总管那支的西边；④⑤ 客房后墙那台温度计的东边（tick 里按装法摆 ②）
+  const OV_E = V(EB, [0.0, 1.9, 0.2]), OV_H = [S_AT[0] - 3.0, ROOF + 0.8, S_AT[2]];
   const ovE = item(() => ovOn(), [M], X.tag(SIG, "", OV_E, `${TG} tag-note`));
   const ovP = item(() => ovOn(), [M], X.tag(world, "", [0, 0, 0], `${TG} tag-note`));
   const ovH = item(() => ovOn(), [M], X.tag(world, loc(`${RF} · 供水、回水总管`, "<b>③</b> 温度传感器 × 2"), OV_H, `${TG} tag-note`));
-  const ovR = FIS.map((fi, k) => item(() => ovOn(), [M], X.tag(world, loc(`${ROOM(fi + 1)} · 后墙`, `<b>${k ? "⑤" : "④"}</b> 室内温度计 × 1`), [SX + 1.4, FLOORS[fi] + 1.9, WZ + 0.3], `${TG} tag-note`)));
+  const ovR = FIS.map((fi, k) => item(() => ovOn(), [M], X.tag(world, loc(`${ROOM(fi + 1)} · 后墙`, `<b>${k ? "⑤" : "④"}</b> 室内温度计 × 1`), [SX + 1.6, FLOORS[fi] + 1.5, WZ + 0.3], `${TG} tag-note`)));
 
   const OV_STEP = (way) => ({ text: way === "new" ? "这一条要装 5 处：电控箱下、水泵柜旁各挂一个飞奕箱，总管装两支温度传感器，1F、2F 客房各装一台温度计" : "这一条要装 5 处：电控箱里加 W01P、水泵柜里加 FQ24，总管装两支温度传感器，1F、2F 客房各装一台温度计",
     show: ["ov"], cam: "c5inst0", at: RF, doors: [], phase: "先看全楼：要装 5 处" });
@@ -400,7 +404,7 @@ export default function planC5(ctx) {
     runTag.position.set(...cabTop());
     html(ovE, loc(old ? `${RF} · 主控模块（8#）电控箱里` : `${RF} · 主控模块电控箱下面（新加飞奕箱）`, old ? "<b>①</b> W01P + 30W开关电源" : "<b>①</b> 飞奕标准箱 + W01P + 30W开关电源"));
     html(ovP, loc(old ? `${RF} · 水泵柜下排导轨（原有柜子里）` : `${RF} · 水泵柜东边（新加飞奕箱）`, "<b>②</b> FQ24 + 75W开关电源"));
-    ovP.position.set(...(old ? V(LPC.g, [0.6, 2.0, 0.2]) : [NB_AT[0] + 0.6, NB_AT[1] + 1.1, NB_AT[2]]));
+    ovP.position.set(...(old ? V(LPC.g, [2.2, 0.5, 0.2]) : [NB_AT[0] + 1.8, NB_AT[1] - 0.4, NB_AT[2]]));
     // 牌子按镜头 / 步收放
     const ti = LIB.tourI ?? 0;
     if (LIB.stage === 1) { vfdTag.userData.hidden = true; if (ti !== 1) pumpTag.userData.hidden = dtTag.userData.hidden = true; if (ti === 1) ctx.out7Tag.userData.hidden = true; }
