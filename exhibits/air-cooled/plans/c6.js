@@ -49,7 +49,7 @@ export default function planC6(ctx) {
   // ---------- 现在在哪 ----------
   const fxNow = () => LIB.open && LIB.plan?.mode === M && LIB.stage === 5 && LIB.fx;
   const playing6 = () => fxNow() && LIB.fxT < TL.dur;
-  const fxFull = () => fxNow() && LIB.fxT >= TL.dur;
+  const fxFull = () => fxNow() && (LIB.fxT >= TL.dur || LIB.fxT >= TL.at[TL.at.length - 2]); // 全显示，连最后一步「结果」（还在放、镜头回全显示）
   const wide6 = () => playing6() && !!LIB.fxWide;
   const inStep6 = (i) => inSpan(LIB, M, [TL.at[i], TL.at[i + 1]]);
   const local6 = (i) => playing6() && !wide6() && inStep6(i);
@@ -220,7 +220,15 @@ export default function planC6(ctx) {
   VIEW.c6stat6 = () => ({ box: union(roomsBox(3), ptBox(CLOUD6, 0.6)), dir: [0.3, 0.12, 1] });
   VIEW.c6pump6 = () => ({ box: pr.box(), dir: [0.3, 0.6, 1] });
 
-  const W_KEYS = ["rail", "w1", "w1w", "ant"];
+  // 方式一 8# 电控箱：照 01 第 1 条把「卡导轨 + 卡产品 + 接电」并成一步（11-18 协调窗口）。共用部分的 220V 线挂在天线那一步（lib-ac.js 的 item("ant", …, pw)），
+  //   不改 lib-ac：这里照同一条走法自己画一根（ctx.wire，④ 那一步一根根长出来），登记成 c6pw；共用那根在 tick 里收起
+  const PW0 = (() => { const o = W01?.parts?.at(-1); return o?.isMesh ? o : null; })();
+  if (W01?.psu?.bottom && EB) {
+    const pB = W01.psu.bottom;
+    const PWPTS = [[pB[0], pB[1], pB[2]], [pB[0], -0.23, pB[2]], [-0.19, -0.23, 0.045], [-0.19, -0.245, 0.045], [-0.19, -0.245, 0.03]]; // 30W 电源底下 N L → 箱里原有的端子排（和 lib-ac.js 那根同一条路）
+    item("c6pw", [M], ctx.wire ? ctx.wire(EB, PWPTS, 0.0025, "#3a3f44") : null);
+  } else console.warn("方案库 c6：没找到 8# 电控箱里的 30W开关电源，220V 那根线没画");
+  const W_KEYS = ["rail", "w1", "c6pw", "w1w", "ant"];
   const siteStep = (n, st) => ({ ...st, text: `第 ${n} 处｜${st.text}` }); // 全角竖线：plan-library.js 安装进度卡的正则只认全角
   const RM1 = "1F 客房", RM2 = "2F 客房";
   const OV_STEP = (way) => ({ text: way === "new" ? "这一条要装 4 处：屋面水泵柜东边新加飞奕箱（W01P、FQ24），1F、2F 客房换 F18G，总管装两支温度传感器；一步步看" : "这一条要装 5 处：主控模块电控箱（W01P），1F、2F 客房换 F18G，原有水泵柜（FQ24），总管装两支温度传感器；一步步看",
@@ -269,14 +277,14 @@ export default function planC6(ctx) {
         },
         steps: [
           OV_STEP("old"),
-          siteStep(1, { text: "打开 8# 主控模块电控箱，主控板下面装一段导轨，卡上 W01P 和 30W开关电源，电源出 24V（红黑）接 W01P（每台主机一套，这一组模块算 1 台）", show: ["rail", "w1"], cam: "eb", at: RF, doors: ["ebox"], phase: "卡导轨、W01P、30W" }),
-          siteStep(1, { text: "接线：W01P 的 RTU 口 → 主控板 485 口；30W开关电源接箱里原有的 220V；电控箱顶装 4G 吸盘天线", show: ["w1w", "ant"], cam: "ebTop", at: RF, doors: ["ebox"], hand: true, phase: "接 485、220V、天线" }),
+          siteStep(1, { text: "打开 8# 主控模块电控箱，主控板下面装导轨，卡上 W01P 和 30W开关电源，再接电：箱里原有的 220V → 30W开关电源 → 24V（红黑）→ W01P", show: ["rail", "w1", "c6pw"], cam: "eb", at: RF, doors: ["ebox"], phase: "卡导轨、W01P、30W，接电" }),
+          siteStep(1, { text: "接 485：W01P 的 RTU 口 → 主控板 485 口；电控箱顶装 4G 吸盘天线（每台主机一套，这一组模块算 1 台）", show: ["w1w", "ant"], cam: "ebTop", at: RF, doors: ["ebox"], hand: true, phase: "接 485、装天线" }),
           siteStep(2, { text: "1F 客房：关掉这一路电，拆下原来的普通温控器，墙上 86 盒里露出原来的线", show: ["sr1"], cam: "s6th1", at: RM1, doors: [], phase: "拆下旧温控器" }),
           siteStep(2, { text: "原来的线一根根接到 F18G：电源 L / N、风机高 / 中 / 低、水阀（不用另外布线）", show: ["sw1"], cam: "s6wire1", at: RM1, doors: [], phase: "接原来的线" }),
           siteStep(2, { text: "F18G 推进原来的 86 盒、拧好螺丝，通电", show: ["sf1"], cam: "s6th1", at: RM1, doors: [], phase: "装上 F18G、通电" }),
           siteStep(3, { text: "2F 客房同样：拆旧、接线、F18G 推进 86 盒（每个原温控器一个）", show: ["sr2", "sw2", "sf2"], cam: "s6th2", at: RM2, doors: [], phase: "换 F18G" }),
-          siteStep(4, { text: "打开客户原有的水泵柜（不贴飞奕标），下排导轨空位卡上 FQ24 × 1（每 2 台泵一个）和 75W开关电源，不另加箱子", show: ["o24"], cam: "pcabIn", at: RF, doors: ["pcab"], phase: "卡装 FQ24、75W" }),
-          siteStep(4, { text: "接线：75W开关电源取柜里 X1 端子排的 220V；FQ24 的 485 短线在柜里手拉手接两台变频器的 485 口", show: ["opw", "o485"], cam: "vfd485", at: RF, doors: ["pcab"], hand: true, phase: "接 220V、485" }),
+          siteStep(4, { text: "打开客户原有的水泵柜（不贴飞奕标），下排导轨空位卡上 FQ24 × 1（每 2 台泵一个）和 75W开关电源，再接电：220V 取柜里 X1 端子排", show: ["o24", "opw"], cam: "pcabIn", at: RF, doors: ["pcab"], phase: "卡装 FQ24、75W，接电" }),
+          siteStep(4, { text: "接 485：FQ24 的 485 短线在柜里手拉手接两台变频器的 485 口", show: ["o485"], cam: "vfd485", at: RF, doors: ["pcab"], hand: true, phase: "接 485" }),
           siteStep(5, { text: "供水（出水）、回水总管各装一支温度传感器（进回水温度 + 变送器，一个水系统一套）", show: ["tS", "tR"], cam: "sens", at: RF, doors: [], phase: "总管装温度传感器" }),
           siteStep(5, { text: "两支温度传感器的 485 线沿屋面拉到水泵柜，从柜底进线接 FQ24", show: ["otw"], cam: "wires", at: RF, doors: ["pcab"], phase: "传感器线拉进水泵柜" }),
           cloudStep(5),
@@ -297,8 +305,8 @@ export default function planC6(ctx) {
         steps: [
           OV_STEP("new"),
           siteStep(1, { text: "原有水泵柜东边挨着立一台新的飞奕箱（支架落在屋面，门上贴飞奕标），先放空箱子", show: ["nBox"], cam: "nbox", at: RF, doors: [], phase: "立飞奕箱" }),
-          siteStep(1, { text: "箱里卡上 W01P + 30W开关电源（每台主机一套）、FQ24 × 1（每 2 台泵一个）和给 FQ24 的 75W开关电源", show: ["nW", "n24"], cam: "nboxIn", at: RF, doors: ["nbox"], phase: "箱里卡装产品" }),
-          siteStep(1, { text: "接电：220V 从旁边原有水泵柜引过来，接 30W开关电源（给 W01P）和 75W开关电源（给 FQ24）；箱顶装 W01P 的 4G 吸盘天线", show: ["npw", "nAnt"], cam: "c6pow", at: RF, doors: ["nbox"], phase: "接电、装天线" }),
+          siteStep(1, { text: "箱里卡上 W01P + 30W开关电源、FQ24 × 1 和给 FQ24 的 75W开关电源，再接电：220V 从旁边原有水泵柜引过来接两个开关电源", show: ["nW", "n24", "npw"], cam: "c6pow", at: RF, doors: ["nbox"], phase: "箱里卡装产品，接电" }),
+          siteStep(1, { text: "箱顶装 W01P 的 4G 吸盘天线（每台主机一套，这一组模块算 1 台）", show: ["nAnt"], cam: "c6pow", at: RF, doors: ["nbox"], phase: "装 4G 天线" }),
           siteStep(1, { text: "改 485 线：8# 主控模块电控箱里主控板的 485 口拉一根线出来，沿屋面拉到飞奕箱接 W01P（电控箱里不装东西）", show: ["nWw"], cam: "c6nww", at: RF, doors: ["ebox", "nbox"], hand: true, phase: "主控板 485 → W01P" }),
           siteStep(1, { text: "FQ24 的 485 线从箱底出来，沿屋面进水泵柜，手拉手接两台变频器的 485 口", show: ["n485"], cam: "c6link", at: RF, doors: ["nbox", "pcab"], hand: true, phase: "FQ24 485 → 变频器" }),
           siteStep(2, { text: "1F 客房：关电，拆下原来的温控器；旁边墙面装一个空的飞奕明装底盒（辅材，侧面贴飞奕标）", show: ["sr1", "sb1"], cam: "s6nBox1", at: RM1, doors: [], phase: "拆旧、装明装盒" }),
@@ -356,7 +364,9 @@ export default function planC6(ctx) {
     fxGuide.tick(dt);
     // ④ 总览：屋面几块编号牌（不做气泡）让开两间客房的气泡牌、安装进度卡、讲解条，互相也让开（plans/ov-spread.js；fxGuide 摆完气泡以后再量）
     spreadTags([OV.eb, OV.nb, OV.pcab, OV.hdr], [OV.r1, OV.r2], undefined, on && ovOn());
-    if (!on) { if (glows) for (const g of [...glows.old, ...glows.new]) g.visible = false; return; }
+    if (!on) { if (glows) for (const g of Object.values(glows).flat()) g.visible = false; return; }
+    // 方式一电控箱里那根 220V（lib-ac.js 画的，挂在天线那一步 ant）：这一条自己画了一根挂在卡装那一步（c6pw，见下面），共用那根收起，免得两根叠着
+    if (PW0) PW0.visible = false;
     LIB.nbW = old ? 0 : LIB.stage === 6 ? Math.max(1, Math.round(LIB.qty?.chillers ?? 1)) : 1;
     // 读数：出水设定 7 → 9 ℃ 一格（0.5 ℃）一格、机组功率滚动；变频器 50 → 40 Hz；泵、温差
     const kSet = fx ? span(t, ...TL.set) : 0, sup = fx ? 7 + Math.round(4 * kSet) / 2 : 7, kC = fx ? span(t, ...TL.chl) : 0;
@@ -422,12 +432,17 @@ export default function planC6(ctx) {
     (old ? otwDots : ntwDots).forEach((d) => d(kS));
     (old ? o485Dot : n485Dot)(lin(TL.vfd) ?? loop(old ? "o485" : "n485"));
     // 第 6 步：两根传感器线亮起来（同一份几何叠一层亮绿，一亮一暗）
-    glows ??= window.__libA ? { old: glowOf("otw"), new: glowOf("ntw") } : null;
+    //   第 4 步局部：W01P → 主控板那根 485 线也亮（方式一电控箱里 w1w、方式二飞奕箱拉过去的 nWw）；第 7 步：FQ24 → 两台变频器那根（o485 / n485）——照 01 第 3 条第 5 步，光点贴着亮起来的线跑
+    glows ??= window.__libA ? { old: glowOf("otw"), new: glowOf("ntw"), wO: glowOf("w1w"), wN: glowOf("nWw"), vO: glowOf("o485"), vN: glowOf("n485") } : null;
     if (glows) {
-      const g = local6(S6.sen);
+      const g = local6(S6.sen), gw = local6(S6.w01) && LIB.fxT >= TL.hand[0], gv = local6(S6.vfd);
       GLOW.opacity = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(T * 6));
       for (const m of glows.old) m.visible = g && old;
       for (const m of glows.new) m.visible = g && !old;
+      for (const m of glows.wO) m.visible = gw && old;
+      for (const m of glows.wN) m.visible = gw && !old;
+      for (const m of glows.vO) m.visible = gv && old;
+      for (const m of glows.vN) m.visible = gv && !old;
     }
     const n = Math.round(LIB.qty?.stats ?? 2), extra = LIB.stage === 6 && n > 3;
     moreStats.userData.hidden = !extra;
