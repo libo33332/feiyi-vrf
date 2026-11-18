@@ -69,6 +69,8 @@ export function mountSensors(ctx, { M, fis = [0, 1], cmp = [0, 1], compare, near
     g.add(X.product("4G低功耗温湿度", 2.0));
     const key = `r${fi + 1}`;
     Object.assign(g.userData, { lib: [M], libOnly: true, lift: 0.1, snap: false, key, when: () => mine() && ((compare() && cmp.includes(fi)) || (bat() && has(key))) && roomOn(fi) });
+    // 名字牌（照插电款 lib-ac.js 的 ROOMS：带读数）：选了电池款装好以后出；比的时候不出（下面有「电池款」名牌和对比卡，再加一块挤）
+    g.userData.tag = X.tag(g, `4G 低功耗温湿度 · ${fi + 1}F 客房 <b data-screen="libRoom"></b>`, [0, 0.28, 0.05]);
     const tip = new THREE.Object3D();
     tip.position.set(SX + BAT_DX, y + 1.68, WZ + 0.1);
     world.add(tip);
@@ -102,6 +104,8 @@ export function mountSensors(ctx, { M, fis = [0, 1], cmp = [0, 1], compare, near
     for (const c of cards) c.draw(pick, pickStep());
     for (const [t, k] of kinds) t.element.classList.toggle("on", k === pick);
     if (!on) { for (const b of BATS) (b.wv(dt, 0, X.camera), b.up(dt, 0, X.camera)); return; }
+    // 比的时候收起名字牌，比完放回（userData.hidden 是这里自己设的，kit 不会替我们改回来）
+    for (const b of BATS) { const tg = b.g.userData.tag; if (!tg) continue; const c = compare(); if (c) (tg.userData.hidden = true), (tg.userData.c2off = true); else if (tg.userData.c2off) (tg.userData.hidden = false), (tg.userData.c2off = false); }
     for (const fi of fis) {
       const R = ROOMS[fi];
       if (!R) continue;
