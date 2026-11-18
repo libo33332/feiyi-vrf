@@ -245,6 +245,7 @@ export default function planA9(ctx) {
   ctx.ovSpot?.(SPOT); // ④ 总览（方式二）：预留位换浅蓝、一亮一暗（lib-a.js 的 ovSpot；② 照旧绿色）
   for (const m of OV9) ctx.ovSpot?.(m, { xray: true });
   item?.("a9ov", [M]); // 按名字登记步骤键（借用自查用）
+  ctx.newBox?.("nb", NB.g, () => true, 700); // ④ 方式二立新配电箱那一步：落位后浅蓝闪两下，表示是新加的（和第 10、13 条一致；箱子不是飞奕产品，不贴飞奕标）
   // 牌子
   const TN = "tag tag-main tag-lib tag-note";
   const tTray = T(`<b>已有：地面电缆槽</b> · 4 台常用泵的电机线从这里回配电室`, [-13.0, 0.55, TZ], TN, G2);
