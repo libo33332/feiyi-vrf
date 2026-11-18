@@ -316,7 +316,8 @@ export default function planA5(ctx) {
   item(() => has('o5w') && stepIs('o5w'), B, leftTag(X.tag(DUTY4.g, loc(`${PD} · 4# 柜里`, 'FQ24「下行」485 → 两台变频器（手拉手）· 「上行」→ FQ11'), [0.5, 1.0, 0.1], NOTE)));
   item(() => stepIs('tCS'), B, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管各一支`, '<b>温度传感器</b>（485 输出）：测供回水温差，接 FQ24'), dtAt, TG));
   // ⑥ 群控柜头上（方式二）
-  const t6 = X.tag(gcab.g, '', [0.15, -1.25, 0.55], `${TG} tag-rule`);
+  const t6 = X.tag(gcab.g, '', [1.9, -0.6, 0.55], `${TG} tag-rule`); // 11-18 晚：原来在柜子正下方 [0.15, ...]，⑤ 方式二和「1# 主机」牌叠 36%（0118-audit），挪到柜子东边、往右排
+  t6.center.set(0, 0.5);
   const g5n = () => document.querySelectorAll('[data-g5n]');
 
   // =====================================================================================================
@@ -452,9 +453,12 @@ export default function planA5(ctx) {
     const OV12 = [wp.x - 4.0, wp.y + 2.7, wp.z]; // 2# 主机再往西：一屏 6 处时不压 ④ 总管那块（11-18 截图核过）
     item(() => ovOn() && isOld(), B, X.tag(world, loc(`${B1} · 1#、2# 主机控制柜下部`, '<b>①</b> <b>②</b> 各一套 W01P + 30W开关电源'), OV12, NOTE));
     item(() => ovOn() && isOld(), B, X.tag(DUTY4.g, loc(`${PD} · 4# 柜下排导轨`, '<b>③</b> FQ11 + FQ24 + 75W开关电源'), [0, -0.3, 0], NOTE));
-    item(() => ovOn() && isNew(), B, X.tag(world, loc(`${B1} · 后墙东段（新挂群控柜）`, '<b>①</b> FQ11 + FQ24 + W01P × 2 + 电源'), [CAB_AT[0] + 2.0, CAB_AT[1] - 0.45, -2.6], NOTE)); // 挂在柜子位置的右下方：放柜顶上方和 ② 总管那块叠在一起（11-18 截图核过）
-    item(() => ovOn(), B, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管`, `<b>${'④'}</b> 温度传感器 × 2`), [sp('CS')[0], sp('CS')[1] + 1.3, sp('CS')[2]], NOTE)).element.dataset.ovSen = '1';
-    for (const fi of [2, 3]) item(() => ovOn(), B, X.tag(world, '', [-10.2, FLOORS[fi] + 1.15, -2.95], NOTE)).element.dataset.ovRoom = String(fi);
+    item(() => ovOn() && isNew(), B, X.tag(world, loc(`${B1} · 后墙东段（新挂群控柜）`, '<b>①</b> FQ11 + FQ24 + W01P × 2 + 电源'), [CAB_AT[0] - 0.5, CAB_AT[1] + 0.5, -2.6], NOTE)).center.set(1, 0.5); // 挂在柜子位置西边、右边对着锚点往左排：② 总管那块往右排，两块分开（11-18 晚截图核过；原来放柜顶上方、右下方都和 ② 叠）
+    // 一屏 6 处挤在一起，只挪开叠住的（照第 4 条，11-18 晚协调窗口复核 au5-0-i1：「①②」右半截被总管这块压住、3F / 4F 两块挨得很紧）：
+    //   总管这块左边对着锚点往右排、锚点挪到总管东边一点，让开「①②」；3F 那块放低、4F 那块也略低（首页嵌着时 4F 那块在顶上的进度卡底下，不能再抬高），两层之间拉开
+    { const t = X.tag(world, loc(`${B1} · 冷冻水供水、回水总管`, `<b>${'④'}</b> 温度传感器 × 2`), [sp('CS')[0] + 0.6, sp('CS')[1] + 1.0, sp('CS')[2]], NOTE);
+      t.center.set(0, 0.5); item(() => ovOn(), B, t).element.dataset.ovSen = '1'; }
+    for (const fi of [2, 3]) item(() => ovOn(), B, X.tag(world, '', [-10.2, FLOORS[fi] + (fi === 2 ? 0.15 : 0.95), -2.95], NOTE)).element.dataset.ovRoom = String(fi);
     const RING_M = new THREE.MeshBasicMaterial({ color: '#8fd0ff', transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
     OVT.rings = senKeys.map((k) => { const p = sp(k), m = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.09, 28, 1, true), RING_M);
       m.rotation.z = Math.PI / 2; m.position.set(p[0], p[1] - 0.11, p[2]); m.scale.setScalar(2.2); world.add(m); return m; });
@@ -523,7 +527,7 @@ export default function planA5(ctx) {
   VIEW.a5up4o = () => ({ box: union(cabBox(DUTY4, 0.3), chlBox(0), roomsBox(), ptBox(CLOUD5, 0.9)), dir: S_DIR });
   VIEW.a5up4n = () => ({ box: union(gBox(0.4), chlBox(0), chlBox(1), roomsBox(), ptBox(CLOUD5, 0.9)), dir: S_DIR });
   // ⑥
-  VIEW.a5row6 = () => { const a = row.view(); return { box: union(a.box, prow.box(), ...(isNew() ? [gBox(0.5)] : [])), dir: [0.25, 0.55, 1] }; };
+  VIEW.a5row6 = () => { const a = row.view(); return { box: union(a.box, prow.box(), ...(isNew() ? [gBox(0.5), ptBox(toW(gcab.g, [[3.4, -0.6, 0.55]])[0], 0.3)] : [])), dir: [0.25, 0.55, 1] }; };
   VIEW.a5chl6 = () => ({ box: union(row.view().box, ...(isNew() ? [gBox(0.5)] : [])), dir: [0.3, 0.55, 1] });
   VIEW.a5pump6 = () => ({ box: union(prow.box(), ...(isNew() ? [gBox(0.5)] : [])), dir: [0.2, 0.55, 1] });
   VIEW.a5fq6 = () => VIEW.a5pump6();
@@ -565,7 +569,7 @@ export default function planA5(ctx) {
     gap: '原文这一条没有 FQ31、WTEE。FQ11 和 W01P、FQ24 怎么组网，FQ11 怎么上云，温度传感器接哪件，手册都没写，待核：画面里 FQ24「上行」接 FQ11、温度传感器接 FQ24，W01P、4G 温湿度照旧 4G 上云，FQ11 经网络连飞奕云平台。',
     stages: {
       1: { say: '主机出水常年 7 ℃、水泵一直 50 Hz 满转，客房够凉也没人知道：主机、水泵各管各的，整个机房没有统一调度。', keys: ['out7', 'a5rooms', 'a5alone'], doors: [], cam: 'a5all', quiet: true, tour: tour1 },
-      2: { say: '', keys: [], doors: ['c1', 'duty4'], cam: 'a5in1' },
+      2: { say: '', keys: [], doors: ['c1', 'duty4'], cam: 'a5in1', quiet: true }, // quiet：看 4# 柜、客房那两站「离心式冷水机组 1#」牌在画面外（11-18 晚 0118-audit），这一块收起主机、柜子的名字牌
       3: { say: '', keys: [], doors: [], cam: 'a5rec1', quiet: true },
       4: { say: '跟着「下一步」一步步装。', quiet: true, cloudScale: 3.2, cloudAt: CLOUD5 },
       5: { say: F5.why[0], keys: ['cloud'], hide: ['rule', 'rec', 'rrule', 'rrec', 'o5rule', 'o5rec', 'g5rule', 'g5rec', 'a5srule', 'o5spot'], doors: [], cam: 'a5fxhome', fx: true, quiet: true, hideUplink: true, cloudScale: 2.0, cloudAt: CLOUD5 },
@@ -730,12 +734,20 @@ export default function planA5(ctx) {
   // =====================================================================================================
   // 每帧（每帧都会调，不管现在是不是本条；不是本条时把自己的动画收掉）
   // =====================================================================================================
+  // ② 看 3F 客房那一站：4F 那块「4G 温湿度 × 1」配套牌在画面外（11-18 晚 0118-audit），这一站收起（a2-rooms.js 的牌，每帧按步骤键开，这里同一帧再关）。
+  //   试过两间一起框：3F 的配套牌和说明牌叠在一起，不如只看 3F
+  let rule4F = null;
+  const hide4F = (want) => {
+    rule4F ??= (() => { const a = []; world.traverse((o) => o.isCSS2DObject && /^4F 客房 · 4G (低功耗)?温湿度 × 1/.test(o.element.textContent ?? '') && a.push(o)); return a; })();
+    if (want) for (const o of rule4F) o.userData.hidden = true;
+  };
   let T = 0, shownN = -1, drawn = null, ovWay = null;
   function tick(dt, mode) {
     T += dt;
     guide.tick(dt);
     const on = LIB.open && mode === M, fx = on && fxNow(), t = fx ? ft() : 0, playing = on && playing5(), old = on && isOld(), nw = on && isNew(), st = LIB.stage, row6 = on && st === 6;
     if (on) tourTags();
+    hide4F(on && LIB.stage === 3 && camNow() === 'a5rm3');
     // ---------- ③ 读数（全显示时 t ≥ dur，都是放完的值）----------
     const kSet = fx ? Math.round(4 * span(t, ...TL.set)) : 0, out = 7 + kSet * 0.5; // 出水设定一格（0.5 ℃）一格变：7 → 9
     const kLoad = fx ? span(t, ...TL.roll) : 0, load = Math.round(60 - 10 * kLoad);
