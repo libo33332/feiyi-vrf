@@ -71,6 +71,8 @@ function wtee(parent, [x, y, z], s = 1, n = '1#') {
 export default function planC8(ctx) {
   const { X, LIB, item, anim, world, door, libPiece, tagLib, ROOF, MODS, EBOX, EB, PUMPS, PXS, PZ, HR, VIEW, V, cabBox, ptBox, union, box3, ebBox, modsBox, pulse, link, waves, SIG, CLOUDV, BLUE, ORANGE, GREEN, DOT, TG } = ctx;
   const WR = ctx.WIRE_R ?? 0.007;
+  // 本条自己画的线（11-18 照 01 第 1 条）：用 ctx.wire（横平竖直、圆弧拐角、哑光皮）——照 01 标准的条在 ④ 接这根线的那一步一根根长出来（lib-ac.js 的 growWire）；485 绿线带一点自发光
+  const pipeW = (parent, pts, r, col) => (ctx.wire ? ctx.wire(parent, pts, r, col, { glow: col === GREEN ? 0.5 : 0 }) : pipe(parent, pts, r, col));
   const M = META.mode, ME = [M];
   doorShim(ctx); // ③ 分步演示开关柜门时 DOORS.ebox 会报错（plan-library.js 的 doorsTo），先垫上
   const L = ctx.loc ?? ((a, b) => `${a}<br>${b}`), RF = ctx.RF ?? '屋面';
@@ -173,7 +175,7 @@ export default function planC8(ctx) {
   const psu8 = ctx.rail30(EB, [W_X, RAIL_Y - W_H / 2, 0.008], { key: 'w8', schemes: ME, railY: RAIL_Y, x: -0.12, labelAt: [0, -0.04, 0.08] });
   item(() => stepIs('w8'), ME, X.tag(EB, L(`${RF} · 8# 主控模块电控箱`, '<b>W01P + 30W开关电源</b> 卡上导轨，W01P 接主控板 485 口'), [-0.7, 0.35, 0.25], `${TG} tag-note`));
   // 8# 箱里：W01P → 主控板 485（原来就有的接法）；W01P → 箱底出去的总线（接各台 WTEE 的集控 2、变频器）
-  item('w8', ME, pipe(EB, [[W_X + 0.006, RAIL_Y - W_H / 2, 0.035], [W_X + 0.006, -0.245, 0.035], [-0.04, -0.245, 0.035], [-0.04, 0.03, 0.035], [-0.04, 0.03, 0.022]], 0.0028, GREEN));
+  item('w8', ME, pipeW(EB, [[W_X + 0.006, RAIL_Y - W_H / 2, 0.035], [W_X + 0.006, -0.245, 0.035], [-0.04, -0.245, 0.035], [-0.04, 0.03, 0.035], [-0.04, 0.03, 0.022]], 0.0028, GREEN));
   const ant8 = new THREE.Group();
   EB.add(ant8);
   cyl(ant8, 0.018, 0.012, [0.15, 0.3, 0.12], MAT.dark, { segments: 16 });
@@ -210,8 +212,9 @@ export default function planC8(ctx) {
     const b = ebBottom(k), tx = k < 4 ? TXL : TXR;
     return [b, [b[0], RY + 0.02, b[2]], [tx, RY + 0.02, b[2]]];
   };
-  const drops = MODS.map((_, k) => pipe(world, drop(k), WR, GREEN));
-  const bundle = [pipe(world, [[TXL, RY + 0.03, zMin], [TXL, RY + 0.03, TZ], [NB.x - 0.2, RY + 0.03, TZ]], 0.013, GREEN), pipe(world, [[TXR, RY + 0.03, zMin], [TXR, RY + 0.03, TZ]], 0.013, GREEN)];
+  const drops = MODS.map((_, k) => pipeW(world, drop(k), WR, GREEN));
+  const bundle = [pipeW(world, [[TXL, RY + 0.03, zMin], [TXL, RY + 0.03, TZ], [NB.x - 0.2, RY + 0.03, TZ]], 0.013, GREEN), pipeW(world, [[TXR, RY + 0.03, zMin], [TXR, RY + 0.03, TZ]], 0.013, GREEN)];
+  for (const m of [...drops, ...bundle]) m.userData.growOn = () => LIB.anim.has('w485') || LIB.anim.has('nBus'); // 这几根登记的是函数键：告诉 growWire 哪一步长
   item(() => has('w485') || has('nBus'), ME, ...trays, ...drops, ...bundle);
   item(() => stepIs('w485'), ME, X.tag(world, L(`${RF} · 模块组南边的走线槽`, 'W01P 的 <b>485 线</b>（绿）手拉手接 8 个 WTEE 的集控 2，走成一束'), [TXR - 1.8, ROOF + 0.6, TZ], `${TG} tag-note`));
   item(() => stepIs('nBus'), ME, X.tag(world, L(`${RF} · 模块组南边的走线槽`, '8 台模块的 <b>485 线</b>拉到飞奕箱，走成一束'), [TXR - 1.8, ROOF + 0.6, TZ], `${TG} tag-note`));
@@ -278,7 +281,7 @@ export default function planC8(ctx) {
     const pts = e > 0
       ? [[vx, HR + 0.16, rz], [vx, yw, rz], [b[0], yw, rz], [b[0], yw, b[2]], b]
       : [[vx, HR + 0.16, rz], [vx, yw, rz], [-1.05, yw, rz], [-1.05, yw, m.g.position.z + 0.62], [b[0], yw, m.g.position.z + 0.62], [b[0], yw, b[2]], b];
-    item('evw', ME, pipe(world, pts, WR, CORD));
+    item('evw', ME, pipeW(world, pts, WR, CORD));
     const tag = X.tag(world, '', [vx, HR + 0.45, rz], 'tag tag-main tag-lib');
     return { k, vp, v, u: 1, tag, at: [vx, HR, rz] };
   });
@@ -293,7 +296,7 @@ export default function planC8(ctx) {
   const SC = sc.cab;
   const IS = (p) => V(SC, [p[0], p[1], p[2] + SC.inside.position.z]);
   const openS = () => SC.t > 0.85;
-  const WS = (pts, color = DARK, r = 0.004) => pipe(SC.inside, pts, r, color);
+  const WS = (pts, color = DARK, r = 0.004) => pipeW(SC.inside, pts, r, color);
   const SX = SCAB.slots, VY = SCAB.row[0], ZW = 0.03;
   const panelOld = sc.addPanel(sc.panelDraw(true, '已改成变频')), panelNew = sc.addPanel(sc.panelDraw(true, '已改接变频柜'));
   const panelNow = () => (OLD() ? (has('oVfd') ? 2 : 0) : has('vmo') ? 1 : 0);
@@ -318,7 +321,7 @@ export default function planC8(ctx) {
   const sIn = [[0.39, 0.02, 0.05], [0.39, 0.9, 0.05], [SX[0] - 0.085, 0.9, 0.05], [SX[0] - 0.085, VY, 0.05]];
   const eS = IS(sIn[0]);
   const O485 = [[TXR, RY + 0.03, TZ], [TXR, RY + 0.03, eS[2]], [eS[0], RY + 0.03, eS[2]], eS, ...sIn.slice(1).map(IS)];
-  item('v485', ME, pipe(world, O485, WR, GREEN));
+  item('v485', ME, pipeW(world, O485, WR, GREEN));
   const vfdNote = L(`${RF} · W01P → 水泵变频器`, '<b>485 线</b>（和 WTEE 同一路手拉手）接变频器（怎么调待核）');
   item(() => stepIs('v485'), ME, X.tag(world, vfdNote, [eS[0] - 1.2, ROOF + 0.8, eS[2] - 0.6], `${TG} tag-note`));
   // 方式二：新变频柜（原有水泵柜西边挨着，照第 7 条方式二），柜里断路器 + 变频器；电源从水泵柜 1# 回路引来、电机线接 1# 泵
@@ -329,7 +332,7 @@ export default function planC8(ctx) {
   door('vfdc8', vc);
   item(() => has('vc') && LIB.stage !== 6, ME, vc.g);
   const ZI = -VC.d / 2 + 0.06;
-  const IW = (pts, color = DARK, r = 0.008) => pipe(vc.g, pts, r, color);
+  const IW = (pts, color = DARK, r = 0.008) => pipeW(vc.g, pts, r, color);
   const at = (lx, y) => V(vc, [lx, y, ZI]);
   const LUG = [-0.04, 0, 0.04], COPPER = '#c9824a';
   {
@@ -357,7 +360,7 @@ export default function planC8(ctx) {
   item(() => stepIs('vc'), ME, X.tag(vc.g, L(`${RF} · 原有水泵柜西边`, '挨着放<b>新变频柜</b>：变频器（常用水泵一个）+ 进线开关'), [-1.2, 0.75, 0.3], `${TG} tag-note`));
   const PW_LX = 0.3, MO_LX = -0.355, SC_TOP = V(SC, [-0.3, SCAB.h, 0]), pwTop = at(PW_LX, VC.h), FY = ROOF + 2.45;
   item('vpw', ME, IW([[PW_LX, VC.h, ZI], [PW_LX, 1.9, ZI], [0.06, 1.9, ZI]], DARK, 0.016), ...LUG.map((lx, k) => IW([[0.06, 1.9, ZI], [0.04 - k * 0.004, 1.9 - k * 0.006, ZI], [lx, 1.87, ZI], [lx, 1.812, ZI]], PH[k], 0.006)),
-    pipe(world, [SC_TOP, [SC_TOP[0], FY, SC_TOP[2]], [pwTop[0], FY, SC_TOP[2]], [pwTop[0], FY, pwTop[2]], pwTop], 0.02, DARK),
+    pipeW(world, [SC_TOP, [SC_TOP[0], FY, SC_TOP[2]], [pwTop[0], FY, SC_TOP[2]], [pwTop[0], FY, pwTop[2]], pwTop], 0.02, DARK),
     IW([[0.07, 0.95, ZI], [0.07, 0.83, ZI], [MO_LX, 0.83, ZI], [MO_LX, 0.0, ZI]], DARK, 0.012));
   const P1 = PUMPS[0], moBot = at(MO_LX, 0.0);
   P1.ready?.then(() => {
@@ -365,7 +368,7 @@ export default function planC8(ctx) {
       P1.g.updateMatrixWorld(true);
       const hit = new THREE.Raycaster(new V3(P1.x + 0.08, ROOF + 0.4, 0), new V3(0, 0, 1)).intersectObject(P1.g, true)[0];
       const mz = hit ? hit.point.z + 0.005 : 2.45;
-      item('vpw', ME, pipe(world, [[moBot[0], ROOF + 0.03, moBot[2]], [moBot[0], ROOF + 0.03, 1.92], [P1.x + 0.08, ROOF + 0.03, 1.92], [P1.x + 0.08, ROOF + 0.03, 2.25], [P1.x + 0.08, ROOF + 0.4, 2.25], [P1.x + 0.08, ROOF + 0.4, mz]], 0.016, DARK));
+      item('vpw', ME, pipeW(world, [[moBot[0], ROOF + 0.03, moBot[2]], [moBot[0], ROOF + 0.03, 1.92], [P1.x + 0.08, ROOF + 0.03, 1.92], [P1.x + 0.08, ROOF + 0.03, 2.25], [P1.x + 0.08, ROOF + 0.4, 2.25], [P1.x + 0.08, ROOF + 0.4, mz]], 0.016, DARK));
     } catch (err) {
       console.warn('方案库 c8：电机线没画出来', err);
     }
@@ -375,7 +378,13 @@ export default function planC8(ctx) {
   const nIn = [[0.345, 0.02, ZI], [0.345, 0.8, ZI], [-0.06, 0.8, ZI], [-0.06, 0.95, ZI]];
   const eN = V(vc, nIn[0]);
   const N485 = [[NB.x, ROOF + NB.stand, NB.z], [NB.x, RY + 0.03, NB.z], [NB.x, RY + 0.03, eN[2]], [eN[0], RY + 0.03, eN[2]], eN, ...nIn.slice(1).map((p) => V(vc, p))];
-  item('v485n', ME, pipe(world, N485, WR, GREEN));
+  item('v485n', ME, pipeW(world, N485, WR, GREEN));
+  // ③ 第 7 步「变频器调整」：W01P → 变频器那根 485 线也叠亮（照 01 第 3 条第 5 步：光点贴着亮起来的线跑）
+  //   这一段要被柜门、柜壁挡住（不像屋面走线槽里那段要透出来），单独一份写深度的材质
+  const V485_GLOW = new THREE.MeshBasicMaterial({ color: '#7dffa8', transparent: true, opacity: 0.9, toneMapped: false });
+  const glowV = (pts) => { const m = glowBus(pts); m.material = V485_GLOW; m.renderOrder = 0; return m; };
+  item(() => local8(S8.vfd) && OLD(), ME, glowV(O485));
+  item(() => local8(S8.vfd) && !OLD(), ME, glowV(N485));
   item(() => stepIs('v485n'), ME, X.tag(world, vfdNote, [eN[0] - 1.2, ROOF + 0.8, eN[2] - 0.8], `${TG} tag-note`));
   const vDot = { old: pulse(SIG, path(O485), { color: DOT, r: 0.04 }), new: pulse(SIG, path(N485), { color: DOT, r: 0.04 }) };
 
@@ -731,8 +740,9 @@ export default function planC8(ctx) {
       vc.tag.userData.pieceVis = false;
       nb.tag.userData.pieceVis = false;
       // 读数牌：镜头不在模块组 / 水泵时收起（不然被框边切成半截）；③ 只在相关那几步出
-      if (!camIn('c8pumps', 'c8mods', 'c8fx', 'c8fxAll') || (playing8() && !(local8(S8.less) || inStep8(S8.prob)))) pumpTag.userData.hidden = true;
-      if (st === 6 || !camIn('c8mods', 'c8fx', 'c8fxAll', 'c8wide') || (playing8() && !(inStep8(S8.prob) || local8(S8.less)))) modTag.userData.hidden = true;
+      // 最后一步「结果」（还在放、镜头回全显示 c8fxAll）也出：和全显示一样（11-18 补看截图：第 9 步两块结果牌都没了）
+      if (!camIn('c8pumps', 'c8mods', 'c8fx', 'c8fxAll') || (playing8() && !(local8(S8.less) || inStep8(S8.prob) || inStep8(S8.end)))) pumpTag.userData.hidden = true;
+      if (st === 6 || !camIn('c8mods', 'c8fx', 'c8fxAll', 'c8wide') || (playing8() && !(inStep8(S8.prob) || local8(S8.less) || inStep8(S8.end)))) modTag.userData.hidden = true;
       if (w01.userData.tag && st === 5 && !local8(S8.down)) w01.userData.tag.userData.hidden = true;
       // W01P 指示灯：接上天线（通电）后亮、上云后 4G 灯快闪
       const pw = old ? has('ant8') : false;
@@ -752,7 +762,7 @@ export default function planC8(ctx) {
     spreadTags(OVT, [], undefined, on && ovOn());
     const bu = fx && t > TL.bus[0] && t < TL.bus[1] ? (t - TL.bus[0]) / (TL.bus[1] - TL.bus[0]) : null;
     stopDots.old.forEach((f) => f(old ? bu : null)), stopDots.new.forEach((f) => f(on && !old ? bu : null));
-    BUS_GLOW.opacity = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(T * 6));
+    BUS_GLOW.opacity = V485_GLOW.opacity = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(T * 6));
     const vu = fx && t > TL.vfd[0] && t < TL.vfd[1] ? (t - TL.vfd[0]) / (TL.vfd[1] - TL.vfd[0]) : null;
     vDot.old(old ? vu : null), vDot.new(on && !old ? vu : null);
     // ⑤ 牌子
