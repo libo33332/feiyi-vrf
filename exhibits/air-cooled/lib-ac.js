@@ -357,6 +357,13 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   w01.userData.tag = X.tag(w01, "W01P 水机控制器", [0, W_H + 0.05, 0.06]);
   camTag(w01.userData.tag, /^eb|up$/); // ④ 只在看电控箱、通电上云那几步出
   locSwap(w01.userData.tag, loc(`${RF} · 8# 电控箱里`, "<b>W01P</b>：读整组模块运行数据、远程改出水温度"));
+  // ② 推荐产品：照 01 标准改过的条里收起 W01P 自己的名字牌——旁边的说明牌（wrec）已经写了它是干嘛的，两块叠在一起（11-18 自测截图）
+  updates.push((dt, cam, mode) => {
+    const t = w01.userData.tag;
+    if (!t) return;
+    if (stdOn(mode) && LIB.stage === 3) (t.userData.hidden = true), (t.userData.w01Off = true);
+    else if (t.userData.w01Off) (t.userData.hidden = false), (t.userData.w01Off = false);
+  });
   // 30W开关电源：原来那个开关电源的位置原地换成产品库的 30W开关电源（箱里只有 W01P 一件，11-12 用户定），24V 红黑线接到 W01P
   ebPsu = rail30(EB, [W_X, RAIL_Y - W_H / 2, 0.008], { key: "w1", schemes: W_S, railY: RAIL_Y, x: -0.12, labelAt: [0, -0.04, 0.08] });
   // 485 线：W01P 底下 → 往下、往北 → 主控板 485 端子底下
@@ -454,14 +461,14 @@ export function buildLib(X, ctx0, { only = null } = {}) {
     kit.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new V3(...p))), 20, 0.0055, 6), CORD));
     X.tag(kit, "220V 插座 · 适配器转 24V", [SX + 0.36, y + 1.04, WZ + 0.08], "tag tag-dim");
     item(() => has(`${key}p`) && roomOn(i), ROOM_S, kit);
-    item(() => has(`rsock${i + 1}`) && roomCam(), ROOM_S, X.tag(world, `<b>${i + 1}F 客房 · 床头已有 220V 插座</b><br>插适配器（转 24V）就能用，不用布线`, [SX - 0.65, y + 1.05, WZ + 0.15], `${TG} tag-note`));
-    item(() => has("rrule") && has(key) && roomOn(i) && roomCam(), ROOM_S, X.tag(world, "<b>4G 温湿度 × 1</b> · 每个典型房间一个", [SX, y + 2.1, WZ + 0.1], `${TG} tag-rule`));
+    item(() => has(`rsock${i + 1}`) && roomCam(), ROOM_S, locSwap(X.tag(world, `<b>${i + 1}F 客房 · 床头已有 220V 插座</b><br>插适配器（转 24V）就能用，不用布线`, [SX - 0.65, y + 1.05, WZ + 0.15], `${TG} tag-note`), loc(`${ROOM(i + 1)} · 床头`, "<b>已有</b>：220V 插座，插适配器（转 24V）就能用")));
+    item(() => has("rrule") && has(key) && roomOn(i) && roomCam(), ROOM_S, locSwap(X.tag(world, "<b>4G 温湿度 × 1</b> · 每个典型房间一个", [SX, y + 2.1, WZ + 0.1], `${TG} tag-rule`), loc(ROOM(i + 1), "<b>室内温度计 × 1</b> · 每个典型房间一个")));
     const tip = new THREE.Object3D();
     tip.position.set(SX, y + 1.62, WZ + 0.1);
     world.add(tip);
     return { g, kit, tip, at: [SX, y + 1.5, WZ + 0.05] };
   });
-  item(() => has("rrec") && roomCam(), ROOM_S, X.tag(world, "<b>4G 温湿度传感器</b><br>测房间实际温度、湿度<br>自带 4G 直接上云<br>插 220V 插座（适配器转 24V）", [SX + 0.9, FLOORS[0] + 1.5, WZ + 0.15], `${TG} tag-note tag-rec`));
+  item(() => has("rrec") && roomCam(), ROOM_S, locSwap(X.tag(world, "<b>4G 温湿度传感器</b><br>测房间实际温度、湿度<br>自带 4G 直接上云<br>插 220V 插座（适配器转 24V）", [SX + 0.9, FLOORS[0] + 1.5, WZ + 0.15], `${TG} tag-note tag-rec`), loc(`${ROOM(1)} · 墙上`, "<b>室内温度计</b>：测房间实际温湿度，<br>自带 4G 直接上云")));
   for (const [i, r] of ROOMS.entries()) {
     const wv = waves(SIG, r.tip.position.toArray(), { size: 0.35 });
     const l = link(SIG, r.tip, CLOUDV, { color: BLUE, lift: 1.0, dots: 4, speed: 0.45, opacity: 0.85, near: 0.04, far: 0.14 });
