@@ -571,6 +571,28 @@ export function buildLibA(X, ctx0) {
   const SNAP_EXTRA = [];
   const snapAlso = (g, key) => { if (g?.isObject3D && key) (g.userData.key = key), (g.userData.home ??= g.position.y), SNAP_EXTRA.push(g); return g; };
   for (const w of W01) if (w.spot) ovSpot(w.spot, { xray: true }); // 主机控制柜里的空位：总览时浅蓝、透过柜门看得见（只在 ovCabSpot 时出）
+  // 点产品卡片弹出的作用说明（kit 的 .tag-callout，挂在产品头顶）：方案库里顶上有安装进度卡、路径条、演示条，产品靠上时说明正好压在进度卡底下（11-18 用户截图「这一步遮挡了都」，
+  //   第 4 条装 4G 天线那步，W01P 的说明压在「安装 4 / 15」卡下面）。碰到这些就往下挪到刚好让开，左右出框就往里挪
+  { const COVER = [".lib-instcard", ".lib-crumbbar", ".lib-banner", ".toptabs", ".fs-tools", ".embed-back"];
+    updates.push(() => {
+      const el = document.querySelector(".tag.tag-callout");
+      if (!el) return;
+      el.style.translate = "";
+      if (!LIB.open || !LOC_MODES.includes(LIB.plan?.mode)) return;
+      const r = el.getBoundingClientRect(), W = innerWidth;
+      if (!r.width) return;
+      // 碰到顶上这几块：往下挪到刚好让开（尖角还是朝下指着产品；整块翻到产品下面会盖住产品、尖角指错方向，11-18 截图核过）
+      let dy = Math.max(0, 8 - r.top);
+      for (const u of COVER.map((sel) => document.querySelector(sel))) {
+        if (!u) continue;
+        const cs = getComputedStyle(u); // 进度卡是 position: fixed，offsetParent 是 null，不能拿它判断看不看得见
+        if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity <= 0.3) continue;
+        const q = u.getBoundingClientRect();
+        if (q.width && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top) dy = Math.max(dy, q.bottom + 8 - r.top);
+      }
+      const dx = r.left < 8 ? 8 - r.left : r.right > W - 8 ? W - 8 - r.right : 0;
+      if (dx || dy) el.style.translate = `${dx.toFixed(0)}px ${dy.toFixed(0)}px`;
+    }); }
   // ---------- 读进四条方案 ----------
   const ctx = { ...ctx0, X, THREE, LIB, R, locSwap, newBox, ovNow, ovSpot, snapAlso, box, door, DOORS, roomRow, item, anim, cable, wire, psu, psu30, P30, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, partBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];

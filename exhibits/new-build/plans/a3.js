@@ -614,7 +614,8 @@ export default function planA3(ctx) {
     .arrow(() => LIB.open && LIB.stage === 1 && LIB.plan?.mode === M && onPumps(), pumpTag, () => CHWP[0]?.g, { glow: false, dim: false })
     .arrow(() => LIB.open && LIB.stage === 1 && LIB.plan?.mode === M && onPumps(), pumpTag, () => CHWP[1]?.g, { glow: false, dim: false })
     // 冷冻泵不是我们的产品：泵牌只做气泡贴在泵上、泵不发浅蓝光（照第 1 条贴在主机上的效果牌，11-18）
-    .arrow(() => local3(S3.pump), pumpTag, () => CHWP[0]?.g, { glow: false }) // 第 1 步局部：泵牌 → 冷冻泵
+    .arrow(() => local3(S3.pump), pumpTag, () => CHWP[0]?.g, { glow: false }) // 第 1 步局部：泵牌 → 冷冻泵 1#、2#（11-18 自查：原来只对着 1#，牌子写的是两台）
+    .arrow(() => local3(S3.pump), pumpTag, () => CHWP[1]?.g, { glow: false })
     .arrow(() => playing3() && LIB.fxT >= TL.hot[0] && inStep3(S3.hdr), dtTag, () => HDR.CS?.g) // 第 2 步：温差牌 → 两支温度传感器
     .arrow(() => playing3() && LIB.fxT >= TL.hot[0] && inStep3(S3.hdr), dtTag, () => HDR.EV?.g)
     .focus(() => playing3() && LIB.fxT >= TL.hot[0] && inStep3(S3.hdr), hdrG())
@@ -640,7 +641,7 @@ export default function planA3(ctx) {
   let runObjs = null, hideRun = false;
   const stubs = [-0.05, 0.05].map((dz) => pipe(world, [[AX0 + 0.06, 1.91, PB.z + dz], [AX0 + 0.06, 2.5, PB.z + dz]], WR, GREEN));
   item(() => has('tCSw') && hideRun, B6, ...stubs);
-  item(() => has('tCSw') && hideRun && LIB.stage !== 5 && !stepIs('cloud'), B6, X.tag(world, loc(`${PD} · 西墙`, '温度传感器的 485 线（来自机房供 / 回水总管）'), [AX0 + 0.06, 2.62, PB.z], `${TG} tag-note`)); // 上云那一步、⑤ 云平台那一站不出：会压在云图标上
+  item(() => has('tCSw') && hideRun && LIB.stage !== 5 && !stepIs('cloud') && !stepIs('knobOn'), B6, X.tag(world, loc(`${PD} · 西墙`, '温度传感器的 485 线（来自机房供 / 回水总管）'), [AX0 + 0.06, 2.62, PB.z], `${TG} tag-note`)); // 上云那一步、⑤ 云平台那一站不出：会压在云图标上
 
   // ---------- 镜头（自动取景） ----------
   VIEW.p3pumps = () => ({ box: union(bx(-8.8, 0, PZ - 1.1, -3.9, 3.7, PZ + 1.0), ptBox(sp('CS'), 0.5)), dir: LOW }); // 11-18：原来 [0.45, 0.5, 1] 镜头在 14.7 m 高，隔着 1F 楼板看泵

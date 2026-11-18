@@ -722,8 +722,9 @@ body.lib-open .fs-panel.lib-s1 > .kit { display: none; } /* ① 原本状态不�
 .a2cmp .h i { margin-left: auto; font-style: normal; font-size: 10.5px; font-weight: 700; color: #fff; background: #0151A4; border-radius: 9px; padding: 0 6px; }
 .a2cmp .f { padding: 3px 10px 6px; font-size: 11px; color: #6b7280; }
 /* 每列「优点 / 适合」两个小标签（2026-11-17 下午用户：「加上 适合和优点 的关键词」）：浅灰底小字，不吃行高 */
-.a2cmp .lb { display: inline-block; margin: 4px 0 1px; padding: 0 5px; border-radius: 3px; background: #eef1f4; color: #6b7280; font-size: 10.5px; font-weight: 700; line-height: 1.5; }
-.a2cmp .c.on .lb { background: #d8e5f5; color: #0151A4; }
+.a2cmp .lb { font-weight: 700; color: #6b7280; } /* 11-18 下午：「条件：」「优点：」「适合：」和内容同一行（用户截图），不再单独一行小标签 */
+.a2cmp .c.on .lb { color: #0151A4; }
+.a2cmp .r + .r { margin-top: 2px; }
 /* ④ 安装「先选温度计」那一步（a2-rooms.js 的 a2pick，11-17 下午）：卡片比别的牌子醒目（字大一号、白底、阴影重），选中那列飞奕蓝边、没选那列淡一层；
    底下实心飞奕蓝的「确认用 xx，继续安装 ›」是画面里唯一的实心蓝块，小白一看就知道点它。不加蓝色光环（11-03 用户） */
 .tag.a2cmp.a2pick { background: #fff; border-color: #b9ae9b; box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.6); font-size: 13px; }
