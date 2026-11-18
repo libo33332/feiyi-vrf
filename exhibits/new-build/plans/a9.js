@@ -250,14 +250,14 @@ export default function planA9(ctx) {
   const TN = "tag tag-main tag-lib tag-note";
   const tTray = T(`<b>已有：地面电缆槽</b> · 4 台常用泵的电机线从这里回配电室`, [-13.0, 0.55, TZ], TN, G2);
   const tCab4 = DUTY4 ? X.tag(DUTY4.g, "", [0, 2.62, 0.2], "tag tag-main tag-lib") : null;
-  const tCab5 = X.tag(c5.cab.g, "", [0, 2.62, 0.2], "tag tag-main tag-lib");
+  const tCab5 = X.tag(c5.cab.g, "", [0, 3.1, 0.2], "tag tag-main tag-lib"); // 11-18 晚从 2.62 抬高：从南边看 4#、5# 柜前后挨着，两块牌叠 56%（0118-audit）
   const tW0 = T(loc(`${B1} · 冷冻泵 1#`, `原来那根电机线接到新泵上 · 另一头照旧在 4# 柜的变频器上`), [SL[0].x - 1.2, 1.0, PZ + 1.3], "tag tag-main tag-lib", G2);
   const tNB = X.tag(NB.g, loc(`${B1} · 两组水泵中间（新加）`, `<b>水泵配电控制箱</b> · 不是飞奕产品 · 不贴飞奕标 · 按项目配`), [0, 1.32, 0.1], TN);
   const tNBin = X.tag(NB.g, `总开关 + 每台新泵一路（示意）`, [0, -0.2, 0.2], "tag tag-main tag-lib");
   const tSpot = T(loc(`${B1} · 两组水泵中间`, `<b>预留</b>：新的水泵配电控制箱立这里 · 电源从配电室引`), [NBX, NBY + 1.35, NBZ], TN, G2);
   const tFeed = T(loc(`${B1} · 地面电缆槽`, `从配电室引一路<b>电源</b>到新箱 · 走原有的电缆槽`), [-14.2, 0.55, TZ], "tag tag-main tag-lib", G2);
   const tNW0 = T(loc(`${B1} · 地面电缆槽`, `新泵的电机线接到<b>新配电箱</b>`), [(NBX + SL[0].x) / 2, 0.55, TZ], "tag tag-main tag-lib", G2);
-  const tOvNB = T(loc(`${B1} · 两组水泵中间（新加）`, `<b>①</b> 水泵配电控制箱 · 电源从配电室引`), [NBX, NBY + 1.55, NBZ], TN, G2);
+  const tOvNB = T(loc(`${B1} · 两组水泵中间（新加）`, `<b>①</b> 水泵配电控制箱 · 电源从配电室引`), [NBX, NBY + 1.95, NBZ], TN, G2); // 11-18 晚从 1.55 抬高：和「④ 冷却泵 1#」编号牌挨得太紧
   // 4# 柜自带的「变频器 × 2 · 冷冻泵 / 冷却泵」牌和本条的说法对不上（本条：两台都是冷冻泵的）：本条里收起
   const vfdLabels = () => (X.pieces["变频器"] ?? []).filter((g) => g.userData.cabinet === DUTY4).map((g) => g.userData.label).filter(Boolean);
   let vfdHid = false;
@@ -529,9 +529,9 @@ export default function planA9(ctx) {
       for (const r of sl.red) r.visible = live && st === 4 && hD && !joined;
       for (const r of sl.green) r.visible = live && st === 4 && joined;
       // 牌子
-      hide(sl.tOld, !(live && !row && (st === 1 || st === 2 || (fo && !wide9()))));
+      hide(sl.tOld, !(live && !row && (st === 1 || st === 2 || (fo && !wide9() && !(inStep9(S9.one) && j > 0))))); // ③ 第 2 步镜头只看冷冻泵 1#：别的泵的牌在画面外，收起
       const near1 = st === 3 && (LIB.tourI ?? 0) > 0; // ③ 第 2 段只看冷冻泵 1#：别的泵的铭牌收起（不然在面板边上露出半截，11-09 回归）
-      hide(sl.tNew, !(live && !row && hN && un > 0.95 && (st === 3 || st === 4 || (fx && playing9() && !fo && !wide9() && (inStep9(S9.one) ? j === 0 : true))) && !(st === 4 && has("run")) && !(near1 && j > 0)));
+      hide(sl.tNew, !(live && !row && hN && un > 0.95 && ((st === 3 && (cam === "b9all" || cam === "b9new0")) || st === 4 || (fx && playing9() && !fo && !wide9() && (inStep9(S9.one) ? j === 0 : true))) && !(st === 4 && has("run")) && !(near1 && j > 0)));
       const ovT = live && st === 4 && LIB.anim.has("a9ov");
       hide(tOv[j], !ovT);
       if (ovT) { const n = (neu ? 2 : 1) + j, h = loc1(B1, `<b>${"①②③④⑤"[n - 1]}</b> ${sl.P.name.replace("水泵", "泵")} → 高效水泵`); if (tOv[j].element.innerHTML !== h) tOv[j].element.innerHTML = h; }
@@ -542,7 +542,7 @@ export default function planA9(ctx) {
       sl.bar.scale.y = sl.kw * BAR_K * k;
       sl.bar.position.y = 0.13 + (sl.kw * BAR_K * k) / 2;
       sl.bar.material.color.set(fx && u >= 1 ? "#22c55e" : "#9aa3ad");
-      hide(sl.tKw, !(fx && !wide9() && !inStep9(S9.now))); // ③ 第 1 步只讲合计 19 kW：每根柱子上的小牌先收起（和合计牌叠在一起，0118-audit 量过 77%）
+      hide(sl.tKw, !(fx && !wide9() && !inStep9(S9.now) && !(inStep9(S9.one) && j > 0))); // ③ 第 1 步只讲合计 19 kW：每根柱子上的小牌先收起（和合计牌叠在一起，0118-audit 量过 77%）；第 2 步只看 1#
       if (fx) {
         sl.tKw.position.y = 0.13 + sl.kw * BAR_K * k + 0.18;
         const h = u > 0 ? `<s class="a3old">${sl.kw}</s> → <b>${+(sl.kw * k).toFixed(1)} kW</b>` : `${sl.kw} kW`;
@@ -557,7 +557,7 @@ export default function planA9(ctx) {
     hide(tNot, !(live && st === 3 && tourI() === 0));
     hide(tRule, !(live && ((st === 3 && cam === "b9new0") || (st === 4 && LIB.anim.has("rule"))))); // ③ 总览不出，免得和新泵铭牌叠在一起
     hide(tCut, !(live && st === 4 && LIB.anim.has("cut")));
-    hide(tTotal, !(fx && !wide9()));
+    hide(tTotal, !(fx && !wide9() && !inStep9(S9.one))); // 第 2 步镜头只看 1#，合计牌在画面外
     hide(tWide, !(wide9() && inStep9(S9.now)));
     hide(tOvNB, !(live && neu && st === 4 && LIB.anim.has("a9ov")));
     SPOT.visible = SPOT.visible || (live && neu && st === 4 && LIB.anim.has("a9ov"));
