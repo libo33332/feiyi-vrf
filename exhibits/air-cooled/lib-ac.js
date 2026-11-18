@@ -823,6 +823,21 @@ export function buildLib(X, ctx0, { only = null } = {}) {
       was = on;
     });
   };
+  // 屋面水泵这一套的安装位（第 4 条起照 01 标准改的条共用；2026-11-18 晚从 c4.js 挪过来，c5 / c6 / c7 也要）：④ 总览那一步也出，换成浅蓝一亮一暗。
+  //   方案写 ovRings: true（总管两圈环）、ovPump: true（方式一水泵柜下排导轨空位 / 方式二水泵柜东边飞奕箱预留位）才在总览出；② 现场预设照旧按步骤键
+  if (RINGS.length) item(() => has("slots") || (ovNow() && !!LIB.plan?.ovRings), PUMP_S, ...RINGS), RINGS.forEach((m) => ovSpot(m));
+  if (O_SPOT) item(() => has("oSpot") || (ovNow() && !!LIB.plan?.ovPump && LIB.way !== "new"), PUMP_S, O_SPOT), ovSpot(O_SPOT, { xray: true });
+  if (N_SPOT) {
+    // 预留位只有一圈细虚线，总览镜头远，看不出来：加一块半透明底（只在总览出，userData.ovOnly，照 01 配电室墙上那块）
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(0.5, NB_H), new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    back.position.set(0, NB_H / 2, 0.005);
+    back.userData.ovOnly = true;
+    N_SPOT.add(back);
+    item(() => (has("nSpot") && !has("nBox") && !has("n24")) || (ovNow() && !!LIB.plan?.ovPump && LIB.way === "new"), PUMP_S, N_SPOT);
+    ovSpot(N_SPOT, { xray: true });
+  }
+  // ④ 总览：总管上的环放大 1.5 倍，远处看得见；离开总览还原
+  updates.push(() => { const s = ovNow() && !!LIB.plan?.ovRings ? 1.5 : 1; for (const m of RINGS) if (m.scale.x !== s) m.scale.setScalar(s); });
   // ④ 卡装：不在 X.pieces 里、但也要「挂上沿 → 压下卡扣」的件（ctx.psu 画的 75W开关电源、空气开关这类自己建的组）：方案用 ctx.snapAlso(组, 步骤键) 登记
   const SNAP_EXTRA = [];
   const snapAlso = (g, key) => { if (g?.isObject3D && key) (g.userData.key = key), (g.userData.home ??= g.position.y), SNAP_EXTRA.push(g); return g; };

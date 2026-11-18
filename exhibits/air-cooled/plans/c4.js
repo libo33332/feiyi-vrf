@@ -172,19 +172,7 @@ export default function planC4(ctx) {
     .arrow(() => ovOn() && !OLD(), ovBox, () => N_SPOT, { glow: false })
     .arrow(() => ovOn(), ovS, () => RINGS[0], { glow: false })
     .arrow(() => ovOn(), ovR, () => RINGS[1], { glow: false });
-  // 安装位：总览那一步也出（② 现场预设照旧绿色），换成浅蓝一亮一暗（lib-ac.js 的 ovSpot）；柜里的空位透过柜门看得见（xray）。
-  //   schemes 写 PUMP_S、条件里包含共用部分原来的那条：别的条（第 5、6 条）照旧
-  if (RINGS.length) item(() => has("slots") || ovOn(), PUMP_S, ...RINGS), RINGS.forEach((m) => ctx.ovSpot?.(m));
-  if (O_SPOT) item(() => has("oSpot") || (ovOn() && OLD()), PUMP_S, O_SPOT), ctx.ovSpot?.(O_SPOT, { xray: true });
-  if (N_SPOT) {
-    // 预留位只有一圈细虚线，总览镜头远，看不出来：加一块半透明底（只在总览出，userData.ovOnly，照 01 配电室墙上那块）
-    const NB_W = 0.5, NB_H = NB?.h ?? 0.6, back = new THREE.Mesh(new THREE.PlaneGeometry(NB_W, NB_H), new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-    back.position.set(0, NB_H / 2, 0.005);
-    back.userData.ovOnly = true;
-    N_SPOT.add(back);
-    item(() => (has("nSpot") && !has("nBox") && !has("n24")) || (ovOn() && !OLD()), PUMP_S, N_SPOT);
-    ctx.ovSpot?.(N_SPOT, { xray: true });
-  }
+  // 安装位（总管两圈环、水泵柜空位 / 飞奕箱预留位）在总览出、换浅蓝：lib-ac.js 按 plan.ovRings / ovPump 管（11-18 晚挪过去，c5 起共用）
   // FQ24 自己的名字牌先写在哪（照 01 lib-a 的 locSwap）
   if (oFq?.userData?.label) ctx.locSwap?.(oFq.userData.label, loc(`${RF} · 水泵柜下排导轨`, "<b>FQ24</b>：按温差调冷冻水泵 1#、2#"));
   if (nFq?.userData?.label) ctx.locSwap?.(nFq.userData.label, loc(`${RF} · 飞奕箱里`, "<b>FQ24</b>：按温差调冷冻水泵 1#、2#"));
@@ -232,6 +220,8 @@ export default function planC4(ctx) {
     v2: true,
     std18: true, // 照 01 小投资四条（11-18 定型）的通用件：位置牌、② 忽闪、④ 卡导轨 / 长线 / 总览浅蓝占位 / 新箱闪两下（lib-ac.js）
     ovKey: "ov",
+    ovRings: true, // ④ 总览亮出总管两圈环（lib-ac.js）
+    ovPump: true, // ④ 总览亮出水泵柜空位 / 飞奕箱预留位（lib-ac.js）
     wide: "c4wide", // ③ 演示的全局段（plan-library.js 的 wideOf）
     tidy: true, // 首页嵌着框窄：次要牌子碰到框边、讲解条、按钮或压着主牌就收起（plan-library.js 的 tidy）
     blinkMore: () => [oPsu?.g, nPsu?.g].filter(Boolean), // ② 跟着一起闪：75W开关电源（不在 roles 里，lib-ac.js 的 blinkList）
@@ -382,8 +372,6 @@ export default function planC4(ctx) {
     const setOn = fx && t >= TL.set[0] && t < TL.set[1];
     for (const l of lcds) l(setOn ? (Math.floor((t - TL.set[0]) / 0.2) % 2 ? "" : "40.00") : fx ? (50 - 10 * kVs).toFixed(2) : "50.00", "Hz");
     flowArc(dt, fx && inSpan(LIB, M, TL.flow) ? 1 : 0, X.camera);
-    // ④ 总览：总管上的环放大 1.5 倍、远处看得见；离开总览还原（照 01 第 3 条）
-    { const ov = ovOn(); for (const m of RINGS) { const s = ov ? 1.5 : 1; if (m.scale.x !== s) m.scale.setScalar(s); } }
     guide.tick(dt);
     // ⑤ 配套数量：水泵、水系统、FQ24 个数
     pr.tick(dt, mode);
