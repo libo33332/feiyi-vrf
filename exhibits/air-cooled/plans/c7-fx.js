@@ -8,7 +8,7 @@
 //   1 现状问题  全局 → 局部 c7pumps   ACT = G + FLY + 0.6 = 4.0 秒：全局冷冻泵、水泵柜两块位置牌；局部泵牌做气泡顶在 1# 泵上、温差牌
 //   2 温度传感器量到  局部 c7hdr   ACT = FLY + 1.1 = 1.8 秒：温差牌放大（只差 2.5 ℃），两支传感器发浅蓝光
 //   3 温差经 485 线到 FQ24  局部 c7oWires / c7wires   ACT = FLY + 1.4 = 2.1 秒：两根线亮起来、光点贴着线跑到柜子；FQ24 那块牌「温差偏小 → 降到 40 Hz」
-//   4 变频器调整  局部 c7oFx / c7cabFx（柜门开着，变频器正面）   ACT = FLY + 2.3 = 3.0 秒：
+//   4 变频器调整  局部 c7vfdO / c7vfdN（柜门开着，只框这台变频器、正对屏幕）   ACT = FLY + 2.3 = 3.0 秒：
 //     FLY ～ + 0.6：485 光点 FQ24 → 变频器；+ 0.6 ～ + 1.0：屏幕闪两下「40.00」；+ 1.0 ～ + 2.3：输出 50.00 连续降到 40.00
 //   5 冷冻泵少出力  局部 c7pumps   ACT = FLY + 1.5 = 2.2 秒：1# 泵 50 → 40 Hz、7.5 → 6.75 kW，温差 2.5 → 4.5 ℃ 晚 0.3 秒起
 //   6 结果  回全显示   ACT = FLY
@@ -37,7 +37,7 @@ const steps = (way) => {
     { t: SEC[0], act: ACT[0], say: say[0], cams: [[0, WIDE], [G, "c7pumps"]], doors: [] },
     { t: SEC[1], act: ACT[1], say: say[1], cam: "c7hdr", doors: [] },
     { t: SEC[2], act: ACT[2], say: say[2], cam: n ? "c7wires" : "c7oWires", doors: n ? ["vfdc"] : ["scab"] },
-    { t: SEC[3], act: ACT[3], say: say[3], cam: n ? "c7cabFx" : "c7oFx", doors: n ? ["vfdc"] : ["scab"] },
+    { t: SEC[3], act: ACT[3], say: say[3], cam: n ? "c7vfdN" : "c7vfdO", doors: n ? ["vfdc"] : ["scab"] }, // 只框这台变频器（11-18 复核：要讲的产品居中）
     { t: SEC[4], act: ACT[4], say: say[4], cam: "c7pumps", doors: [] },
     { t: SEC[5], act: ACT[5], say: say[5] },
   ];

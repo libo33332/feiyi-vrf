@@ -79,8 +79,8 @@ export default function planC7(ctx) {
   const wide7 = () => playing7() && !!LIB.fxWide;
   const inStep7 = (i) => inSpan(LIB, M, [TL.at[i], TL.at[i + 1]]);
   const local7 = (i) => playing7() && !wide7() && inStep7(i);
-  const atVc = () => camIn('c7cab', 'c7cabFx', 'c7door');
-  const atSc = () => camIn('c7oIn', 'c7oRow', 'c7oLow', 'c7oFx', 'c7oKm', 'c7km');
+  const atVc = () => camIn('c7cab', 'c7cabFx', 'c7door', 'c7vfdN');
+  const atSc = () => camIn('c7oIn', 'c7oRow', 'c7oLow', 'c7oFx', 'c7oKm', 'c7km', 'c7vfdO');
   const atCabs = () => atVc() || atSc() || camIn('c7fix', 'c7site', 'c7feed', 'c7oDoor');
 
   // =====================================================================================================
@@ -148,7 +148,7 @@ export default function planC7(ctx) {
     const g = (fqO = hideDin(X.din(SC, 'FQ24', [F0, RAIL - 0.051], { scale: 1, text: ' ', labelAt: [0, 0.14, 0.12] })));
     g.position.z = 0;
     tagLib(g, 'oFq', ME);
-    item(() => has('oFq') && atSc() && openS(), ME, X.tag(SC.inside, FQ_NAME, [F0 - 0.12, 0.6, 0.14], TG));
+    item(() => has('oFq') && atSc() && openS() && !local7(S7.vfd), ME, X.tag(SC.inside, FQ_NAME, [F0 - 0.12, 0.6, 0.14], TG)); // ③ 第 4 步镜头只框变频器，这块在画面下沿外，收起
     const ps = ctx.psu(SC.inside, [PSX, RAIL, 0], { key: 'oFq', schemes: ME, to: [[F0, RAIL - 0.048, 0.03]], labelAt: [0.02, 0.13, 0.13] }); // 牌在电源上方：放下面会和左边的 FQ24 牌叠（11-12 嵌在首页 1100 宽查到）
     if (ps?.tag) psuTags.push([ps.tag, SC]);
     if (ps?.g) ctx.snapAlso?.(ps.g, 'oFq'), ADDED.push(ps.g); // ④ 照第 1 条卡装；② 跟着一起闪
@@ -225,7 +225,7 @@ export default function planC7(ctx) {
   {
     const g = (fqN = hideDin(X.din(vc, 'FQ24', [G0, 0.4], { scale: 0.9, text: ' ', labelAt: [0, 0.14, 0.12] })));
     tagLib(g, 'vfq', ME);
-    item(() => has('vfq') && atVc() && vc.t > 0.85, ME, X.tag(vc.inside, FQ_NAME, [G0 - 0.08, 0.3, 0.14], TG));
+    item(() => has('vfq') && atVc() && vc.t > 0.85 && !local7(S7.vfd), ME, X.tag(vc.inside, FQ_NAME, [G0 - 0.08, 0.3, 0.14], TG));
     const ps = ctx.psu(vc.inside, [0.22, 0.44, 0], { key: 'vfq', schemes: ME, to: [[G0 + 0.01, 0.4, 0.02]], labelAt: [0, 0.11, 0.13] }); // 牌在电源上方，不和 FQ24 牌叠
     if (ps?.tag) psuTags.push([ps.tag, vc]);
     if (ps?.g) ctx.snapAlso?.(ps.g, 'vfq'), ADDED.push(ps.g);
@@ -423,6 +423,18 @@ export default function planC7(ctx) {
   VIEW.c7oDoor = () => ({ box: union(cabBox(SC, 0.15), ptBox(V(SC, [1.1, 1.45, 0.4]), 0.35), ptBox(V(SC, [1.0, 0.75, 0.4]), 0.3)), dir: [0.18, 0.12, 1], pad: 1.04 });
   VIEW.c7oWires = () => ({ box: union(cabBox(SC, 0.2), ptBox(S_AT, 0.4), ptBox(R_AT, 0.4)), dir: [0.12, 0.9, 1] });
   VIEW.c7oFx = () => ({ box: union(scbox([-0.45, 0.5, -0.3], [0.42, 1.6, 0.1]), ptBox(V(SC, [1.1, 1.3, 0.3]), 0.28)), dir: [0.25, 0.12, 1], pad: 1.04 });
+  // ③ 第 4 步「变频器调整」（11-18 协调窗口复核：原来 c7oFx / c7cabFx 连右边 / 左边那块牌一起框，变频器挤在画面一边、柜顶被演示条切掉）：
+  //   只框这台变频器本身（按它现在的外形取包围盒，不按模型里的零件找）+ 头顶留出气泡牌的高度，差不多正对着屏幕看（柜门往西开，从略偏东看不挡）
+  const vfdView = (g, cab) => () => {
+    const b = new THREE.Box3().setFromObject(g);
+    if (b.isEmpty()) return VIEW[cab === vc ? 'c7cabFx' : 'c7oFx']();
+    const s = b.getSize(new V3()), c = b.getCenter(new V3());
+    b.expandByPoint(new V3(c.x, b.max.y + Math.max(0.12, s.y * 0.45), c.z)); // 头顶的气泡牌（设定 / 输出）
+    b.expandByVector(new V3(s.x * 0.35, 0.02, 0));
+    return { box: b, dir: [0.12, 0.06, 1], pad: 1.45 }; // 留一圈柜子里的东西，认得出是装在哪个柜里
+  };
+  VIEW.c7vfdO = vfdView(vfdS, SC);
+  VIEW.c7vfdN = vfdView(vfdN, vc);
   VIEW.c7row = row.view;
   // 全局（③ 第 1 步、④ 总览）：屋面上冷冻泵、两支传感器、原有水泵柜（方式二连新变频柜），从南边高处看（屋面上的东西不隔楼板）
   const pumpsBox7 = () => bx([PXS[0] - 0.6, ROOF, PZ - 1.0], [PXS[1] + 0.6, ROOF + 1.8, PZ + 1.2]);
