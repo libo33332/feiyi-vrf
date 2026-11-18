@@ -5,7 +5,7 @@
 //   ⑥ 屋面按台数加减外机，每台外机一个 A02（main.js libRow 的 a02 模式），新加的那台 A02 放大飞进去。
 // 产品：原文写 A13 / S75G；11-12 用户先定用 A02，11-13 改成 S75G（装在外机电控仓原来 A02 的位置）。不算节能，没有 ⑤ 节能效益。
 
-import ctThumb from "../models/互感器.png"; // 互感器不在产品库里，缩略图用本场景自己的
+import ctThumb from "../models/ct.png"; // 互感器不在产品库里，缩略图用本场景自己的
 
 export default {
   name: "分户计费",

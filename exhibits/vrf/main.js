@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import ctUrl from "./models/互感器.glb?url"; // 11-18 用户给的互感器模型（场景自己的素材，放在本场景文件夹里）
+import ctUrl from "./models/ct.glb?url"; // 11-18 用户给的互感器模型（场景自己的素材，放在本场景文件夹里）
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { PRODUCTS } from "../../src/product-models.js";
