@@ -546,6 +546,31 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   };
   sS = sensor(S_AT, "tS", "温度传感器 · 供水（出水）总管"); sR = sensor(R_AT, "tR", "温度传感器 · 回水总管");
   for (const s of [sS, sR]) camTag(s.userData.tag, /^sens|wires/); // ④ 只在装传感器、拉传感器线那几步出
+  // ③ 里总管两支温度传感器自己的名字牌换成实时读数（2026-11-18 晚加，照 01 第 3 条 11-18「相关传感器的名字牌换成实时读数」）：
+  //   只对照 01 标准改的条（std18）、而且方案写了 plan.senLive(k) 才换——k 是 "S"（供水那支）/ "R"（回水那支），返回这一刻要显示的字（例 `供水 <b>7.0 ℃</b>`），
+  //   或 { html, moving }（moving true 时外圈橙色一闪一闪，tag-a3moving）；返回 null / 没写 senLive 的条照原字。出了 ③、换条换回原来的字。
+  //   这一段登记在 locSwap 那段前面（每帧先跑）：从 ③ 回到别的块那一帧先换回原字，locSwap 接着换成「在哪 + 是什么」，不会被这里盖回去。
+  //   注意：这块名字牌是产品件的牌（tag tag-product），镜头 12 米内才显示；全局、远景里要看读数，方案自己另建主牌（第 4、5 条就是这样做的）
+  updates.push((dt, cam, mode) => {
+    const P = LIB.plan, fx = stdOn(mode) && LIB.stage === 5 && LIB.fx && typeof P?.senLive === "function";
+    for (const [k, g] of [["S", sS], ["R", sR]]) {
+      const el = g?.userData?.tag?.element;
+      if (!el) continue;
+      let v = null;
+      if (fx) try { v = P.senLive(k); } catch (err) { if (!P.senLiveWarned) console.warn("方案库：plan.senLive 出错，传感器名字牌照原字", err), (P.senLiveWarned = true); }
+      const h = v == null ? null : typeof v === "string" ? v : v.html;
+      if (h != null) {
+        el.dataset.senOrig ??= el.innerHTML;
+        // 和现在的字比（不只比上一帧写的）：进 ③ 那一帧 locSwap 在后面把字换回原字，下一帧这里要再写一遍
+        if (el.dataset.senH !== h || el.innerHTML !== el.dataset.senNorm) (el.innerHTML = h), (el.dataset.senH = h), (el.dataset.senNorm = el.innerHTML);
+        el.classList.toggle("tag-a3moving", !!v?.moving);
+      } else if (el.dataset.senH != null) {
+        el.innerHTML = el.dataset.senOrig;
+        delete el.dataset.senH, delete el.dataset.senOrig, delete el.dataset.senNorm;
+        el.classList.remove("tag-a3moving");
+      }
+    }
+  });
   // ② 总管上要装传感器的地方：一圈绿色半透明的环
   RING = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
   const rings = [[S_AT, "x"], [R_AT, "x"]].map(([p]) => {
