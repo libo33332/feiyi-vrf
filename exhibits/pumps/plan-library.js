@@ -585,7 +585,18 @@ export function mountLibrary(X, { A, retro = [], home, lite = false }) {
     if (S.stage === 5 && banner.innerHTML) y1 -= 12 + (banner.offsetHeight || 118);
     if (presentation().grouped && [2, 3, 6, 4].includes(S.stage)) y1 -= 65;
     const bars = !fxBars.hidden && fxBars.getBoundingClientRect(); // ③ 分步讲解的对比条（画面上方）
-    return { x0: m, x1: W - m, y0: Math.max(pick?.bottom ?? 0, 64, bars ? bars.bottom : 0) + m, y1: y1 - m };
+    return { x0: m, x1: W - m, y0: Math.max(pick?.bottom ?? 0, 64, bars ? bars.bottom : 0, instBottom()) + m, y1: y1 - m };
+  }
+  // ④ 安装进度卡（画面上方居中，instTick 摆）的下沿：取景从它下面开始（04 自己加的，11-18 晚 bbx-04）。
+  //   整页时左上角方案小卡比它低，不变；首页嵌着时小卡藏着，原来取景从「← 返回」那一条下面就开始，进度卡正好压住柜子上半截（方式一第 2、3 步的分路开关）。
+  //   刚进 ④ 那一帧进度卡还没显示（下一帧 instTick 才开），按它要摆的位置和大约的高度（66 像素）算
+  function instBottom() {
+    const P = S.seq && PLANS[S.seq];
+    if (!(LIB.open && P && S.stage === 4 && FX(S.seq) && P.steps?.length && !P.steps[S.step]?.noCard)) return 0;
+    const card = document.querySelector(".lib-instcard");
+    if (card && !card.hidden && card.offsetHeight) return card.getBoundingClientRect().bottom;
+    const row = [crumb, document.querySelector(".toptabs"), document.querySelector(".embed-back"), document.querySelector(".fs-tools")].map((el) => el?.getBoundingClientRect()).filter((b) => b?.width && b.top < 90);
+    return Math.max(14, ...row.map((b) => b.bottom + 10)) + 66;
   }
   // 镜头：从 dir 方向看，把 box 里的东西正好放进空出来的那块屏幕（照 campus.js 的 viewFor 迭代）
   function fitView({ box, dir, pad = 1.06 }, opts) {
