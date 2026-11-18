@@ -110,6 +110,9 @@ export function createGuide({ X, THREE }) {
         const c = m.clone();
         c.emissive.set(GLOW);
         c.emissiveIntensity = 0;
+        // 白色 / 接近白色的件（例：飞奕箱里的空气开关）加浅蓝自发光还是白的，看不出在闪（11-18 用户：「新加飞弈箱的空开也是新加的」）：
+        //   这类件改成底色往蓝里带、自发光减弱；有颜色的件照旧只加自发光（已经认可的浅蓝样子不变）
+        if (m.color?.isColor && 0.2126 * m.color.r + 0.7152 * m.color.g + 0.0722 * m.color.b > 0.75) c.userData.fxgBase = m.color.clone();
         mats.push(c);
         return c;
       });
@@ -125,7 +128,7 @@ export function createGuide({ X, THREE }) {
   }
 
   // ---------- 气泡牌（见文件开头）：这一帧「牌子 → 产品」的牌子挪到产品正上方，尖角朝下指着它；不在气泡里的牌子放回原处 ----------
-  const TINT = new THREE.Color(GLOW);
+  const TINT = new THREE.Color(GLOW), DEEP = new THREE.Color("#4aa3e8"); // DEEP：白色件闪的时候底色带到这个蓝
   const bubbles = new Map(); // 牌子的 CSS2DObject → { el, label（收起的产品名字牌）, was（它原来的 hidden） }
   function callouts(as) {
     const W = innerWidth, H = innerHeight, want = new Map();
@@ -206,7 +209,10 @@ export function createGuide({ X, THREE }) {
       for (const [o, swaps] of lit) {
         const v = blinkK.get(o) ?? k;
         for (const s of swaps) {
-          for (const m of s.mats) m.emissiveIntensity = v;
+          for (const m of s.mats) {
+            if (m.userData.fxgBase) (m.emissiveIntensity = v * 0.35), m.color.copy(m.userData.fxgBase).lerp(DEEP, Math.min(1, v * 0.95));
+            else m.emissiveIntensity = v;
+          }
           if (s.tint) s.tint.color.setRGB(1, 1, 1).lerp(TINT, Math.min(1, v * 1.4));
         }
       }
@@ -228,7 +234,9 @@ export function createGuide({ X, THREE }) {
         const [cx, cy] = ctr(r);
         set(el, { cx, cy, rx: (r.x1 - r.x0) / 2 + r.hole, ry: (r.y1 - r.y0) / 2 + r.hole, fill: "url(#fxg-hole)" });
       });
-      layer.svg.classList.toggle("dim", rects.length > 0 && !fs.some((f) => f.dim === false) && !as.some((a) => a.dim === false));
+      // 不再蒙淡色（11-18 用户看第 3 条 ③：「原理演示的第一步和第二步画面发白，这是刻意的吗」「变频器怎么也发白」）：主角只靠自己发浅蓝光 + 气泡牌，
+      //   画面别处照原样。opts.dim 留着不用（第 1、2、4 条已写的 dim: false 不用删）；要恢复把下面的 false 改回 rects.length > 0
+      layer.svg.classList.toggle("dim", false);
       // 箭头：from 框边 → to 框边（to 是主角时落在描边上）
       const segs = [];
       for (const a of LINES ? as : []) {

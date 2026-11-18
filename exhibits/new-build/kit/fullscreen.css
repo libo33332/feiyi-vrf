@@ -419,6 +419,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 /* 方案库第 3 条 ③ 第 2 步：总管上的温差牌放大（plans/a3-fx.js 的 TL.hot；橙色「偏小」的底色不变，只放大字、加粗边） */
 .tag.tag-a3hot { padding: 8px 14px; font-size: 15px; line-height: 1.5; border-width: 2px !important; box-shadow: 0 6px 20px -6px rgba(194, 65, 12, 0.45); }
 .tag.tag-a3hot b { font-size: 24px; }
+/* 第 3 条 ③ 温差牌（11-18 用户：「温度变化 在标签通过文字变化表述不够明显」）：温差条（0～5 ℃）、原来的数划掉、正在变时牌子外圈橙色一闪一闪；总管传感器的读数牌同一个闪法 */
+.tag .a3dt { display: inline-block; width: 56px; height: 7px; margin: 0 5px 1px 3px; border-radius: 4px; background: rgba(127, 127, 127, 0.3); vertical-align: middle; overflow: hidden; }
+.tag .a3dt i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #4aa3e8, #f59e0b); }
+.tag s.a3old { opacity: 0.55; }
+.tag.tag-a3moving { animation: a3ring 0.5s ease-in-out infinite alternate; }
+@keyframes a3ring { from { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); } to { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.9); } }
+@media (prefers-reduced-motion: reduce) { .tag.tag-a3moving { animation: none; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.9); } }
 /* 方案库第 4 条 ③ 第 3 步：效果最差那间（4F）的实测牌放大，读数单独一行（11-16 自查：一行放大后三百八十多像素宽，压到左上角方案小卡） */
 /*   放大时底边对着挂点（translate 和 CSS2D 定位用的 transform 叠加，往上挪自己一半高）：挂点在温度计上方 0.35 m，牌子整块在温度计上面，不盖机身（plans/a4.js 的 roomTags） */
 .tag.tag-a4hot { padding: 8px 14px; font-size: 13.5px; line-height: 1.4; text-align: center; border: 2px solid #0151A4 !important; translate: 0 -50%; }

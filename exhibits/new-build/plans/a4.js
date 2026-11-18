@@ -79,6 +79,7 @@ export default function planA4(ctx) {
   const W485 = new THREE.MeshStandardMaterial({ color: '#1fa855', emissive: '#1fa855', emissiveIntensity: 0.35, roughness: 0.5 });
   const thin = (parent, pts, col, r = 0.0011) => ctx.wire(parent, pts, r, col);
   const g485 = (parent, pts, r = 0.0016) => Object.assign(ctx.wire(parent, pts, r, GREEN), { material: W485 });
+  const ADDED = []; // ② 推荐产品时跟着一起闪的加装件（不在 roles 里：75W开关电源、飞奕箱里的空气开关），plan.blinkMore 交给 lib-a.js（11-18，照第 3 条）
   let plan = null; // 下面定义；判断函数里每帧读（装法切换后 plan.steps 换成那种装法的）
 
   // ---------- 现在在哪一块 / 哪一站 / 哪一步 ----------
@@ -261,6 +262,7 @@ export default function planA4(ctx) {
   tagLib(q4, 'q4', B);
   q4.userData.libOnly = true;
   const q75 = ctx.psu(D4I, [OX.psu, OX.rail, 0], { watt: 75, scale: 1, key: 'q4', schemes: B, to: [], io: 'real', lead: 0 });
+  if (q75?.g) ADDED.push(q75.g);
   if (q75.tag) q75.tag.position.set(0.022, -0.055, 0.08), q75.tag.center.set(0, 0.5), d4tag(q75.tag), (q75.tag.element.innerHTML = loc(`${PD} · 4# 柜下导轨左头`, '<b>75W开关电源</b>：220V 转 24V，给 FQ24 供电')); // 往右排在电源右边、导轨下面（上面是变频器往 X1 的出线；下面柜底线槽盖上是插板名）。只在装产品接电（11-18 并成一步）、插板两步的近景出（tick）
   item(() => camIn('a4vfdO', 'a4q4p'), B, d4tag(X.tag(D4I, loc(`${PD} · 4# 柜上导轨`, '原有空气开关 QF1、QF2 · 后面是 X0 控制电源端子'), [OX.qf, L.rail + 0.15, 0.1], 'tag tag-dim tag-lib')));
   {
@@ -479,8 +481,9 @@ export default function planA4(ctx) {
     brk.position.set(NBX.brk, NBX.R - BRK_H / 2, 0);
     brk.add(X.product('4G开关', 1));
     pbox.inside.add(brk);
+    ADDED.push(brk);
     item('a4pb', B, brk, pbdim(((t) => (t.center.set(0, 0.5), t))(X.tag(pbox.inside, loc(`${PD} · 飞奕箱上导轨（从左到右）`, '空气开关：220V 进线 · 75W开关电源：转 24V'), [NBX.brk - 0.03, 0.45, 0.1], 'tag tag-dim tag-lib'))));
-    const ps = ctx.psu(pbox.inside, [NBX.psu, NBX.R, 0], { watt: 75, scale: 1, key: 'a4pb', schemes: B, to: [], io: 'real', label: false }); // 照模型的端子：220V 底下进、24V 顶上出。名字写进上面空气开关那块牌（11-17：单独一块写了位置变宽，盖在接线上）
+    const ps = ctx.psu(pbox.inside, [NBX.psu, NBX.R, 0], { watt: 75, scale: 1, key: 'a4pb', schemes: B, to: [], io: 'real', label: false }); if (ps?.g) ADDED.push(ps.g); // 照模型的端子：220V 底下进、24V 顶上出。名字写进上面空气开关那块牌（11-17：单独一块写了位置变宽，盖在接线上）
     // 下导轨的接线端子 X2（fq24-ctl.js）：8 位，正对着 FQ24 的 4 个插板
     item('a4pb', B, x2Terminals(pbox.inside, [NBX.fq24, NBX.R2]), pbdim(((t) => (t.center.set(0, 0.5), t))(X.tag(pbox.inside, loc(`${PD} · 飞奕箱下导轨`, '接线端子 X2（8 位）：接 4# 柜门按钮'), [NBX.fq24 + 0.045, NBX.R2 - 0.02, 0.06], 'tag tag-dim tag-lib')))); // 左边对着 X2 右头往右排（照第 3 条）
     const PH = ps.h ?? 0.129, PT = NBX.R + PH / 2, PB0 = NBX.R - PH / 2, PW = 0.032;
@@ -835,6 +838,7 @@ export default function planA4(ctx) {
     show: ['a4ov'], cam: 'a4inst0', doors: [], phase: '先看全楼：要装 6 处' });
   const HIDE6 = ['q4d', 'tCS', 'tEV', 'knobOn']; // ⑥ 换成一排一排的：配电室里装好的东西、总管上的传感器先收起
   plan = {
+    blinkMore: () => ADDED, // ② 跟着一起闪（lib-a.js 的 blinkList）
     v2: true,
     wide: 'a4fxwide', // 全局镜头（④ 换地方先看全局、③ 演示的全局段都用这一个；plan-library.js 的 installWide / wideOf，11-17） 主机和控制柜、冷冻泵、总管、配电室原有集控箱和 4# 柜（方式二连两个飞奕箱）、客房、楼外的云一屏（上面 VIEW.a4fxwide）
     tidy: true, // 首页嵌着框窄：次要牌子碰到框边、讲解条、按钮或压着主牌就收起（plan-library.js 的 tidy）

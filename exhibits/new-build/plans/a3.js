@@ -79,6 +79,8 @@ export default function planA3(ctx) {
     for (let i = 1; i < pts.length; i++) p.add(new THREE.LineCurve3(new V3(...pts[i - 1]), new V3(...pts[i])));
     return p;
   };
+  const SEN_LIVE = [['CS', () => '冷冻供水 <b>7.0 ℃</b>'], ['EV', (dT, mv) => `冷冻回水 <b>${(7 + dT).toFixed(1)} ℃</b>${mv ? ' ↑' : ''}`]]; // ③ 里传感器名字牌换成读数（tick）
+  const ADDED = []; // ② 推荐产品时跟着一起闪的加装件（不在 roles 里：75W开关电源、飞奕箱里的空气开关），plan.blinkMore 交给 lib-a.js
   let plan = null; // 下面定义；判断函数里每帧读（装法切换后 plan.steps 换成那种装法的）
 
   // ---------- 现在在哪一块 / 哪一站 / 哪一步（牌子只在相关那一站出，免得被面板切半、互相压） ----------
@@ -93,7 +95,8 @@ export default function planA3(ctx) {
   };
   const camIn = (...k) => k.includes(camNow());
   const fxNow = () => LIB.stage === 5 && LIB.fx;
-  const inCloud = () => inSpan(LIB, M, TL.cloud), inLink = () => inSpan(LIB, M, TL.link); // ③ 云出现（第 3 步 + 第 4 步全局段）、第 4 步局部（看 FQ31、FQ24、变频器）
+  const inCloud = () => inSpan(LIB, M, TL.cloud), inLink = () => inSpan(LIB, M, TL.link); // ③ 云出现（第 3 步 + 第 4 步全局段）、第 4 步局部（看 FQ31、FQ24）
+  const inVfd = () => inSpan(LIB, M, TL.vstep); // ③ 第 5 步「变频器调整」（11-18 加）：看两台变频器
   const fxFull = () => fxNow() && LIB.plan?.mode === M && LIB.fxT >= TL.dur; // ③ 全显示（进 ③、放完、跳过、切装法）
   const wide3 = () => fxNow() && LIB.plan?.mode === M && LIB.fxT < TL.dur && !!LIB.fxWide; // ③ 演示里的全局镜头（plan-library.js 的 fxAim 写 LIB.fxWide）
   const inStep3 = (i) => inSpan(LIB, M, [TL.at[i], TL.at[i + 1]]);
@@ -109,7 +112,14 @@ export default function planA3(ctx) {
   const pumpTag = X.tag(world, '', [(CHWP[0].gx + CHWP[1].gx) / 2, 1.7, PZ + 0.3], TG);
   setTag(pumpTag, pumpText(50), true);
   item('pHz', B6, pumpTag);
-  const dtText = (dT, fx) => (LIB.stage !== 5 && !fx ? loc(`${B1} · 冷冻水供水、回水总管`, `供水 7 ℃ → 回水 ${(7 + dT).toFixed(1)} ℃ · 温差 <b>${dT.toFixed(1)} ℃</b> ${dT < 3 ? '偏小，水量过大' : '合适'}`) : `${fx ? 'B1 机房 · 冷冻水总管｜' : ''}供水 7 ℃ → 回水 ${(7 + dT).toFixed(1)} ℃<br>供回水温差 <b>${dT.toFixed(1)} ℃</b> · ${dT < 3 ? '偏小，水量过大' : '合适，水量够用'}`);
+  const dtText = (dT, fx) => (LIB.stage !== 5 && !fx ? loc(`${B1} · 冷冻水供水、回水总管`, `供水 7 ℃ → 回水 ${(7 + dT).toFixed(1)} ℃ · 温差 <b>${dT.toFixed(1)} ℃</b> ${dT < 3 ? '偏小，水量过大' : '合适'}`) : dtFx(dT, fx));
+  // ③ 里的温差牌（11-18 用户截图：「温度变化 在标签通过文字变化表述不够明显，优化一下」）：多一根温差条（0～5 ℃，跟着读数变长），
+  //   变了以后原来的数划掉写在前面（9.5 → 11.5、2.5 → 4.5）；正在变的那 1.2 秒牌子外面一圈橙色一闪一闪（tick 里加 tag-a3moving，样式在 kit/fullscreen.css）
+  const old_ = (v) => `<s class="a3old">${v}</s> → `;
+  function dtFx(dT, fx) {
+    const up = dT >= 2.55, bar = `<span class="a3dt"><i style="width:${Math.round((Math.min(5, dT) / 5) * 100)}%"></i></span>`;
+    return `${fx ? 'B1 机房 · 冷冻水总管｜' : ''}供水 7 ℃ → 回水 ${up ? old_('9.5') : ''}<b>${(7 + dT).toFixed(1)} ℃</b><br>供回水温差 ${bar}${up ? old_('2.5') : ''}<b>${dT.toFixed(1)} ℃</b> · ${dT < 3 ? '偏小，水量过大' : '合适，水量够用'}`;
+  }
   const dtTag = X.tag(world, '', mid(), TG);
   setTag(dtTag, dtText(2.5), true);
   item(() => has('pDt') && !(LIB.stage === 5 && !onPumps() && !onHdr()), B6, dtTag); // ③ 只在看水泵、总管时出（回水传感器 11-10 西移后，这块牌在云平台那一步会露在画面边上）
@@ -120,8 +130,9 @@ export default function planA3(ctx) {
   const CW = DUTY4?.w ?? 0.95, CH = DUTY4?.h ?? 2.2, CD = DUTY4?.d ?? 0.65;
   const VX = L.vfdX, PY485 = L.vfdBot + 0.027, PZ485 = L.vfdFront + 0.009; // 变频器 485 口（正面下沿，位置是示意）
   const vfdTag = DUTY4 ? X.tag(DUTY4.g, '', [0, L.vfdTop + 0.045, L.vfdFront + 0.02], TG) : null; // 两台变频器中间顶上
-  const vfdText = (hz, fx) => (LIB.stage !== 5 && !fx ? loc1(`${PD} · 4# 柜`, `冷冻泵 1#、2# 变频器 <b>${hz} Hz</b>${hz >= 50 ? ' 满转' : ' ↓'}`) : `${fx ? 'B1 配电室 · 4# 柜｜' : ''}冷冻泵 1#、2# 变频器 <b>${hz} Hz</b>${hz >= 50 ? ' 满转' : ' ↓'}`);
-  if (vfdTag) (setTag(vfdTag, vfdText(50), true), item(() => has('vfdHz') && !onPumps() && !(LIB.stage === 5 && !inLink()) && !(LIB.stage === 2 && !camIn('p3vfd', 'p3vfdO')), B6, vfdTag)); // ② 只在开门那一站出；③ 只在第 3 步后半（看变频器）出
+  // set：③ 里 FQ24 经 485 改过的设定频率（第 5 步收到以后是 40，之前 50）；改了以后牌子分「设定 / 输出」两样写：设定一下就到 40，输出按减速时间慢慢降（11-18 加第 5 步）
+  const vfdText = (hz, fx, set = 50) => (LIB.stage !== 5 && !fx ? loc1(`${PD} · 4# 柜`, `冷冻泵 1#、2# 变频器 <b>${hz} Hz</b>${hz >= 50 ? ' 满转' : ' ↓'}`) : `${fx ? 'B1 配电室 · 4# 柜｜' : ''}冷冻泵 1#、2# 变频器 ${set < 50 ? `设定 <b>${set} Hz</b> · 输出 ` : ''}<b>${hz} Hz</b>${hz >= 50 ? ' 满转' : ' ↓'}`);
+  if (vfdTag) (setTag(vfdTag, vfdText(50), true), item(() => has('vfdHz') && !onPumps() && !(LIB.stage === 5 && !inLink() && !inVfd()) && !(LIB.stage === 2 && !camIn('p3vfd', 'p3vfdO')), B6, vfdTag)); // ② 只在开门那一站出；③ 只在第 3 步后半（看变频器）出
   // ② 变频器自带 485 口：下方端子一闪一闪（位置是示意，不按产品模型里的零件找）
   const PORT = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.7, toneMapped: false }); // 要写深度：柜里的变频器比它后画，不写深度会被整块盖掉
   // 485 线进变频器那一段（两种装法共用）。2026-11-17（01-2 互查）：原来出了右边竖线槽往前斜拉到变频器正面下沿、再横贴两台变频器正面走，悬空、压变频器正面。
@@ -270,6 +281,7 @@ export default function planA3(ctx) {
     //   lead 0：底下不画那两小截引线（电源底边离柜底线槽只有 1.5 cm），220V 自己从线槽里接上来
     const ps = typeof ctx.psu === 'function' ? ctx.psu(DUTY4.inside, [OX.psu, OX.rail, 0], { watt: 75, scale: 1, key: 'o24', schemes: B6, to: [], io: 'real', lead: 0 }) : null;
     if (ps?.tag) oParts.psuTag = ps.tag; // 名字写在 FQ24 那块牌里（见上面），这块在 tick 里一直收起
+    if (ps?.g) ADDED.push(ps.g);
     const PH = ps?.h ?? 0.129, PT = OX.rail + PH / 2, PB0 = OX.rail - PH / 2, PW = 0.032; // 电源顶、底
     const PN = OX.psu - PW * 0.15, PLx = OX.psu + PW * 0.25, PVm = OX.psu - PW * 0.25, PVp = OX.psu + PW * 0.25; // 电源底下 N、L，顶上 −V、+V
     const Y_VM = PT + 0.005, Y_VP = PT + 0.009; // 电源顶上两根 24V 往左进竖线槽的高度（−V 离线槽近，拐得低）；FQ31 顶上的线从 0.299 起，在它们上面
@@ -418,9 +430,11 @@ export default function planA3(ctx) {
     brk.position.set(NB.brk, NB.R - BRK_H / 2, 0);
     brk.add(X.product('4G开关', 1));
     pbox.inside.add(brk);
+    ADDED.push(brk);
     item('pb', B6, brk, (nParts.brkTag = ((t) => (t.center.set(0, 0.5), t))(X.tag(pbox.inside, loc(`${PD} · 飞奕箱上导轨（从左到右）`, '空气开关：220V 进线 · 75W开关电源：转 24V'), [NB.brk - 0.03, 0.45, 0.1], 'tag tag-dim tag-lib'))));
     const ps = typeof ctx.psu === 'function' ? ctx.psu(pbox.inside, [NB.psu, NB.R, 0], { watt: 75, scale: 1, key: 'pb', schemes: B6, to: [], io: 'real', label: false }) : null; // 照模型的端子：220V 底下进、24V 顶上出。名字写进上面空气开关那块牌（11-17：单独一块写了位置变宽，盖在接线上）
     if (ps?.tag) nParts.psuTag = ps.tag; // label: false 时没有这块（名字在空气开关那块牌里）
+    if (ps?.g) ADDED.push(ps.g);
     // 下导轨的接线端子 X2（fq24-ctl.js）：8 位，正对着 FQ24 的 4 个插板，一个插板占 2 位（红、蓝），端子中间贴一条插板名
     const TB = x2Terminals(pbox.inside, [NB.fq24, NB.R2]);
     item('pb', B6, TB, (nParts.x2Tag = X.tag(pbox.inside, loc(`${PD} · 飞奕箱下导轨`, '接线端子 X2（8 位）：接 4# 柜门按钮'), [NB.fq24 + 0.045, NB.R2 - 0.02, 0.06], 'tag tag-dim tag-lib')));
@@ -575,7 +589,12 @@ export default function planA3(ctx) {
   const playing3 = () => fxNow() && LIB.plan?.mode === M && LIB.fxT < TL.dur;
   const local3 = (i) => playing3() && !wide3() && inStep3(i);
   const hdrG = () => senKeys.map((k) => HDR[k]?.g).filter(Boolean);
+  const vfdG = () => (X.pieces['变频器'] ?? []).filter((g) => { for (let o = g; o; o = o.parent) if (o === DUTY4?.g) return true; return false; }); // 4# 柜里的两台变频器
   const fxGuide = createGuide(ctx)
+    // ① 原本状态看冷冻泵那一站：泵牌也做成气泡顶在 1#、2# 泵正上方（11-18 用户截图圈了这块：「其实根本看不到标签，所有用户现找着理解比较难」——
+    //   原来悬在半空、压在橙色立管中间，浅黄底和管子一个色，也看不出说的是哪两台）；不发光、不蒙白
+    .arrow(() => LIB.open && LIB.stage === 1 && LIB.plan?.mode === M && onPumps(), pumpTag, () => CHWP[0]?.g, { glow: false, dim: false })
+    .arrow(() => LIB.open && LIB.stage === 1 && LIB.plan?.mode === M && onPumps(), pumpTag, () => CHWP[1]?.g, { glow: false, dim: false })
     // 冷冻泵不是我们的产品：泵牌只做气泡贴在泵上、泵不发浅蓝光（照第 1 条贴在主机上的效果牌，11-18）
     .arrow(() => local3(S3.pump), pumpTag, () => CHWP[0]?.g, { glow: false }) // 第 1 步局部：泵牌 → 冷冻泵
     .arrow(() => playing3() && LIB.fxT >= TL.hot[0] && inStep3(S3.hdr), dtTag, () => HDR.CS?.g) // 第 2 步：温差牌 → 两支温度传感器
@@ -585,6 +604,9 @@ export default function planA3(ctx) {
     .arrow(() => inLink() && !OLD(), nCmdTag, fq24)
     .focus(() => inLink() && OLD(), [PC.o31, PC.o24].filter(Boolean))
     .focus(() => inLink() && !OLD(), [PC.n31, PC.n24].filter(Boolean))
+    // 第 5 步「变频器调整」：变频器牌做成气泡顶在两台变频器上（变频器是客户原有的，不发光）
+    .arrow(() => inVfd() && !!vfdTag, vfdTag, () => vfdG()[0], { glow: false })
+    .arrow(() => inVfd() && !!vfdTag, vfdTag, () => vfdG()[1], { glow: false })
     .arrow(() => wide3() && inStep3(S3.slow) && OLD(), pdOld, pumpWide) // 第 5 步全局：配电室 FQ24 那块 → 泵旁那块
     .arrow(() => wide3() && inStep3(S3.slow) && !OLD(), pdNew, pumpWide)
     // 第 5 步局部：效果牌 → 两台泵。dim false：这一步讲的是泵转慢，画面不蒙白（照第 1 条，11-18 用户：「为什么页面整体漂白？」）
@@ -614,6 +636,7 @@ export default function planA3(ctx) {
   };
   VIEW.p3vfd = () => ({ box: union(ptBox(V(DUTY4, [VX[0], (L.vfdTop + L.vfdBot) / 2, 0]), 0.27), ptBox(V(DUTY4, [VX[1], (L.vfdTop + L.vfdBot) / 2, 0]), 0.27), ptBox(V(DUTY4, [0, L.vfdBot - 0.045, L.vfdFront]), 0.12), ptBox(V(DUTY4, [0, L.vfdTop + 0.045, L.vfdFront]), 0.1)), dir: [1, 0.15, -0.25] }); // ② 两台变频器近景，看得清 485 口
   // 2026-11-16 产品挪到柜子下部后，看柜子下部的镜头都从略低处平着看：两台变频器很深（伸出 0.43 m），从上往下看会挡住它们下面那根导轨
+  VIEW.p3vfdFx = () => ({ box: VIEW.p3vfd().box, dir: [1, 0.12, -0.15], pad: 1.08 }); // ③ 第 5 步「变频器调整」：两台变频器正面（屏幕、485 口、顶上的牌），差不多正对着看屏幕（11-18）
   VIEW.p3vfdO = () => ({ box: union(VIEW.p3vfd().box, bxc(DUTY4, [-L.sideX, -0.09, ZP], [L.sideX, OX.rail + 0.08, ZP + 0.07])), dir: [1, -0.04, 0.06] }); // 方式一 ②：485 口 + 下面那根导轨左头的空位（连下面那块牌）
   VIEW.p3spot = () => ({ box: union(bx(AX0, 1.3, PB.z - 0.4, AX0 + 0.25, 2.25, PB.z + 0.4), ptBox([AX0 + 0.1, 2.11, PB.z], 0.25)), dir: [1, 0.2, -0.2], pad: 1.3 }); // 方式二 ②：4# 柜南边西墙上的预留位
   VIEW.p3box = () => ({ box: union(cabBox(pbox, 0.25), ptBox(V(pbox, RULE_BOX), 0.12)), dir: [1, 0.2, -0.25], pad: 1.04 }); // 连旁边的配套原则牌一起框；镜头别超过 4.5 m，柜里产品的名字牌才显示
@@ -671,6 +694,7 @@ export default function planA3(ctx) {
   const knobStep = (cab) => ({ text: `${cab}两个「本地 / 飞奕」旋钮打到「飞奕」：FQ24 存好变频器原参数后接管调频；打回「本地」照旧用柜门按钮`, show: ['knobOn'], cam: 'p3door', at: 'B1 配电室', doors: [], phase: '旋钮打到「飞奕」' });
   plan = {
     v2: true,
+    blinkMore: () => ADDED, // ② 跟着一起闪（lib-a.js 的 blinkList）
     wide: 'p3wide', // 全局镜头（④ 换地方先看全局、③ 演示的全局段都用这一个；plan-library.js 的 installWide / wideOf，11-17）
     tidy: true, // 首页嵌着框窄：次要牌子碰到框边、讲解条、按钮或压着主牌就收起（plan-library.js 的 tidy）
     mode: M,
@@ -774,8 +798,8 @@ export default function planA3(ctx) {
   // 冷冻水供、回水总管（main.js 画的整根粗管，一头在保留区里所以不虚化）：镜头在配电室、控制箱这边时正好横在镜头前面，这几站先收起
   let mains = null, mainsHid = false;
   const findMains = () => (window.__scene?.PIPES ?? []).filter((e) => (e.color === SUP || e.color === RET) && e.r > 0.1 && e.points.some((p) => p.x < -15) && e.points.some((p) => p.x > -9)).map((e) => e.mesh);
-  const atDuty = () => (LIB.stage !== 6 && camIn('p3duty', 'p3door2', 'p3box', 'p3boxIn', 'p3link', 'p3fx', 'p3door', 'p3vfdO', 'p3spot', 'p3oIn', 'p3oPow', 'p3oCtl', 'p3nBoxCtl', 'p3nCab', 'p3door3', 'p3oVfd', 'p3oFx', 'p3oLink', 'p3up', 'p3upO'));
-  const atCabO = () => camIn('p3oIn', 'p3oPow', 'p3oCtl', 'p3door3', 'p3oVfd', 'p3oFx', 'p3oLink', 'p3door', 'p3upO'); // 方式一：镜头在 4# 柜前
+  const atDuty = () => (LIB.stage !== 6 && camIn('p3duty', 'p3door2', 'p3box', 'p3boxIn', 'p3link', 'p3fx', 'p3door', 'p3vfdO', 'p3spot', 'p3oIn', 'p3oPow', 'p3oCtl', 'p3nBoxCtl', 'p3nCab', 'p3door3', 'p3oVfd', 'p3oFx', 'p3oLink', 'p3vfdFx', 'p3up', 'p3upO'));
+  const atCabO = () => camIn('p3oIn', 'p3oPow', 'p3oCtl', 'p3door3', 'p3oVfd', 'p3oFx', 'p3oLink', 'p3vfdFx', 'p3door', 'p3upO'); // 方式一：镜头在 4# 柜前
   let T = 0, doorOpen = null, lastSeg3 = null;
   function tick(dt, mode) {
     knobGuide.tick(dt); // ④ 旋钮那一步的箭头
@@ -796,7 +820,7 @@ export default function planA3(ctx) {
     pumpNames(on && onHdr());
     T += dt;
     // ③ 读数（时间线 TL 在 a3-fx.js；全显示时 t ≥ dur，都是放完的值）：变频器 50 → 40 Hz 一格（1 Hz）一格降；水泵转慢、合计 30 → 21 kW 滚动；温差回升
-    const kV = fx ? Math.round(10 * span(t, ...TL.hz)) / 10 : 0;
+    const kV = fx ? Math.round(10 * span(t, ...TL.hz)) / 10 : 0, kVs = fx ? span(t, ...TL.hz) : 0; // kVs 不取整：变频器屏幕上的输出频率连续降
     const kP = fx ? span(t, ...TL.pump) : 0;
     const kD = fx ? span(t, ...TL.dt) : 0;
     const hzV = Math.round(50 - 10 * kV), hzP = Math.round(50 - 10 * kP), dT = 2.5 + 2 * kD;
@@ -804,8 +828,17 @@ export default function planA3(ctx) {
     if (on) {
       setTag(pumpTag, pumpText(hzP, has('pPow') ? (kP >= 1 ? '21 kW ↓ 约 30%' : `${Math.round(30 - 9 * kP)} kW`) : '', fx), hzP >= 49);
       setTag(dtTag, dtText(dT, fx), dT < 3);
+      const moving = fx && inSpan(LIB, M, TL.dt);
+      dtTag.element.classList.toggle('tag-a3moving', moving);
+      // 总管上两支温度传感器的名字牌：③ 里换成实时读数（回水那支跟着升、正在变时也一闪一闪），出了 ③ / 换条换回原来的名字（main.js 画的牌，别的条也用）
+      for (const [k, f] of SEN_LIVE) {
+        const tg = HDR[k]?.g?.userData?.tag, el = tg?.element;
+        if (!el) continue;
+        if (fx) { const h = f(dT, moving); el.dataset.a3orig ??= el.innerHTML; if (el.dataset.a3h !== h) (el.innerHTML = h), (el.dataset.a3h = h); el.classList.toggle('tag-a3moving', moving && k === 'EV'); }
+        else if (el.dataset.a3h) (el.innerHTML = el.dataset.a3orig), delete el.dataset.a3h, el.classList.remove('tag-a3moving');
+      }
       dtTag.element.classList.toggle('tag-a3hot', inSpan(LIB, M, TL.hot)); // ③ 第 2 步：温差牌放大
-      setTag(vfdTag, vfdText(hzV, fx), hzV >= 50);
+      setTag(vfdTag, vfdText(hzV, fx, fx && t >= TL.set[0] ? 40 : 50), hzV >= 50);
     }
     // 柜子的「点击开门」牌：镜头在冷冻泵、总管或 ⑥ 时收起；水泵控制箱没挂上（方式一、方式二挂箱以前）也收起（用 pieceVis，不动 hidden，免得和虚化互相踩）
     const away = on && (onPumps() || onHdr() || LIB.stage === 6);
@@ -814,7 +847,7 @@ export default function planA3(ctx) {
     // 顶板那两根线（方式二）：镜头贴近就收起（lib-a.js 的共用件在共用部分每帧先开好，这里本条再关掉，只在本条生效）
     runObjs ??= window.__libA?.ITEMS.filter((it) => (it.key === 'tCSw' || it.key === 'tEVw') && it.objs[0]?.geometry?.attributes?.along && !MINE.has(it.objs[0])).flatMap((it) => it.objs) ?? null; // 园区会把它们挪进「楼 A」组，按管子找、排除本条箱内那两根
     // 镜头在柜子这边（从东往西看）时，这两根线正好朝镜头伸过来、斜着劈开画面，也收起
-    const atCab = onBox() || camIn('p3nCab', 'p3door3') || stepIs('pant') || stepIs('cloud') || (LIB.stage === 5 && (inCloud() || inLink()));
+    const atCab = onBox() || camIn('p3nCab', 'p3door3') || stepIs('pant') || stepIs('cloud') || (LIB.stage === 5 && (inCloud() || inLink() || inVfd()));
     hideRun = on && has('tCSw') && (nearRun() || atCab);
     if (hideRun) for (const o of runObjs ?? []) o.visible = false;
     if (old && atCabO()) for (const o of oRuns) o.visible = false;
@@ -846,7 +879,9 @@ export default function planA3(ctx) {
       knobU = kq ?? (turned ? 1 : 0);
       for (const sw of duty4Sw) sw.set?.(knobU);
       ensureVfdLcd();
-      for (const l of vfdLcd ?? []) l(fx ? (50 - 10 * kV).toFixed(2) : '50.00');
+      // 变频器屏幕（11-18 第 5 步）：485 指令一到，先闪两下「40.00」（收到新的设定；单位那格只放得下两个字，不写 SET，牌子上写「设定 40 Hz」），再按减速时间显示输出频率，50.00 连续降到 40.00
+      const setOn = fx && t >= TL.set[0] && t < TL.set[1];
+      for (const l of vfdLcd ?? []) l(setOn ? (Math.floor((t - TL.set[0]) / 0.2) % 2 ? '' : '40.00') : fx ? (50 - 10 * kVs).toFixed(2) : '50.00', 'Hz');
     }
     RING.opacity = 0.25 + 0.4 * (0.5 + 0.5 * Math.sin(T * 5));
     GLOW.opacity = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(T * 6));
@@ -858,7 +893,7 @@ export default function planA3(ctx) {
 
     senDots.forEach((ds) => ds.forEach((f, i) => (old ? f(null) : sen(f, i))));
     senDotsO.forEach((ds) => ds.forEach((f, i) => (old ? sen(f, i) : f(null))));
-    // ③ 第 4 步局部：FQ24 → 变频器单程，三颗点前后差 0.12，最后一颗在 TL.vfd 结束时正好到（到了变频器才开始一格格降）
+    // ③ 第 5 步（11-18 前是第 4 步局部末尾）：FQ24 → 变频器单程，三颗点前后差 0.12，最后一颗在 TL.vfd 结束时正好到（到了变频器才开始一格格降）
     const v485 = (f, i) => f(fx ? (t > TL.vfd[0] && t < TL.vfd[1] + 0.05 ? Math.min(1.24, (1.24 * (t - TL.vfd[0])) / (TL.vfd[1] - TL.vfd[0])) - i * 0.12 : null) : hand && i === 0 ? u : null);
     pbwDots.forEach((f, i) => (old || !on ? f(null) : v485(f, i)));
     o485Dots.forEach((f, i) => (old ? v485(f, i) : f(null)));

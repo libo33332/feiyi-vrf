@@ -503,7 +503,11 @@ export function buildLibA(X, ctx0) {
   const blinkList = () => {
     const P = LIB.plan, names = Object.keys(P?.roles ?? {});
     const pick = LIB.pick === "wired" ? "4G温湿度" : LIB.pick === "battery" ? "4G低功耗温湿度" : null;
-    return names.filter((n) => !(pick && SENSOR_IDS.includes(n) && n !== pick)).flatMap((n) => X.pieces?.[n] ?? []);
+    // blinkMore（方案自己交的三维件）：跟着飞奕产品一起加装、但不在 roles 里的东西——75W开关电源、新加飞奕箱里的空气开关（11-18 用户：「开关电源也是随着飞弈产品后装的」
+    //   「新加飞弈箱的空开也是新加的」）。两种装法的都交，看不见的（另一种装法）tick 里自己跳过
+    let more = [];
+    try { more = [].concat(P?.blinkMore?.() ?? []); } catch (err) { console.warn("产品忽闪：方案的 blinkMore 出错，跳过", err); }
+    return [...names.filter((n) => !(pick && SENSOR_IDS.includes(n) && n !== pick)).flatMap((n) => X.pieces?.[n] ?? []), ...more];
   };
   const prodBlink = createGuide({ X, THREE }).blink(() => LIB.open && LIB.stage === 3 && LOC_MODES.includes(LIB.plan?.mode), blinkList);
   updates.push(() => prodBlink.tick(0));
