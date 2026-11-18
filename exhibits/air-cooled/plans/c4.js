@@ -344,6 +344,7 @@ export default function planC4(ctx) {
     html(wireTag, loc(`${RF} · 总管到${old ? "水泵柜" : "飞奕箱"}`, "<b>485 / 模拟量信号线 · 接线</b>：温度读数顺着线送到 FQ24"));
     pdTag.position.set(...cabTop());
     runTag.position.set(...cabTop());
+    runTag.center.set(old ? 0.5 : 0.85, 0.5); // 方式二飞奕箱在水泵柜东边、靠画面右边：牌子往左长（首页嵌着时原来右半截出了框、被收起）
     { const c = cabTop(); ovCab.position.set(c[0], c[1] - 0.2, c[2]); }
     // 牌子按镜头收放：① 变频器牌只在看变频器那一站、水泵 / 温差牌只在看水泵那一站；③ 变频器牌只在第 5 步，泵牌全局段收起（只挂两头的位置牌）
     const ti = tourI();

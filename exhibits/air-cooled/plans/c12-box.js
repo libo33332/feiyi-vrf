@@ -168,6 +168,10 @@ export function mountBox(ctx, { M, isNew, pre = "c1b" }) {
     hand(null);
     // 箱门关着时，箱里的名字牌别透过门露出来
     if (FB.t < 0.85 && w.userData.label) w.userData.label.userData.hidden = true;
+    // 箱子的「点击开门」牌只在 ② 推荐产品、④ 装这个箱子那几步出（11-18 晚首页嵌着自测：第 5 条 ④ 装 FQ24 那几步这块牌飘在画面边上、压在进度卡旁边）
+    { const st = LIB.stage === 4 ? LIB.plan?.steps?.[window.__lib?.S?.step ?? -1] : null;
+      const mine = !!st?.show?.some((k) => k.startsWith(pre));
+      if (FB.tag) FB.tag.userData.pieceVis = on && (LIB.stage === 3 || (LIB.stage === 4 && mine)); }
   }
   return { FB, w, p30, tip, hand, c485, w485, W485, leds, spot, tick, fbBox, ebAndBox, blink: () => [p30, w] };
 }
