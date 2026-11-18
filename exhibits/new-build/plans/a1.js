@@ -36,25 +36,31 @@ export default function planA1(ctx) {
   const wxTmr = sprite(drawWeather("天气预报 · 明天", "26 ℃", "多云 · 比最热天凉快"), 0.8, 0.28);
   SIG.add(wxTmr);
   item(() => LIB.fx && LIB.fxT > 0.02, [M], wxTmr);
-  // 本条的云：A 楼东墙（x = −2）外 2.2 m、约 B1 顶板高（2026-11-17 晚照第 2、4 条挪到楼外：11-13 用户「云放在建筑外面，别让客户误以为是加装的」；
-  //   原来在 1# 主机控制柜东边上方、B1 楼里。1# 主机控制柜门朝东，挪到它那一侧的外墙外，照 a4.js 的 CLOUD6 那样低、近）
-  const CLOUD1 = [0.2, 3.3, -1.0];
+  // 本条的云：A 楼东墙（x = −2）外 2.6 m、室外地坪（3.8 m）上面的半空（2026-11-17 晚照第 2、4 条挪到楼外：11-13 用户「云放在建筑外面，别让客户误以为是加装的」；
+  //   11-18 再抬高：原来 3.3 m 比室外地坪还低，从南边看剖面像埋在地下；抬到地坪上面 1.4 m，全局一屏框 B1 机房 + 云还不太空）
+  const CLOUD1 = [0.6, 5.2, 0.2];
+  const S_DIR = [0.22, 0.2, 1]; // 全局从南边、略偏东、略高看剖面（前墙落下），照第 2 条 a2.js：不隔着楼板看 B1
   // 柜子局部 [x, y, z] → 世界：x → 往北（-z）、z → 往东（+x）
   wxTmr.position.set(...V(c1, [-1.15, 1.0, 1.15])); // 1# 主机控制柜东南上方（云挪到楼外以后它还在这里：它是数据来源，不是加装的东西）
   wxToday.position.set(...V(c1, [-1.3, 0.45, 1.0])); // 往南、往下挪，不和柜顶的「出水 7 ℃」牌叠（11-09 走查 p01-1）
   const row = mountRow(ctx, { modes: [M], inCab: isOld }); // 方式二：复制的主机柜里不放 W01P（W01P 在飞奕箱里）
   const box = mountBoxes(ctx, { M, isNew, fxDown: FX1_T.down, fxHand: FX1_T.hand, fxDownSpeed: FX1_T.downSpeed }); // ③ 下发飞线、485 光点的时间、快慢照 a1-fx.js 的分步演示
   const { FB1, FB2 } = box;
-  // ③ 节能效益的分步演示（11-17 晚照第 2 条重写的 5 步）：步骤表、镜头 fx1 / fx1b / fx1p / fx1ci / fx1cbi / a1fxeff / a1fxeffb / a1fxwide、天气飞线、牌子、指引、读数滚动都在 a1-fx.js
-  const fx1 = mountFx1(ctx, { M, isOld, isNew, wxTmr, CLOUD1, FB1, FB2, path485: box.path485 });
+  // ③ 节能效益的分步演示（11-18 照第 2 条改成 6 步）：步骤表、镜头 fx1 / fx1b / fx1p / a1fxwx / fx1ci / fx1cbi / a1fxeff / a1fxeffb / a1fxwide、飞线、牌子、指引、读数滚动都在 a1-fx.js
+  // 「B1 · 制冷机房」位置牌（照第 2 条全局里的楼层牌；第 1 条没有客房，楼上不框）：只在 ③ 演示的全局镜头出（④ 远景场景自己有一块「B1 · 制冷机房」，不再加）
+  const B1_TAG = [-18.6, 2.9, 1.2];
+  item(() => LIB.plan?.mode === M && LIB.stage === 5 && LIB.fx && !!LIB.fxWide, [M], X.tag(world, "B1 · 制冷机房（地下一层）", B1_TAG, "tag tag-floor"));
+  const fx1 = mountFx1(ctx, { M, isOld, isNew, wxTmr, CLOUD1, FB1, FB2, path485: box.path485, tip1: box.tip1, S_DIR, B1_TAG });
 
   // ---------- 镜头（自动取景：box 要框住的东西，dir 从哪个方向看） ----------
-  VIEW.chl1 = () => ({ box: union(chlBox(0), cabBox(c1, 0.3), ptBox(wxToday.position.toArray(), 0.45)), dir: [1, 0.42, 0.62] });
-  VIEW.up1 = () => ({ box: union(cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), ptBox(CLOUD1, 0.55)), dir: [0.7, 0.6, 1] });
-  VIEW.up1b = () => ({ box: union(cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), cabBox(FB1, 0.55), cabBox(FB2, 0.55), ptBox(CLOUD1, 0.55)), dir: [0.7, 0.6, 1] }); // 方式二：两个飞奕箱顶的天线都连云
+  // ① 打开就是这个镜头。11-18 用户：「初始化 默认的角度不行，前面有遮挡物（虽然做了透明处理）」——原来从东边高处（仰角 0.42）往下看，
+  //   隔着 1F 楼板（虚化成半透明）；压低到 B1 层高以内看主机和控制柜（仰角 0.16），前面只有落下的东墙
+  VIEW.chl1 = () => ({ box: union(chlBox(0), cabBox(c1, 0.3), ptBox(wxToday.position.toArray(), 0.45)), dir: [1, 0.16, 0.3] }); // 往东偏：0.62 时正前方隔着虚化的水泵立管、0.45 时隔着东墙边那根总立管
+  VIEW.up1 = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), ptBox(CLOUD1, 0.6)), dir: S_DIR }); // ④ 最后「2 处都装好」上云：照第 2 条 b2up 从南边看剖面
+  VIEW.up1b = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), cabBox(FB1, 0.55), cabBox(FB2, 0.55), ptBox(CLOUD1, 0.6)), dir: S_DIR }); // 方式二：两个飞奕箱顶的天线都连云
   VIEW.row = row.view;
   // 全局（P.wide）：这一条涉及的地方都在 B1 机房——两台主机和它们的控制柜、云（方式二连两个飞奕箱）。④ 只有第 1 步出（都在机房里，不换地方）
-  VIEW.a1wide = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), ...(isNew() ? [cabBox(FB1, 0.4), cabBox(FB2, 0.4)] : []), ptBox(CLOUD1, 0.55)), dir: [0.7, 0.6, 1] });
+  VIEW.a1wide = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), ...(isNew() ? [cabBox(FB1, 0.4), cabBox(FB2, 0.4)] : []), ptBox(CLOUD1, 0.7)), dir: S_DIR });
 
   // ---------- ④ 预设与安装（2026-11-17 晚照第 2 条 a2.js：第 1 步总览「要装 2 处」，之后每步开头「第 N 处｜」，最后「2 处都装好」上云） ----------
   // 第 1 步总览：全局一屏（a1inst0：两台主机、两个控制柜，方式二连两个飞奕箱；④ 第 1 步云还没装，不框云），两台主机的两处合一块编号牌（照 a2.js：
@@ -67,7 +73,7 @@ export default function planA1(ctx) {
     item(() => ovOn() && isOld(), [M], X.tag(world, loc(`${B1} · 1#、2# 主机控制柜里面`, "<b>①</b> <b>②</b> 各一套 W01P + 30W开关电源"), OV_AT, "tag tag-main tag-lib tag-note"));
     item(() => ovOn() && isNew(), [M], X.tag(world, loc(`${B1} · 1#、2# 主机旁边的飞奕箱里`, "<b>①</b> <b>②</b> 各一套 W01P + 30W开关电源"), OV_AT, "tag tag-main tag-lib tag-note"));
   }
-  VIEW.a1inst0 = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), ...(isNew() ? [cabBox(FB1, 0.35), cabBox(FB2, 0.35)] : [])), dir: [0.7, 0.6, 1], pad: 1.06 });
+  VIEW.a1inst0 = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(ctx.c2, 0.3), ...(isNew() ? [cabBox(FB1, 0.35), cabBox(FB2, 0.35)] : [])), dir: S_DIR, pad: 1.06 }); // 照第 2 条 b2inst0 从南边看剖面
   const OV_STEP = (way) => ({ text: way === "new" ? "这一条要装 2 处：B1 机房两台主机旁边各挂一个飞奕箱，里面装 W01P；一步步看" : "这一条要装 2 处：B1 机房两台主机的控制柜里各加一套 W01P；一步步看",
     show: ["a1ov"], cam: "a1inst0", doors: [], phase: "先看全局：要装 2 处" });
   // 「第 N 处｜」前缀（全角竖线：plan-library.js 安装进度卡的正则只认全角）；按产品装在哪台主机编号：1# 主机那一处、2# 主机那一处
@@ -97,9 +103,9 @@ export default function planA1(ctx) {
     ways: [
       { key: "old", name: "原有柜子里加装", steps: [
         OV_STEP("old"),
-        siteStep(1, { text: "打开 1# 主机控制柜：上面装满了，在柜子下部 I/O 板右边、原有端子排左边加一段导轨", show: ["rail1"], cam: "in1lo", at: 'B1 机房', doors: ["c1"], phase: "柜子下部加导轨" }),
-        siteStep(1, { text: "W01P 卡上导轨，右边紧挨着装 30W开关电源：从原有端子排取 220V，转成 24V 给 W01P 供电", show: ["w1"], cam: "in1lo", at: 'B1 机房', doors: ["c1"], phase: "卡装 W01P + 30W开关电源" }),
-        siteStep(1, { text: "接 485 线（绿）：W01P 沿线槽接到主控板 485 口，读主机运行数据、改出水温度", show: ["w1w"], cam: "in1w", at: 'B1 机房', doors: ["c1"], hand: true, phase: "接 485 线" }),
+        // 11-18 用户：「预设与安装你也没有参照着改」——照第 2 条 a2.js 的 OLD_STEPS：加导轨、卡 W01P + 电源、接电并成一步（原来分两步），这几步的话和第 2 条一字不差
+        siteStep(1, { text: "打开 1# 主机控制柜，下部空位卡导轨、挂上 W01P 和 30W开关电源，再接线：原有端子排 220V → 电源 → 24V → W01P", show: ["rail1", "w1"], cam: "in1lo", at: 'B1 机房', doors: ["c1"], phase: "卡装 W01P + 30W开关电源，接电" }),
+        siteStep(1, { text: "接 485 线（绿）：W01P 底下 485 端子沿线槽接到主控板 485 口，读主机运行数据、改出水温度", show: ["w1w"], cam: "in1w", at: 'B1 机房', doors: ["c1"], hand: true, phase: "接 485 线" }),
         siteStep(1, { text: "柜顶装 4G 吸盘天线，天线线沿柜壁引到 W01P；通电后 W01P 指示灯亮", show: ["ant1"], cam: "ant1v", at: 'B1 机房', doors: ["c1"], phase: "装 4G 天线，通电" }),
         siteStep(2, { text: "2# 主机同样在控制柜下部装一套：导轨、W01P + 30W开关电源、485 线、4G 天线", show: ["rail2", "w2", "w2w", "ant2"], cam: "in2lo", at: 'B1 机房', doors: ["c1", "c2"], phase: "2# 主机同样一套" }),
         { text: "2 处都装好：两台 W01P 经 4G 连到飞奕云平台，主机出水跟着天气自动调", show: ["cloud"], cam: "up1", at: '楼外 · 飞奕云平台', pt: CLOUD1, doors: ["c1", "c2"], phase: "通电上云" },

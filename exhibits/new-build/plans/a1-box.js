@@ -307,5 +307,6 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
     }
   }
   // path485：1# 箱子 485 线的路径（G 的坐标，0 在 W01P、1 在主控板），第 1 条 ③ 分步演示在上面另画一颗大光点（plans/a1-fx.js，2026-11-16）
-  return { FB1, FB2, tick, path485: { parent: B[0].G, curve: B[0].c485 } };
+  // tip1：1# 箱子顶上 4G 天线尖（第 1 条 ③ 第 3 步「W01P 把出水报上云」的蓝点从这里出发，2026-11-18）
+  return { FB1, FB2, tick, path485: { parent: B[0].G, curve: B[0].c485 }, tip1: B[0].tip };
 }
