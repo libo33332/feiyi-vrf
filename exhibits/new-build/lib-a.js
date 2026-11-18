@@ -234,6 +234,7 @@ export function buildLibA(X, ctx0) {
   const SPOT_M = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }); // ② 柜子下部空位的绿框（每帧一闪一闪）
   updates.push(() => (SPOT_M.opacity = 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(performance.now() / 200))));
   const termTags = []; // ④ 装 W01P + 30W开关电源那一步的端子小字（sharedTick 里按步骤开关）
+  const ovCabSpot = () => LIB.plan?.ovCabBlink === false && LIB.way !== "new" && ovNow(); // ④ 总览（方式一、不闪柜子的方案）：主机控制柜里的空位亮出来（ovNow 在下面定义，这里只在每帧调）
   const W01P_LABELS = []; // W01P 名字牌：④ 装它那一步挪到左边，不压顶上那段 24V 线
   // 30W开关电源的名字牌：方案库小投资第 1～4 条（LOC_MODES）里收起（2026-11-18 用户截图圈出 ② 柜底这块：「字也看不清，没必要的话就去掉」）。
   //   灰色小字（tag-dim）贴在柜子底边，看不清；电源是什么、给谁供电，柜顶的配套牌、下面的产品卡片已经写了，② 里电源自己会闪，④ 装的那一步有 L / N / +V / −V 端子小字
@@ -301,15 +302,19 @@ export function buildLibA(X, ctx0) {
       item(stepW, W_S, t485); }
     // 原厂 DC 24V 电源（灰盒子）11-13 用户定删掉（chiller-panels.js），这里不用再藏
     // ② 现场预设：柜子下部的空位（I/O 板右边、原有端子排左边）一个半透明绿框，一闪一闪（照第 3、4 条 4# 柜的空位；步骤键 w n spot，第 1、2、4 条方式一的 ② 用）
+    let spot = null;
     { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.05), SPOT_M);
+      spot = m;
       m.position.set(-0.023, 0.1, 0.037);
       m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: "#1f9a50", toneMapped: false })));
       cc.inside.add(m);
       const st = locSwap(X.tag(cc.inside, "<b>已有：</b>柜子上部装满了 · 下部这里空着", [-0.023, -0.03, 0.08], "tag tag-main tag-lib tag-note"), loc(`${B1} · ${n}# 主机控制柜下部`, "<b>已有空位</b>：上部装满了，W01P 装这里"));
       updates.push((dt, cam, mode) => (st.position.y = LIB.open && LOC_MODES.includes(mode) && LIB.stage !== 5 ? 0.05 : -0.03)); // 写了位置变两行：贴在绿框下半截（原来在框下面，② 近景压到讲解条被收起，11-17）
-      item(`w${n}spot`, W_S, m, st); }
+      item(`w${n}spot`, W_S, st);
+      // 这块空位 ④ 总览（方式一）也出：方案写了 ovCabBlink: false（不闪柜子，改成气泡指着柜里的安装位，照第 3 条，11-18）时，下面 ovSpot 换浅蓝、透过柜门看得见
+      item(() => LIB.installed.has(`w${n}spot`) || ovCabSpot(), W_S, m); }
     W01P_LABELS.push({ n, lb: g.userData.label });
-    return { C, cc, ctl, g, leds, hand, n, p30: p30.objs };
+    return { C, cc, ctl, g, leds, hand, n, p30: p30.objs, spot }; // spot：柜子下部的空位（方案拿去当 ④ 总览气泡的目标）
   });
   const c1 = W01[0].cc, c2 = W01[1].cc;
   // 原有设备、柜子的名字牌补位置（不写作用）：主机、主机控制柜 / 配电柜、配电室 4# 柜、4# 柜旁的飞奕箱
@@ -546,7 +551,8 @@ export function buildLibA(X, ctx0) {
   // 预留位换浅蓝占位框：group 里的网格（MeshBasicMaterial）总览时换成浅蓝、一亮一暗，离开总览换回原样（② 现场预设照旧绿色）；
   //   userData.ovOnly 的网格只在总览出（例：配电室墙上那圈虚线框加一块半透明底，远看才看得见）
   const OV_BLUE = new THREE.Color("#8fd0ff");
-  const ovSpot = (group) => {
+  //   opts.xray：总览时不被柜门、管子挡（关深度测试、最后画），离开总览还原（柜子里的空位用；11-18）
+  const ovSpot = (group, opts = {}) => {
     const mats = [];
     group.traverse((o) => { if ((o.isMesh || o.isLine) && o.material?.color && !mats.some((m) => m.m === o.material)) mats.push({ m: o.material, color: o.material.color.clone(), opacity: o.material.opacity, transparent: o.material.transparent }); });
     let was = false;
@@ -557,12 +563,14 @@ export function buildLibA(X, ctx0) {
         for (const x of mats) x.m.color.copy(OV_BLUE), (x.m.transparent = true), (x.m.opacity = x.opacity < 0.6 ? 0.25 + 0.45 * k : 0.6 + 0.4 * k);
       } else if (was) for (const x of mats) x.m.color.copy(x.color), (x.m.opacity = x.opacity), (x.m.transparent = x.transparent);
       group.traverse((o) => { if (o.userData.ovOnly) o.visible = on; });
+      if (opts.xray && on !== was) group.traverse((o) => { if (o.material) (o.material.depthTest = !on), (o.renderOrder = on ? 30 : 0); });
       was = on;
     });
   };
   // ④ 卡装：不在 X.pieces 里、但也要「挂上沿 → 压下卡扣」的件（ctx.psu 画的 75W开关电源、空气开关这类自己建的组）：方案用 ctx.snapAlso(组, 步骤键) 登记（11-18 第 3 条照第 1 条）
   const SNAP_EXTRA = [];
   const snapAlso = (g, key) => { if (g?.isObject3D && key) (g.userData.key = key), (g.userData.home ??= g.position.y), SNAP_EXTRA.push(g); return g; };
+  for (const w of W01) if (w.spot) ovSpot(w.spot, { xray: true }); // 主机控制柜里的空位：总览时浅蓝、透过柜门看得见（只在 ovCabSpot 时出）
   // ---------- 读进四条方案 ----------
   const ctx = { ...ctx0, X, THREE, LIB, R, locSwap, newBox, ovNow, ovSpot, snapAlso, box, door, DOORS, roomRow, item, anim, cable, wire, psu, psu30, P30, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, partBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];
