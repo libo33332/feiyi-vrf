@@ -319,12 +319,16 @@ export default function planA9(ctx) {
   const ALL = SL.flatMap((s) => [`d${s.j}`, `o${s.j}`, `n${s.j}`, `c${s.j}`, `w${s.j}`]);
   const STOPS = SL.map((s) => `s${s.j}`);
   const rest = (extra = []) => SL.slice(1).flatMap((s) => [`d${s.j}`, `o${s.j}`, `n${s.j}`, `c${s.j}`, `w${s.j}`, ...extra.map((e) => `${e}${s.j}`)]);
-  const swapSteps = [
-    { text: "冷冻泵 1#：关进出口阀门、断电，拆下进出水法兰和电机线", show: ["d0", "cut"], cam: "b9p0", doors: [] },
-    { text: "顶板吊梁上挂手拉葫芦，把旧泵吊起、沿吊梁移出机房", show: ["o0"], cam: "b9lift0", doors: [] },
-    { text: "新的高效水泵吊进来，落在原基础上，对正进出水口", show: ["n0"], cam: "b9lift0", doors: [] },
+  // ④（11-18 照第 3 条）：第 1 步总览「要装 N 处」，之后每步开头「第 N 处｜」，最后「N 处都装好」试运行。方式一 4 处 = 4 台常用泵；方式二 5 处 = 新配电箱 + 4 台常用泵
+  const siteStep = (n, st) => ({ ...st, text: `第 ${n} 处｜${st.text}`, at: st.at ?? "B1 机房" }); // 全角竖线：plan-library.js 安装进度卡的正则只认全角
+  const swapSteps = (n) => [
+    siteStep(n, { text: "冷冻泵 1#：关进出口阀门、断电，拆下进出水法兰和电机线", show: ["d0", "cut"], cam: "b9p0", doors: [], phase: "关阀断电、拆法兰和电机线" }),
+    siteStep(n, { text: "顶板吊梁上挂手拉葫芦，把旧泵吊起、沿吊梁移出机房", show: ["o0"], cam: "b9lift0", doors: [], phase: "吊走旧泵" }),
+    siteStep(n, { text: "新的高效水泵吊进来，落在原基础上，对正进出水口", show: ["n0"], cam: "b9lift0", doors: [], phase: "吊进高效水泵" }),
   ];
-  const runStep = { text: "开阀、通电试运行：查转向、电流、振动", show: ["run"], cam: "b9all", doors: [] };
+  const OV_STEP = (way) => ({ text: way === "new" ? "这一条要装 5 处：两组水泵中间立一个新配电箱，4 台常用泵各换一台高效水泵（备用泵不换）；一步步看" : "这一条要装 4 处：冷冻泵 1#、2#、冷却泵 1#、2# 各换一台高效水泵（备用泵不换）；一步步看",
+    show: ["a9ov"], cam: "b9inst0", doors: [], phase: way === "new" ? "先看全局：要装 5 处" : "先看全局：要装 4 处" });
+  const runStep = (n) => ({ text: `${n} 处都装好：开阀、通电试运行，查转向、电流、振动`, show: ["run"], cam: "b9all", at: "B1 机房", doors: [], phase: "试运行" });
   const plan = {
     v2: true,
     std: true, // 打开 lib-a.js 里照小投资第 1～4 条做的那几样（牌子写位置、说明不被进度卡挡；这一条没有飞奕产品，② 不闪、不卡装）
@@ -356,12 +360,13 @@ export default function planA9(ctx) {
           6: { say: "填水泵总台数、其中常用的台数：常用的换高效泵（浅色），电机线接回原有柜子；备用的不换（灰色）。" },
         },
         steps: [
-          ...swapSteps,
-          { text: "接进出水法兰（常用水泵对应一个）", show: ["c0", "rule"], cam: "b9p0", doors: [] },
-          { text: "电机线接回客户原有的柜子：原来那根电机线接到新泵电机上，另一头照旧在配电室 4# 柜里，不用另拉线", show: ["w0"], cam: "b9run", doors: [] },
-          { text: "打开 4# 柜核对：冷冻泵 1# 这一路照旧接在原有的变频器上，按新电机的铭牌核对电流和保护设定", show: ["chk"], cam: "b9c4", doors: [] },
-          { text: "冷冻泵 2#、冷却泵 1#、2# 同样换：冷冻泵 2# 接回 4# 柜的变频器，冷却泵 1#、2# 接回 5# 柜原有的启动回路；两台备用泵 3# 不常开，不换", show: rest(), cam: "b9all", doors: [] },
-          runStep,
+          OV_STEP("old"),
+          ...swapSteps(1),
+          siteStep(1, { text: "接进出水法兰（常用水泵对应一个）", show: ["c0", "rule"], cam: "b9p0", doors: [], phase: "接进出水法兰" }),
+          siteStep(1, { text: "电机线接回客户原有的柜子：原来那根电机线接到新泵电机上，另一头照旧在配电室 4# 柜里，不用另拉线", show: ["w0"], cam: "b9run", doors: [], phase: "电机线接回原有柜子" }),
+          siteStep(1, { text: "打开 4# 柜核对：冷冻泵 1# 这一路照旧接在原有的变频器上，按新电机的铭牌核对电流和保护设定", show: ["chk"], cam: "b9c4", at: "B1 配电室", doors: [], phase: "4# 柜核对" }),
+          siteStep("2～4", { text: "冷冻泵 2#、冷却泵 1#、2# 同样换：冷冻泵 2# 接回 4# 柜的变频器，冷却泵 1#、2# 接回 5# 柜原有的启动回路；两台备用泵 3# 不常开，不换", show: rest(), cam: "b9all", doors: [], phase: "另外 3 台同样换" }),
+          runStep(4),
         ],
       },
       {
@@ -376,13 +381,14 @@ export default function planA9(ctx) {
           6: { say: "填水泵总台数、其中常用的台数：常用的换高效泵（浅色），接到新加的配电控制箱；备用的不换（灰色）。" },
         },
         steps: [
-          { text: "两组水泵中间的空地上，先立一个新的水泵配电控制箱（不是飞奕产品，不贴飞奕标，按项目配）", show: ["nb"], cam: "b9nb", doors: [] },
-          { text: "从配电室引一路电源到新配电箱：电缆从柜顶上方的桥架下来，走原有的地面电缆槽", show: ["nfeed"], cam: "b9feed", doors: [] },
-          ...swapSteps,
-          { text: "接进出水法兰；新泵的电机线接到新配电箱（常用水泵对应一个）", show: ["c0", "rule", "w0"], cam: "b9nbw", doors: [] },
-          { text: "原有柜子里冷冻泵 1# 那一路停用：4# 柜里这台变频器断电、挂「停用」牌，原来那根电机线不再用", show: ["s0"], cam: "b9c4", doors: [] },
-          { text: "冷冻泵 2#、冷却泵 1#、2# 同样换，都接到新配电箱；4# 柜另一台变频器、5# 柜两路启动回路停用；两台备用泵 3# 不常开，不换", show: rest(["s"]), cam: "b9all", doors: [] },
-          runStep,
+          OV_STEP("new"),
+          siteStep(1, { text: "两组水泵中间的空地上，先立一个新的水泵配电控制箱（不是飞奕产品，不贴飞奕标，按项目配）", show: ["nb"], cam: "b9nb", doors: [], phase: "立新配电箱" }),
+          siteStep(1, { text: "从配电室引一路电源到新配电箱：电缆从柜顶上方的桥架下来，走原有的地面电缆槽", show: ["nfeed"], cam: "b9feed", doors: [], phase: "引电源到新箱" }),
+          ...swapSteps(2),
+          siteStep(2, { text: "接进出水法兰；新泵的电机线接到新配电箱（常用水泵对应一个）", show: ["c0", "rule", "w0"], cam: "b9nbw", doors: [], phase: "接法兰、电机线接新箱" }),
+          siteStep(2, { text: "原有柜子里冷冻泵 1# 那一路停用：4# 柜里这台变频器断电、挂「停用」牌，原来那根电机线不再用", show: ["s0"], cam: "b9c4", at: "B1 配电室", doors: [], phase: "原有回路停用" }),
+          siteStep("3～5", { text: "冷冻泵 2#、冷却泵 1#、2# 同样换，都接到新配电箱；4# 柜另一台变频器、5# 柜两路启动回路停用；两台备用泵 3# 不常开，不换", show: rest(["s"]), cam: "b9all", doors: [], phase: "另外 3 台同样换" }),
+          runStep(5),
         ],
       },
     ],
