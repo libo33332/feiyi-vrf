@@ -80,8 +80,9 @@ export const sensorOf = (key) => SENSOR[key === 'wired' ? 'wired' : 'battery'];
 // 11-18 上午用户截图：「加上 描述，比如 条件： 优点：」——两段改成 条件（装这一款要什么）和 优点（好在哪），原来「适合」那句并进优点；
 //   卡片标题去掉「床头右边墙上」（用户圈了「删掉」：位置在墙上那块牌子和讲解里已经说了）。词还是上面那几句，不新加依据
 const CARD_COLS = [
-  { key: 'battery', name: '4G低功耗温湿度', kind: '电池款', need: ['电池供电，约 2 年一换，不用插座'], good: ['不用布线', '已装修好、没插座的房间也能装'] },
-  { key: 'wired', name: '4G温湿度', kind: '插电款', need: ['要有 220V 插座（配适配器）'], good: ['不用换电池，数据报得更勤', '适合有插座、要长期用的房间'] },
+  // 11-18 下午用户截图：每列三行「条件：… / 优点：… / 适合：…」，名字和内容在同一行（原来「条件」「优点」是单独一行的小标签，适合并进了优点）
+  { key: 'battery', name: '4G低功耗温湿度', kind: '电池款', rows: [['条件', '电池供电，约 2 年一换，不用插座'], ['优点', '不用布线'], ['适合', '已装修好、没插座的房间']] },
+  { key: 'wired', name: '4G温湿度', kind: '插电款', rows: [['条件', '要有 220V 插座（配适配器）'], ['优点', '不用换电池，数据报得更勤'], ['适合', '有插座、要长期用的房间']] },
 ];
 // ④ 安装里客房那两步（第 2、4 条共用，2026-11-17 下午用户）：
 //   「4F 客房的安装 重复了 不要了」——4F 那台不另讲、不飞镜头，键 r2 / r2p 并进 3F 那步一起装上（后面「通电上云：两台 4G 温湿度」、③ 演示 4F 最不利房间、⑤ 照旧有它）；
@@ -208,7 +209,7 @@ const PICK_I = { battery: 0, wired: 1 }; // sensorPick 的 opts 顺序
 // ask：④ 安装「先选」那一步（a2pick）。卡片更醒目（字大一号、阴影重一点，不加蓝色光环），选中那列蓝边、没选那列淡一层，
 //   底下一个实心蓝的「确认用 xx，继续安装 ›」按钮：带 data-lib-fwd，plan-library.js 的点击处理就是右边 › 下一步（不在哪一列里面，免得被当成点了那一列）
 function cardHtml(pick, floor, ask) {
-  const col = (c) => `<div class="c${c.key === pick ? ' on' : ''}" data-lib-pick="${PICK_I[c.key]}" title="${c.key === pick ? '现在选的' : `点一下换成${c.kind}`}"><div class="h"><b>${esc(c.name)}</b><small>${esc(c.kind)}</small>${c.key === pick ? '<i>✓ 已选</i>' : ''}</div><div class="lb">条件</div>${c.need.map((v) => `<div class="r">${esc(v)}</div>`).join('')}<div class="lb">优点</div>${c.good.map((v) => `<div class="r">${esc(v)}</div>`).join('')}</div>`;
+  const col = (c) => `<div class="c${c.key === pick ? ' on' : ''}" data-lib-pick="${PICK_I[c.key]}" title="${c.key === pick ? '现在选的' : `点一下换成${c.kind}`}"><div class="h"><b>${esc(c.name)}</b><small>${esc(c.kind)}</small>${c.key === pick ? '<i>✓ 已选</i>' : ''}</div>${c.rows.map(([k, v]) => `<div class="r"><span class="lb">${esc(k)}：</span>${esc(v)}</div>`).join('')}</div>`;
   const foot = ask
     ? `<div class="f">点一列或墙上的温度计，换一种</div><button type="button" class="ok" data-lib-fwd title="装这一种，进下一步">确认用 ${esc(sensorOf(pick).short)}，继续安装 ›</button>`
     : '<div class="f">点卡片或墙上的温度计切换</div>';
@@ -268,7 +269,8 @@ export function roomExtras(ctx, schemes = [5, 7], { same = false } = {}) {
     // 对比卡 + 一排三样 + 下面的名牌。卡片字号固定、不算进框里：框只到卡片底边上面一截（2.35 m），镜头近，三样大（原来框到卡片顶 2.74 m，三样只有三十来像素）；卡片往上长、在框顶以上
     ctx.VIEW.b2cmp3 = () => ({ box: B3([TH_B - 0.35, FLOORS[2] + 1.2, -3.0], [TH_W + 0.35, FLOORS[2] + 2.35, -2.6]), dir: [0.1, 0.05, 1], pad: 1.03 });
     // ④ 安装「先选」那一步：同上，框顶再高一截（卡片字大一号、底下多一个确认按钮，卡片高了，往上留地方，免得碰顶被让路规则收起）
-    ctx.VIEW.b2pick3 = () => ({ box: B3([TH_B - 0.35, FLOORS[2] + 1.2, -3.0], [TH_W + 0.35, FLOORS[2] + 2.5, -2.6]), dir: [0.1, 0.05, 1], pad: 1.03 });
+    //   11-18 第 4 条自查：卡片字大以后比框宽，镜头对着框中间、卡片偏到左上、温度计在下面一小块。框改成把整张卡（宽 CARD.x0 ~ x1 再放宽一截、高到卡顶 + 确认按钮）都框进来，正对着看
+    ctx.VIEW.b2pick3 = () => ({ box: B3([CARD.x0 - 0.45, FLOORS[2] + 1.25, -3.0], [CARD.x1 + 0.45, FLOORS[2] + CARD.y1 + 0.35, -2.6]), dir: [0, 0.04, 1], pad: 1.06 });
     const th = (fi) => () => ({ box: B3([TH_B - 0.3, FLOORS[fi] + 1.2, -3.0], [TH_W + 0.3, FLOORS[fi] + 1.9, -2.5]), dir: [0.12, 0.1, 1] }); // ④ 安装：一排三样（只出选中的那台）
     ctx.VIEW.b2th3 = th(2);
     ctx.VIEW.b2th4 = th(3);
@@ -307,7 +309,8 @@ export function roomExtras(ctx, schemes = [5, 7], { same = false } = {}) {
   item(cardOn, schemes, card.tag);
   // 名牌：一排三样各自正下方（同一高度，在线的下面），对比时出；两台的名牌能点（带 data-lib-pick，和卡片、底部按钮一样）
   const nameTag = (fi, text, x, pick) => {
-    const t = X.tag(world, text, [x, FLOORS[fi] + ROW_Y - 0.24, -2.9], `tag tag-main tag-lib a2kind${pick == null ? ' a2kind-sock' : ''}`);
+    // 插座的名字往下挪一截（11-18 自查：三块小牌同一高度、各隔 0.24 m，镜头稍远就叠在一起，「原有插座」压着两边的「电池款」「插电款」）
+    const t = X.tag(world, text, [x, FLOORS[fi] + ROW_Y - (pick == null ? 0.36 : 0.24), -2.9], `tag tag-main tag-lib a2kind${pick == null ? ' a2kind-sock' : ''}`);
     if (pick != null) Object.assign(t.element.style, { pointerEvents: 'auto', cursor: 'pointer' }), (t.element.dataset.libPick = String(pick)), (t.element.title = `点一下换成${text}`);
     item(() => compare() && !rowNow(), schemes, t);
     return t;
