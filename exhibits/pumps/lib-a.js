@@ -81,10 +81,10 @@ export function buildLibA(X, ctx0) {
       if (i === pts.length - 1) { path.add(new THREE.LineCurve3(from, corner)); break; }
       const a = corner.clone().sub(pts[i - 1]), b = pts[i + 1].clone().sub(corner);
       const cut = Math.min(bend ?? Math.max(r * 3, 0.003), a.length() * 0.45, b.length() * 0.45);
-      const p0 = corner.clone().sub(a.normalize().multiplyScalar(cut)), p1 = corner.clone().add(b.normalize().multiplyScalar(cut));
-      if (from.distanceTo(p0) > 1e-5) path.add(new THREE.LineCurve3(from, p0));
-      path.add(new THREE.QuadraticBezierCurve3(p0, corner.clone(), p1));
-      from = p1;
+      const q0 = corner.clone().sub(a.normalize().multiplyScalar(cut)), q1 = corner.clone().add(b.normalize().multiplyScalar(cut)); // 别叫 p1：会盖掉上面 import 的方案 p1
+      if (from.distanceTo(q0) > 1e-5) path.add(new THREE.LineCurve3(from, q0));
+      path.add(new THREE.QuadraticBezierCurve3(q0, corner.clone(), q1));
+      from = q1;
     }
     const len = path.getLength();
     const mesh = new THREE.Mesh(new THREE.TubeGeometry(path, Math.min(900, Math.max(12, Math.ceil(len / 0.0015))), r, 8, false), wireMat(color, glow));
