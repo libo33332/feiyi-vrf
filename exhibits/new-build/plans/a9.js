@@ -18,6 +18,14 @@ import { THREE } from "../kit/exhibit-kit.js";
 import { block, pipe, mat, M as MAT } from "../kit/equipment.js";
 import { cloneTinted, placeLike, hoist, ring, ease } from "./a9-swap.js";
 import { mountCab5, CAB5 } from "./a7-cab5.js";
+import { span } from "../fx-steps.js";
+import { FX_TABLE } from "../plan-fx-table.js";
+import { TL, S9, fx9, inSpan, camAt } from "./a9-fx.js";
+import { loc, loc1, B1, PD } from "./loc-tag.js";
+import { createGuide } from "../fx-guide.js";
+// 2026-11-18 晚照小投资第 1～4 条的标准改（用户：「参考着这里的标准进行优化其他的小场景」）：这一条 products 空着（高效水泵不是飞奕产品），② 忽闪、卡导轨用不上不做；
+//   牌子先写在哪（loc-tag.js）；镜头不隔楼板（B1 近景仰角 0.16、远景从南边看剖面）；③ 改成点着翻的 4 步（plans/a9-fx.js：旧泵 → 换一台 → 4 台一起 → 结果）；
+//   ④ 第 1 步总览「要装 N 处」（每台常用泵的基础浅蓝一亮一暗，方式二再加新配电箱的预留位），之后「第 N 处｜」，最后「N 处都装好」试运行。
 
 export const META = { mode: 13, name: "水冷机组 · 更换老旧的YE3以下能效水泵", products: [] };
 
@@ -25,8 +33,15 @@ export const NEW_PUMP = "#e9eef3"; // 新泵颜色（第 10 条的新主机另�
 const ROW_MAX = 8;
 
 export default function planA9(ctx) {
-  const { X, LIB, world, anim, door, PUMPS, PUMP_ON, DUTY4, AX0, VIEW, cabBox, pulse, box } = ctx;
+  const { X, LIB, world, anim, door, PUMPS, PUMP_ON, DUTY4, AX0, VIEW, cabBox, pulse, box, item } = ctx;
   const M = META.mode;
+  const S_DIR = [0.22, 0.2, 1], LOW = [0.3, 0.16, 1]; // 远景从南边看剖面；B1 近景仰角 0.16（照第 3 条）
+  const fxNow9 = () => LIB.open && LIB.stage === 5 && LIB.fx && LIB.plan?.mode === M;
+  const playing9 = () => fxNow9() && LIB.fxT < TL.dur;
+  const wide9 = () => playing9() && !!LIB.fxWide;
+  const inStep9 = (i) => inSpan(LIB, M, [TL.at[i], TL.at[i + 1]]);
+  // ③ 演示里这台泵还是旧的吗（第 1 步全是旧的；第 2 步冷冻泵 1# 换；第 3 步另外 3 台换）
+  const fxOld = (j) => playing9() && LIB.fxT < (j === 0 ? TL.one[0] + 0.5 : TL.all[0] + 0.5);
   const isNew = () => LIB.way === "new"; // 方式二「新加配电箱」；否则方式一「接回原有柜子」
   const tourI = () => LIB.tourI ?? 0;
   const V3 = THREE.Vector3;
@@ -60,8 +75,8 @@ export default function planA9(ctx) {
     sl.green = [ring(G, P.outlet, "y", 0.14, "#22c55e"), ring(G, P.inlet, "z", 0.14, "#22c55e")];
     // 牌子
     const hy = 1.25 + (j % 2) * 0.36; // 相邻两台的牌子一高一低，不叠在一起
-    sl.tOld = T(`<b>${P.name.replace("水泵", "泵")}</b> · YE3 以下`, [x, hy, PZ + 0.45], "tag tag-main tag-lib tag-warn");
-    sl.tNew = T(`<b>高效水泵</b> · 电机 YE4（示意）`, [x, hy, PZ + 0.45], "tag tag-main tag-lib tag-rule");
+    sl.tOld = T(loc1(B1, `<b>${P.name.replace("水泵", "泵")}</b> · YE3 以下`), [x, hy, PZ + 0.45], "tag tag-main tag-lib tag-warn");
+    sl.tNew = T(loc1(B1, `<b>高效水泵</b> · 电机 YE4（示意）`), [x, hy, PZ + 0.45], "tag tag-main tag-lib tag-rule");
     sl.tRun = T(`试运行 · 正常`, [x, hy, PZ + 0.45]);
     // ⑤ 柱状图：泵前面一根柱子，高度按运行功率，换泵后降约 20%
     sl.kw = KW[j];
@@ -73,12 +88,17 @@ export default function planA9(ctx) {
   });
   const SP = SPARE.map((pi) => ({ P: PUMPS[pi], t: T(`<b>${PUMPS[pi].name.replace(/（.*/, "").replace("水泵", "泵")}</b> 备用 · 不换`, [PUMPS[pi].gx, 1.0, PZ + 0.45]) }));
   const BAR_K = 0.15; // 每 kW 柱子高多少米
-  const tTotal = T("", [-9.0, 1.85, PZ + 1.05]);
-  const tShare = T(`水泵约占空调用电 <b>30%</b> · 常用泵天天转`, [-9.0, 2.6, PZ + 0.9]);
-  const tPre = T(`<b>已有：原水泵基础、进出水管道</b><br>新泵按实际流量、扬程选型，装回原位<br>顶板可设吊点，用手拉葫芦吊装`, [-9.0, 2.75, PZ + 0.9], "tag tag-main tag-lib tag-note");
-  const tRule = T(`<b>高效水泵 × 1</b> · 常用水泵对应一个`, [SL[0].x, 1.62, PZ + 0.45], "tag tag-main tag-lib tag-rule");
-  const tNot = T(`高效水泵不是飞奕产品 · 按项目选型采购`, [-9.0, 2.6, PZ + 0.9]);
-  const tCut = T(`关阀、断电 · 拆进出水法兰和电机线`, [SL[0].x, 1.62, PZ + 0.45], "tag tag-main tag-lib tag-warn");
+  const tTotal = T("", [-9.0, 2.45, PZ + 1.05]); // 11-18 从 1.85 抬高：③ 第 1 步和冷冻泵 1# 柱子上的「4 kW」叠在一起（0118-audit 量过）
+  const tShare = T(loc(`${B1} · 冷冻泵、冷却泵`, `水泵约占空调用电 <b>30%</b> · 常用泵天天转`), [-9.0, 2.6, PZ + 0.9]);
+  const tPre = T(loc(`${B1} · 水泵基础`, `<b>已有</b>：原水泵基础、进出水管道 · 新泵按实际流量、扬程选型，装回原位<br>顶板可设吊点，用手拉葫芦吊装`), [-9.0, 2.75, PZ + 0.9], "tag tag-main tag-lib tag-note");
+  const tRule = T(loc(`${B1} · 冷冻泵 1#`, `<b>高效水泵 × 1</b> · 常用水泵对应一个`), [SL[0].x, 1.62, PZ + 0.45], "tag tag-main tag-lib tag-rule");
+  const tNot = T(loc(B1, `高效水泵不是飞奕产品 · 按项目选型采购`), [-9.0, 2.6, PZ + 0.9]);
+  const tCut = T(loc(`${B1} · 冷冻泵 1#`, `关阀、断电 · 拆进出水法兰和电机线`), [SL[0].x, 1.62, PZ + 0.45], "tag tag-main tag-lib tag-warn");
+  // ③ 全局段的位置牌、④ 总览的编号牌
+  const tWide = T(`${B1} · 4 台常用泵｜电机 YE3 以下，天天转`, [-9.0, 2.7, PZ + 0.9], "tag tag-main tag-lib tag-warn");
+  const OV_M = new THREE.MeshBasicMaterial({ color: "#8fd0ff", transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
+  const OV9 = SL.map((sl) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 1.8), OV_M); m.position.set(sl.x, 0.16, PZ); G.add(m); m.visible = false; return m; }); // 每台常用泵的基础上一块浅蓝占位
+  const tOv = SL.map((sl, j) => T("", [sl.x, 1.55 + (j % 2) * 0.36, PZ + 0.45], "tag tag-main tag-lib tag-note"));
 
   // ---------- ⑥ 一排水泵：总台数 n、其中常用 d 台换新泵（浅色），其余备用（灰色，不换） ----------
   const ROW = new THREE.Group();
@@ -222,17 +242,21 @@ export default function planA9(ctx) {
       }
     }
   }
+  ctx.ovSpot?.(SPOT); // ④ 总览（方式二）：预留位换浅蓝、一亮一暗（lib-a.js 的 ovSpot；② 照旧绿色）
+  for (const m of OV9) ctx.ovSpot?.(m, { xray: true });
+  item?.("a9ov", [M]); // 按名字登记步骤键（借用自查用）
   // 牌子
   const TN = "tag tag-main tag-lib tag-note";
   const tTray = T(`<b>已有：地面电缆槽</b> · 4 台常用泵的电机线从这里回配电室`, [-13.0, 0.55, TZ], TN, G2);
   const tCab4 = DUTY4 ? X.tag(DUTY4.g, "", [0, 2.62, 0.2], "tag tag-main tag-lib") : null;
   const tCab5 = X.tag(c5.cab.g, "", [0, 2.62, 0.2], "tag tag-main tag-lib");
-  const tW0 = T(`原来那根电机线接到新泵上 · 另一头照旧在 4# 柜的变频器上`, [SL[0].x - 1.2, 1.0, PZ + 1.3], "tag tag-main tag-lib", G2);
-  const tNB = X.tag(NB.g, `<b>水泵配电控制箱</b>（新加）<br>不是飞奕产品 · 不贴飞奕标 · 按项目配`, [0, 1.32, 0.1], TN);
+  const tW0 = T(loc(`${B1} · 冷冻泵 1#`, `原来那根电机线接到新泵上 · 另一头照旧在 4# 柜的变频器上`), [SL[0].x - 1.2, 1.0, PZ + 1.3], "tag tag-main tag-lib", G2);
+  const tNB = X.tag(NB.g, loc(`${B1} · 两组水泵中间（新加）`, `<b>水泵配电控制箱</b> · 不是飞奕产品 · 不贴飞奕标 · 按项目配`), [0, 1.32, 0.1], TN);
   const tNBin = X.tag(NB.g, `总开关 + 每台新泵一路（示意）`, [0, -0.2, 0.2], "tag tag-main tag-lib");
-  const tSpot = T(`<b>预留</b> · 新的水泵配电控制箱立这里<br>两组水泵中间有空地 · 电源从配电室引`, [NBX, NBY + 1.35, NBZ], TN, G2);
-  const tFeed = T(`从配电室引一路<b>电源</b>到新箱 · 走原有的电缆槽`, [-14.2, 0.55, TZ], "tag tag-main tag-lib", G2);
-  const tNW0 = T(`新泵的电机线接到<b>新配电箱</b>`, [(NBX + SL[0].x) / 2, 0.55, TZ], "tag tag-main tag-lib", G2);
+  const tSpot = T(loc(`${B1} · 两组水泵中间`, `<b>预留</b>：新的水泵配电控制箱立这里 · 电源从配电室引`), [NBX, NBY + 1.35, NBZ], TN, G2);
+  const tFeed = T(loc(`${B1} · 地面电缆槽`, `从配电室引一路<b>电源</b>到新箱 · 走原有的电缆槽`), [-14.2, 0.55, TZ], "tag tag-main tag-lib", G2);
+  const tNW0 = T(loc(`${B1} · 地面电缆槽`, `新泵的电机线接到<b>新配电箱</b>`), [(NBX + SL[0].x) / 2, 0.55, TZ], "tag tag-main tag-lib", G2);
+  const tOvNB = T(loc(`${B1} · 两组水泵中间（新加）`, `<b>①</b> 水泵配电控制箱 · 电源从配电室引`), [NBX, NBY + 1.55, NBZ], TN, G2);
   // 4# 柜自带的「变频器 × 2 · 冷冻泵 / 冷却泵」牌和本条的说法对不上（本条：两台都是冷冻泵的）：本条里收起
   const vfdLabels = () => (X.pieces["变频器"] ?? []).filter((g) => g.userData.cabinet === DUTY4).map((g) => g.userData.label).filter(Boolean);
   let vfdHid = false;
@@ -267,10 +291,16 @@ export default function planA9(ctx) {
 
   // ---------- 镜头 ----------
   const allBox = () => box3([PUMPS[5].gx - 0.7, 0, PZ - 0.9], [PUMPS[0].gx + 0.7, 1.9, PZ + 1.4]);
+  const union3 = (...b) => b.reduce((a, x) => a.union(x));
   const one = (sl) => box3([sl.x - 0.55, 0, PZ - 0.85], [sl.x + 0.55, 1.75, PZ + 0.95]);
   const lift = (sl) => box3([sl.x - 0.6, 0, PZ - 0.85], [sl.x + 0.6, 4.0, PZ + OUT + 0.8]);
-  VIEW.b9all = () => ({ box: allBox(), dir: [0.22, 0.42, 1] });
+  VIEW.b9all = () => ({ box: allBox(), dir: LOW }); // 11-18：原来 [0.22, 0.42, 1]，镜头高过 1F 楼板
   VIEW.b9p0 = () => ({ box: one(SL[0]), dir: [0.55, 0.32, 1] });
+  // ③：4 台常用泵 + 柱子、合计牌；第 2 步冷冻泵 1#；全局从南边看整个 B1（水泵 + 配电室）
+  VIEW.b9fx = () => ({ box: union3(allBox(), box3([-9.4, 0, PZ + 0.8], [-8.6, 2.0, PZ + 1.2])), dir: LOW });
+  VIEW.b9fxp0 = () => ({ box: box3([SL[0].x - 0.7, 0, PZ - 0.85], [SL[0].x + 0.7, 2.0, PZ + 1.3]), dir: [0.45, 0.2, 1], pad: 1.1 });
+  VIEW.b9wide = () => ({ box: union3(allBox(), box3([AX0 - 0.1, 0, -0.4], [AX0 + 0.9, 2.6, 2.6]), box3([-9.6, 2.5, PZ + 0.6], [-8.4, 3.0, PZ + 1.2])), dir: S_DIR });
+  VIEW.b9inst0 = () => ({ box: union3(allBox(), box3([-9.6, 1.3, PZ + 0.2], [-8.4, 2.4, PZ + 0.8])), dir: S_DIR, pad: 1.06 });
   VIEW.b9lift0 = () => ({ box: lift(SL[0]), dir: [0.75, 0.25, 1] });
   VIEW.b9new0 = () => ({ box: one(SL[0]), dir: [0.3, 0.25, 1], pad: 1.1 });
   VIEW.b9row = () => {
@@ -278,13 +308,13 @@ export default function planA9(ctx) {
     return { box: box3([Math.min(rowX(n - 1), isNew() ? NBX : 0) - 0.7, 0, PZ - 0.9], [rowX(0) + 0.7, 1.9, PZ + 1.4]), dir: [0.2, 0.42, 1] };
   };
   // 接电相关的镜头：电机线一路回配电室（俯看）、4# 柜 / 5# 柜开着门往里看（柜门朝东、合页在南：从东、略偏北看）、新箱
-  VIEW.b9run = () => ({ box: box3([AX0 - 0.1, 0, -0.4], [PUMPS[0].gx + 0.7, 2.6, PZ + 1.45]), dir: [0.12, 0.8, 1] });
+  VIEW.b9run = () => ({ box: box3([AX0 - 0.1, 0, -0.4], [PUMPS[0].gx + 0.7, 2.6, PZ + 1.45]), dir: S_DIR }); // 11-18：原来 [0.12, 0.8, 1] 从高处隔着 1F 楼板
   VIEW.b9c4 = () => ({ box: cabBox(DUTY4, 0.5), dir: [1, 0.22, -0.3] });
   VIEW.b9c5 = () => ({ box: cabBox(c5.cab, 0.5), dir: [1, 0.22, -0.3] });
   VIEW.b9nb = () => ({ box: box3([NBX - 1.3, 0, PZ - 0.3], [NBX + 1.3, 2.0, PZ + 1.45]), dir: [0.22, 0.3, 1] });
   VIEW.b9nbIn = () => ({ box: box3([NBX - 0.5, NBY - 0.3, NBZ - 0.15], [NBX + 0.5, NBY + 1.1, NBZ + 0.2]), dir: [0.25, 0.12, 1] });
-  VIEW.b9nbw = () => ({ box: box3([NBX - 0.9, 0, PZ - 0.5], [PUMPS[0].gx + 0.7, 1.75, PZ + 1.45]), dir: [0.2, 0.5, 1] }); // 新箱 → 冷冻泵 1#
-  VIEW.b9feed = () => ({ box: box3([AX0 - 0.1, 0, -0.4], [NBX + 1.0, 2.6, PZ + 1.45]), dir: [0.12, 0.8, 1] });
+  VIEW.b9nbw = () => ({ box: box3([NBX - 0.9, 0, PZ - 0.5], [PUMPS[0].gx + 0.7, 1.75, PZ + 1.45]), dir: LOW }); // 新箱 → 冷冻泵 1#
+  VIEW.b9feed = () => ({ box: box3([AX0 - 0.1, 0, -0.4], [NBX + 1.0, 2.6, PZ + 1.45]), dir: S_DIR });
 
   const ALL = SL.flatMap((s) => [`d${s.j}`, `o${s.j}`, `n${s.j}`, `c${s.j}`, `w${s.j}`]);
   const STOPS = SL.map((s) => `s${s.j}`);
@@ -297,6 +327,10 @@ export default function planA9(ctx) {
   const runStep = { text: "开阀、通电试运行：查转向、电流、振动", show: ["run"], cam: "b9all", doors: [] };
   const plan = {
     v2: true,
+    std: true, // 打开 lib-a.js 里照小投资第 1～4 条做的那几样（牌子写位置、说明不被进度卡挡；这一条没有飞奕产品，② 不闪、不卡装）
+    ovKey: "a9ov", // ④ 总览那一步的步骤键（lib-a.js 的 ovNow）
+    ovCabBlink: false,
+    wide: "b9wide", // ③ 演示的全局段
     mode: M,
     item: "水泵",
     roles: {},
@@ -305,7 +339,7 @@ export default function planA9(ctx) {
       2: { keys: ["pre"], doors: [], cam: "b9all", quiet: true },
       3: { keys: [...ALL, "rule", "not"], doors: [], cam: "b9all", quiet: true },
       4: { say: "跟着「下一步」一步步换。", quiet: true },
-      5: { say: "电机效率高了，同样的水量，每台常用泵运行功率降约 20%。", keys: [], doors: [], cam: "b9all", fx: true, quiet: true },
+      5: { say: FX_TABLE[9].why[0], keys: [], doors: [], cam: "b9fx", fx: true, quiet: true }, // ③ 分步演示的每一步镜头在 a9-fx.js
       6: { keys: [], doors: [], cam: "b9row", row: true, quiet: true },
     },
     // 两种装法（plan-library.js 的 ways）：按接电分。柜门不写在 doors 里：镜头到 4# 柜 / 5# 柜 / 新箱那一站时本条 tick 里开门，别的站关着
@@ -352,7 +386,7 @@ export default function planA9(ctx) {
         ],
       },
     ],
-    fx: { text: "4 台常用泵换成高效水泵：冷冻泵 4 → 3.2 kW、冷却泵 5.5 → 4.4 kW，合计 19 → 15.2 kW（示意）", dur: 3.4 },
+    fx: fx9({ text: "4 台常用泵换成高效水泵：冷冻泵 4 → 3.2 kW、冷却泵 5.5 → 4.4 kW，合计 19 → 15.2 kW（示意）" }), // ③ 分步演示（a9-fx.js）
     calc: [
       { key: "all", label: "水泵总台数", def: 6, min: 1, max: 30, cam: "b9row" },
       { key: "duty", label: "其中常用水泵", def: 4, min: 0, max: 30, cam: "b9row" },
@@ -361,11 +395,16 @@ export default function planA9(ctx) {
     bom: (v, way) => [["高效水泵", Math.min(v.duty, v.all), way === "new" ? "常用水泵对应一个（备用泵不换）；装回原基础，电机线接新加的水泵配电控制箱（配电箱不是飞奕产品，按项目配）" : "常用水泵对应一个（备用泵不换）；装回原基础，电机线接回客户原有的柜子"]],
   };
 
+  // ③ 指引（fx-guide.js）：高效水泵不是飞奕产品，牌子只做气泡贴在泵上、不发光
+  const guide = createGuide(ctx)
+    .arrow(() => playing9() && !LIB.fxWide && inStep9(S9.one), () => SL[0].tNew, () => SL[0].neu, { glow: false, dim: false })
+    .arrow(() => playing9() && !LIB.fxWide && inStep9(S9.now), () => tTotal, () => SL[0].bar, { glow: false, dim: false });
   // ---------- 每帧（每帧都会调，不管现在是不是本条；不是本条时把自己的东西收掉） ----------
   let hid = false, TT = 0;
   const jOf = Object.fromEntries(SL.map((s) => [s.pi, s.j])); // 泵位 → 第几台常用泵
   const camNow = () => {
     if (LIB.stage === 4) return plan.steps?.[window.__lib?.S?.step ?? -1]?.cam ?? null;
+    if (LIB.stage === 5) { const c = camAt(LIB, M); if (c) return c; }
     const st = plan.stages?.[LIB.stage];
     return st?.tour?.[tourI()]?.cam ?? st?.cam ?? null;
   };
@@ -467,10 +506,13 @@ export default function planA9(ctx) {
       const uo = both ? Math.min(1, sl.uo * 2) : sl.uo, lo = LIFT * ease(uo / 0.22), zo = OUT * ease((uo - 0.22) / 0.78);
       sl.old.visible = live && !row && hO && (uo < 0.999 || (st === 4 && busyO && !busyN)); // 「吊出」这一步放完，旧泵挂在葫芦上停在机房门口（11-09 走查：放完就不见了，链子空吊着）
       sl.old.position.set(sl.base.x, sl.base.y + lo, sl.base.z + zo);
+      const fo = fx && fxOld(j); // ③ 演示里这台还是旧的：旧泵摆回原基础，新泵先藏（11-18）
+      if (fo) (sl.old.visible = true), sl.old.position.copy(sl.base);
       // 新泵：从外面移进来 → 落到基础上
       const un = both ? Math.max(0, sl.un * 2 - 1) : sl.un, zn = OUT * (1 - ease(un / 0.78)), ln = LIFT * (1 - ease((un - 0.78) / 0.22));
-      sl.neu.visible = live && !row && hN;
+      sl.neu.visible = live && !row && hN && !fo;
       sl.neu.position.set(sl.base.x, sl.base.y + ln, sl.base.z + zn);
+      OV9[j].visible = live && !!ctx.ovNow?.();
       // 吊梁、葫芦：这一步在吊这台泵时出现，吊钩跟着正在动的那台
       sl.crane.g.visible = live && st === 4 && (busyN || busyO);
       const followN = busyN && (!busyO || uo >= 1);
@@ -480,34 +522,43 @@ export default function planA9(ctx) {
       for (const r of sl.red) r.visible = live && st === 4 && hD && !joined;
       for (const r of sl.green) r.visible = live && st === 4 && joined;
       // 牌子
-      hide(sl.tOld, !(live && !row && (st === 1 || st === 2)));
+      hide(sl.tOld, !(live && !row && (st === 1 || st === 2 || (fo && !wide9()))));
       const near1 = st === 3 && (LIB.tourI ?? 0) > 0; // ③ 第 2 段只看冷冻泵 1#：别的泵的铭牌收起（不然在面板边上露出半截，11-09 回归）
-      hide(sl.tNew, !(live && !row && hN && un > 0.95 && (st === 3 || st === 4) && !(st === 4 && has("run")) && !(near1 && j > 0)));
+      hide(sl.tNew, !(live && !row && hN && un > 0.95 && (st === 3 || st === 4 || (fx && playing9() && !fo && !wide9() && (inStep9(S9.one) ? j === 0 : true))) && !(st === 4 && has("run")) && !(near1 && j > 0)));
+      const ovT = live && st === 4 && LIB.anim.has("a9ov");
+      hide(tOv[j], !ovT);
+      if (ovT) { const n = (neu ? 2 : 1) + j, h = loc1(B1, `<b>${"①②③④⑤"[n - 1]}</b> ${sl.P.name.replace("水泵", "泵")} → 高效水泵`); if (tOv[j].element.innerHTML !== h) tOv[j].element.innerHTML = h; }
       hide(sl.tRun, !(live && st === 4 && has("run")));
-      // ⑤ 柱状图：1.0～2.2 秒从原功率降到 80%
-      const k = fx ? 1 - 0.2 * ease((t - 1.0) / 1.2) : 1;
-      sl.bar.visible = fx;
+      // ③ 柱状图（11-18 改成分步）：冷冻泵 1# 第 2 步降，另外 3 台第 3 步一起降，各降到 80%；全显示是降完的样子
+      const u = fx ? (playing9() ? span(t, ...(j === 0 ? TL.one : TL.all)) : 1) : 0, k = 1 - 0.2 * u;
+      sl.bar.visible = fx && !wide9();
       sl.bar.scale.y = sl.kw * BAR_K * k;
       sl.bar.position.y = 0.13 + (sl.kw * BAR_K * k) / 2;
-      sl.bar.material.color.set(fx && t > 2.2 ? "#22c55e" : "#9aa3ad");
-      hide(sl.tKw, !fx);
+      sl.bar.material.color.set(fx && u >= 1 ? "#22c55e" : "#9aa3ad");
+      hide(sl.tKw, !(fx && !wide9()));
       if (fx) {
         sl.tKw.position.y = 0.13 + sl.kw * BAR_K * k + 0.18;
-        const h = t > 2.2 ? `${sl.kw} → <b>${+(sl.kw * 0.8).toFixed(1)} kW</b>` : `${sl.kw} kW`;
+        const h = u > 0 ? `<s class="a3old">${sl.kw}</s> → <b>${+(sl.kw * k).toFixed(1)} kW</b>` : `${sl.kw} kW`;
         if (sl.tKw.element.innerHTML !== h) sl.tKw.element.innerHTML = h;
+        sl.tKw.element.classList.toggle("tag-a3moving", playing9() && u > 0 && u < 1);
       }
     }
     for (const s of SP) hide(s.t, !(live && !row && (st === 2 || (st === 3 && (LIB.tourI ?? 0) === 0))));
     hide(tShare, !(live && st === 1));
+    guide.tick(dt);
     hide(tPre, !(live && st === 2 && tourI() === 0));
     hide(tNot, !(live && st === 3 && tourI() === 0));
     hide(tRule, !(live && ((st === 3 && cam === "b9new0") || (st === 4 && LIB.anim.has("rule"))))); // ③ 总览不出，免得和新泵铭牌叠在一起
     hide(tCut, !(live && st === 4 && LIB.anim.has("cut")));
-    hide(tTotal, !(fx && t > 0.3));
+    hide(tTotal, !(fx && !wide9()));
+    hide(tWide, !(wide9() && inStep9(S9.now)));
+    hide(tOvNB, !(live && neu && st === 4 && LIB.anim.has("a9ov")));
+    SPOT.visible = SPOT.visible || (live && neu && st === 4 && LIB.anim.has("a9ov"));
     if (fx) {
-      const h = t > 2.2 ? `4 台常用泵 合计 19 → <b>15.2 kW</b> · 降约 20%（示意）` : `4 台常用泵 运行功率 合计 <b>19 kW</b>`;
+      const sum = SL.reduce((a, sl) => a + sl.kw * (1 - 0.2 * (playing9() ? span(t, ...(sl.j === 0 ? TL.one : TL.all)) : 1)), 0), done = sum < 15.25;
+      const h = `${B1} · 4 台常用泵｜运行功率合计 ${sum < 18.95 ? '<s class="a3old">19</s> → ' : ""}<b>${+sum.toFixed(1)} kW</b>${done ? " · 降约 20%（示意）" : ""}`;
       if (tTotal.element.innerHTML !== h) tTotal.element.innerHTML = h;
-      tTotal.element.classList.toggle("tag-cmd", t > 2.2);
+      tTotal.element.classList.toggle("tag-cmd", sum < 18.95);
     }
     // ⑥ 一排
     ROW.visible = row;
