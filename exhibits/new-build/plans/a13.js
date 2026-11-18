@@ -383,13 +383,17 @@ export default function planA13(ctx) {
 
   const fiberStop = { label: '运营商光纤进楼', cam: 'p13wall', hold: 3.2 }, devStop = { label: '设备有通讯口', cam: 'p13dev' };
   const stage5 = (dr, c) => ({ doors: [dr], cam: c.data }); // ③ 分步演示的每一步镜头在 a13-fx.js（fx.steps）
+  // ④（11-18 照第 3 条）：第 1 步总览「要装 4 处」，之后每步开头「第 N 处｜」，最后「4 处都装好」远程登录调试
+  //   ① 后墙机柜（设备、部署系统）② 东墙弱电进线箱（光纤 → 光猫）③ 1#、2# 主机控制柜（接网线）④ 配电室 4# 柜（接网线）
+  const siteStep = (n, st) => ({ ...st, text: `第 ${n} 处｜${st.text}` }); // 全角竖线：plan-library.js 安装进度卡的正则只认全角
+  const OV_STEP = (name) => ({ text: `这一条要装 4 处：后墙${name}装本地服务器等设备，东墙进线箱拉光纤，两台主机控制柜和 4# 柜接网线；一步步看`, show: ['a13ov'], cam: 'p13inst0', doors: [], phase: '先看全局：要装 4 处' });
   // 两种装法后半段的步骤一样（光纤、主机网线、4# 柜网线、部署、调试），只是进哪台机柜、用哪套键和镜头不一样
   const tail = (dr, K, c, name) => [
-    { text: `运营商光纤从弱电进线箱拉进${name}，接光猫，开通公网固定 IP`, show: ['p13wall', K.fib, K.ont], cam: c.fiber, doors: [dr] },
-    { text: `1#、2# 主机控制柜拉网线，沿桥架进${name}接交换机（接主控板哪个口待核）`, show: [K.n1], cam: c.chl, doors: [] },
-    { text: `配电室 4# 柜（冷冻泵变频器）拉网线进${name}接交换机（变频器的 485 口怎么接进来，原文没写，待核）`, show: [K.n2], cam: 'p13duty', doors: ['duty4'] },
-    { text: '本地服务器上部署机房群控系统；所有接线走有线，不装 4G 天线（原文备注）', show: ['dep'], cam: c.screen, doors: [dr] },
-    { text: '调试：运维人员在楼外用电脑，经公网固定 IP 登录本地系统', show: ['rmt'], cam: c.remote, doors: [dr] },
+    siteStep(2, { text: `运营商光纤从弱电进线箱拉进${name}，接光猫，开通公网固定 IP`, show: ['p13wall', K.fib, K.ont], cam: c.fiber, at: 'B1 机房', doors: [dr], phase: '光纤进机柜、接光猫' }),
+    siteStep(3, { text: `1#、2# 主机控制柜拉网线，沿桥架进${name}接交换机（接主控板哪个口待核）`, show: [K.n1], cam: c.chl, at: 'B1 机房', doors: [], phase: '主机控制柜拉网线' }),
+    siteStep(4, { text: `配电室 4# 柜（冷冻泵变频器）拉网线进${name}接交换机（变频器的 485 口怎么接进来，原文没写，待核）`, show: [K.n2], cam: 'p13duty', at: 'B1 配电室', doors: ['duty4'], phase: '4# 柜拉网线' }),
+    siteStep(1, { text: '本地服务器上部署机房群控系统；所有接线走有线，不装 4G 天线（原文备注）', show: ['dep'], cam: c.screen, at: 'B1 机房', doors: [dr], phase: '部署群控系统' }),
+    { text: '4 处都装好：调试——运维人员在楼外用电脑，经公网固定 IP 登录本地系统', show: ['rmt'], cam: c.remote, at: '楼外', doors: [dr], phase: '远程登录调试' },
   ];
   const NK = { fib: 'fib', ont: 'ont', n1: 'n1', n2: 'n2' }, OKY = { fib: 'oFib', ont: 'oOnt', n1: 'oN1', n2: 'oN2' };
   const NC = { rack: 'p13rack', in: 'p13in', fiber: 'p13fiber', chl: 'p13chl', screen: 'p13screen', remote: 'p13remote', data: 'p13data', cut: 'p13cut' };
@@ -425,7 +429,8 @@ export default function planA13(ctx) {
           6: { doors: ['rackO'] },
         },
         steps: [
-          { text: '打开客户原有的弱电机柜（不贴飞奕标），在空着的 U 位装本地服务器、交换机、机架显示器，跳线接好；原有设备不动', show: ['oSrv', 'oSw', 'oKvm'], cam: 'p13oIn', doors: ['rackO'] },
+          OV_STEP('原有弱电机柜'),
+          siteStep(1, { text: '打开客户原有的弱电机柜（不贴飞奕标），在空着的 U 位装本地服务器、交换机、机架显示器，跳线接好；原有设备不动', show: ['oSrv', 'oSw', 'oKvm'], cam: 'p13oIn', at: 'B1 机房', doors: ['rackO'], phase: '机柜里装设备' }),
           ...tail('rackO', OKY, OC, '原有弱电机柜'),
         ],
         fx: fx13Way('old', '主机、水泵的数据经网线进原有弱电机柜里的本地服务器 → 外网断了，本地照常采数据、照常下发 → 运维人员在楼外经公网固定 IP 登录（不讲省电；界面和读数是示意）'),
@@ -440,8 +445,9 @@ export default function planA13(ctx) {
           6: { doors: ['rack'] },
         },
         steps: [
-          { text: '机房后墙的预留位先放一台空的服务器机柜（不是飞奕产品，不贴飞奕标），打开前门', show: ['rk'], cam: 'p13rack', doors: ['rack'] },
-          { text: '机柜里装本地服务器、交换机、机架显示器，跳线接好', show: ['srv', 'sw', 'kvm'], cam: 'p13in', doors: ['rack'] },
+          OV_STEP('新服务器机柜'),
+          siteStep(1, { text: '机房后墙的预留位先放一台空的服务器机柜（不是飞奕产品，不贴飞奕标），打开前门', show: ['rk'], cam: 'p13rack', at: 'B1 机房', doors: ['rack'], phase: '放新服务器机柜' }),
+          siteStep(1, { text: '机柜里装本地服务器、交换机、机架显示器，跳线接好', show: ['srv', 'sw', 'kvm'], cam: 'p13in', at: 'B1 机房', doors: ['rack'], phase: '机柜里装设备' }),
           ...tail('rack', NK, NC, '服务器机柜'),
         ],
         fx: fx13Way('new', '主机、水泵的数据经网线进新机柜里的本地服务器 → 外网断了，本地照常采数据、照常下发 → 运维人员在楼外经公网固定 IP 登录（不讲省电；界面和读数是示意）'),
