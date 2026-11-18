@@ -8,7 +8,9 @@ import { waves, link, BLUE } from "./signals.js";
 
 export const GROUP_MAX = 3;
 
-export function mountGroups(ctx, { modes, count, inBox = () => false }) {
+//   cloudOut（2026-11-18 晚加，默认 false = 原来的样子）：⑤ 的云放到楼东墙外（ctx.CLOUD_OUT，和照 01 标准改的条 ③ 的云一侧），
+//     不在屋面正上方（11-18 标准第 5 条：云放楼外、比室外地坪高，别让人以为是加装的设备）。照 01 改过的条传 true
+export function mountGroups(ctx, { modes, count, inBox = () => false, cloudOut = false }) {
   const { X, world, LIB, MODS, ROOF, SIG, CLOUDV, W01, M8, ptBox, union, box3, modsBox, TG } = ctx;
   const V3 = THREE.Vector3;
   const G = new THREE.Group();
@@ -97,7 +99,7 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
   }
   // 镜头：屋面那组 + 东边两组都框进来（加减时不用重新取景）
   const box = () => union(modsBox(), box3([3.2, ROOF, -4.4], [6.0, ROOF + 2.6, 1.0]));
-  const cloud = [1.6, ROOF + 4.4, -1.4];
+  const cloud = cloudOut && ctx.CLOUD_OUT ? [ctx.CLOUD_OUT[0], ROOF + 2.2, -1.4] : [1.6, ROOF + 4.4, -1.4]; // cloudOut：楼东墙外、比屋面高 2.2 m，和东边那两组模块同一段 z
   return { tick, box, cloud, view: () => ({ box: union(box(), ptBox(cloud, 0.6)), dir: [0.35, 0.75, 1] }) };
 }
 

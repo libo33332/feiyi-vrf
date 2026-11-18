@@ -63,7 +63,7 @@ export default function planC5(ctx) {
   for (const i of FIS) item(() => has("rfeel") && (LIB.tourI ?? 0) === 0, [M], X.tag(world, loc(ROOM(i + 1), "其实已经 <b>24.5 ℃</b> · 够凉了"), [SX + 1.3, FLOORS[i] + 1.6, WZ + 0.3], `${TG} tag-warn`));
   item(() => has("nosee") && (LIB.tourI ?? 0) === 0, [M], X.tag(world, loc(RF, "<b>？</b> 机组常年出 7 ℃、水泵一直 50 Hz：没人知道房间已经够凉"), [MC[0], ROOF - 0.55, 5.1], `${TG} tag-warn`));
   // ---------- 共用件 ----------
-  const groups = mountGroups(ctx, { modes: [M], count: () => LIB.qty?.chillers ?? 1, inBox: isNew });
+  const groups = mountGroups(ctx, { modes: [M], count: () => LIB.qty?.chillers ?? 1, inBox: isNew, cloudOut: true }); // cloudOut：⑤ 的云在楼外（lib-rows.js）
   const pr = mountPumpRow(ctx, { modes: [M], pumps: () => LIB.qty?.pumps ?? 2, systems: () => LIB.qty?.systems ?? 1 });
   const moreRooms = X.tag(world, "", [SX + 1.6, FLOORS[0] - 0.55, WZ + 0.5], `${TG} tag-warn`);
   const box = mountBox(ctx, { M, isNew, pre: PRE });
@@ -193,7 +193,7 @@ export default function planC5(ctx) {
   VIEW.c5fx = () => ({ box: union(modsBox(), pumpsBox(), ebBox(0.3), cabBox(LPC, 0.4), ptBox(MC, 0.4), ptBox(DT_END, 0.3)), dir: [0.25, 0.55, 1] });
   VIEW.c5wide = () => ({ box: union(modsBox(), pumpsBox(), ebBox(0.3), rooms2(), boxOf(), ptBox(MODS_TOP, 0.3), ptBox(ROOM_SIDE, 0.3), ptBox(CLOUD5, 0.7), ptBox(CLOUD_SAY, 0.4)), dir: S_DIR });
   VIEW.c5inst0 = () => ({ box: union(modsBox(), ebBox(0.3), box.ebAndBox(), rooms2(), boxOf(), ptBox(S_AT, 0.5), ptBox(R_AT, 0.5), ptBox(V(EB, [0.0, 2.6, 0.2]), 0.3), ptBox([S_AT[0] - 1.4, ROOF + 1.4, S_AT[2]], 0.3)), dir: S_DIR });
-  VIEW.c5row = () => ({ box: union(groups.box(), pr.box()), dir: [0.35, 0.7, 1] });
+  VIEW.c5row = () => ({ box: union(groups.box(), pr.box(), ptBox(groups.cloud, 0.6)), dir: [0.35, 0.7, 1] }); // 云在楼外（cloudOut），一起框进来
   VIEW.c5rooms6 = () => ({ box: rooms3(), dir: [0.3, 0.2, 1] });
   VIEW.c5pump6 = () => ({ box: pr.box(), dir: [0.3, 0.6, 1] });
 
