@@ -1009,6 +1009,16 @@ export default function planA4(ctx) {
   const DUTY_CAMS = ['a4ddc', 'a4door2', 'a4vfd', 'a4vfdO', 'a4spot', 'a4q4rec', 'a4q4p', 'a4q4w', 'a4q4c', 'a4door3', 'a4door', 'a4knob', 'a4box', 'a4hang', 'a4boxIn', 'a4nBoxCtl', 'a4nCab', 'a4link', 'a4link5'];
   const atDuty = () => LIB.stage !== 6 && camIn(...DUTY_CAMS);
   let T = 0, lastCam = null, knobU = 0, wasOn = false, lastWay6 = null;
+  // ②④ 不出顶上那组「室内温度计」切换（11-18 用户看 5211 截图：「温度计选择重复了，取消上面的吧」「预设与安装也是同样有重复的问题」）：
+  //   ② 巡看「温度计 · 客房（两种选一）」、④「选室内温度计」那步的对比卡上都能点着选（a2-rooms.js），顶上这组重复了。
+  //   这组按钮是共用的 plan-library.js 按 plan.pick 画的；pick 不能去掉（选中哪款、对比卡、交付清单、首页联动都靠它），本条只把这组藏起来，第 2 条照旧。
+  //   ③ 本来就不出（plan-library.js）；⑤ 配套数量没有对比卡，照旧出。讲解条每次重画都是新的一组，每帧找一次
+  let pickBar = null;
+  const hidePickBar = (on) => {
+    const bar = on && [2, 3, 4].includes(LIB.stage) ? document.querySelector('.lib-picks') : null;
+    if (bar !== pickBar) (pickBar && (pickBar.style.display = '')), (pickBar = bar);
+    if (bar && bar.style.display !== 'none') bar.style.display = 'none';
+  };
   function tick(dt, mode) {
     T += dt;
     guide.tick(dt); // ③ 演示的指引（fx-guide.js）
@@ -1026,6 +1036,7 @@ export default function planA4(ctx) {
     }
     knobGuide.tick(dt); // ④ 旋钮那一步的箭头
     const on = LIB.open && mode === M, fx = on && S5(), t = ft(), st = LIB.stage, row6 = on && st === 6, old = isOld();
+    hidePickBar(on);
     if (!on) knobHL.tick(dt, false); // 不是本条：高亮收起（本条时在下面摆旋钮那里每帧调）
     // ③ 读数（a4-fx.js 的 TL；全显示时 t ≥ dur，都是放完的值）：出水设定 7 → 9 ℃ 一格 0.5 ℃（第 4 步）；主机功率、负荷第 5 步一起滚；水泵第 7 步
     const kOut = fx ? Math.round(4 * span(t, ...TL.set)) / 4 : 0, outV = 7 + 2 * kOut, kR = fx ? span(t, ...TL.roll) : 0;
