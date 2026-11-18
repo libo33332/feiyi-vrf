@@ -4,10 +4,16 @@
 // 件的出现规则：方案库的方案（kit 里 lib: true）只显示 userData.lib 里有本方案号的产品件，再看 LIB.installed 里有没有这件的步骤键；
 //   非产品件（箱子、线、牌子）用 item(步骤键, 方案号列表, ...物体) 登记，每帧按同样的规则开关。
 // 数字（50 → 40 Hz、温差 2.5 → 4.5 ℃）都是教学示意，不是实测。
+// 2026-11-18 晚（bbx-04）：照 01 的 lib-a.js（main d7b4982）把 18 号方法页第三节那几样通用的搬过来，04 自己的一份：
+//   ② 推荐产品忽闪（blinkList：plan.roles + plan.blinkMore）、④ 卡导轨（产品先悬在导轨上方 → 挂上沿 → 压卡扣，din 出来的件设 userData.key，自己建的组 ctx.snapAlso）、
+//   卡好再一根根接线（ctx.wire 画的细导线从起点长到终点）、④ 总览安装位浅蓝一亮一暗（ctx.ovSpot / ctx.ovNow，plan.ovCabBlink false 不闪原有柜子）、
+//   ④ 新加的柜子 / 箱子落位闪两下（ctx.newBox）、点产品卡的作用说明让开安装进度卡、③ 演示停在这一步时不走表（LIB.fxHold）。
+//   01 里只给小投资第 1～4 条（LOC_MODES）的这几样，04 方案库每一条都用（现在只有第 1 条）。
 import { THREE } from "./kit/exhibit-kit.js";
 import { pipe } from "./kit/equipment.js";
 import { waves, link, pulse, BLUE, GREEN as SIG_GREEN } from "./signals.js";
 import { sprite, drawCloud } from "./lib-icons.js";
+import { createGuide } from "./fx-guide.js";
 import p1, { META as M1 } from "./plans/p1.js";
 
 // 每条方案一个文件（键是本场景方案库的序号 = 网址 lib=N）。方案号（mode）接在原场景 5 个方案后面，不出按钮：序号 1 → 6；7 是「改造前 / 只看文字」。方案号要连号，加新文件时接着往后编（base 跟着挪）。
@@ -45,6 +51,47 @@ export function buildLibA(X, ctx0) {
     Object.assign(g.userData, { lib: schemes, libOnly: true, when: () => LIB.installed.has(key) });
     return g;
   };
+  // 柜里的细导线（照 01 的 wire()，2026-11-13 01 用户截图：「连接线不要这么粗糙」）：只沿 x / y / z 走（斜的一段自动拆开，先 x、再 z、最后 y），拐角是圆弧，
+  //   普通哑光塑料皮；glow 给 485 这类要显眼的线一点自发光。wire(父组, 点列, 半径, 颜色, { glow, bend })，返回网格。
+  //   画出来的网格带 userData.wire：④ 装这一步时从起点往终点长出来（sharedTick 的 growWire），一根接一根
+  const WIRE_MATS = new Map();
+  const wireMat = (color, glow) => {
+    const k = `${color}|${glow}`;
+    if (!WIRE_MATS.has(k)) WIRE_MATS.set(k, new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, ...(glow ? { emissive: color, emissiveIntensity: glow } : {}) }));
+    return WIRE_MATS.get(k);
+  };
+  function ortho(points) {
+    const out = [points[0]];
+    for (let i = 1; i < points.length; i++) {
+      const a = out[out.length - 1], b = points[i];
+      const moved = [0, 2, 1].filter((k) => Math.abs(b[k] - a[k]) > 1e-5);
+      let at = [...a];
+      for (const k of moved.slice(0, -1)) (at = [...at]), (at[k] = b[k]), out.push(at);
+      if (moved.length) out.push([...b]);
+    }
+    return out;
+  }
+  function wire(parent, points, r = 0.0011, color = "#1d1f22", { glow = 0, bend = null } = {}) {
+    const pts = ortho(points).map((p) => new THREE.Vector3(...p));
+    if (pts.length < 2) { const g = new THREE.Group(); parent.add(g); return g; }
+    const path = new THREE.CurvePath();
+    let from = pts[0].clone();
+    for (let i = 1; i < pts.length; i++) {
+      const corner = pts[i];
+      if (i === pts.length - 1) { path.add(new THREE.LineCurve3(from, corner)); break; }
+      const a = corner.clone().sub(pts[i - 1]), b = pts[i + 1].clone().sub(corner);
+      const cut = Math.min(bend ?? Math.max(r * 3, 0.003), a.length() * 0.45, b.length() * 0.45);
+      const p0 = corner.clone().sub(a.normalize().multiplyScalar(cut)), p1 = corner.clone().add(b.normalize().multiplyScalar(cut));
+      if (from.distanceTo(p0) > 1e-5) path.add(new THREE.LineCurve3(from, p0));
+      path.add(new THREE.QuadraticBezierCurve3(p0, corner.clone(), p1));
+      from = p1;
+    }
+    const len = path.getLength();
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(path, Math.min(900, Math.max(12, Math.ceil(len / 0.0015))), r, 8, false), wireMat(color, glow));
+    mesh.userData.wire = true;
+    parent.add(mesh);
+    return mesh;
+  }
   const tagLib = (g, key, schemes) => Object.assign(g.userData, { lib: schemes, libOnly: true, when: () => LIB.installed.has(key) });
   const cable = (pts, key, schemes, color = GREEN) => item(key, schemes, pipe(world, pts, WIRE_R, color));
   const updates = []; // 信号动画：(dt, camera, mode) => {}
@@ -60,26 +107,41 @@ export function buildLibA(X, ctx0) {
   //   模型尺寸（1 倍，米）：30W 宽 0.035、高 0.09、深约 0.058；75W 宽 0.032、高 0.129、深约 0.1
   const PSU_DIM = { 30: { id: "30W开关电源", w: 0.035, h: 0.09, d: 0.058 }, 75: { id: "75W开关电源", w: 0.032, h: 0.129, d: 0.1 } };
   const psuTags = [];
-  function psu(parent, [x, y, z], { watt = 75, scale = null, key = null, schemes = ALL_LIB, to = [], size = null, label = true } = {}) {
+  // io（照 01，11-13 核过产品库两款模型：顶上是 24V 输出「−V +V」，底下是 220V 输入「N L」）：
+  //   "real"：照模型，220V 的 N（蓝）、L（棕）从底下进，24V 的 −V（黑）、+V（红）从顶上出，往上、横着、再往下接到 to（to 给产品顶上的电源端子）；
+  //   "legacy"（默认，11-12 原来的画法，进出线是反的）。lead（只管 real）：底下 N、L 两小截引线多长（0 = 不画，调用方自己接上来）
+  const clean = (pts) => pts.filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1], p[2] - a[i - 1][2]) > 1e-4);
+  function psu(parent, [x, y, z], { watt = 75, scale = null, key = null, schemes = ALL_LIB, to = [], size = null, label = true, io = "legacy", lead = 0.035 } = {}) {
     const D = PSU_DIM[watt === 30 ? 30 : 75], k = scale ?? (size ? size[1] / D.h : 1);
-    const [w, h, d] = [D.w * k, D.h * k, D.d * k];
+    const [w, h, d] = [D.w * k, D.h * k, D.d * k], WR1 = 0.0018 * Math.max(1, k);
     const g = new THREE.Group();
     g.position.set(x, y, z);
     parent.add(g);
     const m = X.product(D.id, k); // 模型原点在底边中心、背面（和 din 一样），往下挪半个高，让 [x, y, z] 还是电源背面中心
     m.position.set(0, -h / 2, 0);
     g.add(m);
-    // 220V 进线：棕（L）、蓝（N）从顶上往上引出
-    [["#8a4b2a", -w * 0.3], ["#2457c5", 0]].forEach(([col, px]) => pipe(g, [[px, h / 2, d * 0.7], [px, h / 2 + 0.035, d * 0.7]], 0.0018, col));
-    // 24V 出线：红（+V）、黑（−V）从底下往下，再横着、竖着接到产品
-    const y0 = -h / 2 - 0.012;
-    to.forEach((t, j) => {
-      const [tx, ty, tz] = [t[0] - x, t[1] - y, t[2] - z];
-      [["#d8322b", -w * 0.3, 0], ["#1d1f22", -w * 0.1, 0.004]].forEach(([col, px, dz]) => {
-        const yy = y0 - j * 0.008 - dz, zz = d * 0.7 + dz, ex = tx + (col === "#d8322b" ? -0.003 : 0.003);
-        pipe(g, [[px, -h / 2, zz], [px, yy, zz], [ex, yy, zz], [ex, ty, zz], [ex, ty, tz]], 0.0018, col);
+    if (io === "real") {
+      if (lead > 0) [["#2457c5", -w * 0.15], ["#8a4b2a", w * 0.25]].forEach(([col, px]) => wire(g, [[px, -h / 2, d * 0.7], [px, -h / 2 - lead, d * 0.7]], WR1, col));
+      to.forEach((t, j) => {
+        const [tx, ty, tz] = [t[0] - x, t[1] - y, t[2] - z];
+        [["#d8322b", w * 0.25, 0], ["#1d1f22", -w * 0.25, 0.004]].forEach(([col, px, dz]) => {
+          const yy = Math.max(h / 2 + 0.012, ty + 0.012) + j * 0.008 + dz, zz = d * 0.7 + dz, ex = tx + (col === "#d8322b" ? 0.003 : -0.003);
+          wire(g, clean([[px, h / 2, zz], [px, yy, zz], [ex, yy, zz], [ex, ty, zz], [ex, ty, tz]]), WR1, col);
+        });
       });
-    });
+    } else {
+      // 220V 进线：棕（L）、蓝（N）从顶上往上引出
+      [["#8a4b2a", -w * 0.3], ["#2457c5", 0]].forEach(([col, px]) => pipe(g, [[px, h / 2, d * 0.7], [px, h / 2 + 0.035, d * 0.7]], 0.0018, col));
+      // 24V 出线：红（+V）、黑（−V）从底下往下，再横着、竖着接到产品
+      const y0 = -h / 2 - 0.012;
+      to.forEach((t, j) => {
+        const [tx, ty, tz] = [t[0] - x, t[1] - y, t[2] - z];
+        [["#d8322b", -w * 0.3, 0], ["#1d1f22", -w * 0.1, 0.004]].forEach(([col, px, dz]) => {
+          const yy = y0 - j * 0.008 - dz, zz = d * 0.7 + dz, ex = tx + (col === "#d8322b" ? -0.003 : 0.003);
+          pipe(g, [[px, -h / 2, zz], [px, yy, zz], [ex, yy, zz], [ex, ty, zz], [ex, ty, tz]], 0.0018, col);
+        });
+      });
+    }
     const tag = label ? X.tag(g, `${D.id} · 220V 转 24V`, [0, h / 2 + 0.05, d + 0.02], "tag tag-dim tag-lib") : null;
     if (key) item(key, schemes, g, ...(tag ? [tag] : []));
     else if (tag) psuTags.push([g, tag]);
@@ -122,8 +184,75 @@ export function buildLibA(X, ctx0) {
   const R = {};
   const DROP = []; // 在保留区域里、但和这几条方案无关的东西（照样虚化）
 
+  // ---------- ② 推荐产品：这一条用到的产品一起忽闪（照 01，2026-11-18 用户：「推荐产品 这环节 给用到的产品做个高亮的忽闪效果，目的是为了突出它的位置和存在」） ----------
+  //   产品 = 方案 roles 里列的型号（就是下面产品卡片那几样），画面里看得见的才闪；
+  //   blinkMore（方案自己交的三维件）：跟着飞奕产品一起加装、但不在 roles 里的东西（75W开关电源、新加箱子里的空气开关），白色件闪时底色往蓝里带（fx-guide.js）
+  const blinkList = () => {
+    const P = LIB.plan, names = Object.keys(P?.roles ?? {});
+    let more = [];
+    try { more = [].concat(P?.blinkMore?.() ?? []); } catch (err) { console.warn("产品忽闪：方案的 blinkMore 出错，跳过", err); }
+    return [...names.flatMap((n) => X.pieces?.[n] ?? []), ...more];
+  };
+  const prodBlink = createGuide({ X, THREE }).blink(() => LIB.open && LIB.stage === 3 && !!LIB.plan, blinkList);
+  updates.push(() => prodBlink.tick(0));
+  // ④ 新加的箱子 / 柜子：落到位那一刻起浅蓝闪两下（约 1.2 秒），表示是新加的（照 01，11-18 用户：「让飞弈箱新增这块 蓝色闪两下表示是新加的」）。
+  //   newBox(步骤键, 三维组, 落没落到位, 延后几毫秒)：只在 ④ 装它的那一步闪（重放本步再闪）
+  const newBox = (key, obj, landed = () => true, delay = 0) => {
+    const e = { t0: null, ser: -1 };
+    const on = () => {
+      if (!(LIB.open && LIB.stage === 4 && LIB.anim?.has(key) && !LIB.installWide && landed())) return false;
+      if (e.ser !== LIB.stepSerial) (e.ser = LIB.stepSerial), (e.t0 = performance.now() + delay);
+      const dt = performance.now() - e.t0;
+      return dt >= 0 && dt < 1200;
+    };
+    prodBlink.blink(on, () => [obj], { from: () => e.t0 });
+  };
+  // ④ 第 1 步总览「要装 N 处」：安装位换浅蓝一亮一暗（照 01，11-18 用户：「柜门闪容易误会成是新装柜子呢」——不闪原有柜子，只亮安装位）。
+  //   总览那一步的步骤键写在方案的 plan.ovKey（不写按 "ov"）；ovSpot(组, { xray })：组里的网格总览时换成浅蓝、一亮一暗，离开总览换回原样（② 现场预设照旧绿色）；
+  //   userData.ovOnly 的网格只在总览出；xray：总览时不被柜门、管子挡（关深度测试、最后画），离开总览还原
+  const ovNow = () => LIB.open && LIB.stage === 4 && !!LIB.anim?.has(LIB.plan?.ovKey ?? "ov") && !LIB.installWide;
+  const OV_BLUE = new THREE.Color("#8fd0ff");
+  const ovSpot = (group, opts = {}) => {
+    const mats = [];
+    group.traverse((o) => { if ((o.isMesh || o.isLine) && o.material?.color && !mats.some((m) => m.m === o.material)) mats.push({ m: o.material, color: o.material.color.clone(), opacity: o.material.opacity, transparent: o.material.transparent }); });
+    let was = false;
+    updates.push(() => {
+      const on = ovNow() && group.visible;
+      if (on) {
+        const k = 0.5 + 0.5 * Math.sin(performance.now() / 190);
+        for (const x of mats) x.m.color.copy(OV_BLUE), (x.m.transparent = true), (x.m.opacity = x.opacity < 0.6 ? 0.25 + 0.45 * k : 0.6 + 0.4 * k);
+      } else if (was) for (const x of mats) x.m.color.copy(x.color), (x.m.opacity = x.opacity), (x.m.transparent = x.transparent);
+      group.traverse((o) => { if (o.userData.ovOnly) o.visible = on; });
+      if (opts.xray && on !== was) group.traverse((o) => { if (o.material) (o.material.depthTest = !on), (o.renderOrder = on ? 30 : 0); });
+      was = on;
+    });
+  };
+  // ④ 卡装：不在 X.pieces 里、但也要「挂上沿 → 压下卡扣」的件（ctx.psu 画的 75W开关电源这类自己建的组）：方案用 ctx.snapAlso(组, 步骤键) 登记
+  const SNAP_EXTRA = [];
+  const snapAlso = (g, key) => { if (g?.isObject3D && key) (g.userData.key = key), (g.userData.home ??= g.position.y), SNAP_EXTRA.push(g); return g; };
+  // 点产品卡片弹出的作用说明（kit 的 .tag-callout）：碰到顶上的安装进度卡、路径条、节能横条就往下挪到刚好让开，左右出框就往里挪（照 01，11-18 用户截图「这一步遮挡了都」）
+  { const COVER = [".lib-instcard", ".lib-crumbbar", ".lib-banner", ".toptabs", ".fs-tools", ".embed-back"];
+    updates.push(() => {
+      const el = document.querySelector(".tag.tag-callout");
+      if (!el) return;
+      el.style.translate = "";
+      if (!LIB.open) return;
+      const r = el.getBoundingClientRect(), W = innerWidth;
+      if (!r.width) return;
+      let dy = Math.max(0, 8 - r.top);
+      for (const u of COVER.map((sel) => document.querySelector(sel))) {
+        if (!u) continue;
+        const cs = getComputedStyle(u); // 进度卡是 position: fixed，offsetParent 是 null，不能拿它判断看不看得见
+        if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity <= 0.3) continue;
+        const q = u.getBoundingClientRect();
+        if (q.width && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top) dy = Math.max(dy, q.bottom + 8 - r.top);
+      }
+      const dx = r.left < 8 ? 8 - r.left : r.right > W - 8 ? W - 8 - r.right : 0;
+      if (dx || dy) el.style.translate = `${dx.toFixed(0)}px ${dy.toFixed(0)}px`;
+    }); }
+
   // ---------- 读进各条方案 ----------
-  const ctx = { ...ctx0, X, THREE, LIB, R, box, door, DOORS, item, anim, cable, psu, WIRE_R, libPiece, tagLib, updates, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, sprite, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE };
+  const ctx = { ...ctx0, X, THREE, LIB, R, box, door, DOORS, item, anim, cable, wire, psu, WIRE_R, libPiece, tagLib, updates, newBox, ovNow, ovSpot, snapAlso, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, union, sprite, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   for (const [seq, [make]] of Object.entries(PLAN_FILES)) {
     if (want && !want.has(seq)) continue; // 轻量打开：别的条不建
@@ -155,13 +284,62 @@ export function buildLibA(X, ctx0) {
       }
     }
   };
+  // ---------- ④ 安装：突出「装的过程」和「接线的细节」（照 01，2026-11-17 用户：「安装过程的重心必须是突出 安装的过程，以及接线 的细节」） ----------
+  //   - 产品（带 userData.key 的件：din 出来的 FQ24、变频器……，和 snapAlso 登记的开关电源）：先在导轨前面、上面一点，往下挂上沿，再往里压下卡扣（SNAP 秒）
+  //   - 导线（wire() 画的）：产品卡好了再从起点一点点长到终点（WIRE_GROW 秒，几根线一根接一根）
+  //   - 镜头还在飞：卡产品、长线的计时先停，等镜头到了再从头放；每次进这一步、点「重放本步」都从头来（LIB.stepSerial）
+  const WIRE_GROW = 0.9, SNAP = 1.1;
+  const growWire = (o, u) => {
+    const idx = o.geometry?.index;
+    if (!idx) return;
+    const n = u >= 1 ? idx.count : Math.floor((idx.count * u) / 48) * 48; // TubeGeometry 一段 8 个面 × 6 个索引，按段长出来
+    if (o.geometry.drawRange.count !== n) o.geometry.setDrawRange(0, n);
+  };
+  const growing = new Map(), snapping = new Map();
+  const easeIO = (x) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
   const sharedTick = (dt, mode) => {
     const P = LIB.plan, st = P?.stages?.[LIB.stage];
+    const showcase = LIB.open && LIB.stage === 4;
+    // 这一步里先装导轨（ANIMS 里 rail 开头的键），再卡产品，最后接线：排时间
+    let railLead = 0;
+    if (showcase) for (const a of ANIMS) if (LIB.anim.has(a.key) && /^rail/.test(a.key) && a.schemes.includes(mode)) railLead = Math.max(railLead, a.dur);
+    const snapAt = railLead ? railLead + 0.15 : 0.3;
+    const hold = !!LIB.installWide || !!X.isFlying?.();
+    // 产品「挂上沿 → 压下卡扣」：kit 每帧先按自己的规则摆好高度，这里同一帧再盖掉（tickers 在 kit 摆件之后调）
+    let snapped = false;
+    for (const g of [...Object.values(X.pieces ?? {}).flat(), ...SNAP_EXTRA]) {
+      const k = g.userData?.key;
+      if (!k) continue;
+      const act = showcase && LIB.anim.has(k) && LIB.installed.has(k);
+      let sn = snapping.get(g);
+      if (!act) { if (sn) snapping.delete(g), (g.position.z = sn.z0), (g.position.y = g.userData.home ?? g.position.y); continue; }
+      if (!sn || sn.ser !== LIB.stepSerial) { if (sn) g.position.z = sn.z0; snapping.set(g, (sn = { ser: LIB.stepSerial, t: 0, z0: g.position.z })); }
+      snapped = true;
+      if (!hold) sn.t += dt;
+      const u = Math.min(1, Math.max(0, (sn.t - snapAt) / SNAP)), down = easeIO(Math.min(1, u / 0.6)), push = easeIO(Math.max(0, (u - 0.6) / 0.4));
+      const home = g.userData.home ?? g.position.y;
+      g.position.y = home + (1 - down) * (g.userData.snapUp ?? 0.045); // 先在导轨上面 4.5 cm（大件写 snapUp），往下挂到上沿
+      g.position.z = sn.z0 + (1 - push) * (g.userData.snapOut ?? 0.025); // 再往里压 2.5 cm 卡进下卡扣
+    }
+    const wireAt = snapped ? snapAt + SNAP + 0.2 : 0.35; // 产品卡好了再接线；这一步没有要卡的产品（只接线）：镜头到位就接
+    let order = 0;
     for (const it of ITEMS) {
       const on = LIB.open && it.schemes.includes(mode) && (typeof it.key === "function" ? !!it.key() : LIB.installed.has(it.key));
       for (const o of it.objs) {
         if (o.isCSS2DObject) o.userData.hidden = !on; // 标签由 kit 每帧按 userData.hidden 开关
         else if (o.visible !== on) o.visible = on;
+        // 这一步要接的线：一根接一根长出来（线可以是 wire() 画的网格，也可以是一组线：组里每根都长）
+        const ws = o.userData?.wire ? [o] : o.userData?.wires ?? null;
+        if (!ws) continue;
+        const grow = on && showcase && typeof it.key === "string" && LIB.anim.has(it.key);
+        for (const w of ws) {
+          if (!grow) { if (growing.has(w)) growing.delete(w), growWire(w, 1); continue; }
+          let g = growing.get(w);
+          if (!g || g.ser !== LIB.stepSerial) growing.set(w, (g = { ser: LIB.stepSerial, t: 0, order }));
+          order++;
+          if (!hold) g.t += dt;
+          growWire(w, Math.min(1, Math.max(0, (g.t - wireAt - g.order * 0.3) / WIRE_GROW)));
+        }
       }
     }
     for (const fn of updates) fn(dt, X.camera, mode);
@@ -173,7 +351,9 @@ export function buildLibA(X, ctx0) {
     // 加装件：这一步正在装的按时间长出来（装回去时 0.4 秒收回），别的直接摆好
     for (const a of ANIMS) {
       const target = LIB.open && a.schemes.includes(mode) && LIB.installed.has(a.key) ? 1 : 0;
-      a.u = !LIB.anim.has(a.key) ? target : target > a.u ? Math.min(1, a.u + dt / a.dur) : Math.max(target, a.u - dt / 0.4);
+      if (LIB.stage === 4 && LIB.anim.has(a.key) && a.ser !== LIB.stepSerial) (a.ser = LIB.stepSerial), (a.u = 0); // 进这一步 / 重放本步：这一步的件从头装
+      const d = LIB.installWide ? 0 : dt;
+      a.u = !LIB.anim.has(a.key) ? target : target > a.u ? Math.min(1, a.u + d / a.dur) : Math.max(target, a.u - d / 0.4);
       if (a.u !== a.shown) a.set(a.u), (a.shown = a.u);
     }
     // 云平台位置、大小
@@ -183,7 +363,7 @@ export function buildLibA(X, ctx0) {
     { const s = st?.cloudScale ?? 1; CLOUD_ICON.scale.set(0.7 * s, 0.42 * s, 1); }
     // ⑤ 效果计时（v2 方案）
     const fxOn = LIB.open && LIB.fx && !!P?.v2;
-    if (fxOn) LIB.fxT += dt;
+    if (fxOn && !LIB.fxHold) LIB.fxT += dt; // fxHold：③ 分步演示停在这一步（plan-library.js 按 act 设），点「下一步」才接着走
     LIB.fxDone = fxOn && LIB.fxT >= (P.fx?.dur ?? 3.4);
   };
   // 读数（main.js 的 solve 里并进 screens）：各条方案用 tag 自己写字，这里先空着
