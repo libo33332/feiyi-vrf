@@ -191,7 +191,9 @@ export default function Cart({ l, onFold, share }) {
       {sharing && <ShareDialog l={l} scale={scale} manual={manual} way={ways ? way : undefined} pick={pk ? pick : undefined} onClose={() => setSharing(false)} />}
     </div>
   );
-  if (!items.length && !s?.notes.length)
+  // 方案目录里的原文备注（data/index-tree.json 的 notes）不在交付清单里显示（2026-11-18 用户：「交付清单里去掉这些黄色提示，只在内部参考里显示，客户就看不到了」）：
+  //   交付清单客户分享页也用；原文备注改由后台「内部资料」的「原文备注/限制条件」给，只有内部账号看得到（InternalNotes.jsx）
+  if (!items.length)
     return (
       <div className={card}>
         {head}
@@ -271,9 +273,6 @@ export default function Cart({ l, onFold, share }) {
           );
         })}
       </ul>
-      {s.notes.map((t, i) => (
-        <p key={i} className="mx-3.5 mt-1.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">{t}</p>
-      ))}
       {selfRateOf(l) && (
         <div data-ui="benefits" className="flex flex-col items-end gap-1.5 border-t border-zinc-100 px-3.5 pb-3.5 pt-3 text-[13px] text-zinc-500">
           {Number(l) === 185 ? <span className="text-xs">原方案估算 {selfRateOf(l)} · 更换后实测核定</span> : <RateTag rate={selfRateOf(l)} />}
