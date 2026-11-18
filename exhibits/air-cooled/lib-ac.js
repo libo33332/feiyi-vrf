@@ -8,7 +8,7 @@
 //   场景里改造后才有的东西（飞奕阀门控制柜、控制柜、电动阀柜、各层回水电动阀、模块进水电动阀、原来那台装着飞奕模块的水泵柜）方案库里藏掉（main.js 的 RETRO）。
 // 数字（出水 7 → 8 ℃、机组功率 120 → 114 kW、50 → 40 Hz、温差 2.5 → 4.5 ℃、客房 24.5 ℃）都是教学示意，不是实测。
 import { THREE } from "./kit/exhibit-kit.js";
-import { pipe, block, cyl, label, mat, M as MAT, SUP as SUP_C, RET as RET_C } from "./kit/equipment.js";
+import { pipe as pipe0, block, cyl, label, mat, M as MAT, SUP as SUP_C, RET as RET_C } from "./kit/equipment.js";
 import { waves, link, pulse, BLUE } from "./signals.js";
 import { sprite, drawCloud, drawWeather, cloneVisual } from "./lib-icons.js";
 import { createGuide } from "./fx-guide.js";
@@ -39,6 +39,9 @@ export const GREEN = "#35c46a"; // 485 通讯线：绿色细线（01 一样）
 export const ORANGE = "#ffa62b"; // 云平台下发：橙色飞线
 export const WIRE_R = 0.007; // 场景里走的线；柜里 0.003～0.004
 const DOT = "#b8ffcf";
+// 这里画的线（pipe）都标成「④ 能长出来的线」（2026-11-18 照 01：照 01 标准改过的条 std18 在 ④ 装这一步时线从起点一点点长到终点，sharedTick 的 growWire）。
+//   共用的 pipe() 一圈 16 段（一段 96 个索引），wire() 一圈 8 段（48 个），wireSeg 记下来按段长；不是 std18 的条、不是这一步装的线不受影响
+const pipe = (...a) => { const m = pipe0(...a); m.userData.wire = true; m.userData.wireSeg = 96; return m; };
 
 // 方案库的运行状态（plan-library.js 写，三维件读），和 01 一样：open 在不在方案库；plan 现在的方案；stage 第几块（方案文件编号 1～6）；installed 装好了哪些步骤键；
 // anim 这一步正在装的步骤键；fx 在看节能效益，fxT 放到第几秒，fxDone 放完了；handOn 安装时 485 光点来回跑；qty ⑤ 配套数量填的数；way 当前装法；
@@ -490,6 +493,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   if (need("pcab")) {
   LPC = X.cabinet({ fly: true, at: [3.4, ROOF, CZ], w: 0.95, h: 2.2, d: 0.65, plate: ["风冷机房", "水泵柜"], logo: false, name: "水泵柜（原有）", near: true, interior: "DUTY-4-OLD" });
   door("pcab", LPC);
+  locSwap(LPC.tag, `${RF} · 水泵柜（原有）`); // 照 01 标准改过的条（std18）：柜名先写在哪（后面的「点击开门」由柜门管）
   VFD_Z = LPC.inside.position.z + 0.232; // 变频器正面（柜子局部 z）
   vfdTag = X.tag(LPC.g, "", [0, 2.14, 0.0], TG);
   item("vfdHz", PUMP_S, vfdTag);
@@ -514,6 +518,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   const rOut = (at, dz) => [[at[0], at[1] + 0.32, at[2]], [at[0] + 0.2, at[1] + 0.32, at[2]], [at[0] + 0.2, RY, at[2]], [at[0] + 0.2, RY, 4.25 + dz], [2.75, RY, 4.25 + dz]];
   // 下面温度传感器、FQ24（两种装法）、飞奕箱、飞奕箱里的 W01P、水泵读数牌：第 4、5、6 条才建（轻量打开时）
   let sS = null, sR = null, RING = null, OX = null, oFq = null, oPsu = null, oFqMore = [], o485Dot = () => {}, otwDots = [];
+  let RINGS = [], O_SPOT = null, N_SPOT = null; // ② 总管上两圈安装位、水泵柜下排导轨的空位、水泵柜东边飞奕箱的预留位（ctx 交给方案，④ 总览用）
   let NB = null, NB_AT = null, NB_H = 0.6, nFq = null, nPsu = null, nFqMore = [], n485Dot = () => {}, ntwDots = [];
   let nW = null, nWMore = [], nWwDot = () => {}, nAntTip = null, NBW_S = [11, 12], pumpTag = null, dtTag = null;
   if (need("pump")) {
@@ -522,6 +527,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
     g.position.set(...at);
     g.add(X.product("温度传感器", 1.4));
     g.userData.lift = 0.3;
+    g.userData.snap = false; // 装在总管上、不卡导轨：④ 装这一步不做「挂上沿 → 压卡扣」（照 01 标准的条，sharedTick）
     g.userData.tag = X.tag(g, text, [0, 0.55, 0]);
     return g;
   };
@@ -537,6 +543,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
     return m;
   });
   item("slots", PUMP_S, ...rings);
+  RINGS = rings; // ④ 总览浅蓝占位（ovSpot）、指引气泡要指它们（照 01 标准改过的条用）
   item(() => has("slots") && onCam(/sens|wires/), PUMP_S, X.tag(world, "<b>这里</b>装温度传感器（供水）", [S_AT[0], S_AT[1] + 0.45, S_AT[2]], `${TG} tag-note`), X.tag(world, "<b>这里</b>装温度传感器（回水）", [R_AT[0], R_AT[1] + 0.45, R_AT[2]], `${TG} tag-note`));
   item(() => has("tRule") && onCam(/sens|wires/), PUMP_S, X.tag(world, "<b>温度传感器 × 2</b> · 每个水系统一套（进、回各 1 支）", [R_AT[0] + 1.6, R_AT[1] + 0.9, R_AT[2]], `${TG} tag-rule`));
   // 传感器的线：从传感器接线盒 → 落到屋面 → 沿屋面走到水泵柜（方式一）或新加的飞奕箱（方式二），从箱底进去
@@ -553,6 +560,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
     spot.position.set(0.19, OX.rail, 0.036);
     spot.add(new THREE.LineSegments(new THREE.EdgesGeometry(spot.geometry), new THREE.LineBasicMaterial({ color: "#1f9a50", toneMapped: false })));
     LPC.inside.add(spot);
+    O_SPOT = spot;
     item("oSpot", PUMP_S, spot);
     item(() => has("oSpot") && onCam(/vfd|pcab/), PUMP_S, X.tag(LPC.inside, "<b>已有：</b>下排导轨有空位", [0.19, 0.53, 0.12], `${TG} tag-note`));
     updates.push(() => (SPOT.opacity = 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(T * 5))));
@@ -594,6 +602,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   NB_AT = [3.4 + 0.475 + 0.05 + NB_W / 2, ROOF + NB_STAND, CZ + 0.325 - NB_D / 2];
   NB = X.cabinet({ fly: true, at: NB_AT, w: NB_W, h: NB_H, d: NB_D, stand: NB_STAND, plate: ["飞奕", "水泵控制箱"], name: "飞奕水泵控制箱（新加）", near: true, rails: [0.385, 0.135] });
   door("nbox", NB);
+  locSwap(NB.tag, `${RF} · 飞奕水泵控制箱（新加）`);
   item(() => has("nBox") || has("n24"), PUMP_S, NB.g);
   const NR1 = 0.4, NR2 = 0.15;
   nFq = X.din(NB, "FQ24", [-0.06, NR2 - 0.046], { scale: 0.9, text: "FQ24 · 冷冻水泵 1#、2#", labelAt: [0.16, 0.06, 0.1] });
@@ -622,6 +631,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
       }
     }
     world.add(g);
+    N_SPOT = g;
     item(() => has("nSpot") && !has("nBox") && !has("n24"), PUMP_S, g);
     item(() => has("nSpot") && !has("nBox") && !has("n24") && onCam(/nspot|nbox/), PUMP_S, X.tag(world, "<b>预留</b> · 新加的飞奕箱放这里<br>挨着原有水泵柜 · 柜里有 220V", [NB_AT[0], NB_AT[1] + NB_H + 0.25, NB_AT[2]], `${TG} tag-note`));
   }
@@ -836,7 +846,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   // ---------- 读进各条方案 ----------
   const ctx = { ...ctx0, X, THREE, LIB, R, box, box3, door, DOORS, item, anim, cable, psu, rail30, libPiece, tagLib, updates, has, camNow, onCam, path, V, cabBox, ptBox, union, ebBox, modsBox, roomBox, roomRow, roomOn,
     SIG, CLOUDV, CLOUD0, CAM, VIEW, sprite, drawWeather, drawCloud, cloneVisual, link, waves, pulse, BLUE, GREEN, ORANGE, DOT, TG, WIRE_R, ALL_LIB, W_S, ROOM_S, STAT_S, PUMP_S,
-    locSwap, loc, loc1, RF, ROOM, wire, newBox, ovNow, ovSpot, snapAlso, prodBlink, CLOUD_OUT, STD,
+    locSwap, loc, loc1, RF, ROOM, wire, newBox, ovNow, ovSpot, snapAlso, prodBlink, CLOUD_OUT, STD, RINGS, O_SPOT, N_SPOT,
     W01, EB, M8, MODS_C, out7Tag, kwTag, ROOMS, OLDT, OLD_SET, TX, TY, WZ, SX, LPC, VFD_Z, vfdTag, pumpTag, dtTag, S_AT, R_AT, sS, sR, NB, NB_AT, OX, oFq, oPsu, oFqMore, o485Dot, otwDots, nFq, nPsu, nFqMore, n485Dot, ntwDots, RING, RISER_R, nW, nWwDot, nAntTip, NBW_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   for (const [seq, [make]] of Object.entries(PLAN_FILES)) {
@@ -880,7 +890,8 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   const growWire = (o, u) => {
     const idx = o.geometry?.index;
     if (!idx) return;
-    const n = u >= 1 ? idx.count : Math.floor((idx.count * u) / 48) * 48; // TubeGeometry 一段 8 个面 × 6 个索引，按段长出来
+    const seg = o.userData.wireSeg ?? 48; // TubeGeometry 一段：wire() 8 个面 × 6 个索引，pipe() 16 个面 × 6 个索引
+    const n = u >= 1 ? idx.count : Math.floor((idx.count * u) / seg) * seg;
     if (o.geometry.drawRange.count !== n) o.geometry.setDrawRange(0, n);
   };
   const growing = new Map(); // 网格 → { ser, t, order }
@@ -899,7 +910,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
     let snapped = false;
     for (const g of [...Object.values(X.pieces ?? {}).flat(), ...SNAP_EXTRA]) {
       const k = g.userData?.key;
-      if (!k) continue;
+      if (!k || g.userData.snap === false) continue; // snap false：不是卡导轨的件（总管上的温度传感器）
       const act = showcase && LIB.anim.has(k) && LIB.installed.has(k);
       let sn = snapping.get(g);
       if (!act) { if (sn) snapping.delete(g), (g.position.z = sn.z0), g.userData.home != null && SNAP_EXTRA.includes(g) && (g.position.y = g.userData.home); continue; }

@@ -316,7 +316,7 @@ export function mountLibrary(X, { A, retro, lite = false }) {
   }
   function doorsTo(doors = []) {
     const open = new Set(doors);
-    for (const [name, cab] of Object.entries(A.DOORS ?? {})) X.toggle(cab, open.has(name));
+    for (const [name, d] of Object.entries(A.DOORS ?? {})) d.set ? d.set(open.has(name)) : X.toggle(d, open.has(name)); // 03：电控箱门是带 set() 的对象，不是 X.cabinet() 的柜子（照 apply）
   }
   function enterStep(i) {
     const P = S.seq && PLANS[S.seq], was = S.fxStep;
