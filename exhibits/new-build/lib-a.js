@@ -516,7 +516,9 @@ export function buildLibA(X, ctx0) {
     //   「新加飞弈箱的空开也是新加的」）。两种装法的都交，看不见的（另一种装法）tick 里自己跳过
     let more = [];
     try { more = [].concat(P?.blinkMore?.() ?? []); } catch (err) { console.warn("产品忽闪：方案的 blinkMore 出错，跳过", err); }
-    return [...names.filter((n) => !(pick && SENSOR_IDS.includes(n) && n !== pick)).flatMap((n) => X.pieces?.[n] ?? []), ...more];
+    // blinkSkip（方案可写，默认没有）：roles 里的型号场景里另有客户原有的同型号件时，把原有的那几件剔掉（例：第 7 条新加变频器，配电室 4# 柜里原有的两台变频器不闪）
+    const skip = typeof P?.blinkSkip === "function" ? P.blinkSkip : null;
+    return [...names.filter((n) => !(pick && SENSOR_IDS.includes(n) && n !== pick)).flatMap((n) => X.pieces?.[n] ?? []).filter((o) => { try { return !skip || !skip(o); } catch { return true; } }), ...more];
   };
   const prodBlink = createGuide({ X, THREE }).blink(() => LIB.open && LIB.stage === 3 && locOn(LIB.plan?.mode), blinkList);
   updates.push(() => prodBlink.tick(0));
