@@ -203,6 +203,14 @@ export default function planC6(ctx) {
   VIEW.c6nww = () => ({ box: union(ebBox(0.1), cabBox(NB, 0.1), cabBox(LPC, 0)), dir: [0.45, 0.6, 1] });
   VIEW.c6link = () => ({ box: union(cabBox(NB, 0.1), ptBox(V(LPC.g, [-0.2, 1.33, VFD_Z]), 0.2), ptBox(V(LPC.g, [0.2, 1.33, VFD_Z]), 0.2), ptBox(V(LPC.g, [-0.42, 0.3, 0]), 0.2)), dir: [0.35, 0.2, 1] });
   VIEW.c6pow = () => ({ box: union(cabBox(NB, 0.35), cabBox(LPC, -1.2)), dir: [0.12, 0.22, 1] }); // 接近正对（同上）
+  // ④ 卡装 + 接电那两步拉进箱里（11-18 协调窗口复核 r36-0-i2：镜头退在箱子外面，W01P、30W 小得看不清卡装和接电；照 01 第 1 条卡装那步）：
+  //   方式一 8# 电控箱：只框主控板下面那根导轨（W01P、30W、220V → 24V 那几根线），从东边略偏南、平着看正对导轨（箱门在北边往东开，不挡）。
+  //     名字以 eb 开头：lib-ac.js 的 camTag 只在 /^eb|up$/ 的镜头里出 W01P 那块名字牌
+  //   方式二飞奕箱：框箱里两排导轨（W01P + 30W、75W、FQ24）连西边 220V 进箱那一截，从南边正对箱门
+  const ebLocal = (a, b) => new THREE.Box3().setFromPoints([new V3(...V(EB, a)), new V3(...V(EB, b)), new V3(...V(EB, [a[0], a[1], b[2]])), new V3(...V(EB, [b[0], b[1], a[2]]))]);
+  VIEW.ebIn6 = () => ({ box: ebLocal([-0.22, -0.27, 0], [0.22, 0.01, 0.06]), dir: [1, 0.1, 0.3], pad: 1.12 });
+  const nbLocal = (a, b) => new THREE.Box3().setFromPoints([new V3(...V(NB.inside, a)), new V3(...V(NB.inside, b)), new V3(...V(NB.inside, [a[0], a[1], b[2]])), new V3(...V(NB.inside, [b[0], b[1], a[2]]))]);
+  VIEW.c6nbIn = () => ({ box: nbLocal([-0.32, 0.05, 0], [0.24, 0.56, 0.08]), dir: [0.1, 0.12, 1], pad: 1.08 });
   VIEW.c6up = () => ({ box: union(ebBox(0.4), roomsBox(2), ...(OLD() ? [cabBox(LPC, 0.2)] : [cabBox(NB, 0.3)]), ptBox(CLOUD6, 0.9)), dir: S_DIR }); // ④ 最后一步上云：南边剖面
   // ③ 局部
   const thBox = (x) => box3([x - 0.22, FLOORS[0] + TY - 0.14, WZ], [x + 0.22, FLOORS[0] + TY + 0.3, WZ + 0.12]);
@@ -277,7 +285,7 @@ export default function planC6(ctx) {
         },
         steps: [
           OV_STEP("old"),
-          siteStep(1, { text: "打开 8# 主控模块电控箱，主控板下面装导轨，卡上 W01P 和 30W开关电源，再接电：箱里原有的 220V → 30W开关电源 → 24V（红黑）→ W01P", show: ["rail", "w1", "c6pw"], cam: "eb", at: RF, doors: ["ebox"], phase: "卡导轨、W01P、30W，接电" }),
+          siteStep(1, { text: "打开 8# 主控模块电控箱，主控板下面装导轨，卡上 W01P 和 30W开关电源，再接电：箱里原有的 220V → 30W开关电源 → 24V（红黑）→ W01P", show: ["rail", "w1", "c6pw"], cam: "ebIn6", at: RF, doors: ["ebox"], phase: "卡导轨、W01P、30W，接电" }),
           siteStep(1, { text: "接 485：W01P 的 RTU 口 → 主控板 485 口；电控箱顶装 4G 吸盘天线（每台主机一套，这一组模块算 1 台）", show: ["w1w", "ant"], cam: "ebTop", at: RF, doors: ["ebox"], hand: true, phase: "接 485、装天线" }),
           siteStep(2, { text: "1F 客房：关掉这一路电，拆下原来的普通温控器，墙上 86 盒里露出原来的线", show: ["sr1"], cam: "s6th1", at: RM1, doors: [], phase: "拆下旧温控器" }),
           siteStep(2, { text: "原来的线一根根接到 F18G：电源 L / N、风机高 / 中 / 低、水阀（不用另外布线）", show: ["sw1"], cam: "s6wire1", at: RM1, doors: [], phase: "接原来的线" }),
@@ -305,7 +313,7 @@ export default function planC6(ctx) {
         steps: [
           OV_STEP("new"),
           siteStep(1, { text: "原有水泵柜东边挨着立一台新的飞奕箱（支架落在屋面，门上贴飞奕标），先放空箱子", show: ["nBox"], cam: "nbox", at: RF, doors: [], phase: "立飞奕箱" }),
-          siteStep(1, { text: "箱里卡上 W01P + 30W开关电源、FQ24 × 1 和给 FQ24 的 75W开关电源，再接电：220V 从旁边原有水泵柜引过来接两个开关电源", show: ["nW", "n24", "npw"], cam: "c6pow", at: RF, doors: ["nbox"], phase: "箱里卡装产品，接电" }),
+          siteStep(1, { text: "箱里卡上 W01P + 30W开关电源、FQ24 × 1 和给 FQ24 的 75W开关电源，再接电：220V 从旁边原有水泵柜引过来接两个开关电源", show: ["nW", "n24", "npw"], cam: "c6nbIn", at: RF, doors: ["nbox"], phase: "箱里卡装产品，接电" }),
           siteStep(1, { text: "箱顶装 W01P 的 4G 吸盘天线（每台主机一套，这一组模块算 1 台）", show: ["nAnt"], cam: "c6pow", at: RF, doors: ["nbox"], phase: "装 4G 天线" }),
           siteStep(1, { text: "改 485 线：8# 主控模块电控箱里主控板的 485 口拉一根线出来，沿屋面拉到飞奕箱接 W01P（电控箱里不装东西）", show: ["nWw"], cam: "c6nww", at: RF, doors: ["ebox", "nbox"], hand: true, phase: "主控板 485 → W01P" }),
           siteStep(1, { text: "FQ24 的 485 线从箱底出来，沿屋面进水泵柜，手拉手接两台变频器的 485 口", show: ["n485"], cam: "c6link", at: RF, doors: ["nbox", "pcab"], hand: true, phase: "FQ24 485 → 变频器" }),
@@ -349,7 +357,7 @@ export default function planC6(ctx) {
     if (t < TL.fan[1]) return { set: 26, fan: FAN((t - TL.fan[0]) / (TL.fan[1] - TL.fan[0])), room: 22 };
     return { set: 26, fan: "自动", room: 22 };
   };
-  let T = 0;
+  let T = 0, boardTag = null;
   function tick(dt, mode) {
     T += dt;
     const on = LIB.open && mode === M, fx = on && fxNow(), t = fx ? LIB.fxT : 0, old = OLD();
@@ -368,6 +376,9 @@ export default function planC6(ctx) {
     // 方式一电控箱里那根 220V（lib-ac.js 画的，挂在天线那一步 ant）：这一条自己画了一根挂在卡装那一步（c6pw，见下面），共用那根收起，免得两根叠着
     if (PW0) PW0.visible = false;
     LIB.nbW = old ? 0 : LIB.stage === 6 ? Math.max(1, Math.round(LIB.qty?.chillers ?? 1)) : 1;
+    // ④ 方式一卡装那步（镜头 ebIn6 拉进箱里正对导轨）：主控板上方那块「管着 8 台模块」的小牌（lib-ac.js 画的）在画面上沿外、会压 W01P 的名字牌，收起
+    boardTag ??= EB?.children.find((o) => o.isCSS2DObject && /管着 8 台模块/.test(o.element.textContent)) ?? false;
+    if (boardTag && LIB.stage === 4 && plan.steps?.[window.__lib?.S?.step ?? -1]?.cam === "ebIn6") boardTag.userData.hidden = true;
     // 读数：出水设定 7 → 9 ℃ 一格（0.5 ℃）一格、机组功率滚动；变频器 50 → 40 Hz；泵、温差
     const kSet = fx ? span(t, ...TL.set) : 0, sup = fx ? 7 + Math.round(4 * kSet) / 2 : 7, kC = fx ? span(t, ...TL.chl) : 0;
     const kHz = fx ? span(t, ...TL.hz) : 0, kP = fx ? span(t, ...TL.pump) : 0, kD = fx ? span(t, ...TL.dt) : 0;

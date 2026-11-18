@@ -173,7 +173,8 @@ export default function planC8(ctx) {
   w01.userData.tag = X.tag(w01, 'W01P 水机控制器', [0, W_H + 0.05, 0.06]);
   // 30W开关电源：原来那个开关电源的位置原地换成产品库的 30W开关电源（箱里只有 W01P 一件，11-12 用户定），24V 红黑线接到 W01P
   const psu8 = ctx.rail30(EB, [W_X, RAIL_Y - W_H / 2, 0.008], { key: 'w8', schemes: ME, railY: RAIL_Y, x: -0.12, labelAt: [0, -0.04, 0.08] });
-  item(() => stepIs('w8'), ME, X.tag(EB, L(`${RF} · 8# 主控模块电控箱`, '<b>W01P + 30W开关电源</b> 卡上导轨，W01P 接主控板 485 口'), [-0.7, 0.35, 0.25], `${TG} tag-note`));
+  // 挂在导轨上方、主控板下沿（11-18 复核：镜头拉进箱里以后，原来挂在电控箱南边 0.7 m 外面会出画面）
+  item(() => stepIs('w8'), ME, X.tag(EB, L(`${RF} · 8# 主控模块电控箱`, '<b>W01P + 30W开关电源</b> 卡上导轨，W01P 接主控板 485 口'), [-0.06, 0.06, 0.1], `${TG} tag-note`));
   // 8# 箱里：W01P → 主控板 485（原来就有的接法）；W01P → 箱底出去的总线（接各台 WTEE 的集控 2、变频器）
   item('w8', ME, pipeW(EB, [[W_X + 0.006, RAIL_Y - W_H / 2, 0.035], [W_X + 0.006, -0.245, 0.035], [-0.04, -0.245, 0.035], [-0.04, 0.03, 0.035], [-0.04, 0.03, 0.022]], 0.0028, GREEN));
   const ant8 = new THREE.Group();
@@ -253,7 +254,8 @@ export default function planC8(ctx) {
   for (const w of wtN) ctx.snapAlso?.(w.g, 'nIn'); // ④ 照第 1 条卡装
   if (nPsu?.g) ctx.snapAlso?.(nPsu.g, 'nIn');
   item(() => has('nIn') && nb.t > 0.85 && camIn('c8nbIn', 'c8nb'), ME, X.tag(nb.inside, '<b>WTEE × 8</b> · 每台模块一个', [0, 0.11, 0.12], TG), X.tag(nb.inside, '<b>W01P + 30W开关电源</b> · 每个系统一套', [0.1, 0.53, 0.12], TG));
-  item(() => stepIs('nIn'), ME, X.tag(nb.g, L(`${RF} · 8# 旁边的飞奕箱`, 'W01P + 30W、8 个 WTEE + 75W 装进箱里（WTEE 12V 取电按现场核）'), [0, NB.h + 0.3, 0.15], `${TG} tag-note`));
+  const nbStepTag = item(() => stepIs('nIn'), ME, X.tag(nb.g, L(`${RF} · 8# 旁边的飞奕箱`, 'W01P + 30W、8 个 WTEE + 75W 装进箱里（WTEE 12V 取电按现场核）'), [0, NB.h + 0.02, 0.15], `${TG} tag-note`)); // 底边贴着箱顶（11-18：镜头拉近了，原来 0.3 m 高会出画面）
+  nbStepTag.center.set(0.5, 1);
   item(() => stepIs('nBox'), ME, X.tag(nb.g, L(`${RF} · 8# 主控模块旁边`, '挂一个<b>空的飞奕箱</b>（门上贴飞奕标）'), [0, NB.h + 0.3, 0.15], `${TG} tag-note`));
   const nAnt = new THREE.Group();
   nb.g.add(nAnt);
@@ -512,7 +514,11 @@ export default function planC8(ctx) {
   VIEW.c8v485 = () => ({ box: union(ebOf(7, 0.1), cabBox(SC, 0.1), ptBox([eS[0] - 1.2, ROOF + 0.8, eS[2] - 0.6], 0.3)), dir: [0.3, 0.9, 1] });
   VIEW.c8nb = () => ({ box: union(cabBox(nb, 0.3), ebOf(7, 0.1), ptBox(V(nb, [0, NB.h + 0.3, 0.15]), 0.3)), dir: [-0.1, 0.7, 1], pad: 1.05 }); // 从南边高处看：东南是原有水泵柜、正南是新变频柜，平着看会被挡住
   // 接近正对、略往下看（11-12 大脑：左右偏不超过 10～15°，箱里 75W、30W、W01P 都完整露出来）。从西边偏约 11°：正南 2 m 是新变频柜（高 2 m），正对着看会被它挡住（② 推荐时变频柜已经装好）
-  VIEW.c8nbIn = () => ({ box: cabBox(nb, 0.15), dir: [-0.2, 0.3, 1], pad: 1.0 });
+  // 11-18 复核：拉进箱里，只框两排导轨（W01P + 30W、75W、8 个 WTEE）连箱顶那块说明牌，产品占画面主体（原来整个箱子带头顶 0.15 m）
+  const nbIn8 = (a, b) => new THREE.Box3().setFromPoints([a, b, [a[0], a[1], b[2]], [b[0], b[1], a[2]]].map((p) => new V3(...V(nb.inside, p))));
+  VIEW.c8nbIn = () => ({ box: union(nbIn8([-0.3, 0.13, 0], [0.3, 0.55, 0.06]), ptBox(V(nb.g, [0, NB.h, 0.15]), 0.02)), dir: [-0.15, 0.18, 1], pad: 1.03 }); // 箱顶那块说明牌在框外上方（底边贴箱顶）
+  const ebIn8 = (a, b) => new THREE.Box3().setFromPoints([a, b, [a[0], a[1], b[2]], [b[0], b[1], a[2]]].map((p) => new V3(...V(EB, p))));
+  VIEW.ebIn8 = () => ({ box: ebIn8([-0.22, -0.27, 0], [0.22, 0.12, 0.06]), dir: [1, 0.1, 0.3], pad: 1.12 }); // ④ 方式一卡装：拉进 8# 电控箱正对导轨（照 c6 的 ebIn6）
   VIEW.c8vc = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, [-1.2, 0.75, 0.3]), 0.3)), dir: [0.3, 0.12, 1], pad: 1.02 });
   VIEW.c8vcFx = () => ({ box: union(cabBox(vc, 0.2), ptBox(V(vc, VCMD_N), 0.35)), dir: [0.3, 0.12, 1], pad: 1.02 }); // 把挪下来的指令牌也框进来
   VIEW.c8feed = () => ({ box: union(cabBox(vc, 0.6), cabBox(SC, 0.6), pumpsBox()), dir: [0.25, 0.8, 1] });
@@ -565,7 +571,7 @@ export default function planC8(ctx) {
         },
         steps: [
           OV_STEP('old'),
-          siteStep(1, { text: '打开 8# 主控模块的电控箱，装导轨，W01P 和一个 30W开关电源卡上导轨，电源出 24V（红黑线）给 W01P，W01P 接主控板的 485 口（每个系统一套）', show: ['w8'], cam: 'eb', doors: ['ebox'], phase: '卡装 W01P、30W，接 485' }),
+          siteStep(1, { text: '打开 8# 主控模块的电控箱，装导轨，W01P 和一个 30W开关电源卡上导轨，电源出 24V（红黑线）给 W01P，W01P 接主控板的 485 口（每个系统一套）', show: ['w8'], cam: 'ebIn8', doors: ['ebox'], phase: '卡装 W01P、30W，接 485' }),
           siteStep(2, { text: '打开每台模块的电控箱，各装一个 WTEE（每台一个）：主控模块到这台的 485 改接 WTEE 的集控 1，这台模块接从机口', show: ['wt'], cam: 'c8box4', doors: ['ebox'], phase: '每台模块装 WTEE' }),
           siteStep(2, { text: '屋面铺走线槽，W01P 的 485 线（绿）手拉手接 8 个 WTEE 的集控 2 口，到每台模块再分出去', show: ['w485'], cam: 'c8tray', doors: [], phase: '485 总线接 WTEE' }),
           evStep(3),
