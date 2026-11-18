@@ -783,7 +783,7 @@ export default function planA4(ctx) {
     .arrow(() => step5i(S4.down) && at5('a4fxchl2') && isNew() && ft() >= TL.hand[0], cmdNew5, () => W01P_N)
     .focus(() => ((step5i(S4.down) && at5('a4fxchl') && ft() >= TL.hand[0]) || (step5i(S4.eff) && at5('a4fxeff'))) && isOld(), [W01P_O].filter(Boolean))
     .focus(() => ((step5i(S4.down) && at5('a4fxchl2') && ft() >= TL.hand[0]) || (step5i(S4.eff) && at5('a4fxeffb'))) && isNew(), [W01P_N].filter(Boolean))
-    .arrow(() => step5i(S4.eff) && at5('a4fxeff', 'a4fxeffb'), kw5, () => V(c1, SHELL), { glow: false }) // 第 5 步：效果牌做成气泡贴在 1# 主机上（负荷、功率跟着降；11-18 起，原来是 W01P → 柜旁效果牌的箭头）
+    .arrow(() => step5i(S4.eff) && at5('a4fxeff', 'a4fxeffb'), kw5, () => V(c1, SHELL), { glow: false, dim: false }) // 这一步画面不蒙白（照第 1 条，11-18）。第 5 步：效果牌做成气泡贴在 1# 主机上（负荷、功率跟着降；11-18 起，原来是 W01P → 柜旁效果牌的箭头）
     .arrow(() => step5i(S4.pump) && at5('a4q4w') && isOld(), () => (ft() < TL.vfd[0] ? sensO : vfdO), () => q4) // 第 6 步局部：温度传感器 → FQ24 牌 → FQ24
     .arrow(() => step5i(S4.pump) && at5('a4link5') && isNew(), () => (ft() < TL.vfd[0] ? sensN : vfdN), () => FQ24_N)
     .focus(() => step5i(S4.pump) && at5('a4q4w') && isOld(), [q4].filter(Boolean))

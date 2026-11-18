@@ -170,7 +170,9 @@ export function createGuide({ X, THREE }) {
     // targets：主角（三维件 / 返回 Box3 的函数 / 坐标）；opts.glow false 只描边不发亮（例如不是我们的产品：水泵、变频器）；
     //   opts.hole 主角周围留多大一块不蒙（像素，默认 90）：主角旁边的东西也要变淡时给小一点（例如柜门上的旋钮，旁边的按钮要淡）
     //   opts.box false 不描橙框（主角自己有高亮时，只要周围变淡）
-    focus(when, targets, opts = {}) { focuses.push({ when, targets: [].concat(targets), glow: opts.glow !== false, hole: opts.hole ?? 90, box: opts.box !== false }); return api; },
+    //   opts.dim false（arrow、focus 都认）：这一刻整个画面不蒙淡色。11-18 用户截图第 1 条 ③ 第 5 步：「为什么页面整体漂白？」——那一步讲的是主机少出力，
+    //     不蒙的只有 W01P 和主机顶上效果牌那一点，主机自己和背景全蒙了一层白；效果那一步给 dim: false
+    focus(when, targets, opts = {}) { focuses.push({ when, targets: [].concat(targets), glow: opts.glow !== false, hole: opts.hole ?? 90, box: opts.box !== false, dim: opts.dim }); return api; },
     // blink：一组产品一起忽闪（蓝色自发光一亮一暗，不描框、不蒙别处、不画线）。list 返回三维件数组，每帧现取（模型陆续加载、装法切换会变）。
     //   ② 推荐产品用（2026-11-18 用户：「推荐产品 这环节 给用到的产品做个高亮的忽闪效果，目的是为了突出它的位置和存在」，lib-a.js）
     //   opts.from：() => 从哪一刻（performance.now 毫秒）开始闪；给了就从暗开始、每 0.6 秒一下（例：④ 挂飞奕箱，箱子落位那一刻起闪两下，when 管闪多久），不给就一直按全局时钟闪
@@ -226,7 +228,7 @@ export function createGuide({ X, THREE }) {
         const [cx, cy] = ctr(r);
         set(el, { cx, cy, rx: (r.x1 - r.x0) / 2 + r.hole, ry: (r.y1 - r.y0) / 2 + r.hole, fill: "url(#fxg-hole)" });
       });
-      layer.svg.classList.toggle("dim", rects.length > 0);
+      layer.svg.classList.toggle("dim", rects.length > 0 && !fs.some((f) => f.dim === false) && !as.some((a) => a.dim === false));
       // 箭头：from 框边 → to 框边（to 是主角时落在描边上）
       const segs = [];
       for (const a of LINES ? as : []) {

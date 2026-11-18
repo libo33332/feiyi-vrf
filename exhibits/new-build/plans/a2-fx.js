@@ -219,7 +219,7 @@ export function mountFx2(ctx, { M, isOld, isNew, FB1, path485, roomsBox, plinth0
     .arrow(() => inCab() && isNew(), cmdNew, () => W01P_NEW)
     .focus(() => inCab() && isOld(), [W01P_OLD].filter(Boolean))
     .focus(() => inCab() && isNew(), [W01P_NEW].filter(Boolean))
-    .arrow(() => playingNow() && t() >= AT(4) && t() < AT(5), effTag, () => V(c1, SHELL), { glow: false }); // 第 5 步：效果牌做成气泡贴在 1# 主机上（主机少出力，功率跟着降；11-18 起，原来是 W01P → 效果牌的箭头）
+    .arrow(() => playingNow() && t() >= AT(4) && t() < AT(5), effTag, () => V(c1, SHELL), { glow: false, dim: false }); // 这一步画面不蒙白（照第 1 条，11-18）。第 5 步：效果牌做成气泡贴在 1# 主机上（主机少出力，功率跟着降；11-18 起，原来是 W01P → 效果牌的箭头）
 
   // ---------- 每帧（a2.js 的 tick 调；不是本条 / 不在 ③ 时把自己的动画收掉） ----------
   const W = W01[0];

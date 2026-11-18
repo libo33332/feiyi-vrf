@@ -235,6 +235,17 @@ export function buildLibA(X, ctx0) {
   updates.push(() => (SPOT_M.opacity = 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(performance.now() / 200))));
   const termTags = []; // ④ 装 W01P + 30W开关电源那一步的端子小字（sharedTick 里按步骤开关）
   const W01P_LABELS = []; // W01P 名字牌：④ 装它那一步挪到左边，不压顶上那段 24V 线
+  // 30W开关电源的名字牌：方案库小投资第 1～4 条（LOC_MODES）里收起（2026-11-18 用户截图圈出 ② 柜底这块：「字也看不清，没必要的话就去掉」）。
+  //   灰色小字（tag-dim）贴在柜子底边，看不清；电源是什么、给谁供电，柜顶的配套牌、下面的产品卡片已经写了，② 里电源自己会闪，④ 装的那一步有 L / N / +V / −V 端子小字
+  const P30_LBS = [];
+  updates.push((dt, cam, mode) => {
+    const off = LIB.open && LOC_MODES.includes(mode);
+    for (const lb of P30_LBS) {
+      if (!lb) continue;
+      if (off) (lb.userData.hidden = true), (lb.userData.p30Off = true);
+      else if (lb.userData.p30Off) (lb.userData.hidden = !!lb.userData.ghostMuted), (lb.userData.p30Off = false); // 收起前要是被虚化藏着，还藏着
+    }
+  });
   const W01 = CHL_CABS.map((C) => {
     const { cc, ctl, n } = C;
     const byPhase = (ph) => ctl.kit.items.filter((it) => it.phase === ph);
@@ -253,7 +264,7 @@ export function buildLibA(X, ctx0) {
     const S30 = W01G_AT.scale, w30 = P30.w * S30, h30 = P30.h * S30, X30 = 0.0075, Y30 = W01G_AT.rail - h30 / 2;
     const p30 = psu30(cc, [X30, Y30], { scale: S30, key: `w${n}`, label: "30W开关电源 · 220V 转 24V" });
     p30.g.userData.label?.position.set(0.012, -0.034, 0.09); // 牌子放电源脚下（头顶是 W01P 的名字牌和中间线槽）
-    locSwap(p30.g.userData.label, loc(`${B1} · ${n}# 主机控制柜下部`, "<b>30W开关电源</b>：220V 转 24V，给 W01P 供电"));
+    P30_LBS.push(p30.g.userData.label); // 方案库第 1～4 条里收起（见上面 P30_LBS），别的条照旧显示「30W开关电源 · 220V 转 24V」
     // 接线（11-13 用户：「原有柜子也没体现出 485 连接开关电源」「连接线不要这么粗糙」；核了模型：30W开关电源 220V 的「N L」在底下、24V 的「−V +V」在顶上，
     //   W01P 的电源插头在顶上、485 端子在底下）。2026-11-16 改到柜子下部后重走，横平竖直、互不交叉：
     //   220V：原有端子排第 4、5 只（棕 L、蓝 N）的下口 → 往下 → 往左到电源底下 → 往上接 L、N（N 走外道、低一点，不和 L 交叉）
