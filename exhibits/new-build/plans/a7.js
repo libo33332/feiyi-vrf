@@ -209,7 +209,7 @@ export default function planA7(ctx) {
   item(() => stepIs('oSw'), ME, X.tag(C5.g, loc(`${PD} · 5# 柜门`, '每台变频器加一个<b>转换开关</b>：手动 = 柜门本地 · 自动 = FQ24 调频'), [1.0, 0.75, 0.4], `${TG} tag-note`));
   // ③ 说明牌、配套原则牌（原文照抄）
   item(() => LIB.stage === 3 && OLD() && camIn('p7oIn') && open5(), ME, X.tag(C5.g, loc(`${PD} · 客户原有的 5# 柜`, '变频器、FQ24 都装进去 · 不另加柜子'), [1.2, 1.75, 0.3], `${TG} tag-note`));
-  item(() => has('p7RuleO') && camIn('p7oIn') && open5(), ME, X.tag(C5.g, '<b>变频器 × 2</b> · 常用水泵对应一个<br><b>FQ24 × 1</b> · 每 2 台水泵一个<br><b>75W开关电源 × 1</b> · 每个装 FQ24 的柜子一个（装在 5# 柜里）', [1.75, 1.1, 0.3], `${TG} tag-rule`)); // 11-12 从 1.45 往北挪：首页嵌着框窄时盖住「2# 泵变频器（新加）」
+  item(() => has('p7RuleO') && camIn('p7oIn') && open5(), ME, ((t) => (t.center.set(0, 0.5), t))(X.tag(C5.g, '<b>变频器 × 2</b> · 常用水泵对应一个<br><b>FQ24 × 1</b> · 每 2 台水泵一个<br><b>75W开关电源 × 1</b> · 每个装 FQ24 的柜子一个（装在 5# 柜里）', [1.75, 0.55, 0.3], `${TG} tag-rule`))); // 11-12 从 1.45 往北挪：首页嵌着框窄时盖住「2# 泵变频器（新加）」；11-18 晚还叠 55%（0118-audit）：放低到柜子下半截、左边对着锚点往右排
 
   // =====================================================================================================
   // 方式二「新加变频柜」：配电室里，靠西墙、紧挨 4# 柜南边（和原有 5#、4# 柜一排），门朝东。柜子局部坐标：x → 往北（-z）、y 往上、z → 往东（+x）
@@ -390,7 +390,7 @@ export default function planA7(ctx) {
   const pumpTag = X.tag(world, '', [(CHWP[0].gx + CHWP[1].gx) / 2, 1.7, PZ + 0.3], TG);
   const pumpText = (hz, vfd, kw, fx) => `${fx ? 'B1 机房 · 冷冻泵 1#、2#｜' : '<span class="lib-loc" style="opacity:.72">B1 机房 · 冷冻水泵</span><br>冷冻泵 1#、2# · '}<b>${hz} Hz</b> ${vfd ? (hz < 49 ? '变频 ↓' : '变频') : '定频（工频直接启动）'}${kw ? ` · 合计 <b>${kw}</b>（示意）` : ''}<br>3# 备用 · 停`;
   setTag(pumpTag, pumpText(50, false), true);
-  item(() => has('p7Hz') && !(LIB.stage === 5 && !onPumps()), ME, pumpTag);
+  item(() => has('p7Hz') && onPumps(), ME, pumpTag); // 只在看泵时出（11-18 晚：① 看 5# 柜那一站它在画面外）
   item('p7Hz', ME);
   // 温差牌（③ 照第 3 条：温差条、变了以后旧值划掉写在前面、正在变的那 1.2 秒外圈橙色一闪一闪，样式在 kit/fullscreen.css 的 a3dt / a3old / tag-a3moving）
   const old_ = (v) => `<s class="a3old">${v}</s> → `;
@@ -400,7 +400,7 @@ export default function planA7(ctx) {
   };
   const dtTag = X.tag(world, '', mid(), TG);
   setTag(dtTag, dtText(2.5), true);
-  item(() => has('p7Dt') && !(LIB.stage === 5 && !onPumps() && !camIn('p7hdr')), ME, dtTag);
+  item(() => has('p7Dt') && (onPumps() || camIn('p7hdr')), ME, dtTag);
   item('p7Dt', ME);
   // ② 总管上要装传感器的位置：绿环
   const rings = ['CS', 'EV'].map((k) => {
@@ -411,7 +411,8 @@ export default function planA7(ctx) {
     world.add(m);
     return m;
   });
-  item('p7Slots', ME, ...rings, ...['CS', 'EV'].map((k) => X.tag(world, loc(`${B1} · 冷冻水${k === 'CS' ? '供' : '回'}水总管`, '<b>这里</b>装温度传感器'), [sp(k)[0], 3.5, sp(k)[2]], `${TG} tag-note`)));
+  item('p7Slots', ME, ...rings);
+  item(() => has('p7Slots') && camIn('p7hdr'), ME, ...['CS', 'EV'].map((k) => X.tag(world, loc(`${B1} · 冷冻水${k === 'CS' ? '供' : '回'}水总管`, '<b>这里</b>装温度传感器'), [sp(k)[0], 3.5, sp(k)[2]], `${TG} tag-note`))); // 只在看总管那一站出（11-18 晚：看柜子那几站它在画面外）
   // ④ 总览：总管上两圈浅蓝环（另做一份，放大一点远处看得见；照第 4 条）
   { const RING_M = new THREE.MeshBasicMaterial({ color: '#8fd0ff', transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
     OV7.rings = ['CS', 'EV'].map((k) => { const p = sp(k), m = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.09, 28, 1, true), RING_M);
@@ -419,7 +420,8 @@ export default function planA7(ctx) {
     item(() => !!ctx.ovNow?.() && LIB.plan?.mode === M, ME, ...OV7.rings);
     OV7.rings.forEach((m) => ctx.ovSpot?.(m, { xray: true })); }
   const ruleAt = [sp('EV')[0] + 1.5, 3.4, sp('EV')[2]];
-  item('p7RuleSen', ME, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管各一支`, '<b>温度传感器 × 2</b> · 每个水系统一套：读数走 <b>485 线（接线）</b>到 FQ24'), ruleAt, `${TG} tag-rule`));
+  item('p7RuleSen', ME);
+  item(() => has('p7RuleSen') && camIn('p7hdr'), ME, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管各一支`, '<b>温度传感器 × 2</b> · 每个水系统一套：读数走 <b>485 线（接线）</b>到 FQ24'), ruleAt, `${TG} tag-rule`));
   // ④ 调试那一步
   const GO = loc(`${PD} · 柜门`, '<b>调试</b>：上下限 30～50 Hz · 两个转换开关 手动 → 自动，FQ24 接管<br><span style="color:#8a5a00">做法照 FQ24 说明书草稿（待核）· 上云怎么走原文没写（待核）</span>');
   item(() => has('vgo') && stepIs('vgo') && !OLD(), ME, X.tag(vc.g, GO, [1.1, 1.45, 0.2], `${TG} tag-note`)); // 放在柜子北边：放南边会压住门上的飞奕标
@@ -509,7 +511,7 @@ export default function planA7(ctx) {
   VIEW.p7motor = () => ({ box: union(cabBox(vc, 0.2), bx(VC.x - 0.4, 0, VC.z - 0.8, VC.x + 0.5, 2.4, VC.z + 0.8), bx(-8.4, 0, PZ - 0.9, -4.0, 3.5, 4.2)), dir: S_DIR, pad: 1.12 }); // 11-18：原来 [0.12, 0.7, 1] 从高处隔着 1F 楼板看
   VIEW.p7wires = () => ({ box: union(cabBox(vc, 0.2), ptBox(sp('CS'), 0.4), ptBox(sp('EV'), 0.4), bx(VC.x, 1.4, 0.3, -4.6, 4.0, 3.4)), dir: S_DIR });
   // 方式一：5# 柜（柜门朝东、合页在南：往柜里看时从东、略偏北看，开着的门不挡）
-  VIEW.p7oIn = () => ({ box: union(c5box([-0.47, 0.1, -0.32], [0.47, 2.2, 0.33]), ptBox(V(C5, [1.75, 1.1, 0.3]), 0.5)), dir: [1, 0.12, -0.28], pad: 1.03 }); // 整个柜内 + 北边的说明牌
+  VIEW.p7oIn = () => ({ box: union(c5box([-0.47, 0.1, -0.32], [0.47, 2.2, 0.33]), ptBox(V(C5, [2.4, 0.55, 0.3]), 0.3)), dir: [1, 0.12, -0.28], pad: 1.03 }); // 整个柜内 + 北边的配套原则牌（11-18 晚改成往右排，框到它的右头）
   VIEW.p7oRow = () => ({ box: union(c5box([-0.45, 0.95, -0.3], [0.42, 1.85, 0.1]), ptBox(V(C5, [1.0, 1.35, 0.3]), 0.28)), dir: [1, 0.12, -0.25], pad: 1.04 }); // 启动器 / 变频器那一排
   VIEW.p7oLow = () => ({ box: union(c5box([-0.45, 0.5, -0.3], [0.42, 1.55, 0.1]), ptBox(V(C5, [1.0, 0.95, 0.3]), 0.28)), dir: [1, 0.12, -0.25], pad: 1.04 }); // 下排导轨（FQ24、开关电源）到变频器底下
   VIEW.p7oDoor = () => ({ box: union(cabBox(C5, 0.15), ptBox(V(C5, [1.0, 1.45, 0.4]), 0.35), ptBox(V(C5, [1.0, 0.75, 0.4]), 0.3)), dir: [1, 0.12, -0.18], pad: 1.04 }); // 柜门正面（门关着）：两个转换开关
