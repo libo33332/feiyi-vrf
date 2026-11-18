@@ -77,9 +77,11 @@ export const sensorOf = (key) => SENSOR[key === 'wired' ? 'wired' : 'battery'];
 //   12:4x：「把安装 这个都去掉」——卡上不写安装位置 / 方式（墙上一排只是演示摆位），只留供电、好处，加一句适合（不重复上面的话）；不写「临时测点」（产品库那几句是公共资料，没动，回报里说了）。
 // 11-17 下午用户：「加上 适合和优点 的关键词」——每列分成 优点（2 句）和 适合（1 句）两段，卡上各带一个浅色小标签，
 //   小白一眼就分得清「这东西好在哪」和「我这间房该用哪个」；词还是上面那几句，不新加依据。
+// 11-18 上午用户截图：「加上 描述，比如 条件： 优点：」——两段改成 条件（装这一款要什么）和 优点（好在哪），原来「适合」那句并进优点；
+//   卡片标题去掉「床头右边墙上」（用户圈了「删掉」：位置在墙上那块牌子和讲解里已经说了）。词还是上面那几句，不新加依据
 const CARD_COLS = [
-  { key: 'battery', name: '4G低功耗温湿度', kind: '电池款', good: ['电池供电，约 2 年一换', '不用插座、不用布线'], fit: '已装修好、没插座的房间' },
-  { key: 'wired', name: '4G温湿度', kind: '插电款', good: ['插电就能用（220V 插座 + 适配器）', '不用换电池，数据报得更勤'], fit: '有插座、要长期用的房间' },
+  { key: 'battery', name: '4G低功耗温湿度', kind: '电池款', need: ['电池供电，约 2 年一换，不用插座'], good: ['不用布线', '已装修好、没插座的房间也能装'] },
+  { key: 'wired', name: '4G温湿度', kind: '插电款', need: ['要有 220V 插座（配适配器）'], good: ['不用换电池，数据报得更勤', '适合有插座、要长期用的房间'] },
 ];
 // ④ 安装里客房那两步（第 2、4 条共用，2026-11-17 下午用户）：
 //   「4F 客房的安装 重复了 不要了」——4F 那台不另讲、不飞镜头，键 r2 / r2p 并进 3F 那步一起装上（后面「通电上云：两台 4G 温湿度」、③ 演示 4F 最不利房间、⑤ 照旧有它）；
@@ -206,11 +208,11 @@ const PICK_I = { battery: 0, wired: 1 }; // sensorPick 的 opts 顺序
 // ask：④ 安装「先选」那一步（a2pick）。卡片更醒目（字大一号、阴影重一点，不加蓝色光环），选中那列蓝边、没选那列淡一层，
 //   底下一个实心蓝的「确认用 xx，继续安装 ›」按钮：带 data-lib-fwd，plan-library.js 的点击处理就是右边 › 下一步（不在哪一列里面，免得被当成点了那一列）
 function cardHtml(pick, floor, ask) {
-  const col = (c) => `<div class="c${c.key === pick ? ' on' : ''}" data-lib-pick="${PICK_I[c.key]}" title="${c.key === pick ? '现在选的' : `点一下换成${c.kind}`}"><div class="h"><b>${esc(c.name)}</b><small>${esc(c.kind)}</small>${c.key === pick ? '<i>✓ 已选</i>' : ''}</div><div class="lb">优点</div>${c.good.map((v) => `<div class="r">${esc(v)}</div>`).join('')}<div class="lb">适合</div><div class="r">${esc(c.fit)}</div></div>`;
+  const col = (c) => `<div class="c${c.key === pick ? ' on' : ''}" data-lib-pick="${PICK_I[c.key]}" title="${c.key === pick ? '现在选的' : `点一下换成${c.kind}`}"><div class="h"><b>${esc(c.name)}</b><small>${esc(c.kind)}</small>${c.key === pick ? '<i>✓ 已选</i>' : ''}</div><div class="lb">条件</div>${c.need.map((v) => `<div class="r">${esc(v)}</div>`).join('')}<div class="lb">优点</div>${c.good.map((v) => `<div class="r">${esc(v)}</div>`).join('')}</div>`;
   const foot = ask
     ? `<div class="f">点一列或墙上的温度计，换一种</div><button type="button" class="ok" data-lib-fwd title="装这一种，进下一步">确认用 ${esc(sensorOf(pick).short)}，继续安装 ›</button>`
     : '<div class="f">点卡片或墙上的温度计切换</div>';
-  return `<div class="t">${floor}F 客房 · 床头右边墙上 ｜ 室内温度计选哪种？</div><div class="g">${CARD_COLS.map(col).join('')}</div>${foot}`;
+  return `<div class="t">${floor}F 客房 ｜ 室内温度计选哪种？</div><div class="g">${CARD_COLS.map(col).join('')}</div>${foot}`;
 }
 function mountCard(X, world, y, floor) {
   const tag = X.tag(world, '', [WIRED_X, y + CARD.y0 - 0.06, -2.9], 'tag tag-main a2cmp'); // 卡片中线对着插座：两列正好在两台上面

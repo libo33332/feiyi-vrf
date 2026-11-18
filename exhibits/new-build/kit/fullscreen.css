@@ -610,6 +610,10 @@ body.lib-open .lib-banner.lib-fxfull, .lib-banner.lib-fxfull .lib-fxconv { trans
 .lib-fxplay.playing { background: #e7eff9; color: #0151a4; }
 .lib-fxplay.playing:hover { background: #d6e4f4; }
 .lib-fxplay:focus-visible { outline: 2px solid #0151a4; outline-offset: 2px; }
+/* 「③ 节能效益 · 3 / 5」和「▶ 演示原理」同一行，不拆开（2026-11-18 用户截图：首页嵌着框窄，右边装法切换把左边挤窄，按钮掉到第二行）：
+   左边这段不折行、不被挤；放不下时右边的装法切换整块换到下一行 */
+.lib-eye:has(.lib-fxplay) { flex-wrap: wrap; row-gap: 6px; }
+.lib-eye > span:has(> .lib-fxplay) { flex: none; white-space: nowrap; }
 /* ③ 分步讲解（fx-steps.js / plan-library.js 的 enterStep）：供需对比条（示意，不写数）。上面一根「供」= 蓝色（和「需」一样长）+ 红色多出来的一截，
    --k 是红色那截剩多少（1 → 0 缩掉）；底下一行红色图例，缩没了换成「刚好够用」。放在左上角方案小卡下面（top 由 plan-library.js 按小卡算；首页嵌着时小卡藏着，在「← 返回」下面），
    和小卡一样宽，分步镜头让开这一列（freeRect 的 side） */
