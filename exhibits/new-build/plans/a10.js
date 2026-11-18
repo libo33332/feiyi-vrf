@@ -510,6 +510,9 @@ export default function planA10(ctx) {
     hide(tShare, !(live && st === 1));
     hide(tKeep, !(live && !row && (st === 1 || (st === 2 && tourI() === 0) || (st === 3 && tourI() === 0) || (s4 && has("keep")))));
     hide(tSurvey, !(live && st === 2 && tourI() === 0));
+    // 加短管那一步（镜头 b10p 拉近到接管处）：铭牌原来挂在机组顶上，正好在画面顶上的安装进度卡底下（首页嵌着时被压 88%，11-18 晚）——这时挪到机组东侧下半截、往右排
+    { const low = cam === "b10p"; const at = low ? [GX + 0.95, 1.0, CHL_Z + 1.0] : [GX, TOPY - 0.3, CHL_Z];
+      if (tNew.position.x !== at[0] || tNew.position.y !== at[1]) tNew.position.set(...at), tNew.center.set(low ? 0 : 0.5, 0.5); }
     hide(tNew, !(live && hN && S.un > 0.95 && ((st === 3 && tourI() < 2) || (s4 && !has("run") && !LIB.anim.has("w") && !LIB.anim.has("s")) || (fx && playing10() && !fxOld() && !wide10() && inStep10(S10.swap)))));
     hide(tRule, !(live && st === 3 && tourI() < 2));
     hide(tNot, !(live && st === 3 && tourI() === 0));

@@ -309,7 +309,7 @@ export default function planA5(ctx) {
   item(() => has('o5up') && stepIs('o5up'), B, X.tag(DUTY4.g, loc(`${PD} · 4# 柜顶`, 'FQ11 <b>经网络</b>连飞奕云平台（怎么接网待核）'), [0, 2.45, 0.2], NOTE));
   item(() => has('g5up') && stepIs('g5up'), B, X.tag(gcab.g, loc(`${B1} · 后墙群控柜顶`, 'FQ11 <b>经网络</b>上云（待核）· 两台 W01P 经 4G'), [0, CH5 + 0.55, 0.1], NOTE));
   item(() => has('n5ant') && stepIs('n5ant'), B, X.tag(gcab.g, loc(`${B1} · 后墙群控柜顶`, '<b>4G 吸盘天线 × 2</b>：接两台 W01P'), [0, CH5 + 0.4, 0.1], NOTE));
-  item(() => has('o5tw') && stepIs('o5tw'), B, X.tag(world, loc(`${B1} · 顶板下`, '温度传感器的 <b>485 线</b> → 配电室 4# 柜 FQ24（接法待核）'), [-12.6, 3.95, 0.69], TG));
+  item(() => has('o5tw') && stepIs('o5tw'), B, X.tag(world, loc(`${B1} · 顶板下`, '温度传感器的 <b>485 线</b> → 配电室 4# 柜 FQ24（接法待核）'), [-12.6, 2.45, 0.69], TG)); // 11-18 晚从 3.95 放低到线下面：首页嵌着时贴着顶板的那块被顶上的安装进度卡压 31%
   item(() => has('n5tw') && stepIs('n5tw'), B, X.tag(world, loc(`${B1} · 顶板下`, '温度传感器的 <b>485 线</b> → 后墙群控柜 FQ24（接法待核）'), [-7.0, 3.85, -1.0], TG));
   item(() => has('n5w485') && stepIs('n5w485'), B, X.tag(world, loc(`${B1} · 后墙顶上`, '主机主控板的 <b>485 线</b> → 群控柜 W01P'), [-11.5, 3.6, -2.9], TG));
   item(() => has('o5p') && stepIs('o5p'), B, leftTag(X.tag(D4I, loc(`${PD} · 4# 柜里`, '220V：柜里原有电源（示意）→ 电源 N L · 24V → FQ24、FQ11'), [-0.4, 0.62, 0.1], NOTE)));
@@ -458,7 +458,9 @@ export default function planA5(ctx) {
     //   总管这块左边对着锚点往右排、锚点挪到总管东边一点，让开「①②」；3F 那块放低、4F 那块也略低（首页嵌着时 4F 那块在顶上的进度卡底下，不能再抬高），两层之间拉开
     { const t = X.tag(world, loc(`${B1} · 冷冻水供水、回水总管`, `<b>${'④'}</b> 温度传感器 × 2`), [sp('CS')[0] + 0.6, sp('CS')[1] + 1.0, sp('CS')[2]], NOTE);
       t.center.set(0, 0.5); item(() => ovOn(), B, t).element.dataset.ovSen = '1'; }
-    for (const fi of [2, 3]) item(() => ovOn(), B, X.tag(world, '', [-10.2, FLOORS[fi] + (fi === 2 ? 0.15 : 0.95), -2.95], NOTE)).element.dataset.ovRoom = String(fi);
+    // 两块都是牌子顶边挂在锚点、往下排（center.y 0）：4F 那块顶边压到 4F 房间半腰以下——首页嵌着时画面顶上是安装进度卡，原来挂在 4F 中间被压 41%；
+    //   3F 那块跟着往下让，整页时两块不叠（11-18 晚两种宽度截图核过）
+    for (const fi of [2, 3]) { const t = X.tag(world, '', [-10.2, FLOORS[fi] + (fi === 2 ? 0.4 : 1.0), -2.95], NOTE); t.center.set(0.5, 0); item(() => ovOn(), B, t).element.dataset.ovRoom = String(fi); }
     const RING_M = new THREE.MeshBasicMaterial({ color: '#8fd0ff', transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
     OVT.rings = senKeys.map((k) => { const p = sp(k), m = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.09, 28, 1, true), RING_M);
       m.rotation.z = Math.PI / 2; m.position.set(p[0], p[1] - 0.11, p[2]); m.scale.setScalar(2.2); world.add(m); return m; });
