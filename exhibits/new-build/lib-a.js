@@ -539,7 +539,8 @@ export function buildLibA(X, ctx0) {
       if (e.ser !== LIB.stepSerial) (e.ser = LIB.stepSerial), (e.t0 = performance.now() + 700); // 镜头飞到再闪
       return true;
     };
-    const cabs = () => [...(W_S.includes(LIB.plan?.mode) ? [c1.g, c2.g] : []), ...(PUMP_S.includes(LIB.plan?.mode) && DUTY4 ? [DUTY4.g] : [])];
+    //   方案写 ovCabBlink: false 就不闪（11-18 用户看第 3 条：「柜门闪容易误会成是新装柜子呢」——第 3 条改成总览时打开 4# 柜门、柜里空位出浅蓝占位框，a3.js）
+    const cabs = () => LIB.plan?.ovCabBlink === false ? [] : [...(W_S.includes(LIB.plan?.mode) ? [c1.g, c2.g] : []), ...(PUMP_S.includes(LIB.plan?.mode) && DUTY4 ? [DUTY4.g] : [])];
     prodBlink.blink(on, cabs, { from: () => e.t0, cycle: 2600 });
   }
   // 预留位换浅蓝占位框：group 里的网格（MeshBasicMaterial）总览时换成浅蓝、一亮一暗，离开总览换回原样（② 现场预设照旧绿色）；
@@ -547,7 +548,7 @@ export function buildLibA(X, ctx0) {
   const OV_BLUE = new THREE.Color("#8fd0ff");
   const ovSpot = (group) => {
     const mats = [];
-    group.traverse((o) => { if (o.isMesh && o.material && !mats.some((m) => m.m === o.material)) mats.push({ m: o.material, color: o.material.color.clone(), opacity: o.material.opacity, transparent: o.material.transparent }); });
+    group.traverse((o) => { if ((o.isMesh || o.isLine) && o.material?.color && !mats.some((m) => m.m === o.material)) mats.push({ m: o.material, color: o.material.color.clone(), opacity: o.material.opacity, transparent: o.material.transparent }); });
     let was = false;
     updates.push(() => {
       const on = ovNow() && group.visible;
@@ -559,8 +560,11 @@ export function buildLibA(X, ctx0) {
       was = on;
     });
   };
+  // ④ 卡装：不在 X.pieces 里、但也要「挂上沿 → 压下卡扣」的件（ctx.psu 画的 75W开关电源、空气开关这类自己建的组）：方案用 ctx.snapAlso(组, 步骤键) 登记（11-18 第 3 条照第 1 条）
+  const SNAP_EXTRA = [];
+  const snapAlso = (g, key) => { if (g?.isObject3D && key) (g.userData.key = key), (g.userData.home ??= g.position.y), SNAP_EXTRA.push(g); return g; };
   // ---------- 读进四条方案 ----------
-  const ctx = { ...ctx0, X, THREE, LIB, R, locSwap, newBox, ovNow, ovSpot, box, door, DOORS, roomRow, item, anim, cable, wire, psu, psu30, P30, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, partBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
+  const ctx = { ...ctx0, X, THREE, LIB, R, locSwap, newBox, ovNow, ovSpot, snapAlso, box, door, DOORS, roomRow, item, anim, cable, wire, psu, psu30, P30, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, partBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   // 网址带 lib=N 打开（首页方案库嵌着、或直接打开方案库）：只建第 N 条（ctx0.only）。别的条的柜子、产品、线都不建（2026-11-12 用户：01 打开时内存飙升，
   // 老电脑带不动；看第 1 条时另外 10 条建好了却一直藏着，占了 A 楼一大半）。换到别的条由 plan-library.js 整页打开那一条的网址。各条文件互不依赖（11-12 查过：不往 ctx 里写东西、不互相 import）
@@ -654,9 +658,11 @@ export function buildLibA(X, ctx0) {
     let railLead = 0;
     if (showcase) for (const a of ANIMS) if (LIB.anim.has(a.key) && /^rail/.test(a.key) && a.schemes.includes(mode)) railLead = Math.max(railLead, a.dur);
     const snapAt = railLead ? railLead + 0.15 : 0.3;
+    // 镜头还在飞、或者在先看全局那 2 秒（installWide）：卡产品、长线的计时先停，等镜头到了再从头放（11-18 第 3 条：没有导轨要先装的那步，产品在镜头飞的 1 秒里就卡好了，看着「直接就在上面」）
+    const hold = !!LIB.installWide || !!X.isFlying?.();
     // 产品「挂上沿 → 压下卡扣」：kit 每帧先按自己的规则摆好高度（落下 0.18 秒就到），这里同一帧再盖掉（tickers 在 kit 摆件之后调）
     let snapped = false;
-    for (const list of Object.values(X.pieces ?? {})) for (const g of list) {
+    for (const g of [...Object.values(X.pieces ?? {}).flat(), ...SNAP_EXTRA]) {
       const k = g.userData?.key;
       if (!k) continue;
       const act = showcase && LIB.anim.has(k) && LIB.installed.has(k);
@@ -664,7 +670,7 @@ export function buildLibA(X, ctx0) {
       if (!act) { if (sn) snapping.delete(g), (g.position.z = sn.z0); continue; }
       if (!sn || sn.ser !== LIB.stepSerial) { if (sn) g.position.z = sn.z0; snapping.set(g, (sn = { ser: LIB.stepSerial, t: 0, z0: g.position.z })); }
       snapped = true;
-      sn.t += dt;
+      if (!hold) sn.t += dt;
       const u = Math.min(1, Math.max(0, (sn.t - snapAt) / SNAP)), down = easeIO(Math.min(1, u / 0.6)), push = easeIO(Math.max(0, (u - 0.6) / 0.4));
       const home = g.userData.home ?? g.position.y;
       g.position.y = home + (1 - down) * 0.045; // 先在导轨上面 4.5 cm，往下挂到上沿
@@ -683,7 +689,7 @@ export function buildLibA(X, ctx0) {
         let g = growing.get(o);
         if (!g || g.ser !== LIB.stepSerial) growing.set(o, (g = { ser: LIB.stepSerial, t: 0, order: order }));
         order++;
-        g.t += dt;
+        if (!hold) g.t += dt; // 镜头到了再长线（同上 hold）
         const u = Math.min(1, Math.max(0, (g.t - wireAt - g.order * 0.3) / WIRE_GROW)); // 一根接一根
         if (g.t >= wireAt) wiresOn = true;
         growWire(o, u);

@@ -80,7 +80,9 @@ export default function planA3(ctx) {
     return p;
   };
   const SEN_LIVE = [['CS', () => '冷冻供水 <b>7.0 ℃</b>'], ['EV', (dT, mv) => `冷冻回水 <b>${(7 + dT).toFixed(1)} ℃</b>${mv ? ' ↑' : ''}`]]; // ③ 里传感器名字牌换成读数（tick）
+  const OVT = { spots: [], nspot: null }; // ④ 总览要指的安装位（方式一 4# 柜里的空位、方式二墙上的预留位），下面画好了填进来
   const ADDED = []; // ② 推荐产品时跟着一起闪的加装件（不在 roles 里：75W开关电源、飞奕箱里的空气开关），plan.blinkMore 交给 lib-a.js
+  let xrayOn = false; // ④ 总览时安装位透过柜门看得见（tick）
   let plan = null; // 下面定义；判断函数里每帧读（装法切换后 plan.steps 换成那种装法的）
 
   // ---------- 现在在哪一块 / 哪一站 / 哪一步（牌子只在相关那一站出，免得被面板切半、互相压） ----------
@@ -196,7 +198,10 @@ export default function planA3(ctx) {
     world.add(m);
     return m;
   });
-  item('slots', B6, ...slotTags, ...rings);
+  item('slots', B6, ...slotTags);
+  // 环：② 现场预设照旧绿色；④ 总览那一步（两种装法）也出，换成浅蓝占位（lib-a.js 的 ovSpot；11-18 用户：「温度计没有高亮的地方没突出出来」）
+  item(() => has('slots') || !!ctx.ovNow?.(), B6, ...rings);
+  rings.forEach((m) => ctx.ovSpot?.(m));
   // ② 第 1 站（门关着）：柜门上两套转换开关（共用部分 main.js 画在门板 x 0.285、0.665，y 0.58）上方一块说明牌
   if (DUTY4) item(() => LIB.stage === 2 && tourI() === 0, B6, X.tag(DUTY4.pivot, loc(`${PD} · 4# 柜门（每台泵一组按钮）`, '<b>已有</b>：「本地 / 飞奕」旋钮——本地照原来的柜门按钮，飞奕交给 FQ24'), [CW / 2, 0.76, 0.05], `${TG} tag-note`));
   item('pRuleSen', B6, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管各一支`, '<b>温度传感器 × 2</b> · 每个水系统一套：测供回水温差<br>读数走 <b>485 信号线（接线，不是无线）</b>到 FQ31'), ruleAt(), `${TG} tag-rule`));
@@ -258,13 +263,18 @@ export default function planA3(ctx) {
       return m;
     });
     oParts.SPOT = SPOT;
-    item(() => has('oSpot') && !(LIB.stage === 2 && tourI() !== 1), B6, ...spots, (oParts.spotTag = X.tag(DUTY4.inside, loc(`${PD} · 4# 柜下导轨左头`, '<b>已有空位</b>：上导轨装满了，飞奕产品装这里（右边是原有 X1 端子）'), [-0.12, -0.06, 0.1], `${TG} tag-note`))); // ② 只在开门那一站出
+    // ④ 总览那一步（方式一）：柜门打开，这块空位换成浅蓝占位框（不再闪整个柜子，11-18 用户：「柜门闪容易误会成是新装柜子呢」）
+    item(() => (has('oSpot') && !(LIB.stage === 2 && tourI() !== 1)) || (OLD() && !!ctx.ovNow?.()), B6, ...spots);
+    spots.forEach((m) => ctx.ovSpot?.(m));
+    OVT.spots = spots;
+    item(() => has('oSpot') && !(LIB.stage === 2 && tourI() !== 1), B6, (oParts.spotTag = X.tag(DUTY4.inside, loc(`${PD} · 4# 柜下导轨左头`, '<b>已有空位</b>：上导轨装满了，飞奕产品装这里（右边是原有 X1 端子）'), [-0.12, -0.06, 0.1], `${TG} tag-note`))); // ② 只在开门那一站出
     // ③～⑥ 产品：FQ24、FQ31 卡在导轨上（din：自带产品件和名字牌，背面贴导轨）
     const din = (name, x, h, text, labelAt) => { // h：产品高（FQ24 约 0.102 m、FQ31 约 0.14 m），中心对准导轨
       const g = X.din(DUTY4, name, [x, OX.rail - h / 2], { scale: 1, text, labelAt });
       g.position.z = 0;
       tagLib(g, 'o24', B6);
       g.userData.libOnly = true;
+      g.userData.key = 'o24'; // ④ 卡装那一步「挂上沿 → 压下卡扣」，卡好了再接线（lib-a.js sharedTick；11-18 用户：「这一步 产品直接就在上面了，应该学习场景一的效果凸显安装」）
       oParts.push(g);
       return g;
     };
@@ -281,7 +291,7 @@ export default function planA3(ctx) {
     //   lead 0：底下不画那两小截引线（电源底边离柜底线槽只有 1.5 cm），220V 自己从线槽里接上来
     const ps = typeof ctx.psu === 'function' ? ctx.psu(DUTY4.inside, [OX.psu, OX.rail, 0], { watt: 75, scale: 1, key: 'o24', schemes: B6, to: [], io: 'real', lead: 0 }) : null;
     if (ps?.tag) oParts.psuTag = ps.tag; // 名字写在 FQ24 那块牌里（见上面），这块在 tick 里一直收起
-    if (ps?.g) ADDED.push(ps.g);
+    if (ps?.g) ADDED.push(ps.g), ctx.snapAlso?.(ps.g, 'o24');
     const PH = ps?.h ?? 0.129, PT = OX.rail + PH / 2, PB0 = OX.rail - PH / 2, PW = 0.032; // 电源顶、底
     const PN = OX.psu - PW * 0.15, PLx = OX.psu + PW * 0.25, PVm = OX.psu - PW * 0.25, PVp = OX.psu + PW * 0.25; // 电源底下 N、L，顶上 −V、+V
     const Y_VM = PT + 0.005, Y_VP = PT + 0.009; // 电源顶上两根 24V 往左进竖线槽的高度（−V 离线槽近，拐得低）；FQ31 顶上的线从 0.299 起，在它们上面
@@ -400,6 +410,7 @@ export default function planA3(ctx) {
     item('nSpot', B6); // 按名字登记步骤键（借用自查用），显示按下面这行
     item(() => has('nSpot') || (!OLD() && !!ctx.ovNow?.()), B6, g); // ④ 总览那一步（方式二）也出，换成浅蓝占位框（11-18 用户，lib-a.js 的 ovSpot）
     ctx.ovSpot?.(g);
+    OVT.nspot = g;
     item(() => has('nSpot') && camIn('p3spot'), B6, X.tag(world, loc(`${PD} · 西墙 4# 柜南边`, '<b>预留</b>：飞奕箱挂这里（旁边 4# 柜有电源）'), [AX0 + 0.1, H1 + 0.2, PB.z], `${TG} tag-note`)); // 只在这一站出（别的站会露在画面边上）
   }
   // ③ 配套原则牌、第 1 站说明牌
@@ -422,6 +433,7 @@ export default function planA3(ctx) {
       g.position.z = 0;
       tagLib(g, 'pb', B6);
       g.userData.libOnly = true;
+      g.userData.key = 'pb'; // ④ 箱里卡装那一步「挂上沿 → 压下卡扣」（同方式一，11-18）
       return g;
     };
     nParts.fq24 = din('FQ24', NB.fq24, 0.102, loc(`${PD} · 飞奕箱上导轨`, '<b>FQ24</b>：调冷冻泵 1#、2# 频率'), [0, 0.14, 0.1]);
@@ -430,11 +442,11 @@ export default function planA3(ctx) {
     brk.position.set(NB.brk, NB.R - BRK_H / 2, 0);
     brk.add(X.product('4G开关', 1));
     pbox.inside.add(brk);
-    ADDED.push(brk);
+    ADDED.push(brk), ctx.snapAlso?.(brk, 'pb');
     item('pb', B6, brk, (nParts.brkTag = ((t) => (t.center.set(0, 0.5), t))(X.tag(pbox.inside, loc(`${PD} · 飞奕箱上导轨（从左到右）`, '空气开关：220V 进线 · 75W开关电源：转 24V'), [NB.brk - 0.03, 0.45, 0.1], 'tag tag-dim tag-lib'))));
     const ps = typeof ctx.psu === 'function' ? ctx.psu(pbox.inside, [NB.psu, NB.R, 0], { watt: 75, scale: 1, key: 'pb', schemes: B6, to: [], io: 'real', label: false }) : null; // 照模型的端子：220V 底下进、24V 顶上出。名字写进上面空气开关那块牌（11-17：单独一块写了位置变宽，盖在接线上）
     if (ps?.tag) nParts.psuTag = ps.tag; // label: false 时没有这块（名字在空气开关那块牌里）
-    if (ps?.g) ADDED.push(ps.g);
+    if (ps?.g) ADDED.push(ps.g), ctx.snapAlso?.(ps.g, 'pb');
     // 下导轨的接线端子 X2（fq24-ctl.js）：8 位，正对着 FQ24 的 4 个插板，一个插板占 2 位（红、蓝），端子中间贴一条插板名
     const TB = x2Terminals(pbox.inside, [NB.fq24, NB.R2]);
     item('pb', B6, TB, (nParts.x2Tag = X.tag(pbox.inside, loc(`${PD} · 飞奕箱下导轨`, '接线端子 X2（8 位）：接 4# 柜门按钮'), [NB.fq24 + 0.045, NB.R2 - 0.02, 0.06], 'tag tag-dim tag-lib')));
@@ -691,15 +703,25 @@ export default function planA3(ctx) {
   //   第 1 处 = 配电室（方式一 4# 柜下部，方式二 4# 柜旁的飞奕箱；方式二 4# 柜只进线、拨旋钮，不单算一处），第 2 处 = 机房冷冻水总管（两支温度传感器，传感器的线算这一处）。
   //   装的顺序不改，最后回第 1 处装天线、拨旋钮（只回跳这一次）
   const ovOn = () => LIB.stage === 4 && LIB.plan?.mode === M && LIB.anim?.has('p3ov');
-  item(() => ovOn() && OLD(), B6, X.tag(world, loc(`${PD} · 4# 柜下部`, '<b>①</b> FQ24 + FQ31 + 75W开关电源'), CAB_TOP, `${TG} tag-note`));
-  item(() => ovOn() && !OLD(), B6, X.tag(world, loc(`${PD} · 4# 柜旁的飞奕箱`, '<b>①</b> FQ24 + FQ31 + 75W开关电源'), BOX_TOP3, `${TG} tag-note`));
-  item(() => ovOn(), B6, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管`, '<b>②</b> 温度传感器 × 2'), HDR_TOP, `${TG} tag-note`));
+  const ovCab = item(() => ovOn() && OLD(), B6, X.tag(world, loc(`${PD} · 4# 柜下部`, '<b>①</b> FQ24 + FQ31 + 75W开关电源'), CAB_TOP, `${TG} tag-note`));
+  const ovBox = item(() => ovOn() && !OLD(), B6, X.tag(world, loc(`${PD} · 4# 柜旁的飞奕箱`, '<b>①</b> FQ24 + FQ31 + 75W开关电源'), BOX_TOP3, `${TG} tag-note`));
+  const ovHdr = item(() => ovOn(), B6, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管`, '<b>②</b> 温度传感器 × 2'), HDR_TOP, `${TG} tag-note`));
+  // 总览把要装的地方指准（11-18 用户看第 3 条：「柜门闪容易误会成是新装柜子呢，温度计没有高亮的地方没突出出来」）：
+  //   不闪柜子（plan.ovCabBlink false）；两块编号牌做成气泡（fx-guide.js），尖角指着安装位——方式一 4# 柜里那块空位（柜门关着，tick 里让它透过柜门看得见）、
+  //   方式二墙上的预留位、总管上两圈环；安装位都换浅蓝一亮一暗（lib-a.js 的 ovSpot）
+  const ovLive = () => ovOn() && !LIB.installWide;
+  fxGuide
+    .arrow(() => ovLive() && OLD(), ovCab, () => OVT.spots[0], { glow: false })
+    .arrow(() => ovLive() && !OLD(), ovBox, () => OVT.nspot, { glow: false })
+    .arrow(() => ovLive(), ovHdr, () => rings[0], { glow: false })
+    .arrow(() => ovLive(), ovHdr, () => rings[1], { glow: false });
   const OV_STEP = (way) => ({ text: way === 'new' ? '这一条要装 2 处：B1 配电室挂飞奕箱装 FQ24、FQ31 和电源，冷冻水总管装两支温度传感器；一步步看' : '这一条要装 2 处：B1 配电室 4# 柜里加 FQ24、FQ31 和电源，冷冻水总管装两支温度传感器；一步步看',
     show: ['p3ov'], cam: 'p3inst0', doors: [], phase: '先看全局：要装 2 处' });
   const siteStep = (n, st) => ({ ...st, text: `第 ${n} 处｜${st.text}` }); // 全角竖线：plan-library.js 安装进度卡的正则只认全角
   const knobStep = (cab) => ({ text: `${cab}两个「本地 / 飞奕」旋钮打到「飞奕」：FQ24 存好变频器原参数后接管调频；打回「本地」照旧用柜门按钮`, show: ['knobOn'], cam: 'p3door', at: 'B1 配电室', doors: [], phase: '旋钮打到「飞奕」' });
   plan = {
     v2: true,
+    ovCabBlink: false, // ④ 总览不闪 4# 柜（看上面 spots / rings 的浅蓝占位）
     blinkMore: () => ADDED, // ② 跟着一起闪（lib-a.js 的 blinkList）
     wide: 'p3wide', // 全局镜头（④ 换地方先看全局、③ 演示的全局段都用这一个；plan-library.js 的 installWide / wideOf，11-17）
     tidy: true, // 首页嵌着框窄：次要牌子碰到框边、讲解条、按钮或压着主牌就收起（plan-library.js 的 tidy）
@@ -859,6 +881,12 @@ export default function planA3(ctx) {
     if (old && atCabO()) for (const o of oRuns) o.visible = false;
     PORT.opacity = 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(T * 5));
     if (oParts.SPOT) oParts.SPOT.opacity = 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(T * 5));
+    { const ov = on && ovLive(); // ④ 总览：安装位不被柜门、管子挡（关深度测试、最后画），总管上的环放大 1.5 倍，远处看得见；离开总览还原
+      if (ov !== xrayOn) {
+        xrayOn = ov;
+        for (const o of [...OVT.spots, ...rings]) o.traverse((x) => { if (x.material) (x.material.depthTest = !ov), (x.renderOrder = ov ? 30 : 0); });
+        for (const m of rings) m.scale.setScalar(ov ? 1.5 : 1);
+      } }
     const hideMains = on && atDuty();
     if (hideMains || mainsHid) {
       mains ??= findMains();
