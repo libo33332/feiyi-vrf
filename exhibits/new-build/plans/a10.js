@@ -341,16 +341,20 @@ export default function planA10(ctx) {
   VIEW.b10feed = () => ({ box: union(ncBox(0.2), cabsBox(), ptBox([FXX, FYY + 0.3, WALLZ], 0.3)), dir: LOW(0.45) });
 
   const SWAP = ["d", "o", "n", "c"];
-  const swapSteps = (dText) => [
-    { text: dText, show: ["d"], cam: "b10p", doors: [] },
-    { text: "旧机组用搬运坦克车顶起，经运输通道运出机房（示意）", show: ["o"], cam: "b10move", doors: [] },
-    { text: "新的高效变频水机（小一号）运进来，落在原基础上，找平", show: ["n"], cam: "b10move", doors: [] },
-    { text: "新机小了、接口位置变了：加 4 段短管接到原来的冷冻水、冷却水管上", show: ["c"], cam: "b10p", doors: [] },
+  // ④（11-18 照第 3 条）：第 1 步总览「要装 2 处」，之后每步开头「第 N 处｜」，最后「2 处都装好」调试（2# 备用不换并进最后一步说）
+  //   方式一 ① 1# 主机（换机）② 1# 主机原有的控制柜、配电柜（接回）；方式二 ① 1# 主机东边新放的配电控制柜 ② 1# 主机（换机，原有柜子停用也算这一处）
+  const siteStep = (n, st) => ({ ...st, text: `第 ${n} 处｜${st.text}`, at: "B1 机房" }); // 全角竖线：plan-library.js 安装进度卡的正则只认全角
+  const swapSteps = (dText, n) => [
+    siteStep(n, { text: dText, show: ["d"], cam: "b10p", doors: [], phase: "停机断电、拆管" }),
+    siteStep(n, { text: "旧机组用搬运坦克车顶起，经运输通道运出机房（示意）", show: ["o"], cam: "b10move", doors: [], phase: "运出旧机组" }),
+    siteStep(n, { text: "新的高效变频水机（小一号）运进来，落在原基础上，找平", show: ["n"], cam: "b10move", doors: [], phase: "运进新机组" }),
+    siteStep(n, { text: "新机小了、接口位置变了：加 4 段短管接到原来的冷冻水、冷却水管上", show: ["c"], cam: "b10p", doors: [], phase: "加短管接管" }),
   ];
   const tailSteps = [
-    { text: "2# 备用主机不常开，不换（常用主机对应一个，不用全换）", show: ["keep"], cam: "b10both", doors: [] },
-    { text: "开阀、通电，厂家调试、试运行", show: ["run"], cam: "b10new", doors: [] },
+    { text: "2 处都装好：开阀、通电，厂家调试、试运行；2# 备用主机不常开，不换（常用主机对应一个，不用全换）", show: ["keep", "run"], cam: "b10both", at: "B1 机房", doors: [], phase: "调试、试运行" },
   ];
+  const OV_STEP = (way) => ({ text: way === "new" ? "这一条要装 2 处：1# 主机东边新放一个配电控制柜，1# 主机换成小一号的高效变频水机；一步步看" : "这一条要装 2 处：1# 主机换成小一号的高效变频水机，电源线、控制线接回原有的柜子；一步步看",
+    show: ["a10ov"], cam: "b10inst0", doors: [], phase: "先看全局：要装 2 处" });
   const D_TEXT = "1# 主机：停机、断电，回收冷媒，关进出水阀门、放水，拆下 4 根接管和电缆；机组上的控制柜、配电柜拆下来，用支架留在原位";
   const plan = {
     v2: true,
@@ -383,8 +387,9 @@ export default function planA10(ctx) {
           6: { say: "填主机总台数、其中常用的台数：常用的换新机（浅蓝、小一号），接回各自原有的柜子；备用的不换（灰色）。" },
         },
         steps: [
-          ...swapSteps(D_TEXT),
-          { text: "接电：新机的电源线接回 1# 主机原有的配电柜，控制线接回原有的控制柜，不另加柜子", show: ["w"], cam: "b10cabs", doors: [] },
+          OV_STEP("old"),
+          ...swapSteps(D_TEXT, 1),
+          siteStep(2, { text: "接电：新机的电源线接回 1# 主机原有的配电柜，控制线接回原有的控制柜，不另加柜子", show: ["w"], cam: "b10cabs", doors: [], phase: "接回原有的柜子" }),
           ...tailSteps,
         ],
       },
@@ -400,10 +405,11 @@ export default function planA10(ctx) {
           6: { say: "填主机总台数、其中常用的台数：常用的换新机（浅蓝、小一号），各配一个新的配电控制柜，原有的柜子停用；备用的不换（灰色）。" },
         },
         steps: [
-          { text: "1# 主机东边靠后墙，先放一个新的主机配电控制柜（不是飞奕产品，不贴飞奕标，按项目配）", show: ["nb"], cam: "b10nc", doors: [] },
-          ...swapSteps(D_TEXT),
-          { text: "接电：原来进 1# 主机配电柜的那路电源进线改接到新配电控制柜；新机的电源线、控制线接到新柜", show: ["nfeed", "w"], cam: "b10feed", doors: [] },
-          { text: "原有的 1# 主机控制柜、配电柜停用：门上挂「停用」牌，原来那段进线不再用", show: ["s"], cam: "b10cabs", doors: [] },
+          OV_STEP("new"),
+          siteStep(1, { text: "1# 主机东边靠后墙，先放一个新的主机配电控制柜（不是飞奕产品，不贴飞奕标，按项目配）", show: ["nb"], cam: "b10nc", doors: [], phase: "放新配电控制柜" }),
+          ...swapSteps(D_TEXT, 2),
+          siteStep(1, { text: "接电：原来进 1# 主机配电柜的那路电源进线改接到新配电控制柜；新机的电源线、控制线接到新柜", show: ["nfeed", "w"], cam: "b10feed", doors: [], phase: "电源改接、新机接新柜" }),
+          siteStep(2, { text: "原有的 1# 主机控制柜、配电柜停用：门上挂「停用」牌，原来那段进线不再用", show: ["s"], cam: "b10cabs", doors: [], phase: "原有柜子停用" }),
           ...tailSteps,
         ],
       },
