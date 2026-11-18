@@ -363,7 +363,7 @@ export default function planA13(ctx) {
   const ovOn = () => LIB.stage === 4 && LIB.plan?.mode === M && LIB.anim?.has('a13ov');
   const NOTE = `${TG} tag-note`;
   item(() => ovOn() && OLD(), ME, X.tag(world, loc(`${B1} · 后墙原有弱电机柜`, '<b>①</b> 本地服务器 + 交换机 + 光猫 + 显示器'), O.at(0.75, 2.2), NOTE));
-  item(() => ovOn() && !OLD(), ME, X.tag(world, loc(`${B1} · 后墙（新加服务器机柜）`, '<b>①</b> 本地服务器 + 交换机 + 光猫 + 显示器'), [RK.x - 0.6, RK.h + 0.35, RK.z + 0.3], NOTE));
+  item(() => ovOn() && !OLD(), ME, ((t) => (t.center.set(0, 0.5), t))(X.tag(world, loc(`${B1} · 后墙（新加服务器机柜）`, '<b>①</b> 本地服务器 + 交换机 + 光猫 + 显示器'), [RK.x + 0.4, RK.h + 0.25, RK.z + 0.3], NOTE))); // 11-18 晚：原来压在「③ 主机控制柜」那块上，挪到机柜顶东边、左边对着锚点往右排（抬高了又压「② 进线箱」那块）
   item(() => ovOn(), ME, X.tag(world, loc(`${B1} · 东墙弱电进线箱`, '<b>②</b> 运营商光纤 · 开通公网固定 IP'), [EB.x - 0.3, EB.y + 0.6, EB.z], NOTE));
   item(() => ovOn(), ME, X.tag(world, loc(`${B1} · 1#、2# 主机控制柜`, '<b>③</b> 接网线'), [topOf(c1)[0], topOf(c1)[1] + 0.5, topOf(c1)[2]], NOTE));
   if (DUTY4) item(() => ovOn(), ME, LEFT(X.tag(world, loc(`${PD} · 4# 柜`, '<b>④</b> 接网线'), [topOf(DUTY4)[0] + 0.3, topOf(DUTY4)[1] + 0.5, topOf(DUTY4)[2]], NOTE)));
