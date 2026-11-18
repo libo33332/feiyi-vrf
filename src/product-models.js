@@ -313,9 +313,16 @@ function fqWide(model) {
       text(String(row + 1), 12.6 + col * 15.5, 3.8 + row * 4.4, 2, "#d5d7d9");
     }
   }), [0, 42, 58.05]);
-  // 上排端子、网口
-  for (const x of [-26, -17]) terminal(g, 2, [x, 90, 14], { dir: 1, color: mat("#3b3f44", { rough: 0.5 }) });
-  rbox(g, [12, 5, 9], [-4, 92.5, 14], M.black(), 0.4);
+  // 上排端子、网口（2026-11-17 照 FQ24 接线图顶上的实物改）：左边两个分开的绿色 2 位螺钉端子——「+ −」DC24V（x −26）、「P1 P2」上行 HBS（x −13），
+  //   右边一个黑色 4 针插头「Y X − +」下行（x −1，针距 2.5 mm，顶上 4 个进线孔、正面 4 颗螺钉），都对准上排丝印。
+  //   原来两个端子在 x −26 / −17 挨成一块深灰的 4 孔块，插头在 −4，和丝印对不上。端子进线孔：2 位端子顶面 y 99、z 13；插头顶面 y 95、z 14
+  for (const x of [-26, -13]) terminal(g, 2, [x, 90, 14], { dir: 1, color: mat("#3a6e4c", { rough: 0.5 }) });
+  rbox(g, [11, 5, 9], [-1, 92.5, 14], M.black(), 0.4);
+  for (let i = 0; i < 4; i++) {
+    const px = -4.75 + i * 2.5;
+    rbox(g, [1.5, 0.4, 2], [px, 95.05, 14], mat("#5c6166", { rough: 0.6 }), 0.1);
+    cylinder(g, 0.8, 0.6, [px, 92.5, 18.75], M.steel(), { axis: "z", segments: 12 });
+  }
   // 下面 4 个白色插座
   for (let i = 0; i < 4; i++) slab(g, 9, 6, 9, -27 + i * 18, 8, 30, mat("#a9adb0", { rough: 0.5 }), 0.4);
   // 角上安装孔
@@ -762,7 +769,7 @@ function pressureSensor() {
 function recon(id, { rotY = 0 } = {}) {
   return () => {
     const g = new THREE.Group();
-    loadModel(`recon/${id}.glb`).then((model) => {
+    g.userData.ready = loadModel(`recon/${id}.glb`).then((model) => {
       model.rotation.y = rotY;
       // 重建模型的原点在厚度中间；和其余产品一样让背面落在 z = 0，装进柜里贴着导轨而不是半截埋进背板
       model.updateMatrixWorld(true);
@@ -777,19 +784,25 @@ function recon(id, { rotY = 0 } = {}) {
       });
       g.add(model);
       g.dispatchEvent({ type: "loaded" });
+      return g;
     });
+    g.userData.ready.catch((error) => g.dispatchEvent({ type: "error", error }));
     return g;
   };
 }
 
 // GLB 模型：放到底面，长边缩到 length 毫米；rotX / rotY / rotZ 把正面转到 +z（order 是转动顺序，默认 XYZ）；back：背面落在 z = 0（导轨产品装进柜里贴着安装板）
-function glb(url, length, { rotY = 0, rotX = 0, rotZ = 0, order = "XYZ", back = false } = {}) {
+// twoSided：带贴图的面两面都画（有的模型铭牌贴图那一面法线朝里，单面材质从正面看会被剔掉，只剩后面的底板；建模软件里默认两面显示，模型师看不出来）
+function glb(url, length, { rotY = 0, rotX = 0, rotZ = 0, order = "XYZ", back = false, twoSided = false } = {}) {
   return () => {
     const g = new THREE.Group();
-    loadModel(url).then((model) => {
+    g.userData.ready = loadModel(url).then((model) => {
       // 有些 SolidWorks 导出的材质全标成 BLEND，实际不透明：按不透明画，否则排序错乱、外壳看着是透的
       model.traverse((o) => {
-        for (const m of [].concat(o.material ?? [])) if (m.transparent && m.opacity >= 0.99) Object.assign(m, { transparent: false, depthWrite: true, alphaTest: m.map ? 0.5 : 0 });
+        for (const m of [].concat(o.material ?? [])) {
+          if (m.transparent && m.opacity >= 0.99) Object.assign(m, { transparent: false, depthWrite: true, alphaTest: m.map ? 0.5 : 0 });
+          if (twoSided && m.map) m.side = THREE.DoubleSide;
+        }
       });
       const holder = fit(model, length);
       holder.rotation.set(rotX, rotY, rotZ, order);
@@ -798,7 +811,9 @@ function glb(url, length, { rotY = 0, rotX = 0, rotZ = 0, order = "XYZ", back = 
       if (back) holder.position.z -= box.min.z;
       g.add(holder);
       g.dispatchEvent({ type: "loaded" });
+      return g;
     });
+    g.userData.ready.catch((error) => g.dispatchEvent({ type: "error", error }));
     return g;
   };
 }
@@ -808,12 +823,60 @@ function glb(url, length, { rotY = 0, rotX = 0, rotZ = 0, order = "XYZ", back = 
 // 这里只管每个型号长什么样：键是 data/products.json 的 id（与矩阵表头的型号写法一致）。
 // 新增产品：先在 data/products.json 加一条，再在下面加造型；还没做造型的产品显示成灰色占位块，不会让页面报错。
 // 11-05 换成李书波提供的产品模型（public/models/product/，文件名 = 型号）。原文件单位不一：本来就是米的用原尺寸，其余长边沿用原来定的毫米数。
+function f16g() {
+  const panel = new THREE.Group();
+  panel.name = 'F16G-panel';
+  rbox(panel, [58, 58, 28.4], [0, 43.35, 14.2], M.white(), 2.5);
+  rbox(panel, [86.7, 86.7, 10], [0, 43.35, 33.4], mat('#dedfdc', { rough: .43 }), 1.5);
+  rbox(panel, [85, 85, 1], [0, 43.35, 37.6], M.white(), .8);
+  const texture = new THREE.CanvasTexture(document.createElement('canvas'));
+  texture.image.width = 760; texture.image.height = 530;
+  texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8;
+  const screen = decal(panel, 76, 53, texture, [0, 55.4, 38.3], { transparent: false });
+  screen.material.roughness = .27;
+  let previous = '';
+  panel.userData.updateDisplay = ({ setpoint = 26, temperature = 27, running = true, powered = true } = {}) => {
+    const signature = [setpoint, Math.round(temperature * 10), running, powered].join(':');
+    if (signature === previous) return;
+    previous = signature;
+    panel.userData.display = { setpoint, temperature, running, powered };
+    const context = texture.image.getContext('2d');
+    context.setTransform(10, 0, 0, 10, 0, 0);
+    context.fillStyle = powered ? '#8ed1f1' : '#b3bdba'; context.fillRect(0, 0, 76, 53);
+    if (powered) {
+      context.fillStyle = '#253c44'; context.strokeStyle = '#253c44'; context.lineWidth = .45;
+      context.textBaseline = 'middle'; context.textAlign = 'left'; context.font = `2.2px ${FONT}`;
+      context.fillText('空调', 2, 4); context.fillText('4G', 36, 4);
+      context.textAlign = 'right'; context.font = '5px monospace'; context.fillText(temperature.toFixed(1) + '℃', 74, 4.8);
+      context.font = `2px ${FONT}`; context.fillText('室内温度', 74, 9.2);
+      context.beginPath(); context.roundRect(6, 10, 59, 34, 3); context.stroke();
+      context.textAlign = 'center'; context.font = `2.4px ${FONT}`; context.fillText('设定温度', 51, 17);
+      context.font = '26px monospace'; context.fillText(setpoint.toFixed(0), 30, 29);
+      context.font = '12px monospace'; context.fillText('.0', 54, 34);
+      context.font = `5px ${FONT}`; context.fillText('℃', 64, 37);
+      context.textAlign = 'left'; context.font = `3px ${FONT}`; context.fillText(running ? '❄' : '待机', 6, 49);
+      for (let index = 0; index < 4; index++) context.fillRect(38 + index * 1.2, 6 - index * .55, .7, 1 + index * .55);
+      if (running) for (let index = 0; index < 5; index++) context.fillRect(63 + index * 1.45, 50 - index * .8, 1, 1.3 + index * .8);
+    }
+    texture.needsUpdate = true;
+  };
+  panel.userData.updateDisplay();
+  for (const [index, glyph] of ['⏻', 'M', '✣', '⌃', '⌄'].entries()) {
+    const horizontal = (index - 2) * 15.2;
+    rbox(panel, [15, 10, 1.4], [horizontal, 12.1, 37.7], mat('#cbcfcc', { rough: .55 }), .3);
+    decal(panel, 14, 9, face(14, 9, (context, { text }) => text(glyph, 7, 4.5, 7, '#65716f', 'center')), [horizontal, 12.1, 38.4]);
+  }
+  for (const horizontal of [-38.5, 38.5]) screwRow(panel, 1, [horizontal, 43.35, 27.7], { r: 1.5 });
+  return panel;
+}
+
 const H = Math.PI / 2, P = (id) => `product/${id.replace(/\//g, "_")}.glb`;
 const BUILDERS = {
   "W01G": glb(P("W01G"), 135, { rotY: H, back: true }),
   "W01P": glb(P("W01G"), 135, { rotY: H, back: true }), // 4G 版水机控制器，外观和 W01G 一样，借用它的模型（11-09 用户）
   "W03G": glb(P("W03G"), 108, { back: true }), // W03 手册 108×90×68 mm
   "F18G": glb(P("F18G"), 86, { rotY: Math.PI }),
+  "F16G": f16g,
   "FQ24": () => fqWide("FQ24"),
   "FQ71A": glb(P("FQ71A"), 190, { back: true }),
   "E90A": glb(P("E90A"), 108.5, { back: true }),
@@ -830,6 +893,7 @@ const BUILDERS = {
   "B25LG": glb(P("B25LG"), 86, { rotY: H, back: true }),
   "B25L": glb(P("B25LG"), 86, { rotY: H, back: true }), // 有线版，外观和 B25LG 一样，借用它的模型（11-09 用户）
   "FQ31": glb(P("FQ31"), 140, { rotX: H, rotZ: -H, order: "ZYX", back: true }), // 文件里是平躺的：先立起来，再转成竖装
+  "FQ31-TX": glb(P("FQ31"), 140, { rotX: H, rotZ: -H, order: "ZYX", back: true }),
   "FQ32": glb(P("FQ32"), 128, { back: true }),
   "FQ22": glb(P("FQ22"), 140, { rotX: H, rotZ: -H, order: "ZYX", back: true }),
   "FQ23": glb(P("FQ23"), 104, { rotY: -H, back: true }),
@@ -840,7 +904,10 @@ const BUILDERS = {
   "4G开关": glb(P("4G开关"), 79.5, { back: true }), // 11-05 用户给的空开模型（原文件是米，原尺寸）
   "热量表": glb("heatmeter.glb", 200),
   "变频器": glb(P("变频器"), 193, { back: true }), // 11-06 用户给的模型（第二版，深色外壳；原文件是米，原尺寸 110×193×175 mm）
-  "电表": glb(P("电表"), 103.5, { back: true }), // 11-05 用户给的模型，长边沿用原来的 103.5 mm
+  "电表": glb(P("电表"), 103.5, { back: true }), // 11-13 换成用户给的 DTSU1710-G 三相导轨电能表（原来是 11-05 那个像可编程继电器的模型）；没查到外形尺寸，长边沿用原来的 103.5 mm。
+  //   旧模型竖着（宽 82、高 103.5、深 71 mm），新模型横着（宽 103.5、高 84、深 62 mm）：11 多联机配电柜里按「82 mm 宽」排的电表现在更挤（第二排两块之间只剩约 4 mm，第三排总电表压到端子排右端一点）
+  "模拟量采集模块": glb(P("模拟量采集模块"), 123, { back: true }), // 11-13 用户给的模型（铭牌 I-7018）；厂家规格书 123 × 72 × 35 mm
+  "模拟量输入模块": glb(P("模拟量输入模块"), 128, { back: true, twoSided: true }), // 11-13 用户给的模型（原文件名「usb模拟量输入模块」，用户说正确名称不带 USB）；没查到尺寸，长边按同厂 8 路 485 版 128 mm 估算。正面铭牌贴图那块「平面」法线朝里，单面画不出来，开 twoSided（模型文件没改）
   // 11-05 第三方配套换成用户给的模型：原文件单位是米的用原尺寸（压力传感器、流量计、电动阀、手阀）
   "温度传感器": glb(P("温度传感器"), 260), // 11-06 用户给的模型：带接线盒的插入式温度传感器（原尺寸）
   "风道温度传感器": glb(P("风道温度传感器"), 245, { rotY: Math.PI, back: true }), // 原文件是米，原尺寸；正面在 -z，转半圈
@@ -862,6 +929,9 @@ const BUILDERS = {
   // 11-10 第三方配套加开关电源（用户给的模型，原文件单位是厘米，用原尺寸；名字按用户定的 75W / 30W）
   "75W开关电源": glb(P("75W开关电源"), 129, { rotY: Math.PI, back: true }), // 原文件名「变压器」；24V 75W 导轨式，宽 32、高 129（含端子螺钉）；正面在 -z，转半圈
   "30W开关电源": glb(P("30W开关电源"), 90, { rotX: -H, rotY: Math.PI, order: "YXZ", back: true }), // 原文件名「小体积直流开关」；24V 1.5A 导轨式（铭牌最大 36W，用户定名 30W），宽 35、高 90；文件里平躺（正面朝上）：先立起来，再转半圈正面朝前。11-10 换第二版（「小体积直流开关(1)」：外壳深色，去掉侧面铭牌贴图，尺寸不变）
+  // 11-16 用户给的模型（「4G低功耗温湿度传感器」，放第三方配套）：无贴图、无铭牌，单位不明。文件里本来就立着、正面朝前；
+  //   长边按同类估 110 mm（宽 107 含安装耳、高 110 含下面的探头、厚 19，和 4G温湿度 差不多大）；背面落在 z = 0，挂墙上不用再挪
+  "4G低功耗温湿度": glb(P("4G低功耗温湿度"), 110, { back: true }),
 };
 
 // 占位造型：一个灰色圆角盒，正面印型号

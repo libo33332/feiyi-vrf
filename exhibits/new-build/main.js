@@ -9,7 +9,7 @@
 // D / E / F 楼（2026-11-05 用户：把 03 风冷模块类小机房、09 直膨机控制、10 风管机控制合进 01，表现全场景，不要那么细；又说不用排成一排，E、F 各做 3 个场景）：
 // 园区排成前后两排，前排 A / B / C，后排 D / E / F（11-06 用户定），中间一条园区大道。D 楼 3 层客房 + 屋面 6 台风冷模块和两台水泵（W01G、FQ24、F18G、FQ71A）；
 // E 楼三层：1F 门店、2F 办公室按日程开关，3F 机房两台风管机互为备用（每台旁边 B25LG，机房 FQ12）；F 楼三层恒温恒湿：1F 医药阴凉库、2F 档案库、3F 精密仪器室
-// （每层一台直膨机 + 电箱里的 W03G、4G 温湿度，1F FQ12 本地控制箱）。三栋都写在 campus-east.js。
+// （每层一台直膨机 + 电箱里的 W01P、30W开关电源、4G 温湿度，1F FQ12 本地控制箱）。三栋都写在 campus-east.js。
 // 能耗参数为教学示意：主机 COP 5.2（室外 32 ℃），每升 1 ℃ 约降 2%；多联机 COP 3.2；泵、塔、组空风机按定频估算。
 import { createExhibit, ease, clamp, THREE } from "./kit/exhibit-kit.js";
 import { markProducts } from "./p1-cabinets.js";
@@ -22,6 +22,8 @@ import { mountCampus } from "./campus.js";
 import { buildLibA, LIB_MODES, LIB } from "./lib-a.js";
 import { buildCabinetInterior } from "./kit/cabinet-interior.js";
 import { mountLibrary } from "./plan-library.js";
+import { mountEquipmentNameplates } from '../../src/equipment-nameplates.js';
+import { mountCloudInteraction } from '../../src/cloud-interaction.js';
 import { hotelRoom } from "./plans/room-kit.js"; // 酒店客房（11-09 01-1：原来的 guestRoom 只有一张床和一个床头柜，太简陋）
 import { buildChillerCabs } from "./chiller-cabs.js";
 import feiyiLogo from "../../src/assets/feiyi-logo.svg?inline"; // 加载遮罩上的飞奕标识（和控制柜门上的是同一个文件）。?inline：直接嵌在代码里，遮罩一出来标识就在，不用再等一次下载
@@ -77,9 +79,9 @@ if (LIB_VEIL) {
   };
 }
 
-const ALL = ["W01G", "FQ11", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "FQ71A", "S75G", "A02S/F/EG", "A03FG", "B25LG", "W03G", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器", "FD01G", "FD02G"];
+const ALL = ["W01G", "FQ11", "FQ12", "FQ31", "FQ22", "FQ24", "F18G", "FQ71A", "S75G", "A02S/F/EG", "A03FG", "B25LG", "W01P", "30W开关电源", "4G温湿度", "热量表", "变频器", "电表", "温度传感器", "压力传感器", "FD01G", "FD02G"];
 const MODES = [
-  { id: 1, name: "全品类空调主机采集 + 末端温控 + 能源管理", targets: ["A","B","C","D"], products: ALL, rule: "A 楼水冷主机、组合式空调箱、风盘，B 楼 10 台多联机外机全部接进一个平台；1F、2F 外机里的 S75G 直接上云，屋面控制柜里 A02 / A03FG 汇总外机和内机，8 块电表计屋面外机用电；A 楼机房照外滩源一期：3 台智能模块控制柜（FQ12 + W01G + FQ31 / FQ22 模块）做机房群控，冷却塔 2 台控制柜；D 楼风冷模块类小机房 W01G + FQ24 管模块和水泵、客房 F18G + FQ71A；E 楼门店 / 办公室 / 机房风管机每台一台 B25LG、机房 FQ12 主备；F 楼阴凉库 / 档案库 / 精密仪器室恒温恒湿直膨机各一台 W03G + 4G 温湿度，FQ12 本地闭环" },
+  { id: 1, name: "全品类空调主机采集 + 末端温控 + 能源管理", targets: ["A","B","C","D"], products: ALL, rule: "A 楼水冷主机、组合式空调箱、风盘，B 楼 10 台多联机外机全部接进一个平台；1F、2F 外机里的 S75G 直接上云，屋面控制柜里 A02 / A03FG 汇总外机和内机，8 块电表计屋面外机用电；A 楼机房照外滩源一期：3 台智能模块控制柜（FQ12 + W01G + FQ31 / FQ22 模块）做机房群控，冷却塔 2 台控制柜；D 楼风冷模块类小机房 W01G + FQ24 管模块和水泵、客房 F18G + FQ71A；E 楼门店 / 办公室 / 机房风管机每台一台 B25LG、机房 FQ12 主备；F 楼阴凉库 / 档案库 / 精密仪器室恒温恒湿直膨机各一台 W01P（配 30W开关电源）+ 4G 温湿度，FQ12 本地闭环" },
   { id: 2, name: "空调状态检测 + 故障统计", targets: ["B","E"], products: ["W01G", "E51", "FQ22"], rule: "W01G 读主机运行和故障码，FQ22 IO 单元（KZ + NO / NC / YY 子模块）读各设备运行 / 故障干接点；出现故障自动计数，维修人员带 E51 到现场读冷媒压力、温度定位原因" },
   // 方案 3：原 02 高效机房改造/搭建的方案（11-06 用户：「移动过来，先不用展示具体内容」）——只有方案按钮和产品卡片，三维里不加新东西；
   //   场景里已经有的同型号产品（W01G、FQ11、FQ31、FQ22、电表、温度 / 压力传感器）切到方案 3 时照常显示。名字、卖给谁、产品照矩阵
@@ -521,6 +523,77 @@ let DUTY4 = null; // 配电室 4# 柜（里面是客户原有的冷冻泵 / 冷�
 DUTY_Z.forEach((z, i) => {
   const n = i + 1;
   if (n < 4) return; // 1#～3# 不要了（11-10）
+  if (n === 4 && (LIB_SEQ === 3 || LIB_SEQ === 4)) {
+    // 方案库第 3 条（2026-11-13 用户：「柜子太大太空了，贴切实际一些，参考我给你的截图，包括布局」）：换成照现场照片的挂墙变频器柜，
+    //   第 4 条「主机 + 已有变频器 + 室内温度计」也用这台（11-15 用户：照前三条的设定完善；plans/a4.js 同样按 cab.lay 摆）。
+    //   800 宽 × 1200 高 × 500 深，底边离地 0.65 m，背贴西墙；柜里布置 kit/cabinet-interior.js 的 DUTY-4-LIB。别的条和完整 01 还是原来那台落地柜。
+    //   柜里关键位置放在 cab.lay（柜子坐标，米：x 往北、y 从柜底算），plans/a3.js 按它摆加装件、拉线、取景
+    const W4 = 0.8, H4 = 1.2, D4 = 0.5, Y4 = 0.65;
+    const cab = cabinet({ fly: true, at: [AX0 + D4 / 2 + 0.005, Y4, z], rotY: Math.PI / 2, w: W4, h: H4, d: D4, plate: null, face: false, logo: false, name: "配电室 4# 柜", near: true, interior: "DUTY-4-LIB",
+      decorate: (pivot, { w, h }) => {
+        // 门面：左上角铭牌、右上角「有电危险」、把手（门上下半截留给每台变频器一组按钮）
+        const cv = document.createElement("canvas");
+        cv.width = 512;
+        cv.height = 160;
+        const g = cv.getContext("2d");
+        g.fillStyle = "#f4f6f8";
+        g.beginPath();
+        g.roundRect(0, 0, 300, 150, 10);
+        g.fill();
+        g.fillStyle = "#e8762b";
+        g.fillRect(0, 116, 300, 12);
+        g.fillStyle = "#1f3f93";
+        g.fillRect(0, 128, 300, 16);
+        g.font = 'bold 42px "PingFang SC","Microsoft YaHei",sans-serif';
+        g.textBaseline = "middle";
+        g.fillText("一期配电室", 22, 38);
+        g.fillText("4# 柜", 22, 86);
+        const cx = 440, top = 6, side = 132, th = (side * Math.sqrt(3)) / 2;
+        const tri = (inset, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(cx, top + inset * 1.6); g.lineTo(cx + side / 2 - inset * 1.4, top + th - inset * 0.8); g.lineTo(cx - side / 2 + inset * 1.4, top + th - inset * 0.8); g.closePath(); g.fill(); };
+        tri(0, "#f2d21b"); tri(6, "#1c1c1c"); tri(11, "#f2d21b");
+        g.fillStyle = "#d8261c";
+        g.beginPath();
+        [[cx - 3, top + 34], [cx + 10, top + 34], [cx + 4, top + 58], [cx + 11, top + 58], [cx - 2, top + 88], [cx - 1, top + 66], [cx - 8, top + 66]].forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#1c1c1c";
+        g.textAlign = "center";
+        g.font = 'bold 20px "PingFang SC","Microsoft YaHei",sans-serif';
+        g.fillText("有电危险", cx, top + 132);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        const pw = w * 0.86, ph = (pw * 160) / 512;
+        const plate = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+        plate.position.set(w * 0.47, h - 0.05 - ph / 2, 0.0205);
+        pivot.add(plate);
+        block(pivot, [w * 0.92, h * 0.42, 0.02], [w * 0.92 + 0.02, h * 0.42 + 0.07, 0.04], mat("#5a6066", { rough: 0.4 })); // 把手
+      } }); // 客户原有的柜子：不贴飞奕标
+    markProducts(X, cab, "DUTY-4-LIB", { 变频器: "变频器 × 2 · 冷冻泵 1#、2#" });
+    // 顶上风扇（照片里柜顶装着一台散热风扇）：柜顶板下面、上线槽上方
+    { const fg = new THREE.Group(), FY = H4 - 0.05, FZ = -D4 / 2 + 0.06;
+      block(fg, [-0.05, FY - 0.045, FZ - 0.03], [0.05, FY + 0.045, FZ + 0.02], mat("#2b2f33", { rough: 0.5 }));
+      cyl(fg, 0.04, 0.004, [0, FY, FZ + 0.022], mat("#8d949a", { rough: 0.35, metal: 0.6 }), { axis: "z", segments: 24 });
+      for (let i = 0; i < 4; i++) block(fg, [-0.042, FY - 0.0015 + 0, FZ + 0.025], [0.042, FY + 0.0015, FZ + 0.027], mat("#8d949a", { rough: 0.35, metal: 0.6 })).rotation.z = (i * Math.PI) / 4;
+      cab.g.add(fg); }
+    // 底板上的通风格栅（照片最下面那块黑色格栅）
+    block(cab.g, [-0.1, 0.021, -0.02], [0.1, 0.026, 0.12], mat("#1d2023", { rough: 0.6 }));
+    cab.lay = {
+      rail: 0.6 + 0.38, ductUp: 0.6 + 0.49, ductLow: 0.6 + 0.25, ductBot: 0.6 - 0.48, sideX: 0.35, // 导轨、上 / 下 / 底线槽中心 y，左右竖线槽中心 |x|
+      vfdX: [-0.15, 0.15], vfdTop: 0.6 + 0.2055, vfdBot: 0.6 - 0.2715, vfdFront: -D4 / 2 + 0.03 + 0.012 + 0.432, lcdY: 0.6 + 0.2055 - 0.029, // 两台变频器（模型 2.47 倍：宽 0.27、高 0.477、深 0.432）
+      x1Y: 0.6 - 0.38, fanY: H4 - 0.05,
+      spot: [-0.178, 0.05], // 导轨上客户留的空位（x 从南到北）
+    };
+    DUTY4 = cab;
+    // 柜门外每台变频器一组按钮（照 11-13 用户给的柜门照片，ctrl-parts.js 的 pumpStation）
+    for (const [u, n] of [[0.3, 1], [0.7, 2]]) {
+      const S = pumpStation(cab.pivot, [W4 * u, 0.52, 0.02], `${n}# 变频器`);
+      S.update(0, { running: true });
+      DUTY4_SW.push(S);
+    }
+    marking(wire)([[AX0 + 0.33, Y4 + H4, z], [AX0 + 0.33, YT, z], [TX_DUTY, YT, z]]);
+    return;
+  }
   if (n === 4) {
     const cab = cabinet({ fly: true, at: [AX0 + 0.325, 0, z], rotY: Math.PI / 2, w: 0.95, h: 2.2, d: 0.65, plate: ["一期配电室", "4# 柜"], logo: false, name: "配电室 4# 柜", near: true, interior: "DUTY-4" }); // 客户原有的柜子：不贴飞奕标
     markProducts(X, cab, "DUTY-4", { 变频器: "变频器 × 2 · 冷冻泵 / 冷却泵" });
@@ -1254,8 +1327,9 @@ onFrame((dt, r, st) => {
     if (!F.card) return;
     if (!F.fitted) F.fitted = F.fitScreen();
     F.card.card.position.y = -0.035 + (1 - CARD.t) * 0.09; // 插到底：槽口上露出约 3 厘米；拔出：整张卡悬在槽口上方
-    F.card.lamp.material.emissiveIntensity = CARD.in ? 1.5 : 0; // 取电指示灯：插卡就亮（得电），不等空调开；拔卡灭成暗灰
-    if (F.card.lampOn !== CARD.in) F.card.lamp.material.color.set(CARD.in ? "#3fd27a" : "#4a4f52"), (F.card.lampOn = CARD.in);
+    const cardLampMaterial = F.card.lamp.userData.preGhost ?? F.card.lamp.material;
+    cardLampMaterial.emissiveIntensity = CARD.in ? 1.5 : 0;
+    if (F.card.lampOn !== CARD.in) cardLampMaterial.color.set(CARD.in ? "#3fd27a" : "#4a4f52"), (F.card.lampOn = CARD.in);
     const scr = !CARD.in ? 0 : on ? 2 : 1;
     if (F.lit !== scr) F.screen(scr), (F.lit = scr);
   });
@@ -1290,7 +1364,7 @@ const SHORT = {
   C: "柜机 / 挂机 · FD01G、FD02G",
   D: "8 台风冷模块 + 水泵 + 四台柜 · W01G、FQ24",
   E: "门店 / 办公室 / 机房 · B25LG、FQ12",
-  F: "阴凉库 / 档案库 / 仪器室 · W03G",
+  F: "阴凉库 / 档案库 / 仪器室 · W01P",
 };
 const BUILDINGS = [
   {
@@ -1325,6 +1399,8 @@ const CAMPUS = mountCampus(X, {
 });
 LIBUI = mountLibrary(X, { A: A_LIB, retro: RETRO, campus: CAMPUS, lite: LITE });
 if (LITE) LIBUI.prehide(LIB_SEQ);
+mountEquipmentNameplates(X, { library: LIB, enabled: () => [10, 12].includes(LIB.plan?.mode) });
+mountCloudInteraction(X, { library: LIB, anchors: () => LIB.plan?.cloudAnchors?.() });
 X.start();
 // 网址带 lib=N：模型都加载完（连续 0.3 秒没有新的开始加载；最多等 10 秒）→ 进 A 楼、打开方案库第 N 条、镜头直接到位 → 下一帧淡出遮罩
 if (LIB_VEIL) {

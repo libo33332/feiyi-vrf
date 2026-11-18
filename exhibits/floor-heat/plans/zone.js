@@ -73,7 +73,7 @@ export default function buildZone(ctx) {
   const WZ = BOX.z - BOX.d / 2 + 0.03 + ZW; // 线在后墙线槽里的 z
   const TRY = F1 + 2.15; // 1F 箱顶上那段线槽的标高（箱顶 F1 + 2.05）
   const XC = (k) => 6.19 + 0.012 * k, XS = (k) => 6.255 + 0.012 * k; // 西头竖着那段线槽里：控制线、信号线
-  const CLOUD8 = [9.6, F1 + 2.7, -1.2]; // 云平台：房子东边外面、1F 设备间旁（上云的蓝线短）
+  const CLOUD8 = [10.2, F1 + 2.0, 0.6]; // 11-13 用户：云平台放到楼东边外面、半空，大小跟着镜头远近 // 云平台：房子东边外面、1F 设备间旁（上云的蓝线短）
   const CLOUD6 = [9.9, F1 + 3.2, -1.2];
   const CORD = "#1e2124", RED = "#d8322b", BLK = "#1d1f22", DOT = "#b8ffcf";
   const nAll = () => (stage6() ? Math.max(1, Math.round(LIB.qty?.zones ?? N)) : N); // ⑥ 填的分区数
@@ -277,7 +277,7 @@ export default function buildZone(ctx) {
   // ⑤ 节能效益时间线（秒；2026-11-13 用户嫌快，5.8 → 13.6 秒）：① 各路 → 云平台 0～6（光点 1.0～3.0，云平台说话 3.4，下发 4.4～5.8）
   //   ② 次卧关阀 6～11，镜头 7.1 到位后：FQ71A → 阀 7.3～8.9，阀 9.0～10.6 转到关，10.2 这一路停水 ③ 2F 次卧 11 起，镜头 12.1 到位，12.3 出结论
   const TL = { s: [6.0, 11.0], sig: [1.0, 3.0], say: 3.4, dn: [4.4, 5.8], cmd: [7.3, 8.9], shut: [9.0, 10.6], stop: 10.2, note: 12.3, dur: 13.6 };
-  item(() => LIB.fx && LIB.fxT > TL.say && tour0(), MS, X.tag(SIG, `2F 次卧回水 <b>43.5 ℃</b>：几乎不降温，没在用热 → 关掉这一路`, [CLOUD8[0], CLOUD8[1] + 0.6, CLOUD8[2]], `${TG} tag-cmd`));
+  const cloudSay = item(() => LIB.fx && LIB.fxT > TL.say && tour0(), MS, X.tag(SIG, `2F 次卧回水 <b>43.5 ℃</b>：几乎不降温，没在用热 → 关掉这一路`, [CLOUD8[0], CLOUD8[1] + 0.6, CLOUD8[2]], `${TG} tag-cmd`));
   const tNote = item(() => LIB.fx && LIB.fxT > TL.note, MS, T("", [2.6, F2 + 1.5, 0.4], `${TG} tag-note`)); // 文字按热源（tick 里 setH）
 
   // ---------- 上云（蓝）、下发（橙）：从装 FQ71A 的那个箱子的箱顶出发；通讯光点：信号线（温度 → FQ71A）、控制线（FQ71A → 次卧电动阀） ----------
@@ -324,6 +324,7 @@ export default function buildZone(ctx) {
   const recBox = (cab, x) => union(bx(x, 0.12), ptBox(V(cab, [REC[0], 0.4, REC[2]]), 0.15));
   const S_DIR = [0.3, 0.24, 1];
   VIEW.f1house = () => ({ box: LIB.plan?.heat === "ground" ? box3([-8, -1.8, -4.1], [8, F2 + 3.1, 3]) : box3([-8, 0, -3], [8, F2 + 3.1, 3]), dir: [0.22, 0.3, 1] }); // 整栋楼：B1 热源、两层房间（水地源热泵：连后墙外的地埋管一起框进来）
+  VIEW.f1inlet = () => ({ box: box3([-5.3, 0.2, -3.2], [-3.4, 2.4, -1.4]), dir: [-0.8, 0.22, 0.55] }); // 市政：热力入口（关断阀、除污器、调节阀、热量表）和板换，从西南前方看（东边看会被板换挡住）
   VIEW.f1field = () => ({ box: box3([-6.0, -1.8, -4.2], [-2.6, 4.5, -1.6]), dir: [-0.55, 0.35, -0.75] }); // 水地源热泵：从东北后方往下看机组背面、穿墙的两根管和地埋管
   VIEW.f1mf = () => ({ box: allBox(), dir: S_DIR });
   VIEW.f1mf1 = () => ({ box: union(mfBox(F1), bx(PX)), dir: S_DIR });
@@ -347,16 +348,17 @@ export default function buildZone(ctx) {
 
   const VT = ROUTES.flatMap((_, k) => [`v${k + 1}`, `t${k + 1}`]);
   const valveSteps = (doors) => [
-    { text: "1F 客厅这一路：关水、泄水，回水立管上断开一段，装上电动阀（每个分区支管一套）", show: ["v1"], cam: "f1z0", doors },
-    { text: "电动阀上方开孔，插入式装一支温度传感器，测这一路的回水温度", show: ["t1"], cam: "f1z0", doors },
+    { text: "1F 客厅这一路：关水、泄水，回水立管上断开一段，装上电动阀（每个分区支管一套）", show: ["v1"], cam: "f1mf", doors },
+    { text: "电动阀上方开孔，插入式装一支温度传感器，测这一路的回水温度", show: ["t1"], cam: "f1mf", doors },
     { text: "1F 餐厅、2F 主卧、2F 次卧三路同样各装一套：电动阀、温度传感器", show: ["v2", "t2", "v3", "t3", "v4", "t4"], cam: "f1mf", doors },
   ];
   const cloudStep = (doors) => ({ text: "通电上云：FQ71A 经 4G 连到飞奕云平台", show: ["cloud"], cam: "f1all", doors });
-  const stage5 = (name, d, cam) => ({ say: `各房间回水温度送到${name}里的 FQ71A、上云 → 回水不降温（没在用热）的那一路关阀 → 热水只送给要用的房间。`, doors: [d], tour: [{ label: "各路 → 云平台", cam: "f1fx", hold: TL.s[0] }, { label: "次卧关阀", cam, hold: TL.s[1] - TL.s[0] }, { label: "2F 次卧", cam: "f1room" }] });
+  const stage5 = (name, d, cam) => ({ say: `各房间回水温度送到${name}里的 FQ71A、上云 → 回水不降温（没在用热）的那一路关阀 → 热水只送给要用的房间。`, doors: [d], tour: [{ label: "各路 → 云平台", cam: "f1fx", hold: TL.s[0] }, { label: "次卧关阀", cam: "f1mf", hold: TL.s[1] - TL.s[0] }, { label: "2F 次卧", cam: "f1room" }] });
   const fxText = (name, H) => `各房间回水温度送到${name}里的 FQ71A、上云：2F 次卧回水 43.5 ℃，跟供水 45 ℃ 几乎一样（没在用热）→ 云平台下发 → FQ71A 关掉这一路电动阀 → 热水只送给要用的房间，${H.less}`;
   // 每条方案一个方案对象（plan-library.js 切装法时会改它的 stages，所以每条各建一份）
   const makePlan = (meta) => { const H = HEATS[meta.heat]; return {
     v2: true,
+    home: "f1mf", pano: ["f1mf", "f1all", "f1fx", "f1house", "f1row", "f1room"], // 镜头规则见 plan-library.js 的 fly（2026-11-17 用户：镜头少动、别来回跑——平时停在一个固定的全景，管路、走线、阀门、传感器都在全景里看；只有箱子 / 柜子里面才聚焦，看完拉回全景）
     mode: meta.mode,
     heat: meta.heat,
     item: H.item,
@@ -368,7 +370,7 @@ export default function buildZone(ctx) {
     },
     stages: {
       1: { say: `4 个房间的地暖一直全开：2F 次卧用不上热，那一路照样走热水，${H.waste}。`, keys: ["feel", "nosee", "boil"], doors: [], cam: "f1house", quiet: true,
-        tour: [{ label: "整栋楼", cam: "f1house", hold: 3.4 }, ...(meta.heat === "ground" ? [{ label: "热泵机组 · 室外地埋管", cam: "f1field", hold: 3.6 }] : []), { label: "两层的分集水器", cam: "f1mf" }] }, // 水地源热泵：加一站看地源（11-13 用户）
+        tour: [{ label: "整栋楼", cam: "f1house", hold: 3.4 }, ...(meta.heat === "ground" ? [{ label: "热泵机组 · 室外地埋管", cam: "f1field", hold: 3.6 }] : meta.heat === "city" ? [{ label: "热力入口 · 板式换热器", cam: "f1inlet", hold: 3.6 }] : []), { label: "两层的分集水器", cam: "f1mf" }] }, // 水地源热泵：加一站看地源（11-13 用户）
       2: { keys: ["pre", "cut"], doors: [], cam: "f1mf", quiet: true },
       3: { keys: [], doors: [], cam: "f1mf", quiet: true },
       4: { say: "跟着「下一步」一步步装。", cloudScale: 1.6, quiet: true },
@@ -386,16 +388,17 @@ export default function buildZone(ctx) {
           3: { say: "每一路的回水立管上装一套电动阀 + 温度传感器；4 台 FQ71A（每个阀门一个）和开关电源直接装进客户原有的配电箱，不另加箱子。",
             keys: ["ofq", ...VT, "trunk", "cw", "sw", "opw", "rule", "rec", "tbd"], doors: ["f1pb"],
             tour: [{ label: "4 路", cam: "f1mf", hold: 3.2 }, { label: "1F 客厅这一路", cam: "f1rec", hold: 3.4 }, { label: "原有配电箱 · FQ71A", cam: "f1pRec" }] },
-          4: { say: "跟着「下一步」一步步装：先往原有配电箱里装 FQ71A，再装阀门、温度传感器，拉线、接电，最后上云。" },
+          4: { say: "跟着「下一步」一步步装：先往原有配电箱里装 FQ71A、接好电，再装阀门、温度传感器，拉线，最后上云。" },
           5: stage5("原有配电箱", "f1pb", "f1pCmd"),
           6: { say: "填分区支管数：每一路的电动阀、温度传感器，原有配电箱里的 FQ71A跟着变（75W开关电源一个箱子一个，不变），清单跟着变。", doors: ["f1pb"] },
         },
         steps: [
+          // 2026-11-17：箱里两步连着做（装 FQ71A、接电，聚焦箱子），然后全景里装阀门、传感器、拉线
           { text: "打开 1F 设备间后墙上客户原有的配电箱（不贴飞奕标），在空着的导轨上卡 4 台 FQ71A（每个阀门一个）和一个 75W开关电源，不另加箱子", show: ["ofq"], cam: "f1pIn", doors: ["f1pb"] },
+          { text: "接电：开关电源接配电箱里原有的 220V（断路器下口），转成 24V，红、黑线接 4 台 FQ71A", show: ["opw"], cam: "f1pIn", doors: ["f1pb"] },
           ...valveSteps(["f1pb"]),
           { text: "沿后墙装线槽：4 个电动阀的控制线走线槽拉回配电箱（2F 的从西头竖着下到 1F），从箱顶进去，各接一台 FQ71A", show: ["trunk", "cw"], cam: "f1mf", doors: ["f1pb"] },
           { text: "4 支温度传感器的信号线同样沿线槽拉回配电箱，接到 FQ71A", show: ["sw", "tbd"], cam: "f1mf", doors: ["f1pb"] },
-          { text: "接电：开关电源接配电箱里原有的 220V（断路器下口），转成 24V，红、黑线接 4 台 FQ71A", show: ["opw"], cam: "f1pIn", doors: ["f1pb"] },
           cloudStep(["f1pb"]),
         ],
         fx: { text: fxText("原有配电箱", H), dur: TL.dur },
@@ -409,17 +412,19 @@ export default function buildZone(ctx) {
           3: { say: "每一路的回水立管上装一套电动阀 + 温度传感器；4 台 FQ71A（每个阀门一个）和开关电源装进新加的飞奕阀门控制箱（门上贴飞奕标），客户原有的配电箱不装东西。",
             keys: ["fbox", "ffq", ...VT, "trunk", "cw", "sw", "fpw", "rule", "rec", "tbd"], doors: ["f1fb"],
             tour: [{ label: "4 路", cam: "f1mf", hold: 3.2 }, { label: "1F 客厅这一路", cam: "f1rec", hold: 3.4 }, { label: "飞奕阀门控制箱（新加）", cam: "f1fRec" }] },
-          4: { say: "跟着「下一步」一步步装：先挂飞奕阀门控制箱、往箱里装 FQ71A，再装阀门、温度传感器，拉线、接电，最后上云。" },
+          4: { say: "跟着「下一步」一步步装：先挂飞奕阀门控制箱、往箱里装 FQ71A、接好电，再装阀门、温度传感器，拉线，最后上云。" },
           5: stage5("飞奕阀门控制箱", "f1fb", "f1fCmd"),
           6: { say: "填分区支管数：每一路的电动阀、温度传感器，飞奕阀门控制箱里的 FQ71A跟着变（75W开关电源一个箱子一个，不变），清单跟着变。", doors: ["f1fb"] },
         },
         steps: [
-          { text: "1F 设备间后墙上（原有配电箱旁边的预留位）挂一个新的飞奕阀门控制箱（门上贴飞奕标），先挂空箱子", show: ["fbox"], cam: "f1fBox", doors: [] },
+          // 2026-11-17：挂箱子在全景里看，往箱里装聚焦箱子，接电（从旁边原有配电箱引线）和后面的阀门、拉线都在全景里看
+          { text: "1F 设备间后墙上（原有配电箱旁边的预留位）挂一个新的飞奕阀门控制箱（门上贴飞奕标），先挂空箱子", show: ["fbox"], cam: "f1mf", doors: [] },
           { text: "打开飞奕阀门控制箱，往导轨上卡 4 台 FQ71A（每个阀门一个）和一个 75W开关电源", show: ["ffq"], cam: "f1fIn", doors: ["f1fb"] },
+          { text: "接电：从旁边客户原有的配电箱引一路 220V 到飞奕阀门控制箱，接开关电源，转成 24V，红、黑线接 4 台 FQ71A", show: ["fpw"], cam: "f1mf", doors: ["f1fb"] },
+
           ...valveSteps(["f1fb"]),
           { text: "沿后墙装线槽：4 个电动阀的控制线走线槽拉到飞奕阀门控制箱（2F 的从西头竖着下到 1F），从箱顶进去，各接一台 FQ71A", show: ["trunk", "cw"], cam: "f1mf", doors: ["f1fb"] },
           { text: "4 支温度传感器的信号线同样沿线槽拉到飞奕阀门控制箱，接到 FQ71A", show: ["sw", "tbd"], cam: "f1mf", doors: ["f1fb"] },
-          { text: "接电：从旁边客户原有的配电箱引一路 220V 到飞奕阀门控制箱，接开关电源，转成 24V，红、黑线接 4 台 FQ71A", show: ["fpw"], cam: "f1fPw", doors: ["f1fb"] },
           cloudStep(["f1fb"]),
         ],
         fx: { text: fxText("飞奕阀门控制箱", H), dur: TL.dur },
@@ -451,14 +456,7 @@ export default function buildZone(ctx) {
     const want = on && LIB.stage === 2 && isOld() ? tourI() === 1 : null;
     if (want !== null && want !== doorWant) X.toggle(PBX, want);
     doorWant = want;
-    if (fx && t < lastT - 0.3) { // 点了「再放一遍」：镜头巡看也回到开头
-      try {
-        const L = window.__lib;
-        if (L) (L.S.tour.auto = true), L.tourGo(0);
-      } catch (err) {
-        console.warn("方案库（集水器分区）：重放时巡看没能回到开头", err);
-      }
-    }
+    // 时间倒回（再放一遍 / 往回翻一站）由播放条自己切站，这里不用管（2026-11-17 起节能效益一站一站点着看）
     lastT = t;
     SPOT.opacity = 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(TT * 5));
     const shut = fx ? ease((t - TL.shut[0]) / (TL.shut[1] - TL.shut[0])) : 0; // ⑤ 2F 次卧：阀门从开转到关
@@ -531,8 +529,11 @@ export default function buildZone(ctx) {
     FBX.tag.userData.pieceVis = !on;
     if (on && PBX.t < 0.85) hide(tSpot, true), hide(tPwO, true); // 箱里的牌子，门没开时收起
     cloud.position.copy(CLOUDV);
-    const s = st?.cloudScale ?? 1;
-    cloud.scale.set(0.7 * s, 0.42 * s, 1);
+    const SCN = st?.cloudScale ?? 1;
+    // 云平台大小跟着镜头远近（11-13 用户：大场景镜头下云太小、看不出在楼外面）：离得越远放得越大，屏幕上大致一样大；近景不小于这一块写的 cloudScale
+    const csc = Math.max(SCN, 0.13 * X.camera.position.distanceTo(CLOUDV));
+    cloud.scale.set(0.7 * csc, 0.42 * csc, 1);
+    cloudSay.position.set(CLOUDV.x, CLOUDV.y + 0.21 * csc + 0.3, CLOUDV.z);
   }
   // 保留区域：B1 热源、水箱、泵，两层设备间（分集水器、立管、箱子）
   const region = [box(-6.7, 0, -3.05, 3.4, 3.7, 1.6), ...FLOORS.map((F) => box(6.12, F - 0.02, -3.05, 8.05, F + 3.0, -1.6))];

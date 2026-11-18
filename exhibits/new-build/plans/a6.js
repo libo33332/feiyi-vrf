@@ -19,7 +19,10 @@ import { ceilingFcu, block, pipe, mat } from "../kit/equipment.js";
 import { mountRooms, ROOM_MAX } from "./a2-rooms.js";
 import { Parts } from "../parts.js";
 import { dashedBox } from "./a7-parts.js";
+import { createInstallerHand } from "./a8-installation-hand.js";
+import { setRealismLook } from "../realism-look.js";
 import logoUrl from "../../../src/assets/feiyi-logo.svg";
+import { cloudFrame } from '../../../data/cloud-scenarios.js';
 
 export const META = { mode: 10, name: "水冷机组 · 本地风盘温控器更换4G", products: ["F18G"] };
 
@@ -99,6 +102,12 @@ export default function planA6(ctx) {
       P.block([-h + t, -h, t], [h - t, -h + t, BD], WHITE, "gloss");
       P.block([-h + t, h - t, t], [h - t, h, BD], WHITE, "gloss");
       for (const sx of [-0.05, 0.05]) P.cyl([sx, 0, BD / 2], 0.007, BD - t, "#e3e3df", { axis: "z", seg: 10 }); // 两根螺丝柱（F18G 拧在上面）
+      for (const screwX of [-0.05, 0.05]) {
+        P.cyl([screwX, 0, BD - 0.002], 0.004, 0.003, "#929a9c", { axis: "z", seg: 16, kind: "metal" });
+        P.box([screwX, 0, BD], [0.005, 0.001, 0.0008], "#37464b");
+      }
+      P.box([0, -0.045, 0.012], [0.055, 0.014, 0.012], "#4f7773");
+      for (const terminalX of [-0.018, -0.006, 0.006, 0.018]) P.cyl([terminalX, -0.045, 0.019], 0.0025, 0.002, "#a0a8aa", { axis: "z", seg: 12, kind: "metal" });
       P.build(boxG);
       const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.0192), sticker()); // 东侧面（朝旧 86 盒那一面）上半截，线槽从中间进盒
       logo.rotation.y = Math.PI / 2;
@@ -234,6 +243,12 @@ export default function planA6(ctx) {
     face.position.z = 0.0065;
     old.add(face);
     r.old = old;
+    r.oldMaterials = [];
+    old.traverse(object => {
+      if (!object.isMesh) return;
+      object.material = object.material.clone();
+      r.oldMaterials.push(object.material);
+    });
     anim(`rm${j + 1}`, [M], (u) => (r.uRm = u), 1.0);
     // 墙上的 86 盒和原来的线：拆下温控器后露出来；接线那一步线伸到 F18G 背面
     //   盒子和露在外面的线头分成两个组：方式一接线以后两样一起收起（和原来一样）；方式二盒子留着（后面盖上盲板），线头在引进线槽以后收起
@@ -257,6 +272,7 @@ export default function planA6(ctx) {
     r.g = F18[j];
     anim(`f${j + 1}`, [M], (u) => (r.uF = u), 0.9);
     if (r.g) {
+      r.g.userData.equipmentName = 'F18G 温控器';
       Object.assign(r.g.userData, { lib: [M], when: () => has(`w${j + 1}`) && !NEW() && !rowStage(), lift: 0.12 }); // 方式二不用这一台（另有一台装在明装盒上）
       r.scr = screenOf(r.g);
       r.tip = new V3(TX, y + TY + 0.115, TZ + 0.03); // 上云起点：F18G 机身正上方（波纹不盖屏幕）
@@ -280,6 +296,7 @@ export default function planA6(ctx) {
     for (const [col, dx, dy] of WIRES) pipe(r.wiresN, [[XB + dx, y + TY + dy, WZ + 0.012], [XB + dx, y + TY + dy, ZN + 0.12]], 0.0028, col);
     // F18G（方式二专用的一台，中心对着原 86 盒的高度）：接线那一步出现在明装盒前面 14 厘米，装上那一步推到明装盒上
     r.gN = X.piece("F18G");
+    r.gN.userData.equipmentName = 'F18G 温控器';
     Object.assign(r.gN.userData, { lib: [M], libOnly: true, when: () => has(`w${k}`) && NEW() && !rowStage(), lift: 0.12 });
     r.gN.position.set(XB, y + TY - HALF, ZN);
     r.gN.add(X.product("F18G", 1.6));
@@ -321,12 +338,12 @@ export default function planA6(ctx) {
     const sigs = [r.tip ? mkSig(r.tip) : null, mkSig(r.tipN)];
     r.sig = (dt, on, fx, t, neu) => {
       const upOn = on && has("cloud") && !rowStage() && (!fx || t < 1.3); // ⑤ 指令下发以后镜头凑近温控器，上云线收起
-      const dnOn = on && fx && t > 1.3 && t < 2.8;
+      const dnOn = on && fx && LIB.stage !== 5 && t > 1.3 && t < 2.8;
       sigs.forEach((S, i) => {
         if (!S) return;
         const mine = i === (neu ? 1 : 0);
-        S.wv(dt, upOn && mine ? 1 : 0, X.camera);
-        S.up(dt, upOn && mine ? 1 : 0, X.camera);
+        S.wv(dt, upOn && mine && LIB.stage !== 5 ? 1 : 0, X.camera);
+        S.up(dt, upOn && mine && LIB.stage !== 5 ? 1 : 0, X.camera);
         S.dn(dt, dnOn && mine ? 1 : 0, X.camera);
       });
     };
@@ -337,12 +354,10 @@ export default function planA6(ctx) {
   const cloud = sprite(drawCloud, 0.7, 0.42);
   SIG.add(cloud);
   const tour0 = () => !(LIB.fx && (LIB.tourI ?? 0) > 0); // ⑤ 巡看走到近景以后，云和它的牌子收起（不挤在温控器旁边、不被面板压住）
-  item(() => LIB.installed.has("cloud") && tour0(), [M], cloud);
+  item(() => LIB.installed.has("cloud") && tour0() && LIB.stage !== 5, [M], cloud);
   // 两块牌子都在云的上方（放下面会压到 4F 客房的状态牌）
-  item(() => LIB.fx && LIB.fxT > 0.5 && tour0(), [M], X.tag(SIG, `平台上看到每间房：开没开、设了多少度`, [CLOUD_A[0], CLOUD_A[1] + 1.2, CLOUD_A[2]], "tag tag-main tag-lib"));
-  item(() => LIB.fx && LIB.fxT > 1.3 && tour0(), [M], X.tag(SIG, `远程下发：3F 设定改 <b>26 ℃ · 风速自动</b>；4F 空房 <b>关风盘</b>`, [CLOUD_A[0], CLOUD_A[1] + 0.68, CLOUD_A[2]], "tag tag-main tag-lib tag-cmd"));
   // ⑤ 巡看到 4F：风盘旁边一块「风盘已停」
-  item(() => LIB.fx && LIB.fxT > 2.8 && LIB.tourI === 2, [M], X.tag(world, `风盘已停 · 空房不再白开`, [-5.55, FLOORS[3] + 2.3, -2.4], "tag tag-main tag-lib tag-cmd"));
+  item(() => LIB.fx && cloudFrame(47, LIB.fxT, plan.fx.dur).action >= .5 && LIB.tourI === 2, [M], X.tag(world, `风盘已停 · 空房不再白开`, [-5.55, FLOORS[3] + 2.3, -2.4], "tag tag-main tag-lib tag-cmd"));
 
   // ⑥ 一排房间：每间一台风盘 + 一台 F18G（墙上 86 盒），头上一块「房间 n · F18G × 1」
   //   每间房两套，按装法只显示一套：方式一 F18G 在原 86 盒的位置；方式二 原 86 盒盖盲板 + 明装线槽 + 明装盒，F18G 在明装盒上
@@ -411,6 +426,8 @@ export default function planA6(ctx) {
   plan = {
     v2: true,
     mode: M,
+    line: 47,
+    cloudAnchors: () => ({ sensor: NEW() ? R[1].gN : R[1].g, gateway: NEW() ? R[1].gN : R[1].g, controller: NEW() ? R[1].gN : R[1].g, equipment: [-5.55, FLOORS[3] + 2.3, -2.4] }),
     item: "风盘",
     cloudAt: CLOUD_A,
     roles: { F18G: "换掉原来的普通温控器：控风盘高 / 中 / 低速和水阀，自带 4G 上云，平台远程看、远程改。方式一装回原来的 86 盒，方式二装在旁边新加的飞奕明装盒上" },
@@ -419,7 +436,7 @@ export default function planA6(ctx) {
         tour: [{ label: "两间客房", cam: "b6rooms", hold: 3.4 }, { label: "3F 普通温控器", cam: "b6th3" }] },
       2: { keys: ["has86"], doors: [], cam: "b6has", quiet: true },
       3: { keys: [], doors: [], cam: "b6rec3", quiet: true },
-      4: { say: "跟着中上方「下一步」一步步换：先 3F、再 4F，最后上云。", cloudScale: 1.8 },
+      4: { say: "首间客房演示拆旧、接线、固定新温控器，其余房间同步完成换装，最后通电上云。", cloudScale: 1.8 },
       5: { say: "平台看到每间房 → 远程改设定、关空房风盘 → 风盘少开、少开高速。", keys: ["cloud"], hide: ["f18rule"], doors: [], cam: "b6up", fx: true, quiet: true, cloudScale: 1.8 }, // hide：④ 上云那一步的配套牌 ⑤ 里不要（近看会盖住 4F 的 F18G，11-09 回归）
       6: { keys: ["cloud"], hide: ["f18rule"], doors: [], cam: "b6row", row: true, roomRow: true, quiet: true, cloudAt: CLOUD_ROW, cloudScale: 2.2 },
     },
@@ -434,12 +451,9 @@ export default function planA6(ctx) {
           6: { say: "填原温控器个数，画面里的房间跟着加减，清单跟着变。" },
         },
         steps: [
-          { text: "3F 客房：先关掉这一路电，拆下原来的普通温控器，墙上 86 盒里露出原来的线", show: ["rm1"], cam: "b6th3", doors: [] },
+          { text: "已断电验电。松开首间客房的固定螺钉，将旧温控器拆出并淡出，露出原 86 盒和线头。", show: ["rm1"], cam: "b6th3", doors: [], duration: 2.4 },
           { text: "原来的线接到 F18G 对应的端子：电源 L / N、风机高 / 中 / 低、水阀（不用另外布线）", show: ["w1"], cam: "b6wire3", doors: [] },
-          { text: "F18G 推进原来的 86 盒、拧好螺丝，通电，屏幕亮（先沿用原来的设定）", show: ["f1"], cam: "b6th3", doors: [] },
-          { text: "4F 客房同样：关电，拆下原来的温控器", show: ["rm2"], cam: "b6th4", doors: [] },
-          { text: "原来的线接到 F18G", show: ["w2"], cam: "b6wire4", doors: [] },
-          { text: "F18G 装进 86 盒、通电（每个原温控器换一个）", show: ["f2"], cam: "b6th4", doors: [] },
+          { text: "将首台 F18G 对准 86 盒压入、紧固；其余房间统一完成换装，通电确认显示和风机水阀响应。", show: ["f1", "rm2", "w2", "f2"], cam: "b6th3", doors: [], duration: 2.6 },
           cloudStep,
         ],
       },
@@ -453,20 +467,16 @@ export default function planA6(ctx) {
           6: { say: "填原温控器个数，画面里的房间跟着加减，清单跟着变；方式二每台另配一个明装盒（辅材，不进清单）。" },
         },
         steps: [
-          { text: "3F 客房：先关掉这一路电，拆下原来的普通温控器，墙上 86 盒里露出原来的线", show: ["rm1"], cam: "b6nTh3", doors: [] },
+          { text: "已断电验电。松开固定螺钉，将首台旧温控器拆出并淡出，保留 86 盒与原有线缆。", show: ["rm1"], cam: "b6nTh3", doors: [], duration: 2.4 },
           { text: "旁边墙面的预留位先装一个空的飞奕明装底盒（辅材，侧面贴飞奕标）", show: ["nb1"], cam: "b6nBox3", doors: [] },
           { text: "装一小段明装线槽，把原来的线从 86 盒引到明装盒；原来的 86 盒盖上盲板", show: ["nt1"], cam: "b6nBox3", doors: [] },
           { text: "原来的线接到 F18G 对应的端子：电源 L / N、风机高 / 中 / 低、水阀（接原来的 220V，不另配电源）", show: ["w1"], cam: "b6nWire3", doors: [] },
-          { text: "F18G 装到明装盒上、拧好螺丝，通电，屏幕亮（先沿用原来的设定）", show: ["f1"], cam: "b6nTh3", doors: [] },
-          { text: "4F 客房同样：关电，拆下原来的温控器", show: ["rm2"], cam: "b6nTh4", doors: [] },
-          { text: "旁边墙面装空的明装底盒，明装线槽把原来的线引过去，原 86 盒盖上盲板", show: ["nb2", "nt2"], cam: "b6nBox4", doors: [] },
-          { text: "原来的线接到 F18G", show: ["w2"], cam: "b6nWire4", doors: [] },
-          { text: "F18G 装到明装盒上、通电（每个原温控器换一个，每台另配一个明装盒）", show: ["f2"], cam: "b6nTh4", doors: [] },
+          { text: "将首台 F18G 压入明装底盒、紧固，其余房间同步完成底盒和温控器换装；通电检验。", show: ["f1", "rm2", "nb2", "nt2", "w2", "f2"], cam: "b6nTh3", doors: [], duration: 2.6 },
           cloudStep,
         ],
       },
     ],
-    fx: { text: "平台看到 3F 设了 16 ℃ 高速、4F 空房风盘还开着 → 远程把 3F 改成 26 ℃ · 风速自动，4F 关掉风盘", dur: 3.6 },
+    fx: { text: "F18G 自带 4G 上传房间状态 → 云端下发占用排程与设定 → 温控器控制本房风盘 → 运行状态回传", dur: 5.8 },
     calc: [{ key: "stats", label: "原温控器个数", def: 2, min: 1, max: 40, cam: "b6row" }],
     // 清单只有 F18G：明装盒（方式二每台另配一个）、盲板、线槽是辅材，不进清单；F18G 接原来的 220V，不配开关电源
     bom: (v, way) => [["F18G", v.stats, way === "new" ? "每个原温控器一个（装在新加的明装盒上）" : "每个原温控器一个（装回原来的 86 盒）"]],
@@ -474,11 +484,37 @@ export default function planA6(ctx) {
 
   // ---------- 每帧（每帧都会调，不管现在是不是本条；不是本条时把自己的东西收掉） ----------
   let held = false, f18TagHidden = false;
+  const installer = createInstallerHand();
+  installer.group.name = "a6-installation-hand";
+  installer.group.userData.lib = [M];
+  installer.group.userData.campusSkip = true;
+  installer.group.scale.setScalar(0.24);
+  world.add(installer.group);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let actionToken = null, actionTime = 0, lastActionTime = performance.now();
   function tick(dt, mode) {
+    setRealismLook(X, LIB.open && [10, 12].includes(LIB.plan?.mode));
     const on = LIB.open && mode === M, neu = on && NEW();
+    const now = performance.now();
+    const actionDelta = document.hidden ? 0 : Math.max(0, (now - lastActionTime) / 1000);
+    lastActionTime = now;
+    if (actionToken !== LIB.anim) { actionToken = LIB.anim; actionTime = 0; }
+    else actionTime = on && LIB.stage === 4 ? LIB.installElapsed ?? actionTime + (LIB.installPaused ? 0 : actionDelta) : actionTime + actionDelta;
+    const activeStep = on && LIB.stage === 4 ? plan.steps[window.__lib?.S.step ?? 0] : null;
+    const duration = activeStep?.duration ?? 3;
+    const progress = reduced.matches ? 1 : clamp01(actionTime / duration);
+    installer.group.visible = !!activeStep && !activeStep.show.includes("cloud") && progress < 1 && !reduced.matches;
+    if (installer.group.visible) {
+      const mounting = activeStep.show.includes("f1"), removing = activeStep.show.includes("rm1");
+      installer.pose(0.82, !removing, removing ? "grasp" : mounting ? "pinch" : "tool");
+      installer.setOpacity(clamp01(progress * 9) * clamp01((1 - progress) * 6));
+      const offset = removing ? clamp01(progress / 0.65) * 0.16 : mounting ? (1 - progress) * 0.14 : 0.12;
+      installer.placeAt(new V3(neu && !removing ? XB : TX, R[0].y + TY + 0.02, (neu && !removing ? ZN : TZ) + offset + 0.04));
+    }
     const st = LIB.plan?.stages?.[LIB.stage];
     const fx = on && LIB.fx, t = LIB.fxT;
-    const after = fx && t > 2.8; // ⑤ 指令到了
+    const cloudState = fx ? cloudFrame(47, t, plan.fx.dur) : null;
+    const after = fx && cloudState.action >= .5;
     // main.js 的自动插拔卡：本条里先停住（插着），⑤ 远程关机后借它把 4F 风盘停下；离开本条恢复
     if (on) (CARD.timer = 0), (CARD.in = !after), (held = true);
     else if (held) (CARD.in = true), (CARD.timer = 0), (held = false);
@@ -488,6 +524,19 @@ export default function planA6(ctx) {
     for (const r of R) {
       const k = r.j + 1, rm = has(`rm${k}`), w = has(`w${k}`), f = has(`f${k}`), nt = has(`nt${k}`);
       const live = on && !rowStage();
+      const amount = key => !has(key) ? 0 : !activeStep?.show.includes(key) ? 1 : r.j ? (progress >= 0.88 ? 1 : 0) : progress;
+      r.uRm = amount(`rm${k}`);
+      r.uF = amount(`f${k}`);
+      r.uNb = amount(`nb${k}`);
+      r.uNt = amount(`nt${k}`);
+      const opacity = 1 - clamp01((r.uRm - 0.55) / 0.45);
+      for (const material of r.oldMaterials) {
+        const transparent = opacity < 1;
+        if (material.transparent !== transparent) material.needsUpdate = true;
+        material.transparent = transparent;
+        material.depthWrite = !transparent;
+        material.opacity = opacity;
+      }
       r.old.visible = live && r.uRm < 0.999;
       r.old.position.set(TX, r.y + TY - r.uRm * 0.06, TZ + r.uRm * 0.16);
       // 86 盒和露在外面的线头：方式一接线以后一起收起；方式二盒子留着（后面盖盲板），线头引进线槽以后收起
@@ -508,11 +557,13 @@ export default function planA6(ctx) {
       const powered = on && f && r.uF > 0.999;
       const face = powered ? (after ? FX_SET[r.j] : PRE_SET[r.j]) : null;
       if (r.g) {
+        if (on) { r.g.scale.setScalar(1); r.g.position.y = r.y + TY; }
         r.g.position.z = TZ + (on ? (1 - r.uF) * 0.14 : 0);
         r.scr.scr.visible = on && r.scr.fit();
         r.scr.draw(face);
       }
       r.gN.position.z = ZN + (1 - r.uF) * 0.14;
+      if (on) r.gN.scale.setScalar(1);
       r.scrN.scr.visible = on && r.scrN.fit();
       r.scrN.draw(face);
       r.sig(dt, on, fx, t, neu);
