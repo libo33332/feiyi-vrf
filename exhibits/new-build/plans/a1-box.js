@@ -85,6 +85,7 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
     const FI = FB.inside, FZP = FI.position.z, HOME = FB.g.position.clone();
     const st = { drop: 0 };
     anim(nm(`b${n}`), [M], (u) => (st.drop = 1 - ease(u)), 0.9); // 挂箱那一步：箱子从上面落到位
+    ctx.newBox?.(nm(`b${n}`), FB.g, () => st.drop < 0.001); // 落到位那一刻起浅蓝闪两下，表示是新加的（11-18 用户，lib-a.js 的 newBox）
     block(FI, [-0.118, R, 0], [0.118, R + 0.03, 0.012], MAT.steel); // 导轨（标准箱自带）
     for (const x of [-0.105, 0.105]) block(FB.g, [x - 0.012, -0.07, -D / 2], [x + 0.012, 0, -D / 2 + 0.03], MAT.steel); // 底下两个支架，落在主机筒体上（和旁边控制柜一样）
     // 坐标换算：箱子安装板 → 主机控制柜 → 世界（箱子在原位时）；主机控制柜 z → 箱子安装板 z
@@ -164,7 +165,8 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
         spot.add(m);
       }
     }
-    item(() => has(nm('spot')) && !has(nm(`b${n}`)) && !(LIB.stage === 2 && tourI() === 0), [M], spot);
+    item(() => ((has(nm('spot')) && !(LIB.stage === 2 && tourI() === 0)) || (isNew() && !!ctx.ovNow?.())) && !has(nm(`b${n}`)), [M], spot);
+    ctx.ovSpot?.(spot); // ④ 总览那一步（方式二）：同一个预留位换成浅蓝占位框、一亮一暗，标出箱子要挂在哪（11-18 用户，lib-a.js 的 ovSpot）
     return { n, cc, FB, HOME, st, leds, hand, tip, up, wv, spot, BW, CW, zw, G, c485 };
   }
   const B = [makeBox(0), makeBox(1)];
@@ -307,5 +309,6 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
     }
   }
   // path485：1# 箱子 485 线的路径（G 的坐标，0 在 W01P、1 在主控板），第 1 条 ③ 分步演示在上面另画一颗大光点（plans/a1-fx.js，2026-11-16）
-  return { FB1, FB2, tick, path485: { parent: B[0].G, curve: B[0].c485 } };
+  // tip1：1# 箱子顶上 4G 天线尖（第 1 条 ③ 第 3 步「W01P 把出水报上云」的蓝点从这里出发，2026-11-18）
+  return { FB1, FB2, tick, path485: { parent: B[0].G, curve: B[0].c485 }, tip1: B[0].tip };
 }

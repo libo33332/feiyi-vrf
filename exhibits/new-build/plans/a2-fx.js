@@ -127,6 +127,8 @@ export function mountFx2(ctx, { M, isOld, isNew, FB1, path485, roomsBox, plinth0
   // 效果牌：挂在 1# 主机控制柜右边（北边，压在旁边主机配电柜的门上，照第 4 条 a4.js 的 KW5），挨着被改的主机；第 4 步负荷、功率跟着滚（tick 里改字）
   const EFF_AT = [c1.w / 2 + 0.44, c1.h * 0.36, c1.d / 2 + 0.05];
   const effTag = item(() => fxOn() && t() >= AT(4) && t() < AT(5), [M], X.tag(c1.g, "", EFF_AT, TG)); // 第 5 步才出（第 1 步原来那块功率牌照旧，镜头里它不压柜子）
+  // 1# 主机筒体上、控制柜后上方那一点（控制柜局部坐标，11-18 从第 5 步镜头打射线量的）：第 5 步效果牌做成气泡指着它——11-18 用户截图圈了挂在主机配电柜门上的效果牌：「容易看不出是指向哪里，怕人误会」（第 1 条同一台主机、同一点）
+  const SHELL = [-0.31, 0.44, -0.64], SHELL_UP = [-0.31, 0.85, -0.64];
   // 485 线上的小标签（W01P → 主控板那根线的中间）：第 3 步光点出发起到第 4 步
   const T485 = "tag tag-main tag-lib tag-485";
   const on485 = () => fxOn() && t() >= HAND[0] && t() < AT(5);
@@ -171,8 +173,8 @@ export function mountFx2(ctx, { M, isOld, isNew, FB1, path485, roomsBox, plinth0
   VIEW.b2fxkw = () => ({ box: union(cabBox(c1, 0.36), ptBox(KW_AT, 0.25)), dir: [1, 0.28, 0.42] });
   VIEW.b2fxkwb = () => ({ box: union(cabBox(c1, 0.36), cabBox(FB1, 0.1), ptBox(KW_AT, 0.25)), dir: [1, 0.28, 0.42] });
   // 4（11-17 起）：柜门开着，W01P、柜顶的指令牌、柜子旁边的效果牌一屏（照第 3 步的 b2fxcab 那个方向看进柜里）
-  VIEW.b2fxeff = () => ({ box: union(cabBox(c1, 0.3), ptBox(V(c1, EFF_AT), 0.3), ptBox(V(c1, CMD_NEAR), 0.12)), dir: [1, 0.2, -0.42], pad: 1.04 });
-  VIEW.b2fxeffb = () => ({ box: union(cabBox(FB1, 0.05), cabBox(c1, 0.3), ptBox(V(c1, EFF_AT), 0.3), ptBox(V(c1, CMD_NEAR), 0.12)), dir: [1, 0.2, -0.32], pad: 1.04 });
+  VIEW.b2fxeff = () => ({ box: union(cabBox(c1, 0.3), ptBox(V(c1, SHELL_UP), 0.3), ptBox(V(c1, CMD_NEAR), 0.12)), dir: [1, 0.2, -0.42], pad: 1.04 }); // SHELL_UP：效果气泡在主机筒体上方
+  VIEW.b2fxeffb = () => ({ box: union(cabBox(FB1, 0.05), cabBox(c1, 0.3), ptBox(V(c1, SHELL_UP), 0.3), ptBox(V(c1, CMD_NEAR), 0.12)), dir: [1, 0.2, -0.32], pad: 1.04 });
   // 全局（第 1、3 步开头；方案顶层 P.wide 补上以前用这个，fx.wide0）：两台主机、1# 主机控制柜、两间客房和温度计、云平台、全局的两块位置牌一屏，从南边看剖面（S_DIR）；方式二连 1# 飞奕箱
   VIEW.b2fxwide = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), ...(isNew() && FB1 ? [cabBox(FB1, 0.3)] : []), roomsBox(), sensorBox(THREE, LIB, FLOORS), ptBox(CLOUD2, 0.9), ptBox(V(c1, WTOP), 0.2), ptBox(ROOM_TOP, 0.2)), dir: S_DIR });
 
@@ -197,7 +199,6 @@ export function mountFx2(ctx, { M, isOld, isNew, FB1, path485, roomsBox, plinth0
   const piece = (name, root) => (X.pieces?.[name] ?? []).find((g) => { for (let p = g; p; p = p.parent) if (p === root) return true; return false; }) ?? null;
   const W01P_OLD = piece("W01P", c1.g), W01P_NEW = FB1 ? piece("W01P", FB1.g) : null;
   if (!W01P_OLD || !W01P_NEW) console.warn("第 2 条 ③：没找到柜里 / 飞奕箱里的 W01P，指引线少画一段");
-  const w01p = () => (isOld() ? W01P_OLD : W01P_NEW);
   // 4F 那台温度计（两款挂同一处，01-2 的 a2-rooms.js；这里不认它的变量）：挂点附近 0.6 m 内看得见的那件产品
   const sp4 = new V3(), wp = new V3();
   const seen = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
@@ -218,7 +219,7 @@ export function mountFx2(ctx, { M, isOld, isNew, FB1, path485, roomsBox, plinth0
     .arrow(() => inCab() && isNew(), cmdNew, () => W01P_NEW)
     .focus(() => inCab() && isOld(), [W01P_OLD].filter(Boolean))
     .focus(() => inCab() && isNew(), [W01P_NEW].filter(Boolean))
-    .arrow(() => playingNow() && t() >= AT(4) && t() < AT(5), () => w01p(), effTag, { dash: () => t() < ROLL[1] }); // 第 5 步：W01P → 效果牌（主机少出力，功率跟着降）
+    .arrow(() => playingNow() && t() >= AT(4) && t() < AT(5), effTag, () => V(c1, SHELL), { glow: false, dim: false }); // 这一步画面不蒙白（照第 1 条，11-18）。第 5 步：效果牌做成气泡贴在 1# 主机上（主机少出力，功率跟着降；11-18 起，原来是 W01P → 效果牌的箭头）
 
   // ---------- 每帧（a2.js 的 tick 调；不是本条 / 不在 ③ 时把自己的动画收掉） ----------
   const W = W01[0];

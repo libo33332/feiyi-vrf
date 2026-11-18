@@ -14,6 +14,7 @@ import { SCREEN } from "./chiller-cabs.js";
 import { sprite, drawCloud, drawWeather, drawMini } from "./lib-icons.js";
 import { ductTrace } from "./plans/fq24-ctl.js";
 import { loc, loc1, B1, PD } from "./plans/loc-tag.js";
+import { createGuide } from "./fx-guide.js";
 import a1, { META as M1 } from "./plans/a1.js";
 import a2, { META as M2 } from "./plans/a2.js";
 import a3, { META as M3 } from "./plans/a3.js";
@@ -234,6 +235,17 @@ export function buildLibA(X, ctx0) {
   updates.push(() => (SPOT_M.opacity = 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(performance.now() / 200))));
   const termTags = []; // ④ 装 W01P + 30W开关电源那一步的端子小字（sharedTick 里按步骤开关）
   const W01P_LABELS = []; // W01P 名字牌：④ 装它那一步挪到左边，不压顶上那段 24V 线
+  // 30W开关电源的名字牌：方案库小投资第 1～4 条（LOC_MODES）里收起（2026-11-18 用户截图圈出 ② 柜底这块：「字也看不清，没必要的话就去掉」）。
+  //   灰色小字（tag-dim）贴在柜子底边，看不清；电源是什么、给谁供电，柜顶的配套牌、下面的产品卡片已经写了，② 里电源自己会闪，④ 装的那一步有 L / N / +V / −V 端子小字
+  const P30_LBS = [];
+  updates.push((dt, cam, mode) => {
+    const off = LIB.open && LOC_MODES.includes(mode);
+    for (const lb of P30_LBS) {
+      if (!lb) continue;
+      if (off) (lb.userData.hidden = true), (lb.userData.p30Off = true);
+      else if (lb.userData.p30Off) (lb.userData.hidden = !!lb.userData.ghostMuted), (lb.userData.p30Off = false); // 收起前要是被虚化藏着，还藏着
+    }
+  });
   const W01 = CHL_CABS.map((C) => {
     const { cc, ctl, n } = C;
     const byPhase = (ph) => ctl.kit.items.filter((it) => it.phase === ph);
@@ -252,7 +264,7 @@ export function buildLibA(X, ctx0) {
     const S30 = W01G_AT.scale, w30 = P30.w * S30, h30 = P30.h * S30, X30 = 0.0075, Y30 = W01G_AT.rail - h30 / 2;
     const p30 = psu30(cc, [X30, Y30], { scale: S30, key: `w${n}`, label: "30W开关电源 · 220V 转 24V" });
     p30.g.userData.label?.position.set(0.012, -0.034, 0.09); // 牌子放电源脚下（头顶是 W01P 的名字牌和中间线槽）
-    locSwap(p30.g.userData.label, loc(`${B1} · ${n}# 主机控制柜下部`, "<b>30W开关电源</b>：220V 转 24V，给 W01P 供电"));
+    P30_LBS.push(p30.g.userData.label); // 方案库第 1～4 条里收起（见上面 P30_LBS），别的条照旧显示「30W开关电源 · 220V 转 24V」
     // 接线（11-13 用户：「原有柜子也没体现出 485 连接开关电源」「连接线不要这么粗糙」；核了模型：30W开关电源 220V 的「N L」在底下、24V 的「−V +V」在顶上，
     //   W01P 的电源插头在顶上、485 端子在底下）。2026-11-16 改到柜子下部后重走，横平竖直、互不交叉：
     //   220V：原有端子排第 4、5 只（棕 L、蓝 N）的下口 → 往下 → 往左到电源底下 → 往上接 L、N（N 走外道、低一点，不和 L 交叉）
@@ -484,8 +496,67 @@ export function buildLibA(X, ctx0) {
   locSwap(pbox.tag, `${PD} · 4# 柜南边 · 飞奕箱`);
   const DROP = [box(-12.8, 0, -3.05, -10.25, 2.4, -2.25)]; // 1# 主机西边的冷机配电柜、电表柜：和这几条方案无关，虚化
 
+  // ② 推荐产品：这一条用到的产品一起忽闪（蓝色自发光一亮一暗），一眼看出装在哪、有几个（2026-11-18 用户：「推荐产品 这环节 给用到的产品做个高亮的忽闪效果，
+  //   目的是为了突出它的位置和存在」）。产品 = 方案 roles 里列的型号（就是下面产品卡片那几样），画面里看得见的才闪；室内温度计两款都摆着时只闪选中那款。
+  //   先做小投资第 1～4 条（LOC_MODES）；fx-guide.js 的 blink，和 ③ 的指引共用那套发光，不描框、不蒙别处
+  const SENSOR_IDS = ["4G低功耗温湿度", "4G温湿度"];
+  const blinkList = () => {
+    const P = LIB.plan, names = Object.keys(P?.roles ?? {});
+    const pick = LIB.pick === "wired" ? "4G温湿度" : LIB.pick === "battery" ? "4G低功耗温湿度" : null;
+    return names.filter((n) => !(pick && SENSOR_IDS.includes(n) && n !== pick)).flatMap((n) => X.pieces?.[n] ?? []);
+  };
+  const prodBlink = createGuide({ X, THREE }).blink(() => LIB.open && LIB.stage === 3 && LOC_MODES.includes(LIB.plan?.mode), blinkList);
+  updates.push(() => prodBlink.tick(0));
+  // ④ 挂飞奕箱（新加的箱子）：箱子落到位那一刻起浅蓝闪两下（约 1.2 秒），表示是新加的（2026-11-18 用户截图圈了 1# 主机旁的飞奕箱：「挂飞弈箱，让飞弈箱新增这块 蓝色闪两下表示是新加的」）。
+  //   newBox(步骤键, 箱子三维组, 落没落到位, 延后几毫秒)：a1-box.js（第 1、2、4 条主机旁的箱子，落箱动画完了算到位）、下面配电室的 pbox（第 3、4 条，没有落箱动画，镜头飞到再闪）登记；
+  //   只在 ④ 装它的那一步闪（重放本步再闪），镜头在先看全局那 2 秒（installWide）不算
+  const newBox = (key, obj, landed = () => true, delay = 0) => {
+    const e = { t0: null, ser: -1 };
+    const on = () => {
+      if (!(LIB.open && LIB.stage === 4 && LIB.anim?.has(key) && !LIB.installWide && landed())) return false;
+      if (e.ser !== LIB.stepSerial) (e.ser = LIB.stepSerial), (e.t0 = performance.now() + delay);
+      const dt = performance.now() - e.t0;
+      return dt >= 0 && dt < 1200;
+    };
+    prodBlink.blink(on, () => [obj], { from: () => e.t0 });
+  };
+  newBox("pbBox", pbox.g, () => true, 700); // 配电室的飞奕箱（第 3、4 条方式二「挂飞奕箱」那步）：镜头飞过去约 0.7 秒，到了再闪
+  // ④ 第 1 步总览（「先看全局 / 全楼：要装 N 处」）把要装的地方标出来（2026-11-18 用户截图圈了两台主机控制柜旁：「给即将安装的地方，原有箱子就闪一下，
+  //   加装也在安装位置闪一下或者是做一个占位的框线，你觉得哪种好就做那种」）：
+  //   - 方式一「原有柜子里加装」：要装进去的原有柜子浅蓝闪两下、停一下，反复（主机控制柜 1#、2#；第 3、4 条再加配电室 4# 柜）；
+  //   - 方式二「新加飞奕箱」：箱子要挂的地方出一个箱子大小的浅蓝占位框（框 + 半透明块，一亮一暗），用 ② 现场预设那个预留位，换成浅蓝（ovSpot）。
+  //     占位框比闪原有柜子好：箱子这时还没挂上，闪旁边的柜子会以为装进柜子里
+  const OV_KEYS = ["a1ov", "ov", "p3ov", "a4ov"]; // 第 1～4 条总览那一步的步骤键
+  const ovNow = () => LIB.open && LIB.stage === 4 && OV_KEYS.some((k) => LIB.anim?.has(k)) && !LIB.installWide;
+  {
+    const e = { t0: 0, ser: -1 };
+    const on = () => {
+      if (!ovNow() || LIB.way === "new") return false;
+      if (e.ser !== LIB.stepSerial) (e.ser = LIB.stepSerial), (e.t0 = performance.now() + 700); // 镜头飞到再闪
+      return true;
+    };
+    const cabs = () => [...(W_S.includes(LIB.plan?.mode) ? [c1.g, c2.g] : []), ...(PUMP_S.includes(LIB.plan?.mode) && DUTY4 ? [DUTY4.g] : [])];
+    prodBlink.blink(on, cabs, { from: () => e.t0, cycle: 2600 });
+  }
+  // 预留位换浅蓝占位框：group 里的网格（MeshBasicMaterial）总览时换成浅蓝、一亮一暗，离开总览换回原样（② 现场预设照旧绿色）；
+  //   userData.ovOnly 的网格只在总览出（例：配电室墙上那圈虚线框加一块半透明底，远看才看得见）
+  const OV_BLUE = new THREE.Color("#8fd0ff");
+  const ovSpot = (group) => {
+    const mats = [];
+    group.traverse((o) => { if (o.isMesh && o.material && !mats.some((m) => m.m === o.material)) mats.push({ m: o.material, color: o.material.color.clone(), opacity: o.material.opacity, transparent: o.material.transparent }); });
+    let was = false;
+    updates.push(() => {
+      const on = ovNow() && group.visible;
+      if (on) {
+        const k = 0.5 + 0.5 * Math.sin(performance.now() / 190);
+        for (const x of mats) x.m.color.copy(OV_BLUE), (x.m.transparent = true), (x.m.opacity = x.opacity < 0.6 ? 0.25 + 0.45 * k : 0.6 + 0.4 * k);
+      } else if (was) for (const x of mats) x.m.color.copy(x.color), (x.m.opacity = x.opacity), (x.m.transparent = x.transparent);
+      group.traverse((o) => { if (o.userData.ovOnly) o.visible = on; });
+      was = on;
+    });
+  };
   // ---------- 读进四条方案 ----------
-  const ctx = { ...ctx0, X, THREE, LIB, R, locSwap, box, door, DOORS, roomRow, item, anim, cable, wire, psu, psu30, P30, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, partBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
+  const ctx = { ...ctx0, X, THREE, LIB, R, locSwap, newBox, ovNow, ovSpot, box, door, DOORS, roomRow, item, anim, cable, wire, psu, psu30, P30, duty4Sw, WIRE_R, libPiece, tagLib, updates, W01, c1, c2, ROOMS, pbox, CHL_Z, KW_AT, SIG, CLOUDV, CLOUD0, CAM, VIEW, V, cabBox, ptBox, partBox, union, chlBox, sprite, drawWeather, drawCloud, link, waves, pulse, BLUE, GREEN, ORANGE, W_S, ROOM_S, PUMP_S, FQ31_S };
   const PLANS = {}, REGIONS = {}, TICKS = [];
   // 网址带 lib=N 打开（首页方案库嵌着、或直接打开方案库）：只建第 N 条（ctx0.only）。别的条的柜子、产品、线都不建（2026-11-12 用户：01 打开时内存飙升，
   // 老电脑带不动；看第 1 条时另外 10 条建好了却一直藏着，占了 A 楼一大半）。换到别的条由 plan-library.js 整页打开那一条的网址。各条文件互不依赖（11-12 查过：不往 ctx 里写东西、不互相 import）

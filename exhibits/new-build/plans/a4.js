@@ -31,8 +31,8 @@
 //   冷站合计（运行的 1# 主机 + 冷冻泵 1#、2#）198 → 168 kW，约省 15%；冷冻泵照第 3 条（同样 50 → 40 Hz，水泵节能 30%）30 → 21 kW，剩下的算在主机上 168 → 147 kW。
 //   主机、水泵这两块牌只写 kW 不写百分比，百分比只写在冷站合计上（表里只有冷站这一个数）；11-09 旧表时主机是 151 kW「↓ 约 10%」、水泵不写功率。
 // ③ 讲解是表里「节能原理」（11-17 起按原话缩写，两行以内，见 plan-fx-table.js），两句分两站说：第 0～3 站（接管、客房 → 云平台 → 主机）第 1 句，第 4、5 站（变频器、水泵）第 2 句（stages[5].says）。
-// ③ 第二版（2026-11-16 16:0x，照第 1～3 条）：进 ③ 全显示（讲解两句原话都放上），点「▶ 演示原理」放 6 步分步讲解，第 3、4 步各讲一句原话。
-//   步骤表和时间线 TL 在 plans/a4-fx.js；这里 ③ 的牌子、光点、读数、柜门都按 TL 和这一步的镜头（camNow）走，不再按巡看站号。
+// ③ 第三版（2026-11-17 晚，照第 2 条 a2-fx.js）：进 ③ 全显示（讲解两句原话都放上），点「▶ 演示原理」放 8 步（全局停 2 秒、一步一跳，原来的「冷站一起少出力」拆进第 5、7 步）。
+//   步骤表、时间线 TL（按步名 S4 取）在 plans/a4-fx.js；这里 ③ 的牌子、光点、读数、柜门都按 TL 和这一步的镜头（camNow）走，不按巡看站号。
 // ⑥：主机一排 lib-row.js（方式二每台主机旁边一个飞奕箱，a1-box.js），典型房间 a2-rooms.js，水泵和水系统 a4-parts.js 的 pumpRow（每 2 台泵一个原有变频柜 / 飞奕箱）。
 // 哪一站 / 哪一步出什么牌子、开哪扇门，按镜头名（camNow）判断：两种装法的步数、巡看站数不一样。
 import { mountRow } from '../lib-row.js';
@@ -45,7 +45,7 @@ import { plugDrops, plugCaption, x2Terminals, x2Tail, X2_TOP, doorLabels, doorHa
 import { pipe, block, mat } from '../kit/equipment.js';
 import { FX_TABLE } from '../plan-fx-table.js';
 import { span } from '../fx-steps.js';
-import { TL, fx4, fx4Way, inSpan, camAt, FX4_HOME_SAY } from './a4-fx.js';
+import { TL, S4, fx4, fx4Way, inSpan, camAt, FX4_HOME_SAY } from './a4-fx.js';
 import { createGuide } from '../fx-guide.js';
 import { Parts } from '../parts.js';
 import { W01G_AT } from '../chiller-panels.js';
@@ -93,8 +93,9 @@ export default function planA4(ctx) {
   };
   const camIn = (...k) => k.includes(camNow());
   const S5 = () => LIB.stage === 5 && LIB.fx;
-  // ③ 时间线 TL 在 plans/a4-fx.js（11-16 第二版：6 步分步讲解，原来的巡看六站、14.6 秒那套去掉了）；全显示时 LIB.fxT ≥ TL.dur，读数都是放完的值
+  // ③ 时间线 TL 在 plans/a4-fx.js（11-17 晚第三版：8 步，按步名 S4 取）；全显示时 LIB.fxT ≥ TL.dur，读数都是放完的值
   const ft = () => (S5() ? LIB.fxT : 0);
+  const full5 = () => S5() && ft() >= TL.dur; // ③ 全显示（进 ③、放完、跳过、切装法）
   const at5 = (...k) => S5() && camIn(...k); // ③ 镜头在这几处（分步演示时是这一步的镜头，全显示时是 stages[5].cam）
 
   // =====================================================================================================
@@ -210,7 +211,7 @@ export default function planA4(ctx) {
   item(() => has('q4d') && DUTY4.t > 0.97, B, ...HN.loop);
   item(() => has('q4d') && camIn('a4door3'), B, d4tag(X.tag(DUTY4.pivot, loc(`${PD} · 4# 柜门背面`, '<b class="lib-blue">蓝线</b> → 「工频 / 变频」旋钮、启动按钮 · <b class="lib-red">红线</b> → 「本地 / 飞奕」旋钮'), [0.37, L.ductLow - 0.047, -0.02], `${TG} tag-note`))); // 那一排线的上方、两组按钮中间（照第 3 条）
   // ④ 最后一步：旋钮打到飞奕
-  const knobTag = item(() => has('knobOn') && LIB.stage === 4, B, X.tag(DUTY4.g, loc(`${PD} · 4# 柜门`, '<b>「本地 / 飞奕」旋钮 → 飞奕</b>：飞奕接管 · 打回本地照旧，原有集控做备用'), [0, 0.84, CD / 2 + 0.12], `${TG} tag-note`));
+  const knobTag = item(() => has('knobOn') && stepIs('knobOn'), B, X.tag(DUTY4.g, loc(`${PD} · 4# 柜门`, '<b>「本地 / 飞奕」旋钮 → 飞奕</b>：飞奕接管 · 打回本地照旧，原有集控做备用'), [0, 0.84, CD / 2 + 0.12], `${TG} tag-note`));
   // ④ 这一步的高亮（fq24-ctl.js 的 knobFocus：两个旋钮外沿橙圈脉动 → 转到飞奕 → 「飞奕」挡位字亮，柜门别的按钮变淡）+ 牌子拉橙色箭头落到两个旋钮上（fx-guide.js，和 ③ 一个样子）
   const knobHL = knobFocus(ctx, duty4Sw);
   const knobAt = () => LIB.stage === 4 && stepIs('knobOn');
@@ -461,8 +462,11 @@ export default function planA4(ctx) {
         g.add(m);
       }
     }
+    { const f = new THREE.Mesh(new THREE.PlaneGeometry(2 * W2, H1 - H0), new THREE.MeshBasicMaterial({ color: '#8fd0ff', transparent: true, opacity: 0.4, depthWrite: false })); // 总览时框里补一块半透明底，远看才看得见（ovOnly）
+      f.rotation.y = Math.PI / 2; f.position.set(xw + 0.002, (H0 + H1) / 2, PB.z); f.userData.ovOnly = true; f.visible = false; g.add(f); }
     G.add(g);
-    item(() => has('nspot') && !has('pbBox'), B, g);
+    item(() => (has('nspot') || (isNew() && !!ctx.ovNow?.())) && !has('pbBox'), B, g); // ④ 总览那一步（方式二）也出，换成浅蓝占位框（11-18 用户，lib-a.js 的 ovSpot）
+    ctx.ovSpot?.(g);
     item(() => has('nspot') && !has('pbBox') && camIn('a4spot'), B, X.tag(world, loc(`${PD} · 西墙 4# 柜南边`, '<b>预留</b>：飞奕箱挂这里（旁边 4# 柜有电源）'), [AX0 + 0.1, H1 + 0.2, PB.z], `${TG} tag-note`));
   }
   {
@@ -576,14 +580,14 @@ export default function planA4(ctx) {
   item(() => has('a4rooms') && camIn('rooms'), B, ...ROOMS.map((r, i) => X.tag(world, `${i + 3}F 客房 <b>24.5 ℃</b> · 已经够凉，没人看得到`, r.at, `${TG} tag-warn`)));
   item(() => LIB.stage === 1 && camIn('a4chl'), B, X.tag(world, loc1(`${B1} · 1# 主机`, '功率 <b>168 kW</b>'), KW_AT, TG));
   item(() => LIB.stage === 1 && camIn('a4chl'), B, X.tag(c1.g, loc1(`${B1} · 1# 主机`, '出水 <b>7 ℃</b> · 常年不调'), [0, c1.h + 0.22, c1.d / 2 + 0.05], `${TG} tag-warn`)); // ① 写位置（11-17）；③ 那块归 01-1，字照旧
-  const out7Fx = item(() => at5('a4fx5', 'a4fx5z') && ft() < TL.s5, B, X.tag(c1.g, 'B1 机房 · 1# 主机｜出水 <b>7 ℃</b>，常年不调', [0, c1.h + 0.22, c1.d / 2 + 0.05], `${TG} tag-warn`)); // ③ 第 1 步（11-17 起 ③ 的牌子先写在哪；① 那块归 ①，分开两块）
+  const out7Fx = item(() => at5('a4fx5'), B, X.tag(c1.g, 'B1 机房 · 1# 主机｜出水 <b>7 ℃</b>，常年不调', [0, c1.h + 0.22, c1.d / 2 + 0.05], `${TG} tag-warn`)); // ③ 第 1 步（11-17 起 ③ 的牌子先写在哪；① 那块归 ①，分开两块）
   const pumpTag = X.tag(world, '', hzAt, TG);
-  item(() => (LIB.stage === 1 && camIn('a4pumps')) || at5('a4pump5', 'a4fx5', 'a4fx5z'), B, pumpTag);
+  item(() => (LIB.stage === 1 && camIn('a4pumps')) || at5('a4pump5', 'a4fx5'), B, pumpTag);
   const dtTag = X.tag(world, '', dtAt, TG);
-  item(() => (LIB.stage === 1 && camIn('a4pumps')) || at5('a4pump5', 'a4fx5', 'a4fx5z'), B, dtTag);
+  item(() => (LIB.stage === 1 && camIn('a4pumps')) || at5('a4pump5', 'a4fx5'), B, dtTag);
   // ⑤ 最后一站，水泵降完频：冷站合计（表里这一条的数就是冷站节能 15%，见开头）。放在温差牌正上方 1.7 m（整页 1280 宽镜头最远时也隔得开）：水泵那块牌加了功率变宽，放泵旁边、下面，整页 1280 宽镜头远时会叠上、挡住泵
   const zhanAt = [dtAt[0], 5.25, dtAt[2]];
-  item(() => S5() && ft() >= TL.roll[1], B, X.tag(world, 'B1 机房 · 冷站合计（1# 主机 + 冷冻泵 1#、2#）<br><b>198 → 168 kW ↓ 约 15%</b>（示意）', zhanAt, `${TG} tag-cmd`));
+  item(() => S5() && ft() >= TL.at[S4.end], B, X.tag(world, 'B1 机房 · 冷站合计（1# 主机 + 冷冻泵 1#、2#）<br><b>198 → 168 kW ↓ 约 15%</b>（示意）', zhanAt, `${TG} tag-cmd`));
   // ②
   item(() => has('pre485') && camIn('in1'), B, X.tag(c1.g, loc1(`${B1} · 1# 主机控制柜顶`, '<b>已有</b> 485 线：原来接配电室原有集控箱'), [-0.17, c1.h + 0.12, c1.inside.position.z + 0.03], TG));
   // ③ 温度传感器
@@ -599,14 +603,15 @@ export default function planA4(ctx) {
   const tSw = X.tag(world, '', swAt, TG);
   const SXR = -7.8; // 两间客房 4G 温湿度的 x（lib-a.js 的 ROOMS）
   const wideAt = (i) => S5() && ft() >= TL.at[i] && ft() < TL.at[i + 1] && ft() < TL.dur && camIn('a4fxwide'); // ③ 演示第 i 步（0 起）的全局那段
-  const roomTags = [2, 3].map((fi) => item(() => (at5('a4fxup') || wideAt(2)) && ft() > TL.room, B, X.tag(world, `${fi + 1}F 客房 · <i data-sensor-name>4G 低功耗温湿度</i>｜实测 <b>24.5 ℃ · 58%</b>`, [SXR, FLOORS[fi] + 2.25, -2.9], TG)));
-  item(() => (at5('a4fxup', 'a4fxdn') || wideAt(2)) && ft() > TL.say, B, X.tag(G, '楼外 · 飞奕云平台｜两间客房都够凉 → 出水可以调高', [CLOUD2[0], CLOUD2[1] + 0.8, CLOUD2[2]], `${TG} tag-cmd`)); // 挂在不归楼的组里：云在楼外，挂 world 会被园区按坐标归到别的楼、跟着藏掉
+  const roomTags = [2, 3].map((fi) => item(() => (at5('a4fxup') || wideAt(S4.up)) && ft() > TL.room, B, X.tag(world, `${fi + 1}F 客房 · <i data-sensor-name>4G 低功耗温湿度</i>｜实测 <b>24.5 ℃ · 58%</b>`, [SXR, FLOORS[fi] + 2.25, -2.9], TG)));
+  item(() => (at5('a4fxup', 'a4fxdn') || wideAt(S4.up) || wideAt(S4.down)) && ft() > TL.say, B, X.tag(G, '楼外 · 飞奕云平台｜两间客房都够凉 → 出水可以调高', [CLOUD2[0], CLOUD2[1] + 0.8, CLOUD2[2]], `${TG} tag-cmd`)); // 挂在不归楼的组里：云在楼外，挂 world 会被园区按坐标归到别的楼、跟着藏掉
   // 指令牌、功率牌放在柜子右边（北边，压在旁边主机配电柜的门上）：⑤ 讲解条占了下半屏，镜头被高度卡住，牌子放柜子上下的话柜门上的屏只剩三十来像素高
   const TAGX = c1.w / 2 + 0.44, CMD_AT = [TAGX, c1.h * 0.47, c1.d / 2 + 0.05], KW5 = [TAGX, c1.h * 0.36, c1.d / 2 + 0.05]; // 指令牌 0.8 → 0.47：原来横压在配电柜门「有电危险」几个字上（11-16 第二轮互查），挪到门牌「主机配电柜 380 V」下面、功率牌上面那块空的
   // 指令牌：出水设定一格一格变（tick 里改字）；功率牌：第 5 步 168 → 147 kW 滚动（只写 kW：表里这一条的百分比是冷站合计，见开头）
-  const cmdOld5 = item(() => at5('a4fxchl', 'a4fxchl2') && isOld() && ft() >= TL.hand[0], B, X.tag(c1.g, 'W01P → WTEE → 主控板：出水设定 <b>7 → 9 ℃</b>', CMD_AT, `${TG} tag-cmd`));
-  const cmdNew5 = item(() => at5('a4fxchl', 'a4fxchl2') && isNew() && ft() >= TL.hand[0], B, X.tag(c1.g, '飞奕箱 W01P → WTEE → 主控板：出水设定 <b>7 → 9 ℃</b>', CMD_AT, `${TG} tag-cmd`));
-  const kw5 = item(() => at5('a4fxchl', 'a4fxchl2') || (at5('a4fx5', 'a4fx5z') && ft() >= TL.s5), B, X.tag(c1.g, 'B1 机房 · 1# 主机｜功率 <b>168 kW</b>', KW5, TG)); // 第 1 步不出：远景里和柜顶「主机出水 7 ℃」叠在一起（11-16 自查），第 1 步也不讲功率
+  const cmdOld5 = item(() => (at5('a4fxchl', 'a4fxchl2', 'a4fxeff', 'a4fxeffb') || full5()) && isOld() && ft() >= TL.hand[0], B, X.tag(c1.g, 'W01P → WTEE → 主控板：出水设定 <b>7 → 9 ℃</b>', CMD_AT, `${TG} tag-cmd`));
+  const cmdNew5 = item(() => (at5('a4fxchl', 'a4fxchl2', 'a4fxeff', 'a4fxeffb') || full5()) && isNew() && ft() >= TL.hand[0], B, X.tag(c1.g, '飞奕箱 W01P → WTEE → 主控板：出水设定 <b>7 → 9 ℃</b>', CMD_AT, `${TG} tag-cmd`));
+  // 主机效果牌（柜旁，照 a2-fx.js 的效果牌）：第 4 步局部（168 kW）、第 5 步负荷和功率一起滚、全显示留着；第 1 步不出（远景里和柜顶「主机出水 7 ℃」叠在一起，11-16 自查）
+  const kw5 = item(() => at5('a4fxchl', 'a4fxchl2', 'a4fxeff', 'a4fxeffb') || full5(), B, X.tag(c1.g, 'B1 机房 · 1# 主机｜功率 <b>168 kW</b>', KW5, TG));
   // ③ 的牌子先写在哪、再写干嘛（2026-11-17 用户：「演示过程中的标签描述 增加位置指引」）
   const SENS5 = (where) => `${where}｜温度传感器 → FQ24：温差 <b>2.5 ℃</b>，偏小`;
   const VFD5 = (where) => `${where}｜<b>FQ24 → 变频器</b>：按温差降到 <b>40 Hz</b>`;
@@ -619,13 +624,20 @@ export default function planA4(ctx) {
   // ③ 全局（a4-fx.js 第 1、3、4 步开头，镜头 a4fxwide）里两头的位置牌：只挂这一步的起点、终点（11-17 统一标准），先写在哪
   //   第 1 步 原有集控箱 → 1# 主机、冷冻泵；第 3 步 起点是上面两间客房的实测牌，终点在 1# 主机柜那头；第 4 步 冷冻水总管的温度传感器 → FQ24
   const WT_DDC = [0, DDC.h + 0.9, 0.12], WT_CHL = [0, c1.h + 2.3, c1.d / 2], WT_HDR = [sp('CS')[0], sp('CS')[1] + 0.9, sp('CS')[2]], WT_D4 = [0, CHT + 0.45, 0], WT_PB = [0, pbox.h + 0.45, 0];
-  item(() => wideAt(0), B, X.tag(DDC.g, `${PD} · 原有集控箱｜按固定设定管主机、水泵`, WT_DDC, `${TG} tag-warn`));
-  item(() => wideAt(0), B, X.tag(c1.g, `${B1} · 1# 主机、冷冻泵｜常年出 <b>7 ℃</b> 水 · <b>50 Hz</b> 满转`, WT_CHL, `${TG} tag-warn`));
-  item(() => wideAt(2) && isOld(), B, X.tag(c1.g, `${B1} · 1# 主机控制柜｜W01P 收到云平台的指令`, WT_CHL, `${TG} tag-cmd`));
-  item(() => wideAt(2) && isNew(), B, X.tag(c1.g, `${B1} · 1# 主机旁的飞奕箱｜W01P 收到云平台的指令`, WT_CHL, `${TG} tag-cmd`));
-  item(() => wideAt(3), B, X.tag(world, `${B1} · 冷冻水总管｜温度传感器：温差 <b>2.5 ℃</b>，偏小`, WT_HDR, `${TG} tag-warn`));
-  item(() => wideAt(3) && isOld(), B, X.tag(DUTY4.g, `${PD} · 4# 柜｜FQ24 收到温差`, WT_D4, `${TG} tag-cmd`));
-  item(() => wideAt(3) && isNew(), B, X.tag(pbox.g, `${PD} · 4# 柜旁的飞奕箱｜FQ24 收到温差`, WT_PB, `${TG} tag-cmd`));
+  item(() => wideAt(S4.ddc), B, X.tag(DDC.g, `${PD} · 原有集控箱｜按固定设定管主机、水泵`, WT_DDC, `${TG} tag-warn`));
+  item(() => wideAt(S4.ddc), B, X.tag(c1.g, `${B1} · 1# 主机、冷冻泵｜常年出 <b>7 ℃</b> 水 · <b>50 Hz</b> 满转`, WT_CHL, `${TG} tag-warn`));
+  item(() => wideAt(S4.down) && isOld(), B, X.tag(c1.g, `${B1} · 1# 主机控制柜｜W01P 收到云平台的指令`, WT_CHL, `${TG} tag-cmd`));
+  item(() => wideAt(S4.down) && isNew(), B, X.tag(c1.g, `${B1} · 1# 主机旁的飞奕箱｜W01P 收到云平台的指令`, WT_CHL, `${TG} tag-cmd`));
+  item(() => wideAt(S4.pump), B, X.tag(world, `${B1} · 冷冻水总管｜温度传感器：温差 <b>2.5 ℃</b>，偏小`, WT_HDR, `${TG} tag-warn`));
+  item(() => wideAt(S4.pump) && isOld(), B, X.tag(DUTY4.g, `${PD} · 4# 柜｜FQ24 收到温差`, WT_D4, `${TG} tag-cmd`));
+  item(() => wideAt(S4.pump) && isNew(), B, X.tag(pbox.g, `${PD} · 4# 柜旁的飞奕箱｜FQ24 收到温差`, WT_PB, `${TG} tag-cmd`));
+  // 11-17 晚：第 2 步（机房 → 配电室旋钮）、第 7 步（配电室 FQ24 → 机房冷冻泵）换地方先全局，只挂两头位置牌、不画光点（第 2 步只是换地方，第 7 步走的是电）
+  item(() => wideAt(S4.knob), B, X.tag(c1.g, `${B1} · 主机、冷冻泵｜原有集控按固定设定管着`, WT_CHL, `${TG} tag-warn`));
+  item(() => wideAt(S4.knob), B, X.tag(DUTY4.g, `${PD} · 4# 柜｜两个旋钮在柜门上`, WT_D4, TG));
+  const PUMP_WIDE = [hzAt[0], 2.7, hzAt[2]];
+  const pdOld = item(() => wideAt(S4.slow) && isOld(), B, X.tag(DUTY4.g, `${PD} · 4# 柜｜FQ24 让变频器降到 <b>40 Hz</b>`, WT_D4, `${TG} tag-cmd`));
+  const pdNew = item(() => wideAt(S4.slow) && isNew(), B, X.tag(pbox.g, `${PD} · 飞奕箱｜FQ24 让变频器降到 <b>40 Hz</b>`, WT_PB, `${TG} tag-cmd`));
+  const pumpWide = item(() => wideAt(S4.slow), B, X.tag(world, `${B1} · 冷冻泵｜跟着转慢`, PUMP_WIDE, TG));
 
   // ---------- 下发、上云 ----------
   const down = link(SIG, CLOUDV, W01[0].ctl.antennaTip, { color: ORANGE, lift: 0.6, dots: 3, speed: TL.dotSpeed, opacity: 0.95, near: 0.05, far: 0.18 }); // 方式一：云平台 → 1# 主机柜顶天线（11-17 提速，a4-fx.js）
@@ -704,8 +716,11 @@ export default function planA4(ctx) {
   VIEW.a4fxchl = () => ({ box: union(cabBox(c1, 0.05), ptBox(V(c1, [TAGX, c1.h * 0.58, c1.d / 2]), 0.06), CMD_R()), dir: [1, 0.2, -0.42], pad: 1.02 });
   VIEW.a4fxchl2 = () => ({ box: union(cabBox(c1, 0.05), cabBox(FBS[0], 0.05), ptBox(V(c1, [TAGX, c1.h * 0.58, c1.d / 2]), 0.06), CMD_R()), dir: [1, 0.2, -0.32], pad: 1.02 });
   VIEW.a4fx5 = () => ({ box: union(cabBox(c1, 0.6), ptBox(V(c1, KW5), 0.15), pumpsBox(), ptBox(hzAt, 0.3), ptBox(dtAt, 0.35)), dir: [0.4, 0.5, 1] }); // ③ 第 1 步：1# 主机（出水、功率牌）+ 冷冻泵（频率、温差牌）一屏
-  // ③ 第 5 步：同上，再把滚完出的「冷站合计」牌框进来（11-16 第二轮：整页不框它出画面顶、被 tidy 收掉）。第 1 步不用它：框进去镜头一变，柜顶「主机出水 7 ℃」压到温差牌上
-  VIEW.a4fx5z = () => ({ box: union(cabBox(c1, 0.6), ptBox(V(c1, KW5), 0.15), pumpsBox(), ptBox(hzAt, 0.3), ptBox(dtAt, 0.35), ptBox(zhanAt, 0.4)), dir: [0.4, 0.5, 1] });
+  // ③ 第 5 步（11-17 晚，照第 2 条 b2fxeff / b2fxeffb）：柜门开着，W01P、指令牌、柜子旁边的主机效果牌一屏（原来第 6 步的 a4fx5z 随那一步取消，删了）
+  // 1# 主机筒体上、控制柜后上方那一点（控制柜局部坐标，11-18 从第 5 步镜头打射线量的）：第 5 步效果牌做成气泡指着它——11-18 用户截图圈了挂在主机配电柜门上的效果牌：「容易看不出是指向哪里，怕人误会」（第 1 条同一台主机、同一点）
+  const SHELL = [-0.31, 0.44, -0.64], SHELL_UP = [-0.31, 0.85, -0.64];
+  VIEW.a4fxeff = () => ({ box: union(cabBox(c1, 0.3), ptBox(V(c1, SHELL_UP), 0.3), ptBox(V(c1, CMD_AT), 0.12)), dir: [1, 0.2, -0.42], pad: 1.04 });
+  VIEW.a4fxeffb = () => ({ box: union(cabBox(FBS[0], 0.05), cabBox(c1, 0.3), ptBox(V(c1, SHELL_UP), 0.3), ptBox(V(c1, CMD_AT), 0.12)), dir: [1, 0.2, -0.32], pad: 1.04 });
   VIEW.a4pump5 = () => ({ box: union(pumpsBox(), ptBox(hzAt, 0.3), ptBox(dtAt, 0.35), ptBox(zhanAt, 0.4)), dir: [0.4, 0.5, 1] });
   // ③ 全局（a4-fx.js 的 fx.wide0；方案顶层 P.wide 补上以后用那个）：这一条涉及的几处一屏——两台主机和 1# 控制柜、冷冻泵、冷冻水总管、配电室原有集控箱和 4# 柜
   //   （方式二连 4# 柜旁的飞奕箱、1# 主机旁的飞奕箱）、3F / 4F 客房和温度计、楼外的云，连全局那几块位置牌；从南边看剖面（S_DIR）
@@ -755,42 +770,65 @@ export default function planA4(ctx) {
   });
   const vfdPorts = () => union(ptBox(V(DUTY4, [VX[0], PY485, PZ485]), 0.035), ptBox(V(DUTY4, [VX[1], PY485, PZ485]), 0.035)); // 两台变频器底下的 485 口
   const TG485 = `${TG} tag-485`;
-  const l485o = item(() => at5('a4fxchl') && isOld() && ft() >= TL.hand[0] && ft() < TL.at[3], B, X.tag(c1.g, '485', CH[0].at485, TG485));
-  const l485n = NB485[0] && item(() => at5('a4fxchl2') && isNew() && ft() >= TL.hand[0] && ft() < TL.at[3], B, X.tag(FBS[0].g, '485', NB485[0].at485, TG485));
+  const l485o = item(() => at5('a4fxchl', 'a4fxeff') && isOld() && ft() >= TL.hand[0] && ft() < TL.at[S4.pump], B, X.tag(c1.g, '485', CH[0].at485, TG485));
+  const l485n = NB485[0] && item(() => at5('a4fxchl2', 'a4fxeffb') && isNew() && ft() >= TL.hand[0] && ft() < TL.at[S4.pump], B, X.tag(FBS[0].g, '485', NB485[0].at485, TG485));
   const guide = createGuide(ctx)
-    .arrow(() => step5i(0) && at5('a4fx5'), out7Fx, () => CH[0].scr.mesh) // 第 1 步：「出水 7 ℃」→ 主机控制柜门上的屏幕
-    .arrow(() => step5i(0) && at5('a4fx5'), pumpTag, pumpsBox)
-    .arrow(() => step5i(0) && at5('a4fx5'), dtTag, hdrBox)
-    .arrow(() => step5i(1) && at5('a4knob') && ft() > TL.at[1] + TL.land, tSw, () => levers[0]) // 第 2 步：旋钮牌 → 两个「本地 / 飞奕」旋钮（镜头一到就出）
-    .arrow(() => step5i(1) && at5('a4knob') && ft() > TL.at[1] + TL.land, tSw, () => levers[1])
-    .focus(() => step5i(1) && at5('a4knob') && ft() > TL.at[1] + TL.land, levers, { glow: false, hole: 14, box: false }) // 不描框：旋钮自己的亮环就是高亮
-    .arrow(() => step5i(2) && at5('a4fxchl') && isOld() && ft() >= TL.hand[0], cmdOld5, () => W01P_O) // 第 3 步：指令牌 → W01P
-    .arrow(() => step5i(2) && at5('a4fxchl2') && isNew() && ft() >= TL.hand[0], cmdNew5, () => W01P_N)
-    .focus(() => step5i(2) && at5('a4fxchl') && isOld() && ft() >= TL.hand[0], [W01P_O].filter(Boolean))
-    .focus(() => step5i(2) && at5('a4fxchl2') && isNew() && ft() >= TL.hand[0], [W01P_N].filter(Boolean))
-    .arrow(() => step5i(3) && at5('a4q4w') && isOld(), () => (ft() < TL.vfd[0] ? sensO : vfdO), () => q4) // 第 4 步：温度传感器 → FQ24 牌 → FQ24
-    .arrow(() => step5i(3) && at5('a4link5') && isNew(), () => (ft() < TL.vfd[0] ? sensN : vfdN), () => FQ24_N)
-    .focus(() => step5i(3) && at5('a4q4w') && isOld(), [q4].filter(Boolean))
-    .focus(() => step5i(3) && at5('a4link5') && isNew(), [FQ24_N].filter(Boolean))
-    .arrow(() => step5i(3) && at5('a4q4w') && isOld() && ft() >= TL.vfd[0], () => q4, vfdPorts, { dash: () => ft() < TL.hz[1] }) // FQ24 → 变频器（正在降频时虚线）；方式一镜头贴着柜子下部，指到变频器底下的 485 口
-    .arrow(() => step5i(3) && at5('a4link5') && isNew() && ft() >= TL.vfd[0], () => FQ24_N, vfdBox, { dash: () => ft() < TL.hz[1] })
-    .focus(() => step5i(3) && at5('a4q4w') && ft() >= TL.vfd[0], vfdPorts, { glow: false })
-    .focus(() => step5i(3) && at5('a4link5') && ft() >= TL.vfd[0], vfdBox, { glow: false })
-    .arrow(() => step5i(4) && at5('a4pump5'), pumpTag, pumpsBox) // 第 5 步：冷冻泵降频、温差回升
-    .arrow(() => step5i(4) && at5('a4pump5'), dtTag, hdrBox)
-    .focus(() => step5i(4) && at5('a4pump5'), pumpsBox, { glow: false })
-    .arrow(() => step5i(5) && at5('a4fx5z'), kw5, () => CH[0].scr.mesh) // 第 6 步：主机功率牌 → 主机，冷冻泵牌 → 冷冻泵
-    .arrow(() => step5i(5) && at5('a4fx5z'), pumpTag, pumpsBox);
+    .arrow(() => step5i(S4.ddc) && at5('a4fx5'), out7Fx, () => CH[0].scr.mesh) // 第 1 步局部：「出水 7 ℃」→ 主机控制柜门上的屏幕
+    .arrow(() => step5i(S4.ddc) && at5('a4fx5'), pumpTag, pumpsBox)
+    .arrow(() => step5i(S4.ddc) && at5('a4fx5'), dtTag, hdrBox)
+    .arrow(() => step5i(S4.knob) && at5('a4knob') && ft() > TL.knobOn, tSw, () => levers[0]) // 第 2 步局部：旋钮牌 → 两个「本地 / 飞奕」旋钮（镜头一到就出）
+    .arrow(() => step5i(S4.knob) && at5('a4knob') && ft() > TL.knobOn, tSw, () => levers[1])
+    .focus(() => step5i(S4.knob) && at5('a4knob') && ft() > TL.knobOn, levers, { glow: false, hole: 14, box: false }) // 不描框：旋钮自己的亮环就是高亮
+    .arrow(() => step5i(S4.down) && at5('a4fxchl') && isOld() && ft() >= TL.hand[0], cmdOld5, () => W01P_O) // 第 4 步局部：指令牌 → W01P
+    .arrow(() => step5i(S4.down) && at5('a4fxchl2') && isNew() && ft() >= TL.hand[0], cmdNew5, () => W01P_N)
+    .focus(() => ((step5i(S4.down) && at5('a4fxchl') && ft() >= TL.hand[0]) || (step5i(S4.eff) && at5('a4fxeff'))) && isOld(), [W01P_O].filter(Boolean))
+    .focus(() => ((step5i(S4.down) && at5('a4fxchl2') && ft() >= TL.hand[0]) || (step5i(S4.eff) && at5('a4fxeffb'))) && isNew(), [W01P_N].filter(Boolean))
+    .arrow(() => step5i(S4.eff) && at5('a4fxeff', 'a4fxeffb'), kw5, () => V(c1, SHELL), { glow: false, dim: false }) // 这一步画面不蒙白（照第 1 条，11-18）。第 5 步：效果牌做成气泡贴在 1# 主机上（负荷、功率跟着降；11-18 起，原来是 W01P → 柜旁效果牌的箭头）
+    .arrow(() => step5i(S4.pump) && at5('a4q4w') && isOld(), () => (ft() < TL.vfd[0] ? sensO : vfdO), () => q4) // 第 6 步局部：温度传感器 → FQ24 牌 → FQ24
+    .arrow(() => step5i(S4.pump) && at5('a4link5') && isNew(), () => (ft() < TL.vfd[0] ? sensN : vfdN), () => FQ24_N)
+    .focus(() => step5i(S4.pump) && at5('a4q4w') && isOld(), [q4].filter(Boolean))
+    .focus(() => step5i(S4.pump) && at5('a4link5') && isNew(), [FQ24_N].filter(Boolean))
+    .arrow(() => step5i(S4.pump) && at5('a4q4w') && isOld() && ft() >= TL.vfd[0], () => q4, vfdPorts, { dash: () => ft() < TL.hz[1] }) // FQ24 → 变频器（正在降频时虚线）；方式一镜头贴着柜子下部，指到变频器底下的 485 口
+    .arrow(() => step5i(S4.pump) && at5('a4link5') && isNew() && ft() >= TL.vfd[0], () => FQ24_N, vfdBox, { dash: () => ft() < TL.hz[1] })
+    .focus(() => step5i(S4.pump) && at5('a4q4w') && ft() >= TL.vfd[0], vfdPorts, { glow: false })
+    .focus(() => step5i(S4.pump) && at5('a4link5') && ft() >= TL.vfd[0], vfdBox, { glow: false })
+    .arrow(() => wideAt(S4.slow) && isOld(), pdOld, pumpWide) // 第 7 步全局：配电室写着 FQ24 那块 → 泵旁那块（FQ24 关在柜里，全局里只剩几个像素）
+    .arrow(() => wideAt(S4.slow) && isNew(), pdNew, pumpWide)
+    .arrow(() => step5i(S4.slow) && at5('a4pump5'), pumpTag, pumpsBox, { dash: () => ft() < TL.pump[1] }) // 第 7 步局部：泵旁效果牌 → 冷冻泵（降频、温差回升）
+    .arrow(() => step5i(S4.slow) && at5('a4pump5'), dtTag, hdrBox)
+    .focus(() => step5i(S4.slow) && at5('a4pump5'), pumpsBox, { glow: false });
 
   // =====================================================================================================
   // 方案
   // =====================================================================================================
   const W01P_KEYS = ['rail1', 'w1', 'ant1', 'rail2', 'w2', 'ant2']; // 不用 w1w / w2w（那根是 W01P 直接接主控板，本条经 WTEE）
   const DOOR_TXT = '线穿过门软管接到门背面：蓝线接「工频 / 变频」旋钮和启动按钮，红线接「本地 / 飞奕」旋钮';
-  const sensorStep = { text: '冷冻水供水、回水总管各装一支温度传感器（进回水温度 + 变送器，一个水系统一套）', show: ['tCS', 'tEV'], cam: 'a4hdr', at: 'B1 机房', doors: [] };
+  // ④ 预设与安装（2026-11-17 晚照第 2 条 a2.js：第 1 步总览「要装 6 处」，之后每步开头「第 N 处｜」，旋钮之后最后一步「6 处都装好」上云）
+  //   ① ② 两台主机（方式一主机控制柜里、方式二主机旁的飞奕箱）、③ 配电室（4# 柜下部 / 4# 柜旁的飞奕箱；方式二 4# 柜只进线、拨旋钮，不单算一处）、
+  //   ④ 冷冻水总管（两支温度传感器，传感器的线算这一处）、⑤ ⑥ 3F、4F 客房。装的顺序不改，最后回第 3 处拨旋钮（只回跳这一次）
+  const siteStep = (n, st) => ({ ...st, text: `第 ${n} 处｜${st.text}` }); // 全角竖线：plan-library.js 安装进度卡的正则只认全角
+  const sensorStep = { text: '冷冻水供水、回水总管各装一支温度传感器（进回水温度 + 变送器，一个水系统一套）', show: ['tCS', 'tEV'], cam: 'a4hdr', at: 'B1 机房', doors: [], phase: '总管装温度传感器' };
   // 客房两步照第 2 条（a2-rooms.js 的 roomSteps，11-17 下午）：先在 3F 对比卡前选一种、点「确认」，再装 3F 那台（4F 一起装上，不另讲）
-  const ROOM_STEPS = roomSteps([]);
-  const knobStep = { text: '关上 4# 柜门，两个旋钮打到「飞奕」：FQ24 存好变频器原参数后接管；打回「本地」照旧，原有集控留作备用', show: ['knobOn'], cam: 'a4door', at: 'B1 配电室', doors: [] };
+  const ROOM_STEPS = roomSteps([], '第 5、6 处｜');
+  const knobStep = { text: '关上 4# 柜门，两个旋钮打到「飞奕」：FQ24 存好变频器原参数后接管；打回「本地」照旧，原有集控留作备用', show: ['knobOn'], cam: 'a4door', at: 'B1 配电室', doors: [], phase: '旋钮打到「飞奕」' };
+  const ovOn = () => LIB.stage === 4 && LIB.plan?.mode === M && LIB.anim?.has('a4ov');
+  {
+    const wp = new V3();
+    c2.g.getWorldPosition(wp);
+    const OV12 = [wp.x - 3.2, wp.y + 1.5, wp.z]; // 两台主机合一块牌（照 a2.js：一屏里两台主机挨着，两块牌怎么摆都压主机名）
+    const NOTE = `${TG} tag-note`;
+    item(() => ovOn() && isOld(), B, X.tag(world, loc(`${B1} · 1#、2# 主机控制柜里面`, '<b>①</b> <b>②</b> 各一套 W01P + WTEE + 30W开关电源'), OV12, NOTE));
+    item(() => ovOn() && isNew(), B, X.tag(world, loc(`${B1} · 1#、2# 主机旁边的飞奕箱里`, '<b>①</b> <b>②</b> 各一套 W01P + WTEE + 30W开关电源'), OV12, NOTE));
+    item(() => ovOn() && isOld(), B, X.tag(DUTY4.g, loc(`${PD} · 4# 柜下部`, '<b>③</b> FQ24 + 75W开关电源'), WT_D4, NOTE));
+    item(() => ovOn() && isNew(), B, X.tag(pbox.g, loc(`${PD} · 4# 柜旁的飞奕箱`, '<b>③</b> FQ24 + 75W开关电源'), WT_PB, NOTE));
+    item(() => ovOn(), B, X.tag(world, loc(`${B1} · 冷冻水供水、回水总管`, '<b>④</b> 温度传感器 × 2'), WT_HDR, NOTE));
+    item(() => ovOn(), B, X.tag(world, loc('3F 客房 · 床头右边墙上', '<b>⑤</b> 4G 温湿度'), [-10.2, FLOORS[2] + 1.15, -2.95], NOTE)); // 客房的牌挂到床脚这一头、两层之间（照 a2.js）
+    item(() => ovOn(), B, X.tag(world, loc('4F 客房 · 床头右边墙上', '<b>⑥</b> 4G 温湿度'), [-10.2, FLOORS[3] + 1.15, -2.95], NOTE));
+  }
+  // 总览镜头（④ 第 1 步云还没装，不框云；照 a2.js 的 b2inst0）：两台主机和控制柜（方式二两个主机飞奕箱）、配电室 4# 柜（方式二连飞奕箱）、总管、两间客房，从南边看剖面
+  VIEW.a4inst0 = () => ({ box: union(chlBox(0), chlBox(1), cabBox(c1, 0.3), cabBox(c2, 0.3), ...(isNew() ? [cabBox(FBS[0], 0.35), cabBox(FBS[1], 0.35), cabBox(pbox, 0.2)] : []), cabBox(DUTY4, 0.2), hdrBox(), roomsBox(), sensorBox(THREE, LIB, FLOORS)), dir: S_DIR, pad: 1.06 });
+  const OV_STEP = (way) => ({ text: way === 'new' ? '这一条要装 6 处：两台主机旁、配电室各挂飞奕箱，总管装温度传感器，两间客房装温度计；一步步看' : '这一条要装 6 处：两台主机柜里加 W01P，4# 柜加 FQ24，总管装传感器，两间客房装温度计；一步步看',
+    show: ['a4ov'], cam: 'a4inst0', doors: [], phase: '先看全楼：要装 6 处' });
   const HIDE6 = ['q4d', 'tCS', 'tEV', 'knobOn']; // ⑥ 换成一排一排的：配电室里装好的东西、总管上的传感器先收起
   plan = {
     v2: true,
@@ -826,41 +864,43 @@ export default function planA4(ctx) {
     },
     ways: [
       { key: 'old', name: '原有柜子里加装', steps: [
-        { text: '打开 1# 主机控制柜，下部加一段导轨，卡上 W01P 和 30W开关电源（每台主机一套），从原有端子排取 220V', show: ['rail1', 'w1'], cam: 'in1lo', at: 'B1 机房', doors: ['c1'] },
-        { text: 'W01P 左边装 WTEE 三通转换器：主控板、原有集控箱、W01P 三路 485 线都接它，原有集控照常能读主机', show: ['wt1'], cam: 'a4wt', at: 'B1 机房', doors: ['c1'], hand: true },
-        { text: '柜顶装 4G 吸盘天线，天线线沿柜壁引到 W01P；通电后 W01P 指示灯亮', show: ['ant1'], cam: 'ant1v', at: 'B1 机房', doors: ['c1'] },
-        { text: '2# 主机同样在控制柜下部装一套：导轨、W01P + 30W开关电源、WTEE、4G 天线', show: ['rail2', 'w2', 'wt2', 'ant2'], cam: 'in2lo', at: 'B1 机房', doors: ['c1', 'c2'] },
-        { text: '打开配电室 4# 变频器柜，FQ24（冷冻泵 1#、2# 共用）和 75W开关电源卡在下面导轨左头，不另加箱子', show: ['q4'], cam: 'a4q4', at: 'B1 配电室', doors: ['duty4'] },
-        { text: '接电：柜里原有 X0 端子引 220V 到 75W开关电源，电源出 24V（红 +、黑 −）接 FQ24 顶上 DC24V', show: ['q4p'], cam: 'a4q4p', at: 'B1 配电室', doors: ['duty4'] },
-        { text: '接 485：FQ24 顶上「下行」Y X 进左边竖线槽，手拉手接 1#、2# 变频器', show: ['q4w'], cam: 'a4q4w', at: 'B1 配电室', doors: ['duty4'] },
-        { text: '接柜门按钮：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线沿线槽走到左边，准备过门', show: ['q4c'], cam: 'a4q4c', at: 'B1 配电室', doors: ['duty4'] },
-        { text: DOOR_TXT, show: ['q4d'], cam: 'a4door3', at: 'B1 配电室', doors: ['duty4'] },
-        sensorStep,
-        { text: '两支温度传感器（485 输出）的线沿顶板拉进 4# 柜，并到下行 485 上，和变频器一起接 FQ24「下行」Y X', show: ['q4cs', 'q4ev'], cam: 'a4wires', at: 'B1 配电室', pt: () => V(DUTY4, [0, CHT, 0]), doors: ['duty4'] },
+        OV_STEP('old'),
+        siteStep(1, { text: '打开 1# 主机控制柜，下部加一段导轨，卡上 W01P 和 30W开关电源（每台主机一套），从原有端子排取 220V', show: ['rail1', 'w1'], cam: 'in1lo', at: 'B1 机房', doors: ['c1'], phase: '卡装 W01P + 30W开关电源' }),
+        siteStep(1, { text: 'W01P 左边装 WTEE 三通转换器：主控板、原有集控箱、W01P 三路 485 线都接它，原有集控照常能读主机', show: ['wt1'], cam: 'a4wt', at: 'B1 机房', doors: ['c1'], hand: true, phase: '装 WTEE 三通转换器' }),
+        siteStep(1, { text: '柜顶装 4G 吸盘天线，天线线沿柜壁引到 W01P；通电后 W01P 指示灯亮', show: ['ant1'], cam: 'ant1v', at: 'B1 机房', doors: ['c1'], phase: '装 4G 天线，通电' }),
+        siteStep(2, { text: '2# 主机同样在控制柜下部装一套：导轨、W01P + 30W开关电源、WTEE、4G 天线', show: ['rail2', 'w2', 'wt2', 'ant2'], cam: 'in2lo', at: 'B1 机房', doors: ['c1', 'c2'], phase: '2# 主机同样一套' }),
+        siteStep(3, { text: '打开配电室 4# 变频器柜，FQ24（冷冻泵 1#、2# 共用）和 75W开关电源卡在下面导轨左头，不另加箱子', show: ['q4'], cam: 'a4q4', at: 'B1 配电室', doors: ['duty4'], phase: '卡装 FQ24 + 75W开关电源' }),
+        siteStep(3, { text: '接电：柜里原有 X0 端子引 220V 到 75W开关电源，电源出 24V（红 +、黑 −）接 FQ24 顶上 DC24V', show: ['q4p'], cam: 'a4q4p', at: 'B1 配电室', doors: ['duty4'], phase: '接电 220V → 24V' }),
+        siteStep(3, { text: '接 485：FQ24 顶上「下行」Y X 进左边竖线槽，手拉手接 1#、2# 变频器', show: ['q4w'], cam: 'a4q4w', at: 'B1 配电室', doors: ['duty4'], phase: '接 485 线' }),
+        siteStep(3, { text: '接柜门按钮：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线沿线槽走到左边，准备过门', show: ['q4c'], cam: 'a4q4c', at: 'B1 配电室', doors: ['duty4'], phase: 'FQ24 插板出线' }),
+        siteStep(3, { text: DOOR_TXT, show: ['q4d'], cam: 'a4door3', at: 'B1 配电室', doors: ['duty4'], phase: '过门接柜门按钮' }),
+        siteStep(4, sensorStep),
+        siteStep(4, { text: '两支温度传感器（485 输出）的线沿顶板拉进 4# 柜，并到下行 485 上，和变频器一起接 FQ24「下行」Y X', show: ['q4cs', 'q4ev'], cam: 'a4wires', at: 'B1 配电室', pt: () => V(DUTY4, [0, CHT, 0]), doors: ['duty4'], phase: '传感器线拉进 4# 柜' }),
         ...ROOM_STEPS,
-        { text: '通电上云：W01P、4G 温湿度经 4G 连到楼外的飞奕云平台', show: ['cloud'], cam: 'a4up', at: '楼外 · 飞奕云平台', pt: CLOUD2, doors: [] },
-        knobStep,
+        siteStep(3, knobStep),
+        { text: '6 处都装好：W01P、4G 温度计经 4G 连到楼外的飞奕云平台，FQ24 按温差调冷冻泵', show: ['cloud'], cam: 'a4up', at: '楼外 · 飞奕云平台', pt: CLOUD2, doors: [], phase: '通电上云' },
       ] },
       { key: 'new', name: '新加飞奕箱', steps: [
-        { text: '1# 主机控制柜旁边挂一个飞奕箱，和原有柜子排成一排；一台主机一个，原有柜子里只走线', show: [P('b1')], cam: P('box'), at: 'B1 机房', doors: [] },
-        { text: '打开飞奕箱，导轨上卡 30W开关电源 × 1 + W01P × 1（这台主机专用）', show: [P('i1')], cam: P('in'), at: 'B1 机房', doors: [P('1')] },
-        { text: '接电：220V 从旁边 1# 主机控制柜引进箱底，经 30W开关电源转成 24V 给 W01P 供电', show: [P('p1')], cam: P('in'), at: 'B1 机房', doors: [P('1')] },
-        { text: '拉 485 线（绿）：从 1# 主机控制柜主控板的 485 口沿线槽走，穿过侧板进旁边的飞奕箱', show: [P('w1')], cam: P('485a'), at: 'B1 机房', doors: ['c1'], hand: true },
-        { text: '箱里装 WTEE 三通转换器：主控板、原有集控箱、W01P 三路 485 线都接它，原有集控照常能读主机', show: [WB_KEY(1)], cam: P('in'), at: 'B1 机房', doors: [P('1')] },
-        { text: 'W01P 的天线线从箱顶穿出去，接 4G 吸盘天线；通电后指示灯亮', show: [P('a1')], cam: P('ant'), at: 'B1 机房', doors: [P('1')] },
-        { text: '2# 主机同样一套：控制柜旁边挂飞奕箱，30W开关电源 + W01P、WTEE、220V、485 线、4G 天线', show: [P('b2'), P('i2'), P('p2'), P('w2'), WB_KEY(2), P('a2')], cam: P('2'), at: 'B1 机房', doors: [P('2')] },
-        { text: '配电室西墙、4# 柜南边的预留位挂一个飞奕箱，和 4# 柜、原有集控箱排成一排', show: ['pbBox'], cam: 'a4hang', at: 'B1 配电室', doors: ['pbox'] },
-        { text: '箱里上面导轨卡上空气开关、75W开关电源、FQ24（冷冻泵 1#、2# 共用），下面导轨装端子 X2', show: ['a4pb'], cam: 'a4boxIn', at: 'B1 配电室', doors: ['pbox'] },
-        { text: '接电：220V 从 4# 柜引进箱底空气开关、接 75W开关电源，电源出 24V（红 +、黑 −）接 FQ24 顶上 DC24V', show: ['a4ppw'], cam: 'a4boxIn', at: 'B1 配电室', doors: ['pbox'] },
-        { text: '接 485：FQ24 顶上「下行」Y X 从箱顶拉进 4# 柜，手拉手接 2#、1# 变频器', show: ['pbw'], cam: 'a4link', at: 'B1 配电室', doors: ['pbox', 'duty4'] },
-        { text: '接柜门按钮（箱里）：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线接到端子 X2，并成一根 8 芯控制线出箱', show: ['a4nb'], cam: 'a4nBoxCtl', at: 'B1 配电室', doors: ['pbox'] },
-        { text: '拉控制线：8 芯线出箱后顺墙往北、用管卡固定，从 4# 柜南侧板的格兰头进柜', show: ['a4nc'], cam: 'a4nCab', at: 'B1 配电室', doors: [] },
-        { text: DOOR_TXT, show: ['q4d'], cam: 'a4door3', at: 'B1 配电室', doors: ['duty4'] },
-        sensorStep,
-        { text: '两支温度传感器（485 输出）的线沿顶板拉回飞奕箱，并到下行 485 上，和变频器一起接 FQ24「下行」Y X', show: ['tCSw', 'tEVw'], cam: 'a4wires2', at: 'B1 配电室', pt: () => V(pbox, [0, 0.46, 0]), doors: ['pbox'] },
+        OV_STEP('new'),
+        siteStep(1, { text: '1# 主机控制柜旁边挂一个飞奕箱，和原有柜子排成一排；一台主机一个，原有柜子里只走线', show: [P('b1')], cam: P('box'), at: 'B1 机房', doors: [], phase: '挂飞奕箱' }),
+        siteStep(1, { text: '打开飞奕箱，导轨上卡 30W开关电源 × 1 + W01P × 1（这台主机专用）', show: [P('i1')], cam: P('in'), at: 'B1 机房', doors: [P('1')], phase: '箱里卡装 30W开关电源 + W01P' }),
+        siteStep(1, { text: '接电：220V 从旁边 1# 主机控制柜引进箱底，经 30W开关电源转成 24V 给 W01P 供电', show: [P('p1')], cam: P('in'), at: 'B1 机房', doors: [P('1')], phase: '接电 220V → 24V' }),
+        siteStep(1, { text: '拉 485 线（绿）：从 1# 主机控制柜主控板的 485 口沿线槽走，穿过侧板进旁边的飞奕箱', show: [P('w1')], cam: P('485a'), at: 'B1 机房', doors: ['c1'], hand: true, phase: '拉 485 线' }),
+        siteStep(1, { text: '箱里装 WTEE 三通转换器：主控板、原有集控箱、W01P 三路 485 线都接它，原有集控照常能读主机', show: [WB_KEY(1)], cam: P('in'), at: 'B1 机房', doors: [P('1')], phase: '箱里装 WTEE' }),
+        siteStep(1, { text: 'W01P 的天线线从箱顶穿出去，接 4G 吸盘天线；通电后指示灯亮', show: [P('a1')], cam: P('ant'), at: 'B1 机房', doors: [P('1')], phase: '装 4G 天线，通电' }),
+        siteStep(2, { text: '2# 主机同样一套：控制柜旁边挂飞奕箱，30W开关电源 + W01P、WTEE、220V、485 线、4G 天线', show: [P('b2'), P('i2'), P('p2'), P('w2'), WB_KEY(2), P('a2')], cam: P('2'), at: 'B1 机房', doors: [P('2')], phase: '2# 主机同样一套' }),
+        siteStep(3, { text: '配电室西墙、4# 柜南边的预留位挂一个飞奕箱，和 4# 柜、原有集控箱排成一排', show: ['pbBox'], cam: 'a4hang', at: 'B1 配电室', doors: ['pbox'], phase: '配电室挂飞奕箱' }),
+        siteStep(3, { text: '箱里上面导轨卡上空气开关、75W开关电源、FQ24（冷冻泵 1#、2# 共用），下面导轨装端子 X2', show: ['a4pb'], cam: 'a4boxIn', at: 'B1 配电室', doors: ['pbox'], phase: '箱里卡装产品' }),
+        siteStep(3, { text: '接电：220V 从 4# 柜引进箱底空气开关、接 75W开关电源，电源出 24V（红 +、黑 −）接 FQ24 顶上 DC24V', show: ['a4ppw'], cam: 'a4boxIn', at: 'B1 配电室', doors: ['pbox'], phase: '接电 220V → 24V' }),
+        siteStep(3, { text: '接 485：FQ24 顶上「下行」Y X 从箱顶拉进 4# 柜，手拉手接 2#、1# 变频器', show: ['pbw'], cam: 'a4link', at: 'B1 配电室', doors: ['pbox', 'duty4'], phase: '接 485 线' }),
+        siteStep(3, { text: '接柜门按钮（箱里）：FQ24 下面 4 块插板（旋钮 × 2、启停 × 2）的线接到端子 X2，并成一根 8 芯控制线出箱', show: ['a4nb'], cam: 'a4nBoxCtl', at: 'B1 配电室', doors: ['pbox'], phase: '箱里接 X2 控制线' }),
+        siteStep(3, { text: '拉控制线：8 芯线出箱后顺墙往北、用管卡固定，从 4# 柜南侧板的格兰头进柜', show: ['a4nc'], cam: 'a4nCab', at: 'B1 配电室', doors: [], phase: '拉控制线进 4# 柜' }),
+        siteStep(3, { text: DOOR_TXT, show: ['q4d'], cam: 'a4door3', at: 'B1 配电室', doors: ['duty4'], phase: '过门接柜门按钮' }),
+        siteStep(4, sensorStep),
+        siteStep(4, { text: '两支温度传感器（485 输出）的线沿顶板拉回飞奕箱，并到下行 485 上，和变频器一起接 FQ24「下行」Y X', show: ['tCSw', 'tEVw'], cam: 'a4wires2', at: 'B1 配电室', pt: () => V(pbox, [0, 0.46, 0]), doors: ['pbox'], phase: '传感器线拉回飞奕箱' }),
         ...ROOM_STEPS,
-        { text: '通电上云：两个主机飞奕箱里的 W01P、客房的 4G 温湿度经 4G 连到楼外的飞奕云平台', show: ['cloud'], cam: 'a4up2', at: '楼外 · 飞奕云平台', pt: CLOUD2, doors: [] },
-        knobStep,
+        siteStep(3, knobStep),
+        { text: '6 处都装好：飞奕箱里的 W01P、4G 温度计经 4G 连到楼外的飞奕云平台，FQ24 按温差调冷冻泵', show: ['cloud'], cam: 'a4up2', at: '楼外 · 飞奕云平台', pt: CLOUD2, doors: [], phase: '通电上云' },
       ], stages: {
         2: { say: '现成能用的：主控板、变频器的 485 口，4# 柜门按钮，主机柜旁、4# 柜旁的挂箱位；客房两种温度计比一比。', keys: ['has485', 'pre485', 'a4btn', 'vfd485', P('spot'), 'nspot', 'rsock'],
           tour: [{ label: '主机 485 口', cam: 'in1', hold: 3.2 }, { label: '主机旁 · 箱位', cam: P('spot'), hold: 3.2 }, { label: '4# 柜门按钮', cam: 'a4door2', hold: 3.4 }, { label: '变频器 485 口', cam: 'a4vfd', hold: 3.2 }, { label: '4# 柜旁 · 箱位', cam: 'a4spot', hold: 3.2 }, { label: '客房 · 两种温度计选一种', cam: 'a4sock' }] },
@@ -916,7 +956,7 @@ export default function planA4(ctx) {
   const MY_DOORS = { c1, c2, duty4: DUTY4, pbox, ddc: DDC, [P('1')]: FBS[0], [P('2')]: FBS[1] };
   const DOORS_AT = {
     in1: ['c1'], rec1: ['c1', 'c2'], a4vfd: ['duty4'], a4vfdO: ['duty4'], a4q4rec: ['duty4'], a4door3: ['duty4'], a4q4w: ['duty4'],
-    [P('all')]: [P('1'), P('2')], [P('rec')]: [P('1'), P('2')], [P('c1')]: ['c1'], a4box: ['pbox'], a4link: ['pbox', 'duty4'], a4link5: ['pbox', 'duty4'], a4fxchl: ['c1'], a4fxchl2: [P('1')],
+    [P('all')]: [P('1'), P('2')], [P('rec')]: [P('1'), P('2')], [P('c1')]: ['c1'], a4box: ['pbox'], a4link: ['pbox', 'duty4'], a4link5: ['pbox', 'duty4'], a4fxchl: ['c1'], a4fxchl2: [P('1')], a4fxeff: ['c1'], a4fxeffb: [P('1')],
   };
   // 镜头在配电室这边（从东往西看 4# 柜、飞奕箱）时，镜头要退到 2# 主机那么远才框得下，这一带的水管正好横在镜头前面：冷冻水供、回水总管（照第 3 条），
   //   还有 2# 主机的几根支管（x −15.3～−14.7；本条保留区里有主机，它们没被虚化）。这几站先收起
@@ -960,17 +1000,17 @@ export default function planA4(ctx) {
     });
     (pipesA = [...A]), (pipesB = [...Bs]);
   };
-  const CHL_CAMS = ['a4chl', 'in1', 'in1w', 'rec1', 'a4wt', 'top1', 'in2', 'in1lo', 'in2lo', 'ant1v', 'a4fxdn', 'a4fxchl', 'a4fxchl2', ...['spot', 'box', 'in', '485a', 'ant', '2', 'all', 'rec', 'c1'].map(P)];
+  const CHL_CAMS = ['a4chl', 'in1', 'in1w', 'rec1', 'a4wt', 'top1', 'in2', 'in1lo', 'in2lo', 'ant1v', 'a4fxdn', 'a4fxchl', 'a4fxchl2', 'a4fxeff', 'a4fxeffb', ...['spot', 'box', 'in', '485a', 'ant', '2', 'all', 'rec', 'c1'].map(P)];
   const DUTY_CAMS = ['a4ddc', 'a4door2', 'a4vfd', 'a4vfdO', 'a4spot', 'a4q4', 'a4q4rec', 'a4q4p', 'a4q4w', 'a4q4c', 'a4door3', 'a4door', 'a4knob', 'a4box', 'a4hang', 'a4boxIn', 'a4nBoxCtl', 'a4nCab', 'a4link', 'a4link5'];
   const atDuty = () => LIB.stage !== 6 && camIn(...DUTY_CAMS);
   let T = 0, lastCam = null, knobU = 0, wasOn = false, lastWay6 = null;
   function tick(dt, mode) {
     T += dt;
     guide.tick(dt); // ③ 演示的指引（fx-guide.js）
-    { // ③ 第 2 步旋钮高亮：镜头到位（第 TL.land 秒）起亮环脉动，转完「飞奕」字底下亮；减少动态效果时不脉动
-      const on2 = step5i(1) && at5('a4knob'), u = ft() - TL.at[1], still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const show = on2 && u > TL.land, done = on2 && ft() >= TL.sw[1];
-      const k = still ? 1 : ft() < TL.sw[0] ? 0.5 + 0.5 * Math.sin((u - TL.land) * Math.PI * 4 - Math.PI / 2) : 0.75 + 0.25 * Math.sin(T * 5);
+    { // ③ 第 2 步旋钮高亮：局部镜头到位（TL.knobOn，11-17 晚起前面多了 2 秒全局）起亮环脉动，转完「飞奕」字底下亮；减少动态效果时不脉动
+      const on2 = step5i(S4.knob) && at5('a4knob'), still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const show = on2 && ft() > TL.knobOn, done = on2 && ft() >= TL.sw[1];
+      const k = still ? 1 : ft() < TL.sw[0] ? 0.5 + 0.5 * Math.sin((ft() - TL.knobOn) * Math.PI * 4 - Math.PI / 2) : 0.75 + 0.25 * Math.sin(T * 5);
       HL_RING.opacity = show ? 0.45 + 0.55 * k : 0;
       HL_TEXT.opacity = done ? 0.9 : 0;
       for (const h of knobHL3) {
@@ -982,7 +1022,7 @@ export default function planA4(ctx) {
     knobGuide.tick(dt); // ④ 旋钮那一步的箭头
     const on = LIB.open && mode === M, fx = on && S5(), t = ft(), st = LIB.stage, row6 = on && st === 6, old = isOld();
     if (!on) knobHL.tick(dt, false); // 不是本条：高亮收起（本条时在下面摆旋钮那里每帧调）
-    // ③ 读数（a4-fx.js 的 TL；全显示时 t ≥ dur，都是放完的值）：出水设定 7 → 9 ℃ 一格 0.5 ℃；主机功率、负荷、水泵功率第 5 步一起滚
+    // ③ 读数（a4-fx.js 的 TL；全显示时 t ≥ dur，都是放完的值）：出水设定 7 → 9 ℃ 一格 0.5 ℃（第 4 步）；主机功率、负荷第 5 步一起滚；水泵第 7 步
     const kOut = fx ? Math.round(4 * span(t, ...TL.set)) / 4 : 0, outV = 7 + 2 * kOut, kR = fx ? span(t, ...TL.roll) : 0;
     // 柜门跟着镜头走（只在换镜头那一下摆，中途自己点柜门开关不会被拉回来）
     const cam = on && st !== 6 && st !== 4 ? camNow() : null;
@@ -1011,7 +1051,7 @@ export default function planA4(ctx) {
       const cmdHtml = `出水设定 <b>${kOut >= 1 ? '7 → 9 ℃' : kOut > 0 ? `7 → ${outV.toFixed(1)} ℃` : '7 ℃'}</b>`;
       html(cmdOld5, `B1 机房 · 1# 主机控制柜｜W01P → WTEE → 主控板：${cmdHtml}`);
       html(cmdNew5, `B1 机房 · 主机旁飞奕箱｜W01P → WTEE → 主控板：${cmdHtml.replace('出水设定', '出水')}`); // 比方式一短一截：首页嵌着框窄，加了位置后右头出画面被收起（11-17 自测）
-      html(kw5, `B1 机房 · 1# 主机｜功率 <b>${kR >= 1 ? 147 : Math.round(168 - 21 * kR)} kW</b>${kR > 0 ? ' ↓' : ''}`);
+      html(kw5, `B1 机房 · 1# 主机｜负荷 <b>${load} %</b> · 功率 <b>${kR >= 1 ? 147 : Math.round(168 - 21 * kR)} kW</b>${kR > 0 ? ' ↓' : ''}`); // 第 5 步负荷、功率一起滚（原来负荷挂在第 6 步）
       kw5.element.classList.toggle('tag-cmd', kR > 0);
       roomTags[1].element.classList.toggle('tag-a4hot', fx && camIn('a4fxup') && t > TL.room && t < TL.dn[0]); // 11-17 起第 3 步前半是全局（a4fxwide），客房很小，不放大（放大牌三百多像素宽，会压云旁的牌） // 4F 那间（效果最差的房间）读数放大（读数单独一行，牌子不变太宽，fullscreen.css）
       // 实测牌在那台温度计正上方（电池款挂在床的另一侧，a2-rooms.js）：平常牌子中心在机身上方 0.75 m；4F 那块放大时（tag-a4hot，fullscreen.css 让它底边对着挂点）
@@ -1050,13 +1090,12 @@ export default function planA4(ctx) {
     CH.forEach((c) => c.hand(!on || !old ? null : cmdU !== null ? (c.n === 1 ? cmdU : null) : LIB.handOn && has(`wt${c.n}`) ? uu : null));
     NB485.forEach((b) => b.dot(!on || old ? null : cmdU !== null ? (b.n === 1 ? cmdU : null) : LIB.handOn && has(WB_KEY(b.n)) && has(P(`w${b.n}`)) ? uu : null));
     // 温度读数 → FQ24；FQ24 → 变频器（④ 接 485 那一步起来回跑，⑤ 按时间线单程）
-    const kS = fx && t > TL.sens[0] && t < TL.sens[1] ? (t - TL.sens[0]) / (TL.sens[1] - TL.sens[0]) : null;
     const wired = on && (stepIs('q4cs') || stepIs('tCSw')), wS = (T % 2.6) / 2.2;
     const wU = wired && wS <= 1 ? wS : null;
     senDotsO.forEach((p) => p(on && old ? wU : null));
     senDotsN.forEach((p) => p(on && !old ? wU : null));
-    senDotsO5.forEach((p) => p(on && old ? kS : null));
-    senDotsN5.forEach((p) => p(on && !old ? kS : null));
+    senDotsO5.forEach((p) => p(null)); // 11-17 晚起 ③ 里传感器 → FQ24 只在第 6 步全局段画绿色弧线（wireArcO / N），局部不再贴线跑
+    senDotsN5.forEach((p) => p(null));
     const kV = fx && t > TL.vfd[0] && t < TL.vfd[1] ? (t - TL.vfd[0]) / (TL.vfd[1] - TL.vfd[0]) : null;
     const vU = kV ?? (on && st === 4 && (stepIs('q4w') || stepIs('pbw')) ? uu : null);
     o485Dot(on && old ? vU : null);
