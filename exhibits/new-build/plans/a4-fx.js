@@ -13,7 +13,7 @@
 //   4 云下发给 W01P  全局 → 局部 a4fxchl / a4fxchl2（开门）   ACT = G + FLY + 1.6 = 5.0 秒（≤ 5）
 //     全局：橙点 云 → 天线（FLY ～ G − 0.7）；局部：485 光点 W01P → WTEE → 主控板 0.6 秒，到了出水 7 → 9 ℃ 一格（0.5 ℃）一格变 1.0 秒；指令牌箭头指到 W01P
 //   5 主机少出力  局部 a4fxeff / a4fxeffb   ACT = FLY + 1.5 = 2.2 秒（≤ 3）：W01P → 柜旁效果牌，负荷 60 → 52 %、功率 168 → 147 kW 一起滚 1.5 秒
-//   6 管水泵  全局 → 局部 a4q4w / a4link5   ACT = G + FLY + 1.6 = 5.0 秒（≤ 5）
+//   6 管水泵  全局 → 局部 a4q4w5 / a4link5（11-18 方式一另起 a4q4w5：退远一点、框进变频器液晶屏；a4q4w 留给 ④ 接 485）   ACT = G + FLY + 1.6 = 5.0 秒（≤ 5）
 //     全局：总管温度传感器 →（绿点，485，FLY ～ G − 0.7）→ 配电室 FQ24（这一路不上云，a4.js 开头）；局部：485 光点 FQ24 → 变频器 0.6 秒，到了 50 → 40 Hz 一格格降 1.0 秒
 //   7 冷冻泵转慢  全局 → 局部 a4pump5   ACT = G + FLY + 1.5 = 4.9 秒（≤ 5）
 //     全局：两头位置牌「B1 配电室｜FQ24 让变频器降到 40 Hz」→（箭头）→「B1 机房 · 冷冻泵｜跟着转慢」，不画光点（走的是电）；
@@ -56,7 +56,7 @@ const steps = (way) => {
     { t: SEC[2], act: ACT[2], say: say[2], cam: WIDE }, // 客房 → 楼外的云：跨地方，整步全局
     { t: SEC[3], act: ACT[3], say: say[3], cams: [[0, WIDE], [G, way === "new" ? "a4fxchl2" : "a4fxchl"]] },
     { t: SEC[4], act: ACT[4], say: say[4], cam: way === "new" ? "a4fxeffb" : "a4fxeff" }, // 柜门开着看得见 W01P，柜旁效果牌
-    { t: SEC[5], act: ACT[5], say: say[5], cams: [[0, WIDE], [G, way === "new" ? "a4link5" : "a4q4w"]], doors: way === "new" ? ["pbox", "duty4"] : ["duty4"] },
+    { t: SEC[5], act: ACT[5], say: say[5], cams: [[0, WIDE], [G, way === "new" ? "a4link5" : "a4q4w5"]], doors: way === "new" ? ["pbox", "duty4"] : ["duty4"] },
     { t: SEC[6], act: ACT[6], say: say[6], cams: [[0, WIDE], [G, "a4pump5"]] }, // 配电室 → 机房：换地方，先全局
     { t: SEC[7], act: ACT[7], say: say[7] },
   ];

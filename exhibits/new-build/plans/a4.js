@@ -620,8 +620,8 @@ export default function planA4(ctx) {
   const VFD5 = (where) => `${where}｜<b>FQ24 → 变频器</b>：按温差降到 <b>40 Hz</b>`;
   // 方式一：挂在下面那根导轨上 FQ24 的正下方、柜底线槽下面（11-16 自查：原来挂在上面那根导轨上方，FQ24 挪到柜子下部以后镜头框的是下半截，牌子出了画面顶）
   const SENS_AT = () => [OX.fq24 + 0.14, DB - 0.06, L.vfdFront];
-  const sensO = item(() => at5('a4q4w') && isOld() && ft() < TL.vfd[0], B, d4tag(X.tag(DUTY4.g, SENS5('B1 配电室 · 4# 柜下部'), SENS_AT(), `${TG} tag-warn`)));
-  const vfdO = item(() => at5('a4q4w') && isOld() && ft() >= TL.vfd[0], B, d4tag(X.tag(DUTY4.g, VFD5('B1 配电室 · 4# 柜下部'), SENS_AT(), `${TG} tag-cmd`)));
+  const sensO = item(() => at5('a4q4w5') && isOld() && ft() < TL.vfd[0], B, d4tag(X.tag(DUTY4.g, SENS5('B1 配电室 · 4# 柜下部'), SENS_AT(), `${TG} tag-warn`)));
+  const vfdO = item(() => at5('a4q4w5') && isOld() && ft() >= TL.vfd[0], B, d4tag(X.tag(DUTY4.g, VFD5('B1 配电室 · 4# 柜下部'), SENS_AT(), `${TG} tag-cmd`)));
   const sensN = item(() => at5('a4link5') && isNew() && ft() < TL.vfd[0], B, X.tag(pbox.g, SENS5('B1 配电室 · 4# 柜旁的飞奕箱'), [0, 0.62, 0.14], `${TG} tag-warn`));
   const vfdN = item(() => at5('a4link5') && isNew() && ft() >= TL.vfd[0], B, X.tag(pbox.g, VFD5('B1 配电室 · 4# 柜旁的飞奕箱'), [0, 0.62, 0.14], `${TG} tag-cmd`));
   // ③ 全局（a4-fx.js 第 1、3、4 步开头，镜头 a4fxwide）里两头的位置牌：只挂这一步的起点、终点（11-17 统一标准），先写在哪
@@ -687,6 +687,9 @@ export default function planA4(ctx) {
   VIEW.a4q4rec = () => ({ box: union(bxc(DUTY4, [-L.sideX - 0.02, OX.rail - 0.13, ZP], [L.sideX + 0.02, OX.rail + 0.12, ZP + 0.08]), ptBox(V(DUTY4, [0, -0.05, CD / 2]), 0.05), ptBox(V(DUTY4, [0, -0.17, CD / 2]), 0.06)), dir: [1, -0.04, 0.1], pad: 1.05 }); // 方式一 ③：柜子下部 + 柜子下面的说明牌、配套原则牌
   VIEW.a4q4p = () => ({ box: bxc(DUTY4, [-L.sideX - 0.07, DB - 0.02, ZP], [-0.12, OX.rail + 0.12, ZP + 0.08]), dir: [1, -0.03, 0.04], pad: 1.02 }); // 方式一 卡装两件 + 接电（11-18 并成一步，原来卡装那步的 a4q4 去掉）：柜子左下角（电源、FQ24 顶上、左边竖线槽和柜底线槽盖上的虚线），拉近到线分得清；说明牌在柜子左壁外面；上面的 X0 端子在 ② 看过
   VIEW.a4q4w = () => ({ box: union(ptBox(V(DUTY4, [OX.fq24, OX.rail, ZP]), 0.08), ptBox(V(DUTY4, SENS_AT()), 0.03), ptBox(V(DUTY4, [-L.sideX, PY485, ZW]), 0.05), ptBox(V(DUTY4, [VX[0], PY485, PZ485]), 0.1), ptBox(V(DUTY4, [VX[1], PY485, PZ485]), 0.1)), dir: [1, -0.02, 0.08] }); // 方式一：FQ24 → 左边竖线槽 → 两台变频器的 485 线
+  // ③ 第 6 步局部（方式一）：11-18 用户截图「第6步第二个画面比例再小一些，看不到变频器变化」——原来和 ④ 接 485 共用 a4q4w，只框到变频器下半截的 485 口，
+  //   液晶屏（50 → 40 Hz）贴在画面顶上、被演示讲解条压着。另起一个镜头（a4q4w 还给 ④ 用）：两台变频器整台连液晶屏、下面的 FQ24 和它的牌子一屏，退远一点
+  VIEW.a4q4w5 = () => ({ box: union(vfdBox(), ptBox(V(DUTY4, [VX[0], L.lcdY, L.vfdFront]), 0.08), ptBox(V(DUTY4, [VX[1], L.lcdY, L.vfdFront]), 0.08), ptBox(V(DUTY4, [OX.fq24, OX.rail, ZP]), 0.08), ptBox(V(DUTY4, SENS_AT()), 0.03)), dir: [1, -0.02, 0.08], pad: 1.15 });
   VIEW.a4q4c = () => ({ box: bxc(DUTY4, [-L.sideX - 0.02, -0.13, ZP], [OX.fq24 + 0.2, OX.rail + 0.06, ZP + 0.07]), dir: [1, -0.04, 0.04], pad: 1.0 }); // 方式一 插板出线：柜子左下角（插板、柜底线槽、左边竖线槽），连柜子下面那块牌
   VIEW.a4door3 = () => { // 过门 + 门背面：柜门开着，从门里面那一侧看，沿侧板的软管、过门那一段余量、门背面一排线和两组按钮一屏
     const o = V(DUTY4, [0, 0, 0]), n = V(DUTY4, [-Math.sin(-1.95), 0, -Math.cos(-1.95)]);
@@ -723,9 +726,11 @@ export default function planA4(ctx) {
   VIEW.a4fx5 = () => ({ box: union(cabBox(c1, 0.6), ptBox(V(c1, KW5), 0.15), pumpsBox(), ptBox(hzAt, 0.3), ptBox(dtAt, 0.35)), dir: LOW }); // 11-18：原来 [0.4, 0.5, 1]。③ 第 1 步：1# 主机（出水、功率牌）+ 冷冻泵（频率、温差牌）一屏
   // ③ 第 5 步（11-17 晚，照第 2 条 b2fxeff / b2fxeffb）：柜门开着，W01P、指令牌、柜子旁边的主机效果牌一屏（原来第 6 步的 a4fx5z 随那一步取消，删了）
   // 1# 主机筒体上、控制柜后上方那一点（控制柜局部坐标，11-18 从第 5 步镜头打射线量的）：第 5 步效果牌做成气泡指着它——11-18 用户截图圈了挂在主机配电柜门上的效果牌：「容易看不出是指向哪里，怕人误会」（第 1 条同一台主机、同一点）
-  const SHELL = [-0.31, 0.44, -0.64], SHELL_UP = [-0.31, 0.85, -0.64];
-  VIEW.a4fxeff = () => ({ box: union(cabBox(c1, 0.3), ptBox(V(c1, SHELL_UP), 0.3), ptBox(V(c1, CMD_AT), 0.12)), dir: [1, 0.2, -0.42], pad: 1.04 });
-  VIEW.a4fxeffb = () => ({ box: union(cabBox(FBS[0], 0.05), cabBox(c1, 0.3), ptBox(V(c1, SHELL_UP), 0.3), ptBox(V(c1, CMD_AT), 0.12)), dir: [1, 0.2, -0.32], pad: 1.04 });
+  // 11-18 用户截图圈了柜子里面：「这一步的画面位置不好」——原来框到柜顶上 0.3 m、气泡上方 0.85 + 0.3 m，柜子挤在画面下沿、上半屏全是管子，镜头还从上往下看。
+  //   改成和第 4 步（a4fxchl / a4fxchl2）一样框柜子和指令牌，只在主机筒体那一点上方留出气泡的地方（SHELL_TOP），柜子里的 W01P 在画面中间
+  const SHELL = [-0.31, 0.44, -0.64], SHELL_TOP = [-0.31, 0.6, -0.64];
+  VIEW.a4fxeff = () => ({ box: union(cabBox(c1, 0.05), ptBox(V(c1, SHELL_TOP), 0.1), ptBox(V(c1, [TAGX, c1.h * 0.58, c1.d / 2]), 0.06), CMD_R()), dir: [1, 0.2, -0.42], pad: 1.02 });
+  VIEW.a4fxeffb = () => ({ box: union(cabBox(FBS[0], 0.05), cabBox(c1, 0.05), ptBox(V(c1, SHELL_TOP), 0.1), ptBox(V(c1, [TAGX, c1.h * 0.58, c1.d / 2]), 0.06), CMD_R()), dir: [1, 0.2, -0.32], pad: 1.02 });
   VIEW.a4pump5 = () => ({ box: union(pumpsBox(), ptBox(hzAt, 0.3), ptBox(dtAt, 0.35), ptBox(zhanAt, 0.4)), dir: LOW }); // ③ 第 7 步局部、全显示。11-18：原来 [0.4, 0.5, 1]
   // ③ 全局（a4-fx.js 的 fx.wide0；方案顶层 P.wide 补上以后用那个）：这一条涉及的几处一屏——两台主机和 1# 控制柜、冷冻泵、冷冻水总管、配电室原有集控箱和 4# 柜
   //   （方式二连 4# 柜旁的飞奕箱、1# 主机旁的飞奕箱）、3F / 4F 客房和温度计、楼外的云，连全局那几块位置牌；从南边看剖面（S_DIR）
@@ -790,13 +795,13 @@ export default function planA4(ctx) {
     .focus(() => ((step5i(S4.down) && at5('a4fxchl') && ft() >= TL.hand[0]) || (step5i(S4.eff) && at5('a4fxeff'))) && isOld(), [W01P_O].filter(Boolean))
     .focus(() => ((step5i(S4.down) && at5('a4fxchl2') && ft() >= TL.hand[0]) || (step5i(S4.eff) && at5('a4fxeffb'))) && isNew(), [W01P_N].filter(Boolean))
     .arrow(() => step5i(S4.eff) && at5('a4fxeff', 'a4fxeffb'), kw5, () => V(c1, SHELL), { glow: false, dim: false }) // 这一步画面不蒙白（照第 1 条，11-18）。第 5 步：效果牌做成气泡贴在 1# 主机上（负荷、功率跟着降；11-18 起，原来是 W01P → 柜旁效果牌的箭头）
-    .arrow(() => step5i(S4.pump) && at5('a4q4w') && isOld(), () => (ft() < TL.vfd[0] ? sensO : vfdO), () => q4) // 第 6 步局部：温度传感器 → FQ24 牌 → FQ24
+    .arrow(() => step5i(S4.pump) && at5('a4q4w5') && isOld(), () => (ft() < TL.vfd[0] ? sensO : vfdO), () => q4) // 第 6 步局部：温度传感器 → FQ24 牌 → FQ24
     .arrow(() => step5i(S4.pump) && at5('a4link5') && isNew(), () => (ft() < TL.vfd[0] ? sensN : vfdN), () => FQ24_N)
-    .focus(() => step5i(S4.pump) && at5('a4q4w') && isOld(), [q4].filter(Boolean))
+    .focus(() => step5i(S4.pump) && at5('a4q4w5') && isOld(), [q4].filter(Boolean))
     .focus(() => step5i(S4.pump) && at5('a4link5') && isNew(), [FQ24_N].filter(Boolean))
-    .arrow(() => step5i(S4.pump) && at5('a4q4w') && isOld() && ft() >= TL.vfd[0], () => q4, vfdPorts, { dash: () => ft() < TL.hz[1] }) // FQ24 → 变频器（正在降频时虚线）；方式一镜头贴着柜子下部，指到变频器底下的 485 口
+    .arrow(() => step5i(S4.pump) && at5('a4q4w5') && isOld() && ft() >= TL.vfd[0], () => q4, vfdPorts, { dash: () => ft() < TL.hz[1] }) // FQ24 → 变频器（正在降频时虚线）；方式一镜头贴着柜子下部，指到变频器底下的 485 口
     .arrow(() => step5i(S4.pump) && at5('a4link5') && isNew() && ft() >= TL.vfd[0], () => FQ24_N, vfdBox, { dash: () => ft() < TL.hz[1] })
-    .focus(() => step5i(S4.pump) && at5('a4q4w') && ft() >= TL.vfd[0], vfdPorts, { glow: false })
+    .focus(() => step5i(S4.pump) && at5('a4q4w5') && ft() >= TL.vfd[0], vfdPorts, { glow: false })
     .focus(() => step5i(S4.pump) && at5('a4link5') && ft() >= TL.vfd[0], vfdBox, { glow: false })
     .arrow(() => wideAt(S4.slow) && isOld(), pdOld, pumpWide) // 第 7 步全局：配电室写着 FQ24 那块 → 泵旁那块（FQ24 关在柜里，全局里只剩几个像素）
     .arrow(() => wideAt(S4.slow) && isNew(), pdNew, pumpWide)
@@ -964,7 +969,7 @@ export default function planA4(ctx) {
   // 巡看 / 安装时每个镜头开哪几扇门（②③⑤ 一块里要看好几处，stages[n].doors 只管进这一块时的样子）
   const MY_DOORS = { c1, c2, duty4: DUTY4, pbox, ddc: DDC, [P('1')]: FBS[0], [P('2')]: FBS[1] };
   const DOORS_AT = {
-    in1: ['c1'], rec1: ['c1', 'c2'], a4vfd: ['duty4'], a4vfdO: ['duty4'], a4q4rec: ['duty4'], a4door3: ['duty4'], a4q4w: ['duty4'],
+    in1: ['c1'], rec1: ['c1', 'c2'], a4vfd: ['duty4'], a4vfdO: ['duty4'], a4q4rec: ['duty4'], a4door3: ['duty4'], a4q4w5: ['duty4'],
     [P('all')]: [P('1'), P('2')], [P('rec')]: [P('1'), P('2')], [P('c1')]: ['c1'], a4box: ['pbox'], a4link: ['pbox', 'duty4'], a4link5: ['pbox', 'duty4'], a4fxchl: ['c1'], a4fxchl2: [P('1')], a4fxeff: ['c1'], a4fxeffb: [P('1')],
   };
   // 镜头在配电室这边（从东往西看 4# 柜、飞奕箱）时，镜头要退到 2# 主机那么远才框得下，这一带的水管正好横在镜头前面：冷冻水供、回水总管（照第 3 条），
@@ -1010,7 +1015,7 @@ export default function planA4(ctx) {
     (pipesA = [...A]), (pipesB = [...Bs]);
   };
   const CHL_CAMS = ['a4chl', 'in1', 'in1w', 'rec1', 'a4wt', 'top1', 'in2', 'in1lo', 'in2lo', 'ant1v', 'a4fxdn', 'a4fxchl', 'a4fxchl2', 'a4fxeff', 'a4fxeffb', ...['spot', 'box', 'in', '485a', 'ant', '2', 'all', 'rec', 'c1'].map(P)];
-  const DUTY_CAMS = ['a4ddc', 'a4door2', 'a4vfd', 'a4vfdO', 'a4spot', 'a4q4rec', 'a4q4p', 'a4q4w', 'a4q4c', 'a4door3', 'a4door', 'a4knob', 'a4box', 'a4hang', 'a4boxIn', 'a4nBoxCtl', 'a4nCab', 'a4link', 'a4link5'];
+  const DUTY_CAMS = ['a4ddc', 'a4door2', 'a4vfd', 'a4vfdO', 'a4spot', 'a4q4rec', 'a4q4p', 'a4q4w', 'a4q4w5', 'a4q4c', 'a4door3', 'a4door', 'a4knob', 'a4box', 'a4hang', 'a4boxIn', 'a4nBoxCtl', 'a4nCab', 'a4link', 'a4link5'];
   const atDuty = () => LIB.stage !== 6 && camIn(...DUTY_CAMS);
   let T = 0, lastCam = null, knobU = 0, wasOn = false, lastWay6 = null;
   // ②④ 不出顶上那组「室内温度计」切换（11-18 用户看 5211 截图：「温度计选择重复了，取消上面的吧」「预设与安装也是同样有重复的问题」）：
