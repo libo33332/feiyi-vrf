@@ -333,9 +333,11 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   portGlow.position.set(PORT_AT[0], 0.045, 0.02);
   EB.add(portGlow);
   const portTag = X.tag(EB, "已有：主控板 485 通讯口（Modbus）", [-0.1, -0.03, 0.09], `${TG} tag-note`);
-  item(() => has("has485") && onCam(/^eb|ebN$|nww$/), W_S, portGlow, portTag); // ②、④ 预设巡看到别处时收起（11-13：第 5、6 条方式二「水泵柜东边 · 飞奕箱的位置」那站，这块牌压在变频器读数牌上）
+  item(() => has("has485") && onCam(/^eb|ebN$|nww$|^c[12]b485$/), W_S, portGlow, portTag);
+  locSwap(portTag, loc(`${RF} · 主控模块（8#）电控箱里`, "<b>已有</b>：主控板 485 通讯口（Modbus）")); // ②、④ 预设巡看到别处时收起（11-13：第 5、6 条方式二「水泵柜东边 · 飞奕箱的位置」那站，这块牌压在变频器读数牌上）
   const boardTag = X.tag(EB, "主控模块主控板 · 管着 8 台模块", [-0.11, 0.29, 0.06], "tag tag-dim tag-lib");
   item(() => LIB.stage === 2 || LIB.stage === 4, W_S, boardTag);
+  locSwap(boardTag, loc1(`${RF} · 8# 电控箱`, "主控板 · 管着 8 台模块"));
   // 电控箱的门（main.js 管门的转动，这里只给开 / 关的意思）
   const DOORS = { ebox: { set: (o) => (EBOX.libOpen = o) } };
   const door = (name, cab) => ((DOORS[name] = cab), cab);
@@ -354,6 +356,7 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   w01.userData.lift = 0.08;
   w01.userData.tag = X.tag(w01, "W01P 水机控制器", [0, W_H + 0.05, 0.06]);
   camTag(w01.userData.tag, /^eb|up$/); // ④ 只在看电控箱、通电上云那几步出
+  locSwap(w01.userData.tag, loc(`${RF} · 8# 电控箱里`, "<b>W01P</b>：读整组模块运行数据、远程改出水温度"));
   // 30W开关电源：原来那个开关电源的位置原地换成产品库的 30W开关电源（箱里只有 W01P 一件，11-12 用户定），24V 红黑线接到 W01P
   ebPsu = rail30(EB, [W_X, RAIL_Y - W_H / 2, 0.008], { key: "w1", schemes: W_S, railY: RAIL_Y, x: -0.12, labelAt: [0, -0.04, 0.08] });
   // 485 线：W01P 底下 → 往下、往北 → 主控板 485 端子底下
@@ -376,8 +379,11 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   const antTip = new THREE.Object3D();
   antTip.position.set(antBase[0], antBase[1] + 0.2, antBase[2]);
   EB.add(antTip);
-  item("ant", W_S, ant, pw);
-  W01 = { EB, w01, psu: ebPsu, hand, antTip, leds: [], parts: [rail, ebPsu.g, ...ebPsu.wires, w485, ant, pw] };
+  item("ant", W_S, ant);
+  // 220V 这根：原来跟着天线那一步（ant）出；照 01 标准改的条把「卡导轨 + 卡产品 + 接电」并成一步，写步骤键 w1p 时跟着那一步出、那一步长出来
+  item(() => has("ant") || has("w1p"), W_S, pw);
+  pw.userData.growOn = () => LIB.anim.has("ant") || LIB.anim.has("w1p");
+  W01 = { EB, w01, psu: ebPsu, hand, antTip, leds: [], parts: [rail, ebPsu.g, ...ebPsu.wires, w485, ant, pw], curve: path(W485), w485 }; // curve：485 线的路径（0 在 W01P、1 在主控板），③ 演示画大光点用
   // 指示灯（照 01：通电电源灯常亮、运行慢闪；上云 4G 灯快闪）：贴在 W01P 外面，不按模型里的零件找
   W01.leds = ["#52f07a", "#52f07a", "#3fb6ff"].map((c, k) => {
     const m = new THREE.Mesh(new THREE.CircleGeometry(0.0035, 12), new THREE.MeshBasicMaterial({ color: c, toneMapped: false, transparent: true, opacity: 0.2 }));
@@ -386,8 +392,8 @@ export function buildLib(X, ctx0, { only = null } = {}) {
     return (v) => (m.material.opacity = 0.15 + 0.85 * v);
   });
   // W01P 说明牌、配套牌（③）：电控箱门外侧
-  item("wrule", W_S, X.tag(EB, "<b>W01P + 30W开关电源 × 1</b> · 每台主机一个（8 台模块并成一组 = 1 台主机）", [0, 0.62, 0.12], `${TG} tag-rule`));
-  item("wrec", W_S, X.tag(EB, "<b>W01P 水机控制器</b><br>接主控模块主控板 485 口<br>读整组 8 台模块运行数据<br>远程改出水温度 · 自带 4G 上云", REC_AT, `${TG} tag-note tag-rec`));
+  item("wrule", W_S, locSwap(X.tag(EB, "<b>W01P + 30W开关电源 × 1</b> · 每台主机一个（8 台模块并成一组 = 1 台主机）", [0, 0.62, 0.12], `${TG} tag-rule`), loc(`${RF} · 主控模块（8#）电控箱里`, "<b>W01P + 30W开关电源 × 1</b> · 每台主机一套（8 台模块一组 = 1 台）")));
+  item("wrec", W_S, locSwap(X.tag(EB, "<b>W01P 水机控制器</b><br>接主控模块主控板 485 口<br>读整组 8 台模块运行数据<br>远程改出水温度 · 自带 4G 上云", REC_AT, `${TG} tag-note tag-rec`), loc(`${RF} · 8# 电控箱`, "<b>W01P</b>：接主控板 485 口，读整组模块数据、<br>远程改出水温度，自带 4G 上云")));
   // W01P → 云平台
   {
     const wv = waves(EB, antTip.position.toArray(), { size: 0.32 });
