@@ -4,7 +4,7 @@
 // 这个文件只放纯数据（只 import fx-steps.js / plan-fx-table.js，Node 里能直接 import 核对）：步骤表、时间线 TL（按步名取）、步名表 S4、这一刻镜头在哪（a4.js 的 camNow 用）、开发自查。
 //   三维件、牌子、指引、光点都在 a4.js（巡看六站那套原来就在那里）。全局镜头读 fx.wide0 = a4.js 的 a4fxwide。
 // 表里两句节能原理：第 3、4、5 步讲第 1 句（管主机），第 6、7 步讲第 2 句（管水泵）。
-// 8 步，点着翻。时长（以代码里的 ACT 为准；FLY = 0.7 秒：镜头飞 0.6 秒、第 0.7 秒起动作；G = FLY + 2.0 = 2.7 秒：全局停 2 秒后飞到局部，局部从 G + FLY = 3.4 秒起变）：
+// 9 步，点着翻（11-18 下午照第 3 条在第 6、7 步之间加「变频器调整」，下面第 6 步以后的说明按旧的 8 步写，以代码为准）。时长（以代码里的 ACT 为准；FLY = 0.7 秒：镜头飞 0.6 秒、第 0.7 秒起动作；G = FLY + 2.0 = 2.7 秒：全局停 2 秒后飞到局部，局部从 G + FLY = 3.4 秒起变）：
 //   1 原有集控按固定设定跑  全局 → 局部 a4fx5   ACT = G + FLY + 0.6 = 4.0 秒（≤ 5）
 //     全局：配电室原有集控箱 →（黄点，FLY ～ G − 0.7）→ 1# 主机、冷冻泵，两头位置牌；局部：出水 7 ℃、50 Hz、温差 2.5 ℃ 三块牌，箭头指到屏幕、泵、总管
 //   2 4# 柜门两个旋钮打到「飞奕」  全局 → 局部 a4knob   ACT = G + FLY + 1.3 = 4.7 秒（≤ 5）
@@ -31,7 +31,8 @@ const FLY = PACE.fly; // 每步（和一步里换镜头）第几秒起动作：�
 const WIDE = "@wide"; // 全局镜头（plan-library.js 的 fxCam 换成 P.wide / fx.wide0）
 const G = FLY + 2.0; // 全局停 2 秒（照 a2-fx.js），第 G 秒起飞到局部；只在这个文件里用，不导出（a4.js 已有一个 G 组）
 const DOT_SPEED = 1.15; // 光点一趟 1 / 1.15 ≈ 0.87 秒（signals.js 的 link）
-const ACT = [G + FLY + 0.6, G + FLY + 1.3, FLY + 1.6, G + FLY + 1.6, FLY + 1.5, G + FLY + 1.6, G + FLY + 1.5, FLY];
+// 11-18 下午照第 3 条拆出「变频器调整」一步（原来第 6 步 485 下发、一格格降挤在局部末尾 1.6 秒）：第 6 步只讲「传感器经 485 线 → FQ24」，第 7 步看两台变频器
+const ACT = [G + FLY + 0.6, G + FLY + 1.3, FLY + 1.6, G + FLY + 1.6, FLY + 1.5, G + FLY + 0.9, FLY + 2.3, G + FLY + 1.5, FLY];
 // 讲解句（第 3～5 步对上原理第 1 句「管主机」，第 6、7 步对上第 2 句「管水泵」）
 const SAY_OLD = [
   "原有集控箱按固定设定跑：主机常年出 7 ℃ 水，冷冻泵一直 50 Hz 满转，冷量多供、水也多送",
@@ -39,12 +40,13 @@ const SAY_OLD = [
   "管主机：两间客房的温度经 4G 上云，都够凉了，云平台算出来「出水可以调高」",
   "云平台把指令发给 W01P：经 485 告诉主控板，出水设定从 7 ℃ 调到 9 ℃",
   "W01P 把出水调到 9 ℃，主机少出力：负荷 60 % → 52 %，功率 168 → 147 kW",
-  "管水泵：温度传感器 → FQ24，温差偏小，FQ24 经 485 让变频器降到 40 Hz",
+  "管水泵：温度传感器经 485 线把温差送到 FQ24，温差只有 2.5 ℃，FQ24 决定降到 40 Hz",
+  "FQ24 经 485 把两台变频器的设定改成 40 Hz，变频器按减速时间把输出慢慢降下来",
   "冷冻泵跟着转慢：供回水温差回升到 4.5 ℃，两台泵 30 → 21 kW",
   `${F.short}节能约 ${F.N}%：主机按最难凉那间客房的温度调出水，水泵按温差调频`, // 11-17 晚：去掉「最不利房间」这类行话（C10）
 ];
 const SAY_NEW = SAY_OLD.map((s, i) => (i === 3 ? "云平台把指令发给飞奕箱里的 W01P：经 485 告诉主控板，出水调到 9 ℃"
-  : i === 5 ? "管水泵：温度传感器 → 飞奕箱里的 FQ24，温差偏小，FQ24 经 485 让变频器降到 40 Hz" : s));
+  : i === 5 ? "管水泵：温度传感器经 485 线把温差送到飞奕箱里的 FQ24，温差偏小，决定降到 40 Hz" : s));
 // 两种装法各步秒数要一样（dur 用方式一的，fx-steps.js）：按两种讲解里长的那句算
 const SEC = ACT.map((a, i) => Math.max(stepLen(SAY_OLD[i], a), stepLen(SAY_NEW[i], a)));
 // doors：这一步一开始开哪扇门（和 a4.js 的 DOORS_AT 一致；一步里换镜头时 a4.js 的 tick 按镜头再开关）
@@ -57,14 +59,15 @@ const steps = (way) => {
     { t: SEC[3], act: ACT[3], say: say[3], cams: [[0, WIDE], [G, way === "new" ? "a4fxchl2" : "a4fxchl"]] },
     { t: SEC[4], act: ACT[4], say: say[4], cam: way === "new" ? "a4fxeffb" : "a4fxeff" }, // 柜门开着看得见 W01P，柜旁效果牌
     { t: SEC[5], act: ACT[5], say: say[5], cams: [[0, WIDE], [G, way === "new" ? "a4link5" : "a4q4w5"]], doors: way === "new" ? ["pbox", "duty4"] : ["duty4"] },
-    { t: SEC[6], act: ACT[6], say: say[6], cams: [[0, WIDE], [G, "a4pump5"]] }, // 配电室 → 机房：换地方，先全局
-    { t: SEC[7], act: ACT[7], say: say[7] },
+    { t: SEC[6], act: ACT[6], say: say[6], cam: "a4vfdFx", doors: ["duty4"] }, // 同在 4# 柜：拉近到两台变频器正面，不先看全局（照第 3 条 p3vfdFx）
+    { t: SEC[7], act: ACT[7], say: say[7], cams: [[0, WIDE], [G, "a4pump5"]] }, // 配电室 → 机房：换地方，先全局
+    { t: SEC[8], act: ACT[8], say: say[8] },
   ];
 };
 const BASE = fxSteps({ steps: steps("old") });
 const AT = (i) => stepStart(BASE, i);
 // 步名（a4.js 按名字取，不按步号）
-export const S4 = { ddc: 0, knob: 1, up: 2, down: 3, eff: 4, pump: 5, slow: 6, end: 7 };
+export const S4 = { ddc: 0, knob: 1, up: 2, down: 3, eff: 4, pump: 5, vfd: 6, slow: 7, end: 8 };
 // 整段时间线（LIB.fxT 秒），a4.js 的 tick 和牌子读这里
 export const TL = {
   dotSpeed: DOT_SPEED, // 光点快慢（a4.js、a1-box.js 的下发线）
@@ -75,15 +78,17 @@ export const TL = {
   dn: [AT(S4.down) + FLY, AT(S4.down) + G - 0.7], // 第 4 步全局：云 → 天线（橙）
   hand: [AT(S4.down) + G + FLY, AT(S4.down) + G + FLY + 0.6], set: [AT(S4.down) + G + FLY + 0.6, AT(S4.down) + G + FLY + 1.6], // 485 光点 → 出水一格格变（首尾相接）
   roll: [AT(S4.eff) + FLY, AT(S4.eff) + FLY + 1.5], // 第 5 步：负荷、主机功率一起滚
-  wire: [AT(S4.pump) + FLY, AT(S4.pump) + G - 0.7], // 第 6 步全局：总管传感器 → FQ24（绿，485）
-  vfd: [AT(S4.pump) + G + FLY, AT(S4.pump) + G + FLY + 0.6], hz: [AT(S4.pump) + G + FLY + 0.6, AT(S4.pump) + G + FLY + 1.6], // FQ24 → 变频器、一格格降
+  wire: [AT(S4.pump) + FLY, AT(S4.pump) + G - 0.7], // 第 6 步全局：温度读数沿两根 485 线从总管跑到配电室（线亮起来，不再画飞过去的弧线；11-18 照第 3 条）
+  sen5: [AT(S4.pump) + G + FLY, AT(S4.pump) + G + FLY + 0.5], // 第 6 步局部：读数从柜顶 / 箱顶进来跑到 FQ24，到了牌子换成「FQ24 → 变频器 降到 40 Hz」
+  vstep: [AT(S4.vfd), AT(S4.slow)], // 第 7 步整步：看两台变频器
+  vfd: [AT(S4.vfd) + FLY, AT(S4.vfd) + FLY + 0.6], vset: [AT(S4.vfd) + FLY + 0.6, AT(S4.vfd) + FLY + 1.0], hz: [AT(S4.vfd) + FLY + 1.0, AT(S4.vfd) + FLY + 2.3], // 485 光点 → 屏幕闪新设定 → 输出连续降
   pump: [AT(S4.slow) + G + FLY, AT(S4.slow) + G + FLY + 1.5], dt: [AT(S4.slow) + G + FLY + 0.3, AT(S4.slow) + G + FLY + 1.5], // 第 7 步：泵转慢、温差回升
   at: Array.from({ length: BASE.steps.length + 1 }, (_, i) => AT(i)), // 每步从第几秒开始（a4.js 的指引、全局牌子用）
   dur: BASE.dur,
 };
 // 自查 / Node 核对用：每段时间窗在第几步、首尾相接的两段
-const WIN = { ddc: S4.ddc, sw: S4.knob, up: S4.up, dn: S4.down, hand: S4.down, set: S4.down, roll: S4.eff, wire: S4.pump, vfd: S4.pump, hz: S4.pump, pump: S4.slow, dt: S4.slow };
-export const FX4_CHECK = { steps, ACT, SAY: { old: SAY_OLD, new: SAY_NEW }, win: Object.fromEntries(Object.entries(WIN).map(([k, i]) => [k, [i, TL[k]]])), chain: [["hand", "set"], ["vfd", "hz"]] };
+const WIN = { ddc: S4.ddc, sw: S4.knob, up: S4.up, dn: S4.down, hand: S4.down, set: S4.down, roll: S4.eff, wire: S4.pump, sen5: S4.pump, vstep: S4.vfd, vfd: S4.vfd, vset: S4.vfd, hz: S4.vfd, pump: S4.slow, dt: S4.slow };
+export const FX4_CHECK = { steps, ACT, SAY: { old: SAY_OLD, new: SAY_NEW }, win: Object.fromEntries(Object.entries(WIN).map(([k, i]) => [k, [i, TL[k]]])), chain: [["hand", "set"], ["vfd", "vset"], ["vset", "hz"]] };
 export const FX4_STEPS = SEC; // 回报用：每步几秒
 export const FX4_SAY = SAY_OLD;
 // 全显示的讲解：表里两句节能原理（11-17 起按原话缩写）都放上，中间用分号隔开（原来用空格接，读成「…滞后性 2、根据…」连在一起）

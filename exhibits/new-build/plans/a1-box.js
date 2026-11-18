@@ -37,6 +37,7 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
   const { X, THREE, LIB, world, item, anim, door, W01, V, SIG, CLOUDV, link, waves, pulse, BLUE, ORANGE, GREEN, psu30, CHLS, cabBox, ptBox, union, VIEW } = ctx;
   const V3 = THREE.Vector3;
   const has = (k) => LIB.installed.has(k);
+  const SPOTS = []; // 每个箱子的预留位（② 现场预设、④ 总览的浅蓝占位框），交给方案当总览气泡的目标（11-18）
   const TG = 'tag tag-main tag-lib';
   const DOT = '#b8ffcf';
   const path = (pts) => {
@@ -95,7 +96,7 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
     // 产品：30W开关电源（不出名字牌：牌子会压住它上下的线；③ 配套牌、讲解条里有名字）、W01P（名字牌在箱顶上面）
     psu30(FB, [PS_X, R], { scale: K, key: nm(`i${n}`), schemes: [M], label: false });
     const w = X.din(FB, 'W01P', [WP_X, R], { scale: K, text: loc(`${MR} · ${n}# 主机控制柜旁 · 飞奕标准箱`, '<b>W01P</b>：读主机运行数据、远程改出水温度'), labelAt: [0.03, H - R + 0.03, 0.1] });
-    Object.assign(w.userData, { lib: [M], libOnly: true, lift: 0.12, when: () => has(nm(`i${n}`)) });
+    Object.assign(w.userData, { lib: [M], libOnly: true, lift: 0.12, when: () => has(nm(`i${n}`)), key: nm(`i${n}`) }); // key：④ 箱里卡装那步「挂上沿 → 压下卡扣」（lib-a.js sharedTick，11-18 照第 1 条柜里的 W01P）
     const leds = W01G_LEDS.map((p, k) => led(w, p, ['#52f07a', '#52f07a', '#3fb6ff', '#ff3b2f'][k], { size: [0.0034, 0.0016] }));
 
     // 220V（fyp）：箱里——护套线进箱底格兰头往上 5 cm，分成棕（L）、蓝（N），接 30W开关电源**底下**的进线端子「N L」
@@ -166,6 +167,7 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
       }
     }
     item(() => ((has(nm('spot')) && !(LIB.stage === 2 && tourI() === 0)) || (isNew() && !!ctx.ovNow?.())) && !has(nm(`b${n}`)), [M], spot);
+    SPOTS.push(spot);
     ctx.ovSpot?.(spot); // ④ 总览那一步（方式二）：同一个预留位换成浅蓝占位框、一亮一暗，标出箱子要挂在哪（11-18 用户，lib-a.js 的 ovSpot）
     return { n, cc, FB, HOME, st, leds, hand, tip, up, wv, spot, BW, CW, zw, G, c485 };
   }
@@ -310,5 +312,5 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
   }
   // path485：1# 箱子 485 线的路径（G 的坐标，0 在 W01P、1 在主控板），第 1 条 ③ 分步演示在上面另画一颗大光点（plans/a1-fx.js，2026-11-16）
   // tip1：1# 箱子顶上 4G 天线尖（第 1 条 ③ 第 3 步「W01P 把出水报上云」的蓝点从这里出发，2026-11-18）
-  return { FB1, FB2, tick, path485: { parent: B[0].G, curve: B[0].c485 }, tip1: B[0].tip };
+  return { FB1, FB2, tick, path485: { parent: B[0].G, curve: B[0].c485 }, tip1: B[0].tip, spots: SPOTS };
 }
