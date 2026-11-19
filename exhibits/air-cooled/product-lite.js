@@ -81,18 +81,22 @@ function baked(id) {
 // 方案库把无关的东西虚化时，是把网格的材质换成一份很淡的透明材质（plan-library.js 的 ghost）
 const ghostly = (m) => (m && m !== FAR_MAT && !Array.isArray(m) && m.transparent && m.opacity < 0.5 ? m : null);
 
-export function liteProduct(id, { size, far = 6, anchor = "bottom", fit = null }) {
+// eager：显示着就加载真模型（不等走近、虚化着也加载），far 写 Infinity 时一直画真模型、不换成盒子（11-19 用户看 118 截图：远看柜里两台变频器成了白盒子，「必须是所有我负责的场景统一用产品库的模型」）
+export function liteProduct(id, { size, far = 6, anchor = "bottom", fit = null, eager = false }) {
   const [w, h] = size;
   const g = new THREE.Group(), lod = new THREE.LOD(), detail = new THREE.Group(), box = new THREE.Mesh(farBox(size), FAR_MAT);
   g.name = `lite-${id}`;
   box.receiveShadow = true;
   lod.addLevel(detail, 0);
-  lod.addLevel(box, far);
+  if (Number.isFinite(far)) lod.addLevel(box, far);
+  else detail.add(box); // 一直用真模型那一档：没加载完先画盒子，加载完藏掉（见 fill；盒子留着，虚化 / 还原照旧跟着它）
   if (anchor === "center") lod.position.y = -h / 2;
   if (fit) g.scale.setScalar(Math.min(fit[0] / w, fit[1] / h));
   g.add(lod);
-  let asked = false, ghost = null;
+  let asked = false, ghost = null, loaded = false;
   const fill = (parts) => {
+    if (parts?.length) loaded = true;
+    if (loaded && box.parent === detail) box.visible = false;
     for (const { geometry, material } of parts ?? []) {
       const mesh = new THREE.Mesh(geometry, ghost ?? material);
       mesh.userData.own = material;
@@ -109,11 +113,11 @@ export function liteProduct(id, { size, far = 6, anchor = "bottom", fit = null }
     const now = ghostly(box.material);
     if (now !== ghost) {
       ghost = now;
-      for (const mesh of detail.children) mesh.material = ghost ?? mesh.userData.own;
+      for (const mesh of detail.children) if (mesh !== box) mesh.material = ghost ?? mesh.userData.own; // 盒子自己的材质由方案库换，不动它
     }
-    if (detail.children.length || !detail.visible) return;
+    if (loaded || !detail.visible) return;
     box.visible = true;
-    if (!asked && !ghost) {
+    if (!asked && (!ghost || eager)) {
       asked = true;
       baked(id).then(fill);
     }

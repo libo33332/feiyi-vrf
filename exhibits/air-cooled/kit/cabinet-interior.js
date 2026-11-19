@@ -840,7 +840,7 @@ export function buildCabinetInterior(size, key, environmentMap) {
       case 'aiz': {
         // 2026-11-14 用户：换成产品库的「模拟量输入模块」模型（中盛科技，和产品页是同一个）。
         // 原来两种都是代码画的：ai6 照图纸画的 6 路模块，aiz 照现场照片画的同一家的模块。
-        // 模型等比缩到图上的外框（w × h）里、背面贴导轨；离镜头 5 米以外只画一个盒子，走近了才加载真模型（../product-lite.js）。
+        // 模型等比缩到图上的外框（w × h）里、背面贴导轨；一直画真模型、不换成远处的盒子（11-19 用户：远看成了白盒子；../product-lite.js 的 far: Infinity、eager）。
         const AI = [128, 123.1, 44.6]; // 产品库里这款的宽、高、深（毫米，11-14 量的）；产品库换了尺寸不一样的模型要跟着改
         const model = liteProduct('模拟量输入模块', { size: AI, far: 5, anchor: 'center', fit: [w * k, h * k] });
         model.position.set(x * k, y * k, back * k);
@@ -952,11 +952,11 @@ export function buildCabinetInterior(size, key, environmentMap) {
       case 'vfd': {
         // 2026-11-19 用户：「场景里的产品都要优先使用产品库里的」「柜子里的变频器都得换成 products/?id=变频器 这个」——
         // 原来照现场照片代码画的 ABB ACS550 换成产品库的「变频器」模型（和产品页同一个）。
-        // 模型等比缩到图上外框的宽（w）里、底边对齐原来的底边、背面贴导轨；离镜头 5 米以外只画一个盒子，走近了才加载真模型（../product-lite.js）。
+        // 模型等比缩到图上外框的宽（w）里、底边对齐原来的底边、背面贴导轨；一直画真模型、不换成远处的盒子（11-19 用户：远看成了白盒子；../product-lite.js 的 far: Infinity、eager）。
         // 放大后比原来深（原来 230，现在约 400 毫米），柜深 650 放得下；正面位置 lib-ac.js 的 VFD_Z 跟着改了。
         const VF = [110, 193, 175]; // 产品库这款的宽、高、深（毫米，src/product-models.js 里的注释）；产品库换了尺寸不一样的模型要跟着改
         const bottom = y - h / 2;
-        const model = liteProduct('变频器', { size: VF, far: 5, fit: [w * k, h * k] });
+        const model = liteProduct('变频器', { size: VF, far: Infinity, eager: true, fit: [w * k, h * k] });
         model.position.set(x * k, bottom * k, back * k);
         group.add(model);
         // 底部压线板、格兰头和 6 根出线（接到端子排上排，见下方）
