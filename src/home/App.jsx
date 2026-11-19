@@ -30,6 +30,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
 import { ThemeToggle, useDark } from "./ui.jsx";
 import { ALL, NODE, MAJORS, INVESTS, schemesUnder, investHas, categoryTree } from "./model.js";
+import { SCENE_SCALES } from '../../data/scene-scales.js';
 
 // 栏收起后贴在网页左 / 右边缘的小把手：圆角小标签，和卡片同一套白底、细边、轻阴影；箭头朝展开的方向，鼠标移上去往外伸一点
 function EdgeTab({ side, label, onClick }) {
@@ -99,6 +100,32 @@ function Main() {
   // 看 3D（选中方案）时左边方案筛选默认收起（2026-11-11 用户），中间宽一些；点边缘把手展开的只管这一个方案，下次打开方案又先收起。
   // 方案列表那边收不收照旧按 fold.l。记的是「给哪个方案展开了」，换方案自然就收起
   const [filterFor, setFilterFor] = useState(null);
+  const [deliveryRequest, setDeliveryRequest] = useState(0);
+  useEffect(() => {
+    const show = (event) => {
+      const scene = document.querySelector('main iframe');
+      if (event.origin !== location.origin || event.source !== scene?.contentWindow || event.data?.line !== sel || !SCENE_SCALES[sel]) return;
+      if (event.data.bbx === 'show-scene') {
+        if (matchMedia('(max-width: 900px)').matches) scene.scrollIntoView({ block: 'start', behavior: 'instant' });
+        return;
+      }
+      if (event.data.bbx !== 'show-delivery') return;
+      setFold(value => ({ ...value, r: false }));
+      try { localStorage.sxFoldR = ''; } catch { /* Browsing still works without storage. */ }
+      setDeliveryRequest(value => value + 1);
+    };
+    addEventListener('message', show);
+    return () => removeEventListener('message', show);
+  }, [sel]);
+  useEffect(() => {
+    if (!deliveryRequest || fold.r) return;
+    const frame = requestAnimationFrame(() => {
+      const card = document.querySelector('[data-ui="delivery"]');
+      card?.focus({ preventScroll: true });
+      if (matchMedia('(max-width: 900px)').matches) card?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [deliveryRequest, fold.r]);
 
   const setFilter = (f) => {
     // 换系统时这个系统没有当前投资档的方案：投资档换回「全部」

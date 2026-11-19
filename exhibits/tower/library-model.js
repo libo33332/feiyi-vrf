@@ -4,9 +4,11 @@ import { publicProduct, productReady } from './kit/public-products.js';
 import { createInstallerHand } from './a8-installation-hand.js';
 import { detailPart } from './realism-assets.js';
 import { cabinetEnvelope } from '../../src/cabinet-layout.js';
+import { sceneCopies } from '../../src/scene-copies.js';
+import { towerStaging } from '../../data/tower-staging.js';
 import { cabinetCableCurve, cabinetRoute } from '../../src/cabinet-wiring.js';
 import { cabinetServiceRow, catalogCabinetPart, cabinetBus, oldCabinetMaterial, markOriginalCabinet } from '../../src/retrofit-cabinet.js';
-import { detailedPipe, flangeJoint, manualIsolation, pipeSupport, refineCabinet, refineCoolingTower, refineProbeMount, refineTowerPlumbing, refineWeatherMount } from './tower-realism.js';
+import { detailedPipe, flangeJoint, manualIsolation, pipeCurve, pipeSupport, refineCabinet, refineCoolingTower, refineProbeMount, refineTowerPlumbing, refineWeatherMount } from './tower-realism.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const smooth = value => { const bounded = clamp(value); return bounded * bounded * (3 - 2 * bounded); };
@@ -37,6 +39,23 @@ function between(parent, start, end, radius, material) {
 
 function conduit(parent, coordinates, radius, color) {
   return detailedPipe(parent, coordinates, radius, color);
+}
+
+function waterDirection(parent, coordinates, color, radius = .065) {
+  const holder = group(parent, 'water-flow-direction');
+  const curve = pipeCurve(coordinates, radius);
+  const length = curve.getLength();
+  const geometry = new THREE.ConeGeometry(.026, .1, 8);
+  const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .85, depthWrite: false, depthTest: false, toneMapped: false });
+  const markers = Array.from({ length: Math.max(1, Math.min(12, Math.ceil(length / 1.05))) }, () => { const marker = new THREE.Mesh(geometry, material); marker.renderOrder = 2; holder.add(marker); return marker; });
+  return { holder, update(time, running) {
+    holder.visible = running;
+    markers.forEach((marker, index) => {
+      const progress = .04 + .92 * ((index / markers.length + time * .42 / length) % 1);
+      marker.position.copy(curve.getPointAt(progress));
+      marker.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangentAt(progress));
+    });
+  } };
 }
 
 function faceLabel(parent, text, position, width = .27, height = .065, foreground = '#2d4260', background = '#f5f6f4') {
@@ -186,16 +205,14 @@ function cloudIcon(parent, position) {
 }
 
 function returnProbe(parent, index, ready) {
-  const position = index ? [1.25 + (index - 1) * .72, .84, 3.0] : [.15, .86, .55];
+  const position = [-.3, .317, 1.35];
   const base = group(parent, `return-water-system-${index + 1}`, position);
-  if (index) {
-    conduit(base, [[-.23, -.84, 0], [-.23, 0, 0], [.23, 0, 0], [.23, -.84, 0]], .065, warm);
-    faceLabel(base, `系统 ${index + 1}`, [0, -.36, .08], .42, .1);
-  }
+  if (index) faceLabel(base, `系统 ${index + 1}`, [0, -.18, .08], .42, .1);
   cyl(base, .038, .1, [0, .073, 0], M.steel, { segments: 20 });
   const collar = cyl(base, .053, .042, [0, .13, 0], mat('#a5a9a8', { metal: 1, rough: .3 }), { segments: 6 });
   refineProbeMount(base);
   const sensor = group(base, 'inserted-return-temperature-probe', [0, .12, 0]);
+  sensor.userData.equipmentName = '出塔水温探头';
   const model = detailPart(sensor, 'PipeTemperatureProbe', { position: [0, -.035, 0] });
   ready.push(model.userData.ready);
   cyl(base, .025, .04, [0, .165, 0], mat('#b6c1c2', { metal: 1, rough: .34 }), { segments: 20 });
@@ -212,7 +229,7 @@ export function buildTowerLibrary(X, LIB) {
   const deck = box(background, [1, .2, 7.7], [0, -.13, -.25], roofMaterial);
   const parapet = box(background, [1, .35, .12], [0, .12, -4.05], mat('#cdd5d7'));
   const farEdge = box(background, [.12, .35, 7.7], [0, .12, -.25], mat('#cdd5d7'));
-  box(background, [.12, .35, 7.7], [5.15, .12, -.25], mat('#cdd5d7'));
+  const rightEdge = box(background, [.12, .35, 7.7], [5.15, .12, -.25], mat('#cdd5d7'));
   const originalCabinet = X.cabinet({ parent: root, at: [1.85, .35, 1.82], w: 1.7, h: 2.35, d: .48, stand: .35, plate: ['冷却塔风机', '原有控制柜'], name: '原有风机控制柜', fly: true, logo: false, shell: oldCabinetMaterial(), doorMat: oldCabinetMaterial() });
   markOriginalCabinet(originalCabinet);
   const addedCabinet = X.cabinet({ parent: root, at: [3.74, .35, 1.82], w: 1.7, h: 2.35, d: .48, stand: .35, plate: ['飞奕控制', '新增控制箱'], name: '原柜旁新增控制箱', fly: true });
@@ -252,6 +269,17 @@ export function buildTowerLibrary(X, LIB) {
   const earth = wire(originalCabinet.g, [[-.7, .16, -.18], [-.74, .2, .1], [-.83, .18, .2]], '#76a848', .005);
   earth.set(1);
   const cabinetDetails = [originalCabinet, addedCabinet].map(refineCabinet);
+  const doorViews = [originalCabinet, addedCabinet].map(cabinet => {
+    const surfaces = cabinet.pivot.children.filter(object => object.isMesh &&
+      (object.geometry?.parameters?.width > cabinet.w * .9 || object.geometry?.type === 'PlaneGeometry'));
+    return { cabinet, surfaces: surfaces.map(object => {
+      const original = object.material;
+      object.material = original.clone();
+      return { object, material: object.material, opacity: original.opacity, transparent: original.transparent,
+        depthWrite: original.depthWrite, castShadow: object.castShadow, decal: object.geometry.type === 'PlaneGeometry' };
+    }) };
+  });
+  const driveTag = X.tag(originalCabinet.g, '', [0, originalCabinet.h + .18, .3], 'tag tag-main tag-lib');
 
   const retrofit = group(originalCabinet.inside, 'retrofit-rail-components');
   const uplink = catalogCabinetPart(retrofit, 'FQ31-TX', [.57, .32, .09], [.22, .22, .15]);
@@ -314,6 +342,11 @@ export function buildTowerLibrary(X, LIB) {
     conduit(holder, [[0, .86, 2.2], [0, 2.78, 2.2], [0, 2.78, 1.15]], .065, warm);
     for (const side of [0, 1]) conduit(holder, [[0, 2.78, 1.15], [inlet[side][0], 2.78, 1.15], [inlet[side][0], inlet[side][1], 1.15], inlet[side]], .055, warm);
     conduit(holder, [tower.outlet, [0, tower.outlet[1], 3]], .075, cold);
+    const water = [
+      waterDirection(holder, [[0, .86, 2.2], [0, 2.78, 2.2], [0, 2.78, 1.15]], '#d0c4ff'),
+      ...inlet.map(port => waterDirection(holder, [[0, 2.78, 1.15], [port[0], 2.78, 1.15], [port[0], port[1], 1.15], port], '#d0c4ff', .055)),
+      waterDirection(holder, [tower.outlet, [0, tower.outlet[1], 3]], '#b4f5ea', .075),
+    ];
     refineTowerPlumbing(holder, tower);
     manualIsolation(holder, [0, 1.25, 2.2]);
     const status = group(holder, 'fan-operation-indicator');
@@ -333,7 +366,7 @@ export function buildTowerLibrary(X, LIB) {
       airflow.add(tip);
     }
     const tag = X.tag(holder, `${index + 1}# 冷却塔`, [0, 3.1, .05], 'tag tag-main tag-lib');
-    return { ...tower, holder, tag, status, statusMaterial, airflow, airMaterial, airPhase: 0 };
+    return { ...tower, holder, tag, status, statusMaterial, airflow, airMaterial, airPhase: 0, water };
   });
   const header = group(root, 'existing-return-water-header');
   const returnHeader = between(header, [-1.8, .86, .55], [.6, .86, .55], .085, mat(warm, { rough: .45 }));
@@ -345,7 +378,17 @@ export function buildTowerLibrary(X, LIB) {
   pipeSupport(header, [-.1, .86, .55], .085);
   pipeSupport(header, [-.1, .317, 1.35], .085);
   const probes = Array.from({ length: 6 }, (_, index) => returnProbe(root, index, ready));
-  const probeTag = X.tag(probes[0].base, '回水温度 + 变送器 · 1 套 / 系统', [.12, .54, .02], 'tag tag-main tag-lib');
+  const systemBranches = Array.from({ length: 6 }, (_, index) => {
+    const circuit = group(root, 'cooling-system-circuit-' + (index + 1));
+    const supply = between(circuit, [-1, .86, .55], [0, .86, .55], .065, mat(warm));
+    const outlet = between(circuit, [-1, .317, 1.35], [0, .317, 1.35], .065, mat(cold));
+    const drops = group(circuit, 'system-risers');
+    conduit(drops, [[0, -.1, .55], [0, .86, .55], [-.5, .86, .55]], .065, warm);
+    conduit(drops, [[-.5, .317, 1.35], [0, .317, 1.35], [0, -.1, 1.35]], .065, cold);
+    const caption = X.tag(circuit, `系统 ${index + 1} · 接主机冷凝器<br><small>热回水 → 冷却塔 → 冷供水</small>`, [-.3, .12, 1.8], 'tag tag-dim tag-lib');
+    return { circuit, supply, outlet, caption, water: [], length: 0 };
+  });
+  const probeTag = X.tag(probes[0].base, '出塔水温 + 变送器 · 1 套 / 系统', [.12, .54, .02], 'tag tag-main tag-lib');
   const returnLead = wire(root, [[.30, .76, .53], [.39, .2, .55], [1.12, .2, .55], [1.14, .2, 1.82], [1.14, .52, 1.85]], '#608975', .005);
   const bridging = wire(root, [[2.57, .53, 1.9], [2.69, .23, 1.9], [2.84, .23, 1.9], [2.95, .53, 1.9]], '#608975', .005);
 
@@ -538,16 +581,18 @@ export function buildTowerLibrary(X, LIB) {
     const newEdge = addedCabinet.g.position.x - controlWidth / 2 + .1;
     bridging.route([[oldEdge, .51, 1.9], [oldEdge, .22, 1.9], [newEdge, .22, 1.9], [newEdge, .51, 1.9]]);
     const entry = originalCabinet.g.position.x - originalWidth / 2 + .14;
-    returnLead.route([[.3, .76, .53], [.39, .2, .55], [entry, .2, .55], [entry, .2, 1.82], [entry, .51, 1.85]]);
+    returnLead.route([[-.15, .217, 1.33], [-.06, .2, 1.35], [entry, .2, 1.35], [entry, .2, 1.82], [entry, .51, 1.85]]);
   }
 
+  const cabinetCopies = sceneCopies(root, 'tower-control-cabinets', () => [originalCabinet.g, addedCabinet.g]);
   function apply(state) {
     latest = state;
     const now = performance.now();
     const delta = Math.min(.06, Math.max(0, (now - previousTime) / 1000));
     previousTime = now;
-    const fanCount = Math.max(1, Math.min(8, Number(state.qty.fans) || 3));
-    const systemCount = Math.max(1, Math.min(6, Number(state.qty.systems) || 1));
+    const staging = towerStaging(state.qty);
+    const systemCount = staging.systems, fanCount = staging.fans;
+    const cabinetCount = state.qty.cabinets ?? 1;
     const external = state.way === 'new';
     const activeCabinet = external ? addedCabinet : originalCabinet;
     if (retrofit.parent !== activeCabinet.inside) activeCabinet.inside.add(retrofit);
@@ -562,11 +607,42 @@ export function buildTowerLibrary(X, LIB) {
     parapet.scale.x = 6.9 - left;
     parapet.position.x = deck.position.x;
     farEdge.position.x = left - 1.75;
+    const backDepth = Math.min(-4.1, 1.12 - (cabinetCount - 1) * 2.2);
+    deck.scale.z = (3.6 - backDepth) / 7.7;
+    deck.position.z = (3.6 + backDepth) / 2;
+    parapet.position.z = backDepth + .06;
+    for (const edge of [farEdge, rightEdge]) {
+      edge.scale.z = deck.scale.z;
+      edge.position.z = deck.position.z;
+    }
     const headerLength = .6 - left;
     for (const pipe of [returnHeader, outletHeader]) {
       pipe.scale.y = headerLength;
       pipe.position.x = (left + .6) / 2;
     }
+    header.visible = false;
+    systemBranches.forEach((system, index) => {
+      system.circuit.visible = index < systemCount;
+      if (!system.circuit.visible) return;
+      const members = staging.branches[index];
+      const minimum = -1.8 - members.at(-1) * 2.7;
+      const maximum = index === 0 ? .6 : -1.8 - members[0] * 2.7 + 1.6;
+      const length = maximum - minimum;
+      system.circuit.position.x = maximum;
+      for (const [pipe, height, depth] of [[system.supply, .86, .55], [system.outlet, .317, 1.35]]) {
+        pipe.scale.y = length - .5;
+        pipe.position.set(-(length + .5) / 2, height, depth);
+      }
+      probes[index].base.position.set(maximum - .9, .317, 1.35);
+      if (system.length !== length) {
+        for (const animation of system.water) { animation.holder.traverse(object => { object.geometry?.dispose(); object.material?.dispose(); }); animation.holder.removeFromParent(); }
+        system.water = [waterDirection(system.circuit, [[0, -.1, .55], [0, .86, .55], [-length, .86, .55]], '#b6a5ff'), waterDirection(system.circuit, [[-length, .317, 1.35], [0, .317, 1.35], [0, -.1, 1.35]], '#8ce3d8')];
+        system.length = length;
+      }
+      const flowing = [1, 5, 6].includes(state.stage) || state.installed.has('commission');
+      for (const animation of system.water) animation.update(state.reducedMotion ? 0 : now / 1000, flowing);
+      showTag(system.caption, [1, 5, 6].includes(state.stage));
+    });
     const close = [2, 3, 4].includes(state.stage);
     mute(background, close);
     const activeStep = LIB.plan?.steps?.[state.step];
@@ -575,11 +651,13 @@ export function buildTowerLibrary(X, LIB) {
     const response = state.stage === 5 ? state.cloud?.action ?? smooth((state.fxTime - 3.05) / 1.05) : online ? 1 : 0;
     towers.forEach((tower, index) => {
       tower.holder.visible = index < fanCount;
+      const flowing = [1, 5, 6].includes(state.stage) || state.installed.has('commission');
+      for (const animation of tower.water) animation.update(state.reducedMotion ? 0 : now / 1000, flowing);
       mute(tower.holder, close);
       let speed = 1;
-      if (state.stage === 4 || state.stage === 2 || state.stage === 3) speed = online ? (family ? .8 : index === 0 ? 0 : 1) : 0;
+      if (state.stage === 4 || state.stage === 2 || state.stage === 3) speed = online ? (family ? .8 : staging.standby.includes(index) ? 0 : 1) : 0;
       else if (family) speed = 1 - .2 * response;
-      else if (index === 0) speed = 1 - response;
+      else if (staging.standby.includes(index)) speed = 1 - response;
       if (!state.reducedMotion) tower.rotor.rotation.y += delta * 9.5 * speed;
       tower.status.visible = state.stage === 5;
       tower.statusMaterial.color.set(speed < .05 ? '#929ea6' : '#369dca');
@@ -598,6 +676,23 @@ export function buildTowerLibrary(X, LIB) {
       drive.visible = !!family && index < fanCount;
       drive.userData.display.userData.setText(`${(50 - 10 * response).toFixed(1)} Hz`);
     });
+    doorViews.forEach(({ cabinet, surfaces }) => {
+      const reveal = !!family && !cabinet.open;
+      for (const entry of surfaces) {
+        const { object, material } = entry;
+        const target = reveal ? (entry.decal ? .04 : .13) : entry.opacity;
+        material.opacity = state.reducedMotion ? target : THREE.MathUtils.damp(material.opacity, target, 9, delta);
+        if (Math.abs(material.opacity - target) < .002) material.opacity = target;
+        const faded = material.opacity < entry.opacity;
+        const transparent = faded || entry.transparent;
+        if (material.transparent !== transparent) { material.transparent = transparent; material.needsUpdate = true; }
+        material.depthWrite = faded ? false : entry.depthWrite;
+        object.castShadow = faded ? false : entry.castShadow;
+      }
+    });
+    driveTag.position.y = originalCabinet.h + .18;
+    tagContent(driveTag, `原有变频器 <b>× ${fanCount} · ${(50 - 10 * response).toFixed(0)} Hz</b><br><small>柜门透视示意 · ${online ? 'FQ24 调速' : '原固定频率'}</small>`);
+    showTag(driveTag, !!family && !originalCabinet.open && ([1, 5, 6].includes(state.stage) || state.installed.has('commission')));
     const cabinetAmount = amount(state, 'cabinet');
     addedCabinet.g.visible = external && cabinetAmount > 0;
     addedCabinet.g.position.z = 1.82 + (1 - cabinetAmount) * .36;
@@ -638,7 +733,7 @@ export function buildTowerLibrary(X, LIB) {
     const probeAmount = amount(state, 'probe');
     probes.forEach((probe, index) => {
       const travel = index ? repeatAmount : probeAmount;
-      probe.base.visible = index < systemCount && (index === 0 || travel > 0);
+      probe.base.visible = index < systemCount;
       probe.sensor.visible = travel > 0;
       probe.sensor.position.y = .12 + .32 * (1 - travel);
       probe.collar.rotation.y = index ? 0 : Math.PI * 1.6 * smooth((travel - .55) / .45);
@@ -668,29 +763,38 @@ export function buildTowerLibrary(X, LIB) {
     const effectTime = state.stage === 5 && !state.cloud ? state.fxTime : state.stage === 4 && state.anim.has('commission') ? state.elapsed * 1.4 : -1;
     const phase = (start, finish) => effectTime >= start && effectTime <= finish ? (effectTime - start) / (finish - start) : null;
     sourceSignal([3.9, 3.35, -.6], [1, 3.9, .5], phase(.05, 1.05));
-    temperatureSignal([.15, 1.22, .55], gatewayPoint, phase(.3, .85));
+    temperatureSignal(worldPoint(probes[0].sensor, [0, .1, 0]).toArray(), gatewayPoint, phase(.3, .85));
     uplinkSignal(gatewayPoint, [1, 3.9, .5], phase(.85, 1.6));
     commandSignal([1, 3.9, .5], gatewayPoint, phase(1.65, 2.25));
     cabinetSignal(gatewayPoint, controlPoint, phase(2.25, 2.7));
     localSignal(controlPoint, localTarget, phase(2.7, 3.25));
     if (effectTime >= 2.75 && effectTime <= 3.25) wires[0][0].pulse(clamp((effectTime - 2.75) / .5));
     showTag(commandTag, effect && !state.cloud && state.fxTime > 2.8);
-    tagContent(commandTag, family ? `FQ24 → 原变频器 <b>${Math.round(50 - 10 * response)} Hz</b><br><small>逼近度目标参与调节 · 运行示意</small>` : `FQ23S → 1# 风机回路 <b>${response > .85 ? '风机待机' : '启停指令下发'}</b><br><small>水路继续通水 · 运行示意</small>`);
+    const targets = staging.standby.map(index => `${index + 1}#`).join('、');
+    tagContent(commandTag, family ? `FQ24 → 原变频器 <b>${Math.round(50 - 10 * response)} Hz</b><br><small>逼近度目标参与调节 · 运行示意</small>` : targets ? `FQ23S → ${targets} 风机 <b>${response > .85 ? '待机' : '减台指令下发'}</b><br><small>各系统保留运行风机 · 水路持续循环</small>` : '各系统仅一台风机<br><small>保持运行，本次不执行减台</small>');
     driveHand(state, activeCabinet);
+    const distributed = new Map();
+    for (const bank of controllers) bank.forEach(({ holder }, index) => distributed.set(holder, index));
+    for (const devices of [protections, contactors, drives]) devices.forEach((object, index) => distributed.set(object, family ? Math.floor(index / 2) : index));
+    cabinetCopies.update(cabinetCount - 1, index => [0, 0, -index * 2.2], ({ source, target }, index) => {
+      if (distributed.has(source)) target.visible = source.visible && distributed.get(source) % cabinetCount === index;
+      target.castShadow = source.castShadow;
+    });
+    for (const [object, index] of distributed) object.visible = object.visible && index % cabinetCount === 0;
     root.updateMatrixWorld(true);
     root.userData.snapshot = { seq: state.seq, stage: state.stage, fans: fanCount, systems: systemCount, controllers: controllerCount, way: state.way, progress: state.progress, existingProtection: true, existingDrives: family ? fanCount : 0 };
   }
 
   const frame = (minimum, maximum, direction = [.65, .5, 1]) => ({ box: new THREE.Box3(point(minimum), point(maximum)), dir: direction, pad: 1.08 });
   const views = {
-    overview: () => frame([-1.8 - ((latest.qty.fans || 3) - 1) * 2.7 - 1.2, .15, -2.8], [4.7, 3.35, 2.25], [.7, .65, 1]),
-    quantity: () => frame([-1.8 - ((latest.qty.fans || 3) - 1) * 2.7 - 1.2, .05, -2.8], [4.9, 3.45, 3.35], [.72, .68, 1]),
+    overview: () => frame([-1.8 - ((latest.qty.fans || 3) - 1) * 2.7 - 1.2, .05, Math.min(-4.1, 1.12 - ((latest.qty.cabinets ?? 1) - 1) * 2.2)], [5.3, 3.45, 3.65], [.7, .65, 1]),
+    quantity: () => views.overview(),
     cabinet: () => frame([1.85 - originalCabinet.w, .25, 1.4], [1.85 + originalCabinet.w / 2 + .12, originalCabinet.h + .5, 2.6], [.12, .12, 1]),
     addedCabinet: () => frame([addedCabinet.g.position.x - addedCabinet.w, .25, 1.4], [addedCabinet.g.position.x + addedCabinet.w / 2 + .12, addedCabinet.h + .5, 2.6], [.12, .12, 1]),
     cabinetRow: () => frame([1.85 - originalCabinet.w, .25, 1.4], [latest.way === 'new' ? addedCabinet.g.position.x + addedCabinet.w / 2 + .12 : 1.97 + originalCabinet.w / 2, Math.max(originalCabinet.h, latest.way === 'new' ? addedCabinet.h : 0) + .5, 2.65], [.2, .18, 1]),
-    probe: () => frame([-.45, .55, .22], [.7, 1.8, .95], [-.6, .35, 1]),
+    probe: () => frame([-.9, .12, 1.02], [.25, 1.25, 1.75], [-.6, .35, 1]),
     weather: () => frame([3.1, .7, -3.7], [4.35, 2.23, -2.4], [.45, .3, 1]),
-    effect: () => frame([-1.8 - ((latest.qty.fans || 3) - 1) * 2.7 - 1.2, .3, -2.75], [4.7, 4.25, 2.45], [.12, .45, 1]),
+    effect: () => views.overview(),
   };
   const productViews = {
     FQ23: () => latest.way === 'new' ? 'addedCabinet' : 'cabinet',
@@ -704,6 +808,6 @@ export function buildTowerLibrary(X, LIB) {
     '4G温湿度': 'weather',
     '室外温湿度传感器': 'weather',
   };
-  const cloudAnchors = () => ({ sensor: probes[0].sensor, gateway: uplink, controller: controllers[latest.seq === 3 ? 1 : 0][0].holder, equipment: towers[0].holder });
+  const cloudAnchors = () => ({ sensor: probes[0].sensor, auxiliarySensor: latest.seq === 2 ? weather : null, gateway: uplink, controller: controllers[latest.seq === 3 ? 1 : 0][0].holder, equipment: towers[0].holder });
   return { root, views, productViews, doors: { original: originalCabinet, added: addedCabinet }, ready: Promise.all(ready), apply, cloudAnchors };
 }

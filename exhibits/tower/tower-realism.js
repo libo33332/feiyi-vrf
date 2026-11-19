@@ -96,9 +96,7 @@ function combineStatic(holder) {
   });
 }
 
-export function detailedPipe(parent, coordinates, radius, color) {
-  const holder = group(parent, 'fixed-pipe-route');
-  const material = new THREE.MeshStandardMaterial({ color, metalness: 0, roughness: .43 });
+export function pipeCurve(coordinates, radius) {
   const points = coordinates.map(point);
   const curve = new THREE.CurvePath();
   let current = points[0];
@@ -112,6 +110,13 @@ export function detailedPipe(parent, coordinates, radius, color) {
     current = exit;
   }
   curve.add(new THREE.LineCurve3(current, points.at(-1)));
+  return curve;
+}
+
+export function detailedPipe(parent, coordinates, radius, color) {
+  const holder = group(parent, 'fixed-pipe-route');
+  const material = new THREE.MeshStandardMaterial({ color, metalness: 0, roughness: .43 });
+  const curve = pipeCurve(coordinates, radius);
   mesh(holder, new THREE.TubeGeometry(curve, Math.max(24, coordinates.length * 16), radius, 16, false), material);
   return holder;
 }
@@ -219,7 +224,12 @@ export function refineTowerPlumbing(holder, tower) {
     block(details, [.065, .055, .38], [inlet[0], 2.63, .99], zinc);
     ring(details, .067, .006, [inlet[0], 2.65, 1.15], steel, 'y');
   }
-  pipeSupport(details, [0, .86, 2.2], .065);
+  const riserSupport = group(details, 'offset-riser-support', [0, 0, 2.2]);
+  block(riserSupport, [.24, .036, .24], [-.28, .018, 0], zinc);
+  block(riserSupport, [.065, .95, .065], [-.28, .511, 0], zinc);
+  block(riserSupport, [.21, .045, .065], [-.18, .96, 0], zinc);
+  ring(riserSupport, .077, .006, [0, .96, 0], steel, 'y');
+  fasteners(riserSupport, [-.365, -.195].flatMap(horizontal => [-.085, .085].map(depth => [horizontal, .043, depth])), { radius: .01, axis: 'y' });
   pipeSupport(details, [0, tower.outlet[1], 2.7], .075, 'z');
   flangeJoint(details, [0, tower.outlet[1], 2.15], .075);
   return details;

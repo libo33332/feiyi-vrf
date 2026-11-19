@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cartOf, pickOf, selfRateOf, UNIT, scaleOf, autoQty, loadCart, saveCart } from "./cart.js";
 import { Btn, Counter, RateTag } from "./ui.jsx";
-import { api, useMe } from "./auth.js";
+import { api, loginHref } from "./auth.js";
 import { siteUrl } from "../../app/base.ts";
 import { Modal } from "./Account.jsx";
 import { NODE, SCENE_OF, sceneHref } from "./model.js";
+import { SCENE_SCALES, minimumSceneScale } from '../../data/scene-scales.js';
+import { towerStaging } from '../../data/tower-staging.js';
 
 // 中间的 3D 跟着这里的「项目规模」加减（2026-11-11 用户：01 第 ⑥ 块的台数、清单和这里重复，合成一张，只留这里）。
 // 列在这里的方案（原文行号）才把数字发给中间的 3D（app/pages/ScenePage.tsx 收）；改了数字，3D 翻到第 ⑥ 块，按这里的数画；3D 自己第 ⑥ 块的台数、清单就藏掉。
@@ -35,8 +37,22 @@ function ShareDialog({ l, scale, manual, way, pick, onClose }) {
   const [res, setRes] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [access, setAccess] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  // 打开或重试时重新确认权限，避免本地服务恢复后仍沿用页面加载时的离线状态。
+  useEffect(() => {
+    let active = true;
+    setAccess(null);
+    api("auth/me")
+      .then((info) => active && setAccess({ status: "user", ...info }))
+      .catch((error) => active && setAccess({ status: error.status === 401 ? "anon" : "unavailable" }));
+    return () => { active = false; };
+  }, [attempt]);
+  const canShare = access?.status === "user" && access.perms?.canShare;
   const make = async () => {
+    if (!canShare || busy) return;
     setBusy(true);
+    setMsg("");
     try {
       const sc = SCENE_OF[l];
       setRes(await api("share", { node: l, slug: sc?.slug ?? null, q: sc ? sceneHref(sc).split("?")[1] ?? "" : "", title: NODE[l]?.t ?? "", cart: { scale, manual, way, pick } }));
@@ -66,9 +82,19 @@ function ShareDialog({ l, scale, manual, way, pick, onClose }) {
         ) : (
           <>
             {msg && <p className="m-0 text-red-600">{msg}</p>}
-            <button type="button" disabled={busy} onClick={make} className="h-10 cursor-pointer rounded-lg bg-zinc-900 text-sm font-semibold text-white hover:bg-black disabled:opacity-50">
-              生成链接
-            </button>
+            {!access ? <p role="status" className="m-0">正在确认分享权限……</p>
+              : access.status === "unavailable" ? <>
+                <p role="status" className="m-0">分享服务暂未连接，暂时无法生成客户链接。</p>
+                <Btn onClick={() => setAttempt((value) => value + 1)}>重试</Btn>
+              </>
+              : access.status === "anon" ? <>
+                <p className="m-0">请先登录，再生成客户链接。</p>
+                <a href={loginHref()} className="grid h-10 place-items-center rounded-lg bg-zinc-900 text-sm font-semibold text-white no-underline hover:bg-black">登录后分享</a>
+              </>
+              : canShare ? <button type="button" disabled={busy} onClick={make} className="h-10 cursor-pointer rounded-lg bg-zinc-900 text-sm font-semibold text-white hover:bg-black disabled:opacity-50">
+                生成链接
+              </button>
+              : <p role="status" className="m-0">当前账号没有分享权限，请联系管理员开通。</p>}
           </>
         )}
       </div>
@@ -77,11 +103,31 @@ function ShareDialog({ l, scale, manual, way, pick, onClose }) {
 }
 
 export default function Cart({ l, onFold, share }) {
+  const cardRef = useRef(null);
+  useEffect(() => {
+    if (!SCENE_SCALES[l]) return;
+    const frame = document.querySelector('main iframe')?.contentWindow;
+    const narrow = matchMedia('(max-width: 900px)');
+    const layout = () => frame?.postMessage({ bbx: 'delivery-layout', position: narrow.matches ? 'below' : 'right' }, location.origin);
+    const onMessage = (event) => {
+      if (event.origin !== location.origin || event.source !== frame) return;
+      if (event.data?.bbx === 'want-scale') layout();
+      if (share && event.data?.bbx === 'show-delivery' && narrow.matches) cardRef.current?.scrollIntoView({ block: 'start' });
+      if (share && event.data?.bbx === 'show-scene' && event.data.line === l && narrow.matches) document.querySelector('main iframe')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    };
+    layout();
+    narrow.addEventListener('change', layout);
+    addEventListener('message', onMessage);
+    return () => {
+      narrow.removeEventListener('change', layout);
+      removeEventListener('message', onMessage);
+      frame?.postMessage({ bbx: 'delivery-layout', position: 'hidden' }, location.origin);
+    };
+  }, [l, share]);
   const [way, setWay] = useState(() => (share ? (Number.isInteger(share.way) ? share.way : 0) : libNow(l, "way") ?? loadCart(l).way));
   const [pick, setPick] = useState(() => (share ? (Number.isInteger(share.pick) ? share.pick : 0) : libNow(l, "pick") ?? loadCart(l).pick));
   const pk = pickOf(l);
   const { scheme: s, items, bases, ways } = useMemo(() => cartOf(l, way, pick), [l, way, pick]);
-  const me = useMe();
   const [sharing, setSharing] = useState(false);
   // 换方案时 App 按方案重建这个组件（key），规模和手动数量从本次浏览记下的接着用（没有就是默认值）；改了就记下，看完 3D 回来还在
   //   客户分享页：用发链接的人当时填的数，不记、不能改
@@ -185,7 +231,7 @@ export default function Cart({ l, onFold, share }) {
     <div className="flex items-center justify-between gap-2 px-3.5 pb-2.5 pt-3.5">{/* 深浅色按钮已经在顶栏那一行，不用再给它留位置，收起按钮贴右边 */}
       <b className="text-[15px] text-zinc-900">交付清单</b>
       <span className="flex gap-1.5">
-        {!share && me?.status === "user" && me.perms.canShare && <Btn onClick={() => setSharing(true)}>分享给客户</Btn>}
+        {!share && <Btn onClick={() => setSharing(true)}>分享给客户</Btn>}
         {onFold && <Btn onClick={onFold}>收起 ›</Btn>}
       </span>
       {sharing && <ShareDialog l={l} scale={scale} manual={manual} way={ways ? way : undefined} pick={pk ? pick : undefined} onClose={() => setSharing(false)} />}
@@ -205,16 +251,31 @@ export default function Cart({ l, onFold, share }) {
   // 改了项目规模的某一项：按这一项算数量的产品，手动改过的数作废、重新按配套规则算（2026-11-11 用户：主机改成 3 台，W01P 还是手动改过的 1，没联动）。
   // 清单里照样能手动改数，下次再改项目规模时又跟着规则走
   const setBase = (b, v) => {
-    setScale({ ...scale, [b]: v });
-    const drop = items.filter((x) => (x.base === b || x.max?.some(([m]) => m === b)) && x.mk in manual).map((x) => x.mk);
+    const spec = SCENE_SCALES[l]?.find(entry => entry.name === b);
+    const value = spec ? Math.max(minimumSceneScale(l, b, scale), Math.min(spec.max, v)) : v;
+    const next = { ...scale, [b]: value };
+    if ([195, 206, 214, 228].includes(Number(l)) && b === '组空') {
+      const dependent = Number(l) === 195 ? '组空风机' : Number(l) === 206 ? '阀门' : '风机';
+      next[dependent] = Math.max(value, scaleOf(next, dependent));
+    }
+    if ([155, 161, 169].includes(Number(l)) && b === '冷却水系统') next['风机'] = Math.max(value, scaleOf(next, '风机'));
+    setScale(next);
+    const changed = new Set(Object.keys(next).filter(key => next[key] !== scale[key]));
+    const drop = items.filter((x) => (changed.has(x.base) || x.max?.some(([name]) => changed.has(name))) && x.mk in manual).map((x) => x.mk);
     if (drop.length) setManual(Object.fromEntries(Object.entries(manual).filter(([k]) => !drop.includes(k))));
   };
   const bundle = items.find(item => !item.origin && item.raw?.startsWith("蒸发冷配套设备"));
   const qty = (x) => x.bundle && bundle ? manual[bundle.mk] ?? autoQty(bundle, scale) : manual[x.mk] ?? autoQty(x, scale);
+  const setItemQuantity = (item, value) => {
+    const spec = SCENE_SCALES[l]?.find(entry => entry.name === item.base);
+    if (spec && !item.max) setBase(item.base, Math.max(spec.min, Math.ceil(value / (item.mult || 1)) * item.per));
+    else setManual({ ...manual, [item.mk]: value });
+  };
   const num = (value) => <span className="w-10 text-center text-[15px] font-semibold text-zinc-900">{value}</span>;
+  const towerWithoutStaging = [155, 161].includes(Number(l)) && !towerStaging({ systems: valOf('冷却水系统'), fans: valOf('风机') }).standby.length;
 
   return (
-    <div className={card}>
+    <div ref={cardRef} data-ui="delivery" tabIndex={-1} aria-label="交付清单" className={card + " outline-none"}>
       {head}
       {/* 两种装法、室内温度计：切换只在 3D 底部（11-17 用户），这里一行灰字显示现在选的，不能点 */}
       {(ways || pk) && (
@@ -228,10 +289,10 @@ export default function Cart({ l, onFold, share }) {
           <b className="text-[13px] font-medium text-zinc-500">项目规模</b>
           {bases.map((b) => (
             <div key={b} data-ui="scale" className="flex items-center gap-1.5 text-sm text-zinc-700">
-              <span className="flex-1">
+              <span className="flex-1" title={SCENE_SCALES[l]?.find(spec => spec.name === b) ? `按实际安装位置展示，当前场景支持 1–${SCENE_SCALES[l].find(spec => spec.name === b).max}${UNIT(b)}` : undefined}>
                 {b}（{UNIT(b)}）
               </span>
-              {share ? num(valOf(b)) : <Counter value={valOf(b)} min={1} inputClass="bg-white" onChange={(v) => setBase(b, v)} />}
+              {share ? num(valOf(b)) : <Counter value={valOf(b)} min={minimumSceneScale(l, b, scale)} max={SCENE_SCALES[l]?.find(spec => spec.name === b)?.max} inputClass="bg-white" onChange={(v) => setBase(b, v)} />}
             </div>
           ))}
         </div>
@@ -240,7 +301,7 @@ export default function Cart({ l, onFold, share }) {
         {items.map((x) => {
           const link = x.id && !share; // 客户分享页进不了产品页，名字和图不能点
           const Img = link ? "a" : "span";
-          const count = x.indicative ? <span className="text-xs text-zinc-500">{x.indicative}</span> : share || x.bundle ? <span className="text-sm font-semibold text-zinc-700">× {qty(x)}</span> : <Counter value={qty(x)} onChange={(value) => setManual({ ...manual, [x.mk]: value })} />;
+          const count = x.indicative ? <span className="text-xs text-zinc-500">{x.indicative}</span> : share || x.bundle ? <span className="text-sm font-semibold text-zinc-700">× {qty(x)}</span> : <Counter value={qty(x)} onChange={(value) => setItemQuantity(x, value)} />;
           // 两种装法清单里产品库没有的（空气开关、标准箱 / 飞奕箱、飞奕云平台、小程序）：先做没有图的文字卡，要不要补图由用户 / 主理人定
           if (x.way && !x.img)
             return (
@@ -275,7 +336,8 @@ export default function Cart({ l, onFold, share }) {
       </ul>
       {selfRateOf(l) && (
         <div data-ui="benefits" className="flex flex-col items-end gap-1.5 border-t border-zinc-100 px-3.5 pb-3.5 pt-3 text-[13px] text-zinc-500">
-          {Number(l) === 185 ? <span className="text-xs">原方案估算 {selfRateOf(l)} · 更换后实测核定</span> : <RateTag rate={selfRateOf(l)} />}
+          {towerWithoutStaging ? <span className="text-xs">当前数量不演示减台节能，按实际工况核算</span> : Number(l) === 185 ? <span className="text-xs">原方案估算 {selfRateOf(l)} · 更换后实测核定</span> : <RateTag rate={selfRateOf(l)} />}
+          {s.metric?.basis && <span className="text-right text-xs">{s.metric.basis} · 占系统 {s.metric.b}<br />{s.metric.system}预计省 {s.metric.c} · 非实测</span>}
         </div>
       )}
     </div>
