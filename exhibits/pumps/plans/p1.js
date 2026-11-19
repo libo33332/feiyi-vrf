@@ -601,7 +601,7 @@ export default function planP1(ctx) {
       },
       {
         key: 'new',
-        name: '新加变频柜',
+        name: '新加飞奕箱', // 11-19 用户：和前四个标准小场景一样叫「新加飞奕箱」（原来叫「新加变频柜」）
         stages: {
           2: { say: '配电室 5# 柜是客户原有的冷却泵启动柜，有冷却泵的电源；5# 柜北边空着，留给新变频柜（挨着 5# 柜，和原有柜子一排）；冷却水总管上有位置装温度传感器。', keys: ['p1Fix', 'p1Slots', 'p1Site'], cam: 'p1site', tour: [{ label: '5# 柜和北边的预留位', cam: 'p1site', hold: 3.4 }, hdrStop] },
           3: { say: `5# 柜北边挨着新加一台变频柜：2 台变频器、FQ24 × ${N0.fq}、75W开关电源，柜门每台一个转换开关；总管加两支温度传感器。`, keys: ['vcBox', 'vc', 'vpw', 'vmo', 'vfq', 'v485', 'vkm', 'tS', 'tSw', 'p1Rule', 'p1RuleSen'], doors: ['vfdc'], cam: 'p1cab', tour: [{ label: '新变频柜', cam: 'p1cab', hold: 3.6 }, { label: '总管上的温度传感器', cam: 'p1hdr' }] },
