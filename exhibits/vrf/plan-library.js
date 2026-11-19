@@ -17,7 +17,8 @@ export const LIB = { open: false, plan: null, stage: 1, step: 0, way: null, qty:
 
 // PLANS：{ 序号: 方案 }；fly(cam)：镜头去哪（cam 是方案里写的镜头名，场景自己认）；onChange()：块 / 步 / 装法 / 台数变了，场景按 LIB 刷三维
 export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPlay = () => {} }) {
-  const S = { seq: null, stage: 1, step: 0, qty: {}, way: {}, tab: {}, ch: {}, tray: {}, mount: {}, sub: {} };
+  const S = { seq: null, stage: 1, step: 0, qty: {}, way: {}, tab: {}, ch: {}, tray: {}, mount: {}, sub: {}, picked: {} };
+  const SHOW = { on: false, run: 0 }; // 「▶ 播放演示」在播吗 // picked：这条方案选过布置方式没有（11-19 用户：一开始底部只有选择项，选完才出讲解条）
   for (const [seq, p] of Object.entries(PLANS)) S.qty[seq] = Object.fromEntries(p.calc.map((c) => [c.key, c.def]));
 
   // ---------- 装法：ways: [{ key, name, steps, stages: { n: {...} }, products }]，选中的装法盖在方案上 ----------
@@ -26,7 +27,8 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
   // choice（11-19 开会后用户定）：点「原本状态」先弹框选「集中 / 分布」，选中的那一项（opts[i]）可以盖 stages、products、bom；记在 S.ch[方案号]
   const chOf = (P) => P?.choice?.opts?.[S.ch[S.seq] ?? 0] ?? null;
   const thenOf = (P, o) => o?.then ?? P?.choice?.opts?.find((x) => x.key === o?.thenFrom)?.then ?? []; // 混合：后面两步照集中
-  const stageOf = (P, n) => ({ ...P.stages?.[n], ...wayOf(S.seq)?.stages?.[n], ...P.tabStages?.[S.tab[S.seq] ?? 0]?.[n], ...chOf(P)?.stages?.[n] }); // tabStages：右上角选第几个 tab 时，替换某几块的文字 / 小步骤（11-18 室内取电）
+  const subStg = (P, n) => { const k = chOf(P)?.subStages?.[S.sub[S.seq] ?? 0]; return k && n !== 1 && n !== 6 ? P.choice.opts.find((o) => o.key === k)?.stages?.[n] : null; }; // 混合选了 S75G：这几块用分布的
+  const stageOf = (P, n) => ({ ...P.stages?.[n], ...wayOf(S.seq)?.stages?.[n], ...P.tabStages?.[S.tab[S.seq] ?? 0]?.[n], ...chOf(P)?.stages?.[n], ...subStg(P, n) }); // tabStages：右上角选第几个 tab 时，替换某几块的文字 / 小步骤（11-18 室内取电）
   const stepsOf = (P) => wayOf(S.seq)?.steps ?? P.steps ?? [];
   const productsOf = (P) => chOf(P)?.products ?? wayOf(S.seq)?.products ?? P.products ?? [];
   // 这一条有哪几块：方案写 blocks: [1, 3, 5] 只出这几块（11-11 用户：38 只留 原本状态 / 推荐产品 / 节能效益），不写就是 ①～⑥
@@ -35,7 +37,7 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
   const nextBlock = (P, n, d) => blocksOf(P)[blocksOf(P).indexOf(n) + d];
   // 第 3 条传感器联动（11-13 用户）：「人在传感器 / 门磁」切换放在讲解条右上角，每一块都出（waysAll），不写「方式一」（wayNo: false）
   const wayHtml = (P) => (P.ways ? `<div class="lib-ways">${P.ways.map((w, i) => `<button type="button" class="${i === wayI(S.seq) ? "on" : ""}" data-lib-way="${i}">${P.wayNo === false ? "" : `<b>${WAY_NO[i]}</b>`}${esc(w.name)}</button>`).join("")}</div>` : "");
-  const calcOf = (P) => P.calc.filter((c) => !c.way || c.way === wayOf(S.seq)?.key); // calc 写了 way 的只在这个装法里出
+  const calcOf = (P) => P.calc.filter((c) => (!c.way || c.way === wayOf(S.seq)?.key) && (!c.ch || c.ch === chOf(P)?.key)).map((c) => ({ ...c, label: chOf(P)?.calcLabels?.[c.key] ?? c.uiLabel ?? c.label })); // calc 写了 way 的只在这个装法里出
 
   // ---------- 界面：就是场景原来的底部面板，方案库里换个排法 ----------
   const panel = document.querySelector("[data-panel]");
@@ -90,12 +92,21 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
     const q = Object.fromEntries(bomOf(S.seq).map(([n, n2]) => [n, n2]));
     const was = renderKit.q ?? {}; // 数量变了跳一下（11-12 用户：加 A03FG 看不出来）
     renderKit.q = q;
-    kit.innerHTML = productsOf(P).map((name) => `<button type="button" class="pcard" data-product="${name}" title="${name}"><img src="${P.thumbs?.[name] ?? `../../thumbs/${name.replace(/\//g, "_")}.png`}" alt=""><span>${name}</span>${q[name] != null ? `<em class="lib-qty${was[name] != null && was[name] !== q[name] ? " bump" : ""}">× ${q[name]}</em>` : ""}${P.noLink?.includes(name) ? "" : `<a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a>`}</button>`).join("") // thumbs：方案自己给的缩略图；noLink：产品库里没有的不出 ↗
+    kit.innerHTML = productsOf(P).map((name) => `<button type="button" class="pcard${chOf(P)?.prodSub?.[name] != null && chOf(P).prodSub[name] === (S.sub[S.seq] ?? 0) ? " on" : ""}" data-product="${name}" title="${name}"><img src="${P.thumbs?.[name] ?? `../../thumbs/${name.replace(/\//g, "_")}.png`}" alt=""><span>${name}</span>${q[name] != null ? `<em class="lib-qty${was[name] != null && was[name] !== q[name] ? " bump" : ""}">× ${q[name]}</em>` : ""}${P.noLink?.includes(name) ? "" : `<a href="../../products/?id=${encodeURIComponent(name)}" aria-label="${name} 产品详情">↗</a>`}</button>`).join("") // thumbs：方案自己给的缩略图；noLink：产品库里没有的不出 ↗
 ;
   }
 
+  let tabHtml0 = "";
   function renderPlayer() {
     const P = S.seq && PLANS[S.seq];
+    const need = !!(P?.choice && !S.picked[S.seq]);
+    panel.classList.toggle("lib-picking", need);
+    if (need) {
+      stages.hidden = prevBtn.hidden = nextBtn.hidden = true;
+      const c = P.choice, ord = (c.order ?? []).map((k) => c.opts.findIndex((o) => o.key === k)).filter((i) => i >= 0);
+      detail.innerHTML = `<div class="lib-pick"><b>${esc(c.title ?? "选择布置方式")}</b><div class="lib-pick-opts">${(ord.length ? ord : c.opts.map((_, i) => i)).map((i) => { const o = c.opts[i]; return `<button type="button" data-lib-pre="${i}" ${o.disabled ? "disabled" : ""}><b>${esc(o.name)}</b><small>${esc(o.note ?? "")}</small></button>`; }).join("")}</div></div>`;
+      return;
+    }
     stages.hidden = !P;
     prevBtn.hidden = nextBtn.hidden = !P;
     if (!P) return void (detail.innerHTML = "");
@@ -113,12 +124,15 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
     // 右上角切换（11-13 用户：底部右上角一个切换按钮区分预警动画和分户计费）：方案写 tab: "名字"，同一组（tabGroup）的方案排成一排，点了换方案
     //   11-13 改：方案库目录里集中控制、分户计费是分开的两条，各自打开时右上角只显示自己这一条，不再互相切换
     //   11-18 用户：同一条方案里也能有几种做法（tabs: ["集中控制（室外取电）", "集中控制（室内取电）"]），右上角排成一排点着切换，当前选中的记在 S.tab[方案号]
+    // 11-19 用户：右上角「室外取电 / 室内取电」删掉，换成「上一步」——回到布置方式选择的最后一步（已选的都保留，还能再往前退）
+    if (P.choice) tabHtml0 = ""; // 11-19 用户：右上角的「上一步」也删掉，什么都不放
     const mt = chOf(P)?.tabs; // 布置方式自己的 tab（混合：配电室 / 分布（S75G）；分布：只显示「分布（S75G）」）
-    const tabHtml = mt ? (mt.length > 1 ? `<div class="lib-ways lib-tabs">${mt.map((x, i) => `<button type="button" data-lib-mt="${i}" class="${(S.sub[S.seq] ?? 0) === i ? "on" : ""}">${esc(x)}</button>`).join("")}</div>` : `<div class="lib-ways lib-tabs"><span class="on">${esc(mt[0])}</span></div>`)
+    const tabHtml = P.choice ? tabHtml0 : mt ? (mt.length > 1 ? `<div class="lib-ways lib-tabs">${mt.map((x, i) => `<button type="button" data-lib-mt="${i}" class="${(S.sub[S.seq] ?? 0) === i ? "on" : ""}">${esc(x)}</button>`).join("")}</div>` : `<div class="lib-ways lib-tabs"><span class="on">${esc(mt[0])}</span></div>`)
       : P.tabs?.length > 1
       ? `<div class="lib-ways lib-tabs">${P.tabs.map((x, i) => `<button type="button" data-lib-tab="${i}" class="${(S.tab[S.seq] ?? 0) === i ? "on" : ""}">${esc(x)}</button>`).join("")}</div>`
       : P.tab ? `<div class="lib-ways lib-tabs"><span class="on">${esc(P.tab)}</span></div>` : "";
-    detail.innerHTML = `<div class="lib-eye"><span>${eye}</span>${tabHtml}${S.stage >= 2 || P.waysAll ? wayHtml(P) : ""}</div><p class="lib-say">${esc(say)}</p>${subHtml(st)}${more}`;
+    const showBtn = `<button type="button" class="lib-showbtn${SHOW.on ? " on" : ""}" data-lib-show>${SHOW.on ? "■ 停止演示" : "▶ 播放演示"}</button>${P.choice ? '<button type="button" class="lib-rechoose" data-lib-rechoose>重新选择</button>' : ""}`;
+    detail.innerHTML = `<div class="lib-eye"><span>${eye}</span>${showBtn}${tabHtml}${S.stage >= 2 || P.waysAll ? wayHtml(P) : ""}</div><p class="lib-say">${esc(say)}</p>${subHtml(st)}${more}`;
     prevBtn.disabled = at <= 0 && !(S.stage === 4 && S.step > 0);
     nextBtn.disabled = at >= list.length - 1 && !(S.stage === 4 && S.step + 1 < n);
     prevBtn.title = S.stage === 4 && S.step > 0 ? "上一步（←）" : "上一块（←）";
@@ -144,8 +158,10 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
     Object.assign(LIB, { plan: P || null, stage: S.stage, step: S.step, way: P ? wayOf(S.seq)?.key ?? null : null, qty: P ? S.qty[S.seq] : {}, tab: P?.tabs ? P.tabs[S.tab[S.seq] ?? 0] : P?.tab ?? null, ch: chOf(P)?.key ?? null, sub: S.sub[S.seq] ?? 0, tray: S.tray[S.seq] ?? "share", mount: S.mount[S.seq] ?? "stand", st: P ? stageOf(P, S.stage) : null });
     banner.innerHTML = P ? bannerHtml(P) : "";
     banner.classList.toggle("on", !!(LIB.open && P && S.stage === 5 && banner.innerHTML));
+    if (P && LIB.ch !== apply.ch) { apply.ch = LIB.ch; try { window.parent !== window && window.parent.postMessage({ type: "bbx-lib-ch", seq: S.seq, ch: LIB.ch }, location.origin); } catch { /* 不在首页里 */ } } // 11-19：告诉首页交付清单换哪一套
     renderPlayer();
     renderKit();
+    if (S.seq && PLANS[S.seq]?.choice && !S.picked[S.seq]) kit.innerHTML = ""; // 没选之前产品小卡也不出
     renderSide();
     if (P && move) {
       const steps = stepsOf(P);
@@ -157,32 +173,42 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
     } catch (err) {
       console.warn("方案库：场景刷新出错，已跳过：", err);
     }
+    // 11-19 用户：只要来到「原本状态」或「预设安装」（点块、左右箭头、选完布置方式），就自动播第 1 步；后面的步骤自己点。「▶ 播放演示」自己管播放
+    const key = P ? `${S.seq}|${S.stage}|${LIB.ch}|${LIB.tab}|${LIB.tray}|${LIB.mount}|${!!S.picked[S.seq]}|${S.pickN ?? 0}` : "";
+    if (P && !SHOW.on && key !== apply.last && !(P.choice && !S.picked[S.seq]) && (S.stage === blocksOf(P)[0] || S.stage === P.installStage) && stageOf(P, S.stage).play) {
+      setTimeout(() => { if (LIB.stage === S.stage && !SHOW.on) try { onPlay(LIB, 0, { only: true }); } catch (err) { console.warn("方案库：播放出错，已跳过：", err); } }, 0);
+    }
+    apply.last = key;
   }
   // 「集中 / 分布」选择框：盖在画面中间，点一项就记下、刷新讲解条，再播这一块
   // 参考 43（11-19 用户）的流程：第一步 分布 / 混合 / 集中（opts）；选的那一项写了 then: [{ title, set: "tab" | "tray", opts: [{ name, note, v }] }] 就接着一步一步选，
   //   set: "tab" 记到右上角 tab（室外 / 室内取电），set: "tray" 记有无桥架（yes / no）；全选完才刷新、开始播。disabled 的灰着不能点（混合：用户还没想好）
-  function askChoice(P, n) {
+  function askChoice(P, n, pre = null, last = false) {
     document.querySelector(".lib-choice")?.remove();
     const box = document.createElement("div");
-    box.className = "lib-choice";
+    box.className = "lib-choice lib-choice-inline"; // 11-19 用户：都在底部选，不弹框
     const pick = { ch: null, tab: S.tab[S.seq] ?? 0, tray: S.tray[S.seq] ?? "share", mount: S.mount[S.seq] ?? "stand" };
     const ord = (P.choice.order ?? []).map((key) => P.choice.opts.findIndex((o) => o.key === key)).filter((i) => i >= 0);
     let steps = [{ title: P.choice.title ?? "选择", set: "ch", opts: (ord.length ? ord : P.choice.opts.map((_, i) => i)).map((i) => ({ ...P.choice.opts[i], v: i })) }], k = 0;
     const cur = (st) => (st.set === "ch" ? S.ch[S.seq] ?? 0 : pick[st.set]);
+    const isOn = (st, o) => cur(st) === o.v && (st.set !== "tab" || !o.mount || o.v === 1 || o.mount === pick.mount); // 室外壁挂 / 落地都是 tab 0，再按 mount 分
+    if (pre != null) { const o = P.choice.opts[pre]; pick.ch = pre; steps = [steps[0], ...thenOf(P, o)]; if (steps.length === 1 && !last) { setTimeout(() => done(), 0); } else k = last ? steps.length - 1 : 1; }
     const draw = () => {
       const st = steps[k];
-      box.innerHTML = `<div class="lib-choice-card" role="dialog" aria-label="${esc(st.title)}"><div class="lib-choice-path">${steps.slice(0, k + 1).map((x, i) => `<span class="${i === k ? "on" : ""}">${i + 1}. ${esc(x.title)}</span>`).join("<i>›</i>")}</div><h3>${esc(st.title)}</h3><div class="lib-choice-opts" style="grid-template-columns:repeat(${st.opts.length},1fr)">${st.opts.map((o, i) => `<button type="button" data-ch="${i}" ${o.disabled ? "disabled" : ""} class="${cur(st) === o.v ? "on" : ""}"><b>${esc(o.name)}</b><small>${esc(o.note ?? "")}</small></button>`).join("")}</div>${k ? '<button type="button" class="lib-choice-back">‹ 上一步</button>' : ""}<button type="button" class="lib-choice-x" aria-label="取消">×</button></div>`;
+      box.innerHTML = `<div class="lib-choice-card" role="dialog" aria-label="${esc(st.title)}"><div class="lib-choice-path">${steps.slice(0, k + 1).map((x, i) => `<span class="${i === k ? "on" : ""}">${i + 1}. ${esc(x.title)}</span>`).join("<i>›</i>")}</div><h3>${esc(st.title)}</h3><div class="lib-choice-opts" style="grid-template-columns:repeat(${st.opts.length},1fr)">${st.opts.map((o, i) => `<button type="button" data-ch="${i}" ${o.disabled ? "disabled" : ""} class="${isOn(st, o) ? "on" : ""}"><b>${esc(o.name)}</b><small>${esc(o.note ?? "")}</small></button>`).join("")}</div>${k ? '<button type="button" class="lib-choice-back">‹ 上一步</button>' : ""}<button type="button" class="lib-choice-x" aria-label="取消">×</button></div>`;
     };
     const done = () => {
       box.remove();
+      panel.classList.remove("lib-picking");
       S.ch[S.seq] = pick.ch;
       S.tab[S.seq] = pick.tab;
       S.tray[S.seq] = pick.tray;
       S.mount[S.seq] = pick.mount;
+      S.picked[S.seq] = true;
+      S.pickN = (S.pickN ?? 0) + 1; // 每选一次都算一次「来到原本状态」，自动播第 1 步
       S.stage = n;
       S.step = 0;
       apply();
-      if (stageOf(P, n).play) try { onPlay(LIB); } catch (err) { console.warn("方案库：播放出错，已跳过：", err); }
     };
     box.addEventListener("click", (e) => {
       const b = e.target.closest("[data-ch]");
@@ -195,10 +221,14 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
         return done();
       }
       if (e.target.closest(".lib-choice-back")) return void (k--, draw());
-      if (e.target === box || e.target.closest(".lib-choice-x")) box.remove();
+      if (e.target.closest(".lib-choice-x")) { box.remove(); apply({ move: false }); }
     });
     draw();
-    document.body.append(box);
+    // 放进底部讲解条里（盖掉讲解条内容、进度条、产品小卡，选完 / 取消再还原）
+    panel.classList.add("lib-picking");
+    stages.hidden = prevBtn.hidden = nextBtn.hidden = true;
+    detail.innerHTML = "";
+    detail.append(box);
   }
   // 11-19 用户：左侧小面板快速切换（不用每次点「原本状态」一步步选）：布置方式 / 放在哪 / 通讯线通道，点了直接换，场景跟着变
   const side = document.createElement("div");
@@ -206,7 +236,7 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
   document.body.append(side);
   function renderSide() {
     const P = S.seq && PLANS[S.seq];
-    side.hidden = !(LIB.open && P?.choice);
+    side.hidden = !(LIB.open && P?.choice && S.picked[S.seq]);
     if (side.hidden) return void (side.innerHTML = "");
     const c = P.choice, chI = S.ch[S.seq] ?? 0, ch = c.opts[chI];
     const ord = (c.order ?? []).map((k) => c.opts.findIndex((o) => o.key === k)).filter((i) => i >= 0);
@@ -227,8 +257,27 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
       const st = thenOf(P, P.choice.opts[S.ch[S.seq] ?? 0]).find((x) => x.set === set), o = st.opts[i];
       if (set === "tab") { S.tab[S.seq] = o.v; if (o.mount) S.mount[S.seq] = o.mount; } else S.tray[S.seq] = o.v;
     }
+    S.picked[S.seq] = true;
     apply({ move: false });
   });
+  // 「▶ 播放演示」：从第一块到最后一块按顺序播完整动画（有动画的块播完再翻下一块，没有动画的停 3 秒）；点块、点小步骤、再点按钮都会停
+
+  function stopShow() { if (!SHOW.on) return; SHOW.on = false; SHOW.run++; apply({ move: false }); }
+  async function playShow() {
+    const P = PLANS[S.seq], run = ++SHOW.run;
+    SHOW.on = true;
+    for (const n of blocksOf(P)) {
+      if (run !== SHOW.run) return;
+      S.stage = n; S.step = 0; apply();
+      await new Promise((r) => setTimeout(r, 1600));
+      if (run !== SHOW.run) return;
+      const st = stageOf(P, n);
+      if (st.play) { try { await onPlay(LIB, -1, { show: true }); } catch (err) { console.warn("方案库：播放出错，已跳过：", err); } }
+      else await new Promise((r) => setTimeout(r, 3000));
+      await new Promise((r) => setTimeout(r, 800));
+    }
+    if (run === SHOW.run) { SHOW.on = false; apply({ move: false }); }
+  }
   function select(seq) {
     if (!PLANS[seq]) return;
     S.seq = seq;
@@ -298,14 +347,19 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
     const t = e.target;
     // 点小步骤：从这一步开始播（11-17 用户）
     const sb = t.closest("[data-lib-sub]");
-    if (sb) { try { onPlay(LIB, Number(sb.dataset.libSub)); } catch (err) { console.warn("方案库：播放出错，已跳过：", err); } return; }
+    if (sb) { stopShow(); try { onPlay(LIB, Number(sb.dataset.libSub), { only: true }); } catch (err) { console.warn("方案库：播放出错，已跳过：", err); } return; }
+    if (t.closest("[data-lib-show]")) return void (SHOW.on ? stopShow() : playShow());
+    if (t.closest("[data-lib-stepback]")) { const P0 = PLANS[S.seq]; stopShow(); return void askChoice(P0, P0.choice.stage ?? 1, S.ch[S.seq] ?? 0, true); }
+    if (t.closest("[data-lib-rechoose]")) { const P0 = PLANS[S.seq]; stopShow(); return void askChoice(P0, P0.choice.stage ?? 1); }
+    const pre = t.closest("[data-lib-pre]");
+    if (pre) { const P0 = PLANS[S.seq]; return void askChoice(P0, P0.choice.stage ?? 1, Number(pre.dataset.libPre)); }
     const st = t.closest("[data-lib-stage]");
     // 点进度条上的块：有动画的块（stages[n].play）点了就播（11-12 用户：点「原本状态」才开始播；打开页面、左右翻块不播）
     if (st) {
       const P0 = PLANS[S.seq], n0 = Number(st.dataset.libStage);
-      if (P0?.choice && P0.choice.stage === n0) return void askChoice(P0, n0); // 先弹框选「集中 / 分布」，选了再播
-      setStage(n0);
-      if (stageOf(PLANS[S.seq], S.stage).play) try { onPlay(LIB); } catch (err) { console.warn("方案库：播放出错，已跳过：", err); }
+      stopShow();
+      apply.last = null; // 11-19 用户：再点一次「原本状态」（已经在这一块）也重新自动播第 1 步
+      setStage(n0); // 11-19 用户：点块只翻过去，不播；点下面的小步骤才播那一步
       return;
     }
     const mtb = t.closest("[data-lib-mt]");
@@ -366,6 +420,8 @@ export function mountLibrary({ PLANS, fly = () => {}, onChange = () => {}, onPla
   new ResizeObserver(panelTop).observe(panel);
   panelTop();
 
-  window.__lib = { open, close, select, setStage, setStep, setWay, back, fwd, setSub, S, LIB };
+  // 混合：点产品小卡切 A03FG / S75G（换讲解、动画，不换块）
+  function setProd(i) { if (!S.seq || (S.sub[S.seq] ?? 0) === i) return false; S.sub[S.seq] = i; apply({ move: false }); return true; }
+  window.__lib = { open, close, select, setStage, setStep, setWay, back, fwd, setSub, setProd, S, LIB };
   return { open, close, renderKit, get isOpen() { return LIB.open; } };
 }

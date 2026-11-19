@@ -859,3 +859,47 @@ body.lib-open .demo-cap b { font-size: 14px; }
 .lib-side-g button:hover{border-color:#0151A4}
 .lib-side-g button.on{background:#0151A4;border-color:#0151A4;color:#fff}
 .lib-side-g button:disabled{opacity:.4;cursor:not-allowed}
+
+/* 11-19：一开始底部只有选择项；讲解条上加「▶ 播放演示」「重新选择」 */
+.lib-pick{display:flex;flex-direction:column;gap:10px;padding:4px 2px}
+.lib-pick>b{font-size:15px;color:#111}
+.lib-pick-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lib-pick-opts button{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:10px 12px;border:1.5px solid #dde3ea;border-radius:10px;background:#fff;cursor:pointer}
+.lib-pick-opts button b{font-size:16px;color:#0151A4}
+.lib-pick-opts button small{font-size:12px;line-height:1.45;color:#555}
+.lib-pick-opts button:hover{border-color:#0151A4;background:#E7EFF9}
+.lib-pick-opts button:disabled{opacity:.45;cursor:not-allowed;background:#f4f5f6}
+body.lib-open .fs-panel.lib-picking{grid-template-columns:minmax(0,1fr)}
+.lib-showbtn,.lib-rechoose{margin-left:10px;height:24px;padding:0 10px;border:0;border-radius:6px;font-size:12px;cursor:pointer}
+.lib-showbtn{background:#0151A4;color:#fff}
+.lib-showbtn.on{background:#e0372b}
+.lib-rechoose{background:#eef1f4;color:#333;margin-left:6px}
+
+/* 11-19 用户：场景太卡，方案库里删掉右侧控制面板 */
+body.lib-open .vp{display:none!important}
+.lib-picking [data-kit]{display:none}
+
+/* 11-19：选择放在底部讲解条里 */
+.lib-choice.lib-choice-inline{position:static;inset:auto;display:block;background:none;z-index:auto}
+.lib-choice-inline .lib-choice-card{width:100%;padding:4px 2px;box-shadow:none;background:none;border-radius:0}
+.lib-choice-inline .lib-choice-card h3{font-size:15px;margin:0 0 10px}
+.lib-choice-inline .lib-choice-x{right:0;top:-2px}
+.lib-choice-inline .lib-choice-opts button{padding:10px 12px}
+.lib-choice-inline .lib-choice-back{margin-top:10px}
+
+/* 11-19 混合：选中的产品小卡 */
+body.lib-open .fs-panel .pcard.on{outline:2px solid #0151A4;background:#E7EFF9}
+
+/* 11-19：柜子升级标签（替掉黄色换柜标签） */
+.tag.tag-cabup{background:#0151A4!important;color:#fff!important;font-size:16px;font-weight:700;padding:6px 14px;border-radius:8px;box-shadow:0 0 0 6px rgba(42,155,255,.3);animation:cabup 1.6s ease-out}
+.tag.tag-cabup b{color:#9fd3ff;font-size:18px}
+@keyframes cabup{0%{opacity:0;box-shadow:0 0 0 0 rgba(42,155,255,.6)}30%{opacity:1;box-shadow:0 0 0 14px rgba(42,155,255,.35)}100%{box-shadow:0 0 0 6px rgba(42,155,255,.3)}} /* 不能动 transform：CSS2D 标签靠 transform 定位 */
+
+/* 11-19 用户：方案库里只留空调相关标识 */
+body.lib-open .tag.tag-env{display:none!important}
+
+/* 11-19 用户：配套数量外机号牌小一点 */
+.tag.tag-unitno{font-size:10px!important;padding:1px 5px!important;line-height:1.3!important;border-radius:4px!important}
+.tag.tag-unitno b{font-size:10px!important}
+
+.lib-pbody .lib-tabs .lib-stepback{background:#eef1f4;color:#0151A4;font-weight:600}
