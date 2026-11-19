@@ -6,12 +6,13 @@
 import { useEffect, useState } from "react";
 import { apiUrl, siteUrl } from "../../app/base.ts";
 import { checkLogin, toLogin } from "../../app/login-guard.ts";
+import { devHeader } from "./device.js";
 
 const SHARE = new URLSearchParams(location.search).has("s"); // 客户分享页：本来就没登录，不跳登录页
 
-// 改东西的请求一律 POST + JSON + X-BBX 头（接口按这个和 Origin 防跨站提交）
+// 改东西的请求一律 POST + JSON + X-BBX 头（接口按这个和 Origin 防跨站提交）；X-BBX-Dev 是这台设备（操作记录的「设备」一列，device.js）
 export async function api(path, body) {
-  const r = await fetch(apiUrl(path), body === undefined ? { credentials: "same-origin" } : { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-BBX": "1" }, body: JSON.stringify(body) });
+  const r = await fetch(apiUrl(path), body === undefined ? { credentials: "same-origin" } : { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-BBX": "1", ...(await devHeader()) }, body: JSON.stringify(body) });
   let j = {};
   try {
     j = await r.json();

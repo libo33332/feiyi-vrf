@@ -24,14 +24,32 @@ export function Modal({ title, onClose, children }) {
   );
 }
 
-function PasswordForm({ onDone }) {
+// 密码框：右边一个小眼睛，点了显示输入的内容、再点藏起来（11-19 用户「加上可以看到填写密码的功能」）
+function PwInput({ label, ...p }) {
+  const [show, setShow] = useState(false);
+  return (
+    <span className="relative block">
+      <input {...p} type={show ? "text" : "password"} placeholder={label} aria-label={label} className={field + " pr-11"} required spellCheck={false} autoCapitalize="off" />
+      <button type="button" onClick={() => setShow(!show)} aria-label={show ? `隐藏${label}` : `显示${label}`} aria-pressed={show} title={show ? "隐藏密码" : "显示密码"} className="absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center rounded-r-lg text-zinc-400 hover:text-zinc-700">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+          <circle cx="12" cy="12" r="3" />
+          {show && <path d="M4 4l16 16" />}
+        </svg>
+      </button>
+    </span>
+  );
+}
+
+// min：新密码最少几位，接口 auth/me 给的（server/auth.mjs 的 PW_MIN，11-19 起 8 位）；老接口没给就按 8
+function PasswordForm({ onDone, min = 8 }) {
   const [f, setF] = useState({ old: "", password: "", again: "" });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
     if (f.password !== f.again) return setMsg("两次输的新密码不一样");
-    if (f.password.length < 10) return setMsg("新密码至少 10 位");
+    if (f.password.length < min) return setMsg(`新密码至少 ${min} 位`);
     setBusy(true);
     try {
       await api("auth/password", { old: f.old, password: f.password });
@@ -45,9 +63,9 @@ function PasswordForm({ onDone }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <form onSubmit={submit} className="grid gap-3">
-      <input type="password" autoComplete="current-password" placeholder="原密码" value={f.old} onChange={set("old")} className={field} required />
-      <input type="password" autoComplete="new-password" placeholder="新密码（至少 10 位）" value={f.password} onChange={set("password")} className={field} required />
-      <input type="password" autoComplete="new-password" placeholder="再输一次新密码" value={f.again} onChange={set("again")} className={field} required />
+      <PwInput label="原密码" autoComplete="current-password" value={f.old} onChange={set("old")} />
+      <PwInput label={`新密码（至少 ${min} 位）`} autoComplete="new-password" value={f.password} onChange={set("password")} />
+      <PwInput label="再输一次新密码" autoComplete="new-password" value={f.again} onChange={set("again")} />
       <p className="m-0 min-h-5 text-[13px] text-red-600">{msg}</p>
       <button disabled={busy} className="h-10 cursor-pointer rounded-lg bg-zinc-900 text-sm font-semibold text-white hover:bg-black disabled:opacity-50">改密码</button>
       <p className="m-0 text-xs text-zinc-500">改好以后，别的电脑、手机上登录的都会退出。</p>
@@ -114,7 +132,7 @@ export default function Account({ me, onAdmin }) {
               </button>
             </div>
           ) : (
-            <PasswordForm onDone={() => setDone(true)} />
+            <PasswordForm min={me.pwMin} onDone={() => setDone(true)} />
           )}
         </Modal>
       )}

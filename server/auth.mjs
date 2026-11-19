@@ -308,10 +308,22 @@ function seedNotes() {
 }
 
 const ipOf = (req) => String(req.headers["x-real-ip"] || req.socket.remoteAddress || "").slice(0, 64); // 只听本机，X-Real-IP 只会是 nginx 设的
+// 设备（11-19 用户「操作记录的 ip 不如直接检测设备的型号」）：网页认好放在 X-BBX-Dev 头里（src/home/device.js，中文编过码）；
+// 没带这个头的（下载备份这类 GET）记 User-Agent 原文，后台显示时再认。只给管理员看个参考，浏览器能改，不当安全依据（IP 照旧记）
+const devOf = (req) => {
+  let d = "";
+  try {
+    d = decodeURIComponent(String(req.headers["x-bbx-dev"] || ""));
+  } catch {
+    /* 编码不对：当没带 */
+  }
+  return d.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 80);
+};
 function audit(req, user, act, detail = {}) {
   try {
     if (existsSync(AUDIT) && statSync(AUDIT).size > 5 * 1024 * 1024) renameSync(AUDIT, AUDIT + ".1"); // 超过 5 MB 换一个新文件，旧的留一份 audit.log.1
-    appendFileSync(AUDIT, JSON.stringify({ t: new Date().toISOString(), ip: ipOf(req), who: user?.username ?? null, act, ...detail }) + "\n", { mode: 0o600 });
+    const dev = devOf(req), ua = dev ? "" : String(req.headers["user-agent"] || "").slice(0, 200);
+    appendFileSync(AUDIT, JSON.stringify({ t: new Date().toISOString(), ip: ipOf(req), ...(dev && { dev }), ...(ua && { ua }), who: user?.username ?? null, act, ...detail }) + "\n", { mode: 0o600 });
   } catch (e) {
     console.error("写操作记录失败", e);
   }
@@ -347,9 +359,12 @@ async function pwOk(pw, rec) {
   return k.length === h.length && timingSafeEqual(k, h);
 }
 const DUMMY = hashPw(randomBytes(12).toString("hex")); // 账号不存在时拿它算一遍，耗时和真账号一样
+// 新密码的长度（11-19 用户「修改密码至少 8 位就可以」，原来 10 位）：只在这里定，auth/me 把 pwMin 带给网页，改密码的框按它提示。
+// 库里只存散列，不存长度规矩，已有的密码（不管几位）照旧能登录，不用迁移
+const PW_MIN = 8, PW_MAX = 128;
 function newPw(v) {
   const s = String(v ?? "");
-  if (s.length < 10 || s.length > 128) throw err(400, "密码要 10～128 位");
+  if (s.length < PW_MIN || s.length > PW_MAX) throw err(400, `密码要 ${PW_MIN}～${PW_MAX} 位`);
   return s;
 }
 // 后台给的初始密码 / 重置密码：14 位，去掉 0 O 1 l I 这些容易看错的
@@ -529,7 +544,7 @@ const ROUTES = {
     const settings = { requireLogin: !!db.settings.requireLogin, showPrices: !!db.settings.showPrices };
     if (!w) return send(res, 401, { settings });
     const { role, pages, showPrice, canShare, admin, notes } = w.perm;
-    return { user: { username: w.user.username, name: w.user.name }, role: { name: role.name }, perms: { pages, showPrice, canShare, admin, notes }, settings };
+    return { user: { username: w.user.username, name: w.user.name }, role: { name: role.name }, perms: { pages, showPrice, canShare, admin, notes }, settings, pwMin: PW_MIN };
   },
   "POST /api/auth/login": async ({ req, res, b }) => {
     const name = str(b.username, 40).toLowerCase(), ip = ipOf(req);
@@ -851,12 +866,44 @@ const server = createServer(async (req, res) => {
 });
 seedNotes(); // 放在这里：要等上面的操作记录（audit）那些都准备好
 // 第一个管理员：库里还没有账号时自动建 admin，初始密码 1（2026-11-12 用户定「直接建一个 admin，密码是 1，先用着」）。
-// 只在一个账号都没有时建一次；建好以后改密码、加别的账号都在网页里做（新密码照旧要 10 位以上）。
+// 只在一个账号都没有时建一次；建好以后改密码、加别的账号都在网页里做（新密码照旧要 PW_MIN 位以上，11-19 起 8 位）。
 if (!db.users.length) {
   await newUser({ username: "admin", name: "管理员", roleId: "admin" }, "1");
   audit({ headers: {}, socket: {} }, null, "自动建管理员", { target: "admin" });
   console.log("[bbx-api] 库里还没有账号，已自动建管理员 admin（初始密码见 server/auth.mjs 开头注释），登录后请在右上角「修改密码」改掉");
 }
+// 带账号上线（11-19 用户「把测试环境的 test1 也带上一块部署」）：线上数据目录上传账号写不进去、也不该整库覆盖，
+// 所以要带账号时临时放一个 server/users-seed.json（不进 git），重启时导入一次，导完就从服务器上删掉。
+//   格式 [{ username, name, role: 角色名, pw: { N, r, p, salt, hash } }]：只放散列、不放密码原文；
+//   库里已有这个账号名的不动（不会改掉别人改过的密码）；角色按名字找，找不到、或是管理员角色的都不导（这个口子不能用来加管理员）。
+function seedUsers() {
+  const f = ENV.BBX_SEED_USERS ?? join(HERE, "users-seed.json");
+  if (!existsSync(f)) return;
+  let list;
+  try {
+    list = JSON.parse(readFileSync(f, "utf8"));
+  } catch (e) {
+    return console.error("[bbx-api] users-seed.json 读不了，没导入账号", e.message);
+  }
+  for (const x of Array.isArray(list) ? list : []) {
+    const un = str(x?.username, 40).toLowerCase();
+    const role = db.roles.find((r) => r.name === x?.role);
+    const pw = x?.pw;
+    if (!/^[a-z0-9][a-z0-9_.-]{1,31}$/.test(un) || !role || role.admin || !pw?.salt || !pw?.hash || !(pw.N >= 2 ** 14 && pw.r >= 8 && pw.p >= 1)) {
+      console.warn(`[bbx-api] users-seed.json：${un || "（没写账号）"} 没导入（账号名不对、角色「${x?.role}」不存在或是管理员、或散列不全）`);
+      continue;
+    }
+    if (db.users.some((u) => u.username === un)) {
+      console.log(`[bbx-api] users-seed.json：${un} 库里已经有了，没动`);
+      continue;
+    }
+    db.users.push({ id: tok().slice(0, 12), username: un, name: str(x.name, 20) || un, roleId: role.id, pct: null, disabled: false, createdAt: Date.now(), pw: { N: +pw.N, r: +pw.r, p: +pw.p, salt: String(pw.salt), hash: String(pw.hash) } });
+    save();
+    audit({ headers: {}, socket: {} }, null, "导入账号", { target: un, role: role.name });
+    console.log(`[bbx-api] users-seed.json：已导入账号 ${un}（角色 ${role.name}）`);
+  }
+}
+seedUsers(); // 放在自动建 admin 后面：空库照旧先有 admin
 server.listen(PORT, HOST, () => {
   console.log(`[bbx-api] 在 http://${HOST}:${PORT} 运行（数据 ${DATA}，网址 ${ORIGINS[0]}，${SECURE ? "线上" : "本机"}模式）`);
 });

@@ -6,6 +6,7 @@
 import "../home/home.css";
 import logo from "../home/logo.svg";
 import { ROOT, apiUrl } from "../../app/base.ts";
+import { devHeader } from "../home/device.js";
 
 try {
   document.documentElement.classList.toggle("dark", (localStorage.theme || "light") === "dark");
@@ -29,7 +30,7 @@ const DEAD_SHARE = /[?&]s=/.test(NEXT);
 
 async function call(path, body) {
   try {
-    const r = await fetch(apiUrl(path), body ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-BBX": "1" }, body: JSON.stringify(body) } : { credentials: "same-origin" });
+    const r = await fetch(apiUrl(path), body ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-BBX": "1", ...(await devHeader()) }, body: JSON.stringify(body) } : { credentials: "same-origin" });
     return { s: r.status, j: await r.json().catch(() => ({})) };
   } catch {
     return { s: 0, j: {} };
