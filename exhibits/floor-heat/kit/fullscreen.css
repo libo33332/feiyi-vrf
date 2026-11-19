@@ -491,3 +491,24 @@ body.lib-open .lib-nest .it i { background: #7ea6d6; }
 
 /* 16 号加的：方案库里藏掉右侧设备索引（01 没有这个） */
 body.lib-open .dev-index { display: none !important; }
+/* ③ 节能效益「▶ 演示原理」（2026-11-19 用户：跟 01 第 2 条看齐，样式照 01 的 kit/fullscreen.css）：进 ③ 是放完的样子，讲解条第一行一个实心飞奕蓝按钮，
+   点了讲解条挪到画面中上方（plan-library.js 的 demoPlace 算好 --demo-top / --demo-x / --demo-w），顶上那行、装法切换、产品小卡、①～⑤ 进度都藏掉，
+   只剩「第 n / N 步」+ 一句讲解 + 右上角小的「结束演示 ×」，左右两个按钮变小、是演示的上一步 / 下一步 */
+.lib-fxplay { display: inline-flex; align-items: center; gap: 6px; height: 26px; margin-left: 10px; padding: 0 12px; border: 0; border-radius: 999px; background: #0151a4; color: #fff;
+  font: inherit; font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; vertical-align: middle; transition: background 0.15s; }
+.lib-fxplay svg { width: 10px; height: 10px; }
+.lib-fxplay:hover { background: #003f82; }
+.lib-fxplay:focus-visible { outline: 2px solid #0151a4; outline-offset: 2px; }
+body.lib-open .fs-panel.lib-demo { top: var(--demo-top, 70px); bottom: auto; left: var(--demo-x, 50%); width: var(--demo-w, min(760px, calc(100% - 32px))); max-height: 40vh;
+  grid-template-columns: 34px minmax(0, 1fr) 34px; grid-template-areas: "prev body next"; column-gap: 12px; row-gap: 0; padding: 8px 10px; border-radius: 14px; }
+.fs-panel.lib-demo > .lib-round { width: 34px; height: 34px; font-size: 19px; }
+.fs-panel.lib-demo > .lib-prev { grid-area: prev; }
+.fs-panel.lib-demo > .lib-next { grid-area: next; }
+.fs-panel.lib-demo > .kit, .fs-panel.lib-demo > .lib-stages, .fs-panel.lib-demo .lib-pbody > .lib-eye, .fs-panel.lib-demo .lib-ways { display: none !important; }
+.fs-panel.lib-demo .lib-pbody .lib-say { margin: 0; font-size: 15px; line-height: 1.5; text-wrap: pretty; }
+.lib-say-k { margin-right: 6px; color: #0151a4; font-size: 12px; font-weight: 600; }
+.lib-fxend { display: none; }
+.fs-panel.lib-demo .lib-fxend { display: inline-flex; float: right; align-items: center; height: 22px; margin: 0 0 0 12px; padding: 0 9px; border: 0; border-radius: 999px;
+  background: rgba(24, 24, 27, 0.06); color: #52525b; font: inherit; font-size: 12px; line-height: 1; white-space: nowrap; cursor: pointer; }
+.fs-panel.lib-demo .lib-fxend:hover { background: rgba(24, 24, 27, 0.12); color: #18181b; }
+body.lib-fxdemo .tag.tag-cabinet { visibility: hidden !important; } /* 演示中柜子 / 箱子的「点击开门」牌收起（同 01） */
