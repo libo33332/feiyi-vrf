@@ -587,7 +587,7 @@ export default function planA7(ctx) {
       },
       {
         key: 'new',
-        name: '新加变频柜',
+        name: '新加飞奕箱', // 11-19 用户：和前四个标准小场景一样叫「新加飞奕箱」（原来叫「新加变频柜」；新柜子门上贴飞奕标）
         stages: {
           2: { say: '配电室 5# 柜有原来的冷冻泵电源；旁边 4# 柜南边空着，留给新变频柜（和原有柜子一排）；总管上有位置装温度传感器。', keys: ['p7Fix', 'p7Slots', 'p7Site'], cam: 'p7site', tour: [{ label: '新变频柜预留位', cam: 'p7site', hold: 3.4 }, hdrStop] },
           3: { say: '新加一台变频柜（门上贴飞奕标）：常用泵每台一个变频器，每 2 台水泵一个 FQ24，柜里配一个开关电源；柜门每台变频器一个转换开关；再加两支温度传感器。', keys: ['vcBox', 'vc', 'vpw', 'vmo', 'vfq', 'v485', 'tS', 'tSw', 'p7Rule', 'p7RuleSen'], doors: ['vfdc'], cam: 'p7cab', tour: [{ label: '新变频柜', cam: 'p7cab', hold: 3.6 }, { label: '总管上的温度传感器', cam: 'p7hdr' }] },
