@@ -12,6 +12,7 @@ import { block, cyl, pipe, mat, M as MAT, SUP, RET } from '../kit/equipment.js';
 import { screenDraw } from '../chiller-panels.js';
 import { cloneVisual } from '../lib-icons.js';
 import { tempSensor } from './a7-parts.js';
+import { loc1, B1, PD } from './loc-tag.js'; // 牌子先写在哪（11-17）
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 
@@ -149,10 +150,11 @@ export function pumpRow(ctx, { modes, inCab = () => true, sysZ = 5.1, detail = (
     shell(g, CAB.w, CAB.h, CAB.d);
     const cz = -CAB.d / 2 + 0.016, zw = cz + 0.05, FY = 0.42, K = 1.8; // 产品背面的 z、柜里线的 z、FQ24 底边高、倍数
     const vfds = [-0.13, 0.13].map((x) => put(g, '变频器', 2.0, [x, 0.9, cz]));
-    put(g, 'FQ24', K, [-0.06, FY, cz]);
-    psu75(g, [-0.2, FY + 0.129 * K / 2, cz], K, [[-0.06 - 0.026 * K, FY + 0.102 * K, cz + 0.03]]); // 电源顶上 24V → FQ24 顶上 DC24V
-    const w1 = pipe(g, [[-0.06 - 0.004 * K, FY + 0.102 * K, zw], [-0.06 - 0.004 * K, 0.8, zw], [0.13, 0.8, zw], [0.13, 0.9, zw]], 0.005, GREEN); // 485：FQ24「下行」→ 两台变频器（手拉手）
-    const w2 = pipe(g, [[-0.13, 0.8, zw], [-0.13, 0.9, zw]], 0.005, GREEN);
+    const FX = -0.106; // FQ24 中心 x：紧挨着电源右边（隔 6 mm；2026-11-16 照 ④ 4# 柜里「电源、FQ24 挨着」改，原来 -0.06，中间空 4.6 cm）
+    put(g, 'FQ24', K, [FX, FY, cz]);
+    psu75(g, [-0.2, FY + 0.129 * K / 2, cz], K, [[FX - 0.026 * K, FY + 0.102 * K, cz + 0.03]]); // 电源顶上 24V → FQ24 顶上 DC24V
+    const w1 = ctx.wire(g, [[FX - 0.001 * K, FY + 0.102 * K, zw], [FX - 0.001 * K, 0.8, zw], [0.13, 0.8, zw], [0.13, 0.9, zw]], 0.005, GREEN); // 485：FQ24「下行」插头（11-17 照接线图在 x −1 mm）→ 两台变频器（手拉手）
+    const w2 = ctx.wire(g, [[-0.13, 0.8, zw], [-0.13, 0.9, zw]], 0.005, GREEN); // 11-17 照规矩用 ctx.wire（原来 pipe）
     return { g, top: CAB.h, west: [vfds[0], w2] }; // west：西边那台变频器和它那一小段 485（单数台的最后一个柜只有一台泵时收起）
   }
   // 方式二：新加的飞奕箱（落地小箱，示意；③④ 里是挂墙的）——上面 FQ24，下面空气开关、75W开关电源
@@ -204,9 +206,11 @@ export function pumpRow(ctx, { modes, inCab = () => true, sysZ = 5.1, detail = (
     if (sl.key === key) return;
     for (const w of sl.wires ?? []) (G.remove(w), w.geometry.dispose());
     sl.key = key;
+    // 11-17（01-2 走查：「一根绿线竖着冒出来，在半空拐了个弯」）：原来先升到 1.95 m 再横过去落进箱顶，箱顶上方竖着一大截、在半空拐弯。
+    //   改成贴着箱 / 柜顶上面一点走（高出箱顶 8～14 cm，每个水系统、每根线错开），横平竖直落进箱顶；ctx.wire 圆弧拐角
     sl.wires = sl.exits.map(([ex, ey, dz], i) => {
-      const x0 = sysX(s) + ex, y = 1.95 + 0.06 * s + i * 0.03, z0 = sysZ + dz, z1 = PZ - 0.06 + i * 0.05;
-      return pipe(G, [[x0, ey, z0], [x0, y, z0], [x0, y, z1], [bx + i * 0.012, y, z1], [bx + i * 0.012, top, z1]], WR, GREEN);
+      const x0 = sysX(s) + ex, y = top + 0.08 + 0.03 * s + i * 0.02, z0 = sysZ + dz, z1 = PZ - 0.06 + i * 0.05;
+      return ctx.wire(G, [[x0, ey, z0], [x0, y, z0], [x0, y, z1], [bx + i * 0.012, y, z1], [bx + i * 0.012, top, z1]], WR, GREEN);
     });
   }
   const S = { slots: [], st: [], sys: [], frames: 0, hid: false, built: false };
@@ -265,15 +269,15 @@ export function pumpRow(ctx, { modes, inCab = () => true, sysZ = 5.1, detail = (
       const pumps = single ? `${2 * j + 1}#` : `${2 * j + 1}#、${2 * j + 2}#`;
       // 两行都压在 150 像素以内：⑥ 讲解条占了大半屏，镜头被高度卡住，相邻两个柜在画面上只隔一百七八十像素
       //   3 个柜以上（5 台泵起）间距更小，缩成一行「FQ24 × 1 · 泵 n#、m#」（柜里装什么看讲解条和清单）
-      html(st.tag, nst > 2 ? `<b>FQ24 × 1</b> · 泵 ${pumps}` : cab ? `<b>原有变频柜</b> · 泵 ${pumps}<br>加装 FQ24 + 75W开关电源` : `<b>飞奕箱</b> · 泵 ${pumps}<br>空开 + 75W开关电源 + FQ24`);
+      html(st.tag, nst > 2 ? `<b>FQ24 × 1</b> · 泵 ${pumps}` : cab ? `${loc1(PD, `<b>原有变频柜</b> · 泵 ${pumps}`)}<br>加装 FQ24 + 75W开关电源` : `${loc1(PD, `<b>飞奕箱</b> · 泵 ${pumps}`)}<br>空开 + 75W开关电源 + FQ24`);
     });
     sum.userData.hidden = !(live && !full);
-    if (live && !full) html(sum, cab ? `<b>原有变频柜 × ${nst}</b> · 每 2 台泵一个<br>加装 FQ24 + 75W开关电源` : `<b>飞奕箱 × ${nst}</b> · 每 2 台泵一个<br>空气开关 + 75W开关电源 + FQ24`);
+    if (live && !full) html(sum, cab ? `${loc1(PD, `<b>原有变频柜 × ${nst}</b> · 每 2 台泵一个`)}<br>加装 FQ24 + 75W开关电源` : `${loc1(PD, `<b>飞奕箱 × ${nst}</b> · 每 2 台泵一个`)}<br>空气开关 + 75W开关电源 + FQ24`);
     S.sys.forEach((sl, s) => {
       const on = live && s < ns;
       sl.g.visible = on;
       sl.tag.userData.hidden = !on;
-      html(sl.tag, full ? `<b>水系统 ${s + 1}</b> · 温度传感器 × 2` : `<b>水系统 ${s + 1}</b>`);
+      html(sl.tag, full ? loc1(`${B1} · 总管`, `<b>水系统 ${s + 1}</b> · 温度传感器 × 2`) : loc1(`${B1} · 总管`, `<b>水系统 ${s + 1}</b>`));
       if (on) wireSys(sl, s, m, cab);
       for (const w of sl.wires ?? []) w.visible = on;
     });

@@ -39,9 +39,9 @@ const ORANGE = "#ffa62b"; // 云平台下发：橙色飞线，和上云的蓝色
 export const WIRE_R = 0.007; // 场景里走的线（同 01：别画太粗，像水管）
 
 // 方案库的运行状态（plan-library.js 写，三维件读），字段和 01 一样：open 在不在方案库；plan 现在的方案；stage 第几块（方案文件里的编号 1～6）；
-// installed 装好了哪些步骤键；anim 这一步正在装的步骤键；fx 在看节能效益，fxT 放到第几秒，fxDone 放完了；way 当前装法；qty ⑥ 填的数
+// installed 装好了哪些步骤键；anim 这一步正在装的步骤键；fx 在看节能效益，fxT 放到第几秒，fxCap 这一站放到第几秒停住，fxDone 放完了；way 当前装法；qty ⑥ 填的数
 // pending / camReady：安装这一步要装的件，等镜头到位（camReady）再放进 installed（plan-library.js）；INSTALL_EASE：安装时产品件落下的快慢（秒）
-export const LIB = { open: false, installed: new Set(), fx: false, plan: null, anim: new Set(), pending: null, camReady: true, preview: false, fxT: 0, fxDone: false, stage: 1, handOn: false };
+export const LIB = { open: false, installed: new Set(), fx: false, plan: null, anim: new Set(), pending: null, camReady: true, preview: false, fxT: 0, fxCap: Infinity, fxDone: false, stage: 1, handOn: false };
 export const INSTALL_EASE = (key) => () => (LIB.stage === 4 && LIB.anim.has(key) ? 0.55 : 0.18); // 正在装的这一步慢一点（约 1.5 秒到位），别的照旧
 
 export function buildLibF(X, ctx0) {
@@ -183,7 +183,7 @@ export function buildLibF(X, ctx0) {
     if (CLOUDV.distanceToSquared(new V3(...at)) > 1e-6) CLOUDV.set(...at);
     // ⑤ 节能效益计时
     const fxOn = LIB.open && LIB.fx && !!P?.v2;
-    if (fxOn) LIB.fxT += dt;
+    if (fxOn) LIB.fxT = Math.min(LIB.fxT + dt, LIB.fxCap ?? Infinity); // fxCap：节能效益一站一站点着看，放到这一站结束就停住（plan-library.js 的 fxStation）
     LIB.fxDone = fxOn && LIB.fxT >= (P.fx?.dur ?? 3.4);
   };
   window.__libF = { ITEMS }; // 调试：方案库的非产品件

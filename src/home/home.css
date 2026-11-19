@@ -55,3 +55,8 @@
 .bbx-glide.quiet .glide-select__trigger:not(:disabled):hover,
 .bbx-glide.quiet .glide-select__trigger:not(:disabled)[aria-expanded="true"] { background: var(--color-zinc-100); }
 .bbx-glide .glide-select__menu { box-shadow: 0 8px 24px rgb(0 0 0 / 0.12), 0 0 0 1px var(--color-zinc-200); }
+
+/* 后台右边拉出的抽屉（Admin.jsx 的 Drawer，2026-11-18 内部资料改用抽屉编辑） */
+.bbx-drawer { animation: bbx-drawer-in 0.18s ease-out; }
+@keyframes bbx-drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bbx-drawer { animation: none; } }

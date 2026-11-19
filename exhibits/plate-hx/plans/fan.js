@@ -223,7 +223,8 @@ export default function buildFan(ctx, meta) {
   const bxOB = (up = 0) => box3([F.ob[0] - OBD.w / 2 - 0.05, F.ob[1] - 0.05, WZ], [F.ob[0] + OBD.w / 2 + 0.05, F.ob[1] + OBD.h + up, WZ + OBD.d + 0.05]);
   const bxNB = (up = 0) => box3([F.nb[0] - NBD.w / 2 - 0.05, F.nb[1] - 0.05, WZ], [F.nb[0] + NBD.w / 2 + 0.05, F.nb[1] + NBD.h + up, WZ + NBD.d + 0.05]);
   const fansBox = () => box3([PF.x - 0.6, SF.y - 0.5, WZ], [SF.x + 0.5, PF.y + 0.5, WZ + 0.6]);
-  VIEW.fRoom = () => ({ box: union(box3(...SITE.heatBox.boiler), fansBox(), bxOB(0.2)), dir: [0.2, 0.28, 1] });
+  // 全景（2026-11-17 用户：镜头少动、别来回跑——平时停在一个固定的全景，管路、走线、阀门、传感器都在全景里看；只有箱子 / 柜子里面才聚焦，看完拉回全景）：锅炉、送排风机、探测器、原有配电箱和新箱子位置都框进来，各块各步用同一个
+  VIEW.fRoom = () => ({ box: union(box3(...SITE.heatBox.boiler), fansBox(), bxOB(0.2), bxNB(0.2), ptBox([F.det[0], F.det[1], WZ + 0.1], 0.3)), dir: [0.2, 0.28, 1] });
   VIEW.fFans = () => ({ box: union(fansBox(), ptBox([F.det[0], F.det[1], WZ + 0.1], 0.3)), dir: [0.12, 0.12, 1] });
   VIEW.fPF = () => ({ box: union(box3([PF.x - 0.5, PF.y - 0.9, WZ], [PF.x + 0.5, PF.y + 0.5, WZ + 1.4]), ptBox([F.det[0], F.det[1], WZ + 0.1], 0.25)), dir: [0.25, -0.05, 1] });
   VIEW.fSig = () => ({ box: box3([F.boilSig[0] - 0.8, F.boilSig[1] - 0.6, F.boilSig[2] - 0.6], [F.boilSig[0] + 0.8, F.boilSig[1] + 0.7, F.boilSig[2] + 0.5]), dir: [0.35, 0.2, 1] });
@@ -233,16 +234,17 @@ export default function buildFan(ctx, meta) {
   VIEW.fWire = () => ({ box: union(box3([F.det[0] - 0.3, F.boilSig[1] - 0.3, WZ], [F.nb[0] + 0.4, TRY + 0.15, F.boilSig[2] + 0.2]), bxOB(0.1)), dir: [0.15, 0.25, 1] });
 
   // ---------- 文字、步骤 ----------
+  // 安装步骤（2026-11-17）：箱子里的几步排在一起（装 FQ23S、接输出、接电，聚焦箱子），然后全景里拉信号线、调试
   const steps = (way) => {
     const old = way === "old", d = old ? ["fob"] : ["fnb"], dd = old ? ["fob"] : ["fnb", "fob"];
     return [
-      ...(old ? [] : [{ text: "原有风机配电箱旁边的预留位挂一个新的飞奕风机联动箱（门上贴飞奕标），先挂空箱子", show: ["box"], cam: "fBoth", doors: [] }]),
+      ...(old ? [] : [{ text: "原有风机配电箱旁边的预留位挂一个新的飞奕风机联动箱（门上贴飞奕标），先挂空箱子", show: ["box"], cam: "fRoom", doors: [] }]),
       { text: old ? "打开客户原有的风机配电箱，下排空着的导轨上卡 2 台 FQ23S（每 1 台风机一个）和一个 75W开关电源，不另加箱子" : "打开新箱子，往里装 2 台 FQ23S（每 1 台风机一个）和一个 75W开关电源", show: ["fq"], cam: old ? "fOB" : "fNB", doors: d },
-      { text: `锅炉电控箱的运行信号（干接点）拉一根线，沿桥架接到${old ? "配电箱" : "新箱子"}里两台 FQ23S：锅炉一开，两台都知道`, show: ["sig"], cam: "fWire", doors: d },
-      { text: `顶上可燃气体探测器的报警干接点拉一根线，接到管排风机的那台 FQ23S`, show: ["gas"], cam: "fWire", doors: d },
-      { text: old ? "接线：两台 FQ23S 的输出各接一路风机启动回路（柜里短线），原来的手动按钮照样能用" : "接线：新箱子里两台 FQ23S 的输出沿桥架拉到原有配电箱，各接一路风机启动回路，原来的手动按钮照样能用", show: ["out"], cam: old ? "fOB" : "fBoth", doors: dd },
-      { text: old ? "接电：开关电源接配电箱里原有的 220V（断路器下口），转 24V 给 FQ23S" : "接电：从旁边原有配电箱引一路 220V 到新箱子，接开关电源、转 24V", show: ["pw"], cam: old ? "fOB" : "fBoth", doors: d },
-      { text: "调试：开锅炉，送风机、排风机跟着开；按探测器的测试键模拟漏气，排风机强制全开", show: ["go"], cam: "fFans", doors: [] },
+      { text: old ? "接线：两台 FQ23S 的输出各接一路风机启动回路（柜里短线），原来的手动按钮照样能用" : "接线：新箱子里两台 FQ23S 的输出沿桥架拉到原有配电箱，各接一路风机启动回路，原来的手动按钮照样能用", show: ["out"], cam: old ? "fOB" : "fRoom", doors: dd },
+      { text: old ? "接电：开关电源接配电箱里原有的 220V（断路器下口），转 24V 给 FQ23S" : "接电：从旁边原有配电箱引一路 220V 到新箱子，接开关电源、转 24V", show: ["pw"], cam: old ? "fOB" : "fRoom", doors: d },
+      { text: `锅炉电控箱的运行信号（干接点）拉一根线，沿桥架接到${old ? "配电箱" : "新箱子"}里两台 FQ23S：锅炉一开，两台都知道`, show: ["sig"], cam: "fRoom", doors: d },
+      { text: `顶上可燃气体探测器的报警干接点拉一根线，接到管排风机的那台 FQ23S`, show: ["gas"], cam: "fRoom", doors: d },
+      { text: "调试：开锅炉，送风机、排风机跟着开；按探测器的测试键模拟漏气，排风机强制全开", show: ["go"], cam: "fRoom", doors: [] },
     ];
   };
   const FXT = (w) => `锅炉一开 → ${w}里的 FQ23S 收到运行信号 → 送风机、排风机跟着开；漏气时探测器报警 → 排风机强制全开往外排；锅炉停了风机延时关。`;
@@ -266,6 +268,7 @@ export default function buildFan(ctx, meta) {
   });
   const plan = {
     v2: true, mode: M, heat: "boiler", item: "风机",
+    home: "fRoom", pano: ["fRoom"], // 镜头规则见 plan-library.js 的 fly
     cloudAt: SITE.cloudAt,
     roles: { FQ23S: "读锅炉运行信号、燃气报警，输出风机启停；每 1 台风机一个（造型借同系列 FQ23）" },
     stages: {
@@ -287,7 +290,7 @@ export default function buildFan(ctx, meta) {
   function tick(dt, mode) {
     const on = onPlan() && mode === M, st = LIB.stage, fx = on && LIB.fx, t = fx ? LIB.fxT : 0, s4 = st === 4, iS = tourI();
     TT += dt;
-    if (fx && t < lastT - 0.3) { try { const L = window.__lib; if (L) (L.S.tour.auto = true), L.tourGo(0); } catch (err) { console.warn("方案库（送排风）：重放时巡看没能回到开头", err); } }
+    // 时间倒回（再放一遍 / 往回翻一站）由播放条自己切站，这里不用管（2026-11-17 起节能效益一站一站点着看）
     lastT = t;
     const span = (a) => (fx && t > a[0] && t < a[1] ? (t - a[0]) / (a[1] - a[0]) : null);
     const ramp = (a) => (fx ? ease((t - a[0]) / (a[1] - a[0])) : 0);

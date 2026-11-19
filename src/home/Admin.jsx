@@ -4,6 +4,8 @@
 //   价格：一个型号一个价，产品库和方案库配置清单读同一个（详见 Prices 上面的注释）。改了没保存：底部一直浮着「保存 / 撤销」，
 //     tab 上标「N 未保存」，切到别的页、回方案库再回来改动还在，关页面 / 刷新会先问。
 //   分享与设置：上面设置（整站要不要登录、链接几天过期、登录保持几天、数据备份），下面分享链接（默认只看有效的，可搜、可筛）。
+//   内部资料（2026-11-16，11-18 改成按记录）：方案的内部资料（评估节能空间、理想客户、原文备注 / 限制条件……，只给角色开了「能看内部资料」的账号看，客户分享链接里没有），
+//     《方案库整理》表一行一条记录（编号固定，可搜、按绑没绑筛），点一行就地展开：绑 / 解绑首页方案、改各项内容，改了才出现「保存 / 撤销」。谁能看在「账号与角色」的角色表里开关。
 //   操作记录：可搜。
 // 排法和样式的规矩（2026-11-12 用户：账号多了会把角色顶下去；「不要让我找毛病，设计得合理一些」；「布局和样式很差」）：
 //   - 会越来越多的列表（账号、分享链接、操作记录）放页面最下面，一次显示 50 条、底下「再显示」；条数固定、常调的（角色、设置）放上面，一行一项；
@@ -14,14 +16,16 @@
 //     下拉 GlideSelect、开关 SquishSwitch（后两个在 app/ui/reactbits/，原样不改；外观在这里传颜色、在 home.css 的 .bbx-glide 调，深浅色跟着主题变量走）。
 // 2026-11-11 用户：销售分几档、每档折扣、链接过期、页面权限、价格这些都由后台 admin 账号调。
 import { useEffect, useMemo, useState } from "react";
-import { api, refreshPrices } from "./auth.js";
+import { api, refreshPrices, refreshNotes } from "./auth.js";
 import { Modal } from "./Account.jsx";
 import RubberSegment from "./RubberSegment.jsx";
 import GlideSelect from "../../app/ui/reactbits/GlideSelect/GlideSelect.tsx";
 import SquishSwitch from "../../app/ui/reactbits/SquishSwitch/SquishSwitch.tsx";
 import { siteUrl, apiUrl } from "../../app/base.ts";
-import { PRODUCT_GROUPS, productIdOf, thumbOf } from "./model.js";
+import { PRODUCT_GROUPS, productIdOf, thumbOf, NODE, SCHEMES } from "./model.js";
 import { priceUses } from "./cart.js";
+import { writeXlsx } from "./xlsx.js";
+import { exportSheets } from "./notes-table.js"; // 表格只有一种：房工的《方案库整理》表（2026-11-18 用户：「统一一下，包括导入时候的模板和要求」）
 
 const PAGE_NAME = { schemes: "方案库", ai: "AI 找方案", products: "产品库", scenes: "场景库" };
 // 「设置」里的「显示价格」关着时（2026-11-12 用户：要拿管理员账号给客户演示、价格不准，管理员也不能看到价格）不放「价格」这一页
@@ -29,6 +33,7 @@ const SECTIONS = [
   ["users", "账号与角色"],
   ["prices", "价格"],
   ["shares", "分享与设置"],
+  ["notes", "内部资料"],
   ["audit", "操作记录"],
 ];
 const STEP = 50; // 长列表一次显示几条
@@ -270,6 +275,8 @@ export default function Admin() {
           <Settings d={d} act={act} />
           <Shares d={d} act={act} />
         </>
+      ) : cur === "notes" ? (
+        <Notes d={d} act={act} />
       ) : (
         <Audit />
       )}
@@ -289,9 +296,9 @@ function Roles({ d, act, onPick }) {
           </button>
         )}
       </Head>
-      <Table cols={["角色", "能看的页面", "价格", "分享给客户", "账号", ""]}>
+      <Table cols={["角色", "能看的页面", "价格", "分享给客户", "内部资料", "账号", ""]}>
         <tbody>
-          {adding && <RoleRow r={{ name: "", pages: Object.keys(PAGE_NAME), showPrice: true, canShare: false, pct: 100 }} d={d} act={act} onDone={() => setAdding(false)} />}
+          {adding && <RoleRow r={{ name: "", pages: Object.keys(PAGE_NAME), showPrice: true, canShare: false, notes: false, pct: 100 }} d={d} act={act} onDone={() => setAdding(false)} />}
           {d.roles.map((r) => (
             <RoleRow key={JSON.stringify(r)} r={r} d={d} act={act} onPick={onPick} />
           ))}
@@ -301,7 +308,8 @@ function Roles({ d, act, onPick }) {
   );
 }
 function RoleRow({ r, d, act, onDone, onPick }) {
-  const pick = (x) => ({ name: x.name, pages: x.pages, showPrice: x.showPrice, canShare: x.canShare, pct: x.pct });
+  // notes：接口按实际算好给的（老库没有这一项的：「默认（原价）」当开、其余当关）
+  const pick = (x) => ({ name: x.name, pages: x.pages, showPrice: x.showPrice, canShare: x.canShare, notes: !!x.notes, pct: x.pct });
   const [f, setF] = useState(pick(r));
   const isNew = !r.id;
   const n = d.users.filter((u) => u.roleId === r.id).length;
@@ -319,8 +327,8 @@ function RoleRow({ r, d, act, onDone, onPick }) {
         </span>
       </td>
       {r.admin ? (
-        <td colSpan={3} className={td + " text-zinc-500"}>
-          全部页面 · 看原价 · 能发分享链接 · 能进后台管理
+        <td colSpan={4} className={td + " text-zinc-500"}>
+          全部页面 · 看原价 · 能发分享链接 · 看内部资料 · 能进后台管理
         </td>
       ) : (
         <>
@@ -350,6 +358,9 @@ function RoleRow({ r, d, act, onDone, onPick }) {
           </td>
           <td className={td + " whitespace-nowrap"}>
             <Switch on={f.canShare} onChange={(v) => setF({ ...f, canShare: v })} label={f.canShare ? "能发" : "不能发"} ariaLabel="能发分享链接" dim={!f.canShare} />
+          </td>
+          <td className={td + " whitespace-nowrap"}>
+            <Switch on={f.notes} onChange={(v) => setF({ ...f, notes: v })} label={f.notes ? "能看" : "不能看"} ariaLabel="能看内部资料" dim={!f.notes} />
           </td>
         </>
       )}
@@ -819,17 +830,281 @@ function Shares({ d, act }) {
   );
 }
 
+// ---------- 内部资料：一条记录一行（编号 N001… 固定不变），点一行从右边拉出抽屉改；可以照原表导出 Excel ----------
+// 2026-11-18 用户：「给每条记录赋一个 id……给确定的方案绑定上唯一的 id」；「加上导出，导入覆盖的功能」；「这太乱了，不如右侧打开抽屉进行修改」；卡片头那句说明删掉。
+//   首页方案绑到记录上，「内部参考」才显示那条的内容；一个方案只绑一条，一条可以给好几个方案用（例如「所有水泵场景」那条）。
+//   导出的表格规矩在 notes-table.js，读写 Excel 在 xlsx.js。后台导入同日试做后用户说「现在还闭环不了，先去掉，先由我上传」：表给主理人，用 tools/notes-import.mjs 更新。
+const OUTSIDE = ["单项节能率", "能耗基准", "占系统能耗", "系统整体节能率", "节能原理"]; // 对外的：3D「节能效益」里给客户看（2026-11-16 用户定的分法），不在这里改
+const norm = (t) => String(t ?? "").replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").trim(); // 和接口保存时的规整一样
+const one = (t) => String(t ?? "").replace(/\s*\n\s*/g, " "); // 表里的多行说法在列表里压成一行
+// 首页方案（data/index-tree.json 的方案）：号、名称、位置
+const SCHEME_LIST = Object.values(NODE)
+  .filter((n) => n.k === "scheme")
+  .map((n) => ({ l: String(n.l), t: n.t, crumbs: SCHEMES[n.l]?.crumbs || [], invest: SCHEMES[n.l]?.invest || "", path: [...(SCHEMES[n.l]?.crumbs || []).slice(1)].join(" › ") + (SCHEMES[n.l]?.invest ? ` · ${SCHEMES[n.l].invest}` : "") }))
+  .sort((a, b) => a.l - b.l);
+const SCHEME_OF = Object.fromEntries(SCHEME_LIST.map((s) => [s.l, s]));
+const SCHEME_SET = new Set(SCHEME_LIST.map((s) => s.l));
+
+// 右边拉出的抽屉：点灰底或按 Esc 关（onClose 自己决定要不要先问）
+function Drawer({ title, sub, onClose, foot, children }) {
+  useEffect(() => {
+    const k = (e) => e.key === "Escape" && onClose();
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <aside role="dialog" aria-label={title} className="bbx-drawer flex h-full w-[min(600px,100vw)] flex-col bg-white shadow-2xl">
+        <header className="flex items-start gap-3 border-b border-zinc-100 px-5 py-4">
+          <div className="min-w-0 flex-1">
+            <b className="block text-base leading-snug text-zinc-900">{title}</b>
+            {sub && <p className="m-0 mt-1 text-xs leading-relaxed text-zinc-500">{sub}</p>}
+          </div>
+          <button type="button" onClick={onClose} aria-label="关闭" className="-mr-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-xl leading-none text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700">
+            ×
+          </button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {foot && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 px-5 py-3">{foot}</footer>}
+      </aside>
+    </div>
+  );
+}
+const Sec = ({ title, children }) => (
+  <section className="mb-5 grid gap-2 last:mb-0">
+    <b className="text-[13px] font-semibold text-zinc-900">{title}</b>
+    {children}
+  </section>
+);
+
+// 绑首页方案：搜号 / 名称 / 位置，点一个就绑；原文件行号开头对得上的排前面、标出来（只是提示，绑不绑管理员定）
+function BindPicker({ rec, bind, recs, onPick }) {
+  const [q, setQ] = useState("");
+  const start = rec.line.match(/^\d+/)?.[0];
+  const list = SCHEME_LIST.filter((s) => bind[s.l]?.id !== rec.id && has(q, s.l, s.t, s.path)).sort((a, b) => (b.l === start) - (a.l === start));
+  return (
+    <div className="grid gap-1.5">
+      <Search value={q} onChange={setQ} placeholder="搜首页方案号、名称、位置" className="w-full" />
+      <div className="max-h-60 overflow-y-auto rounded-lg ring-1 ring-zinc-200">
+        {!list.length ? (
+          <p className="m-0 px-3 py-3 text-xs text-zinc-400">没有符合的首页方案</p>
+        ) : (
+          list.map((s) => {
+            const other = bind[s.l]?.id && recs[bind[s.l].id];
+            return (
+              <button key={s.l} type="button" data-bind-node={s.l} onClick={() => onPick(s, other)} className="flex w-full cursor-pointer items-start gap-2 border-b border-zinc-100 px-3 py-2 text-left text-[13px] last:border-0 hover:bg-brand-soft/50">
+                <span className="w-9 shrink-0 font-mono text-xs leading-5 text-zinc-500">{s.l}</span>
+                <span className="min-w-0 flex-1 leading-5">
+                  <span className="block text-zinc-900">{s.t}</span>
+                  <span className="block text-xs text-zinc-400">{s.path}</span>
+                </span>
+                {s.l === start && <span className="shrink-0 rounded bg-emerald-50 px-1.5 text-[11px] leading-5 text-emerald-700">行号对得上</span>}
+                {other && <span className="shrink-0 text-[11px] leading-5 text-amber-700">现在绑 {other.id}</span>}
+              </button>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
+// 改一条：抽屉里上面是绑定的首页方案，下面各项内容，底部保存
+function NoteEditor({ r, fields, max, bind, recs, act, onClose }) {
+  const [f, setF] = useState(() => ({ ...r.f }));
+  const [picking, setPicking] = useState(false);
+  const changed = fields.some(([k]) => norm(f[k]) !== (r.f[k] ?? ""));
+  useEffect(() => {
+    if (!changed) return;
+    const warn = (e) => (e.preventDefault(), (e.returnValue = ""));
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [changed]);
+  const name = one(r.name || r.brief);
+  const close = () => (!changed || confirm(`「${name}」改了还没保存，放弃这些改动？`)) && onClose();
+  const save = async () => {
+    const set = Object.fromEntries(fields.map(([k]) => [k, norm(f[k])]));
+    if (await act("admin/notes", { id: r.id, set }, `已保存 ${r.id}「${name}」`)) (setF(set), refreshNotes());
+  };
+  const bindTo = async (s, other) => {
+    if (other && !confirm(`首页方案 ${s.l}「${s.t}」现在绑的是 ${other.id}「${one(other.name || other.brief)}」，改绑到 ${r.id}？`)) return;
+    if (await act("admin/note-bind", { node: Number(s.l), id: r.id, title: s.t }, `首页方案 ${s.l}「${s.t}」已绑 ${r.id}`)) (refreshNotes(), setPicking(false));
+  };
+  const unbind = async (l) => (await act("admin/note-bind", { node: Number(l), id: null, title: SCHEME_OF[l]?.t }, `首页方案 ${l} 已解绑`)) && refreshNotes();
+  const sub = [r.seq && `序号 ${r.seq}`, r.invest, one(r.scene), r.line && `原文件行号 ${r.line}`].filter(Boolean).join(" · ");
+  return (
+    <Drawer
+      title={`${r.id} · ${name}`}
+      sub={(r.name ? one(r.brief) + (sub ? " · " : "") : "") + sub}
+      onClose={close}
+      foot={
+        <>
+          <span className="me-auto text-xs text-zinc-500">{r.at ? `最后修改 ${when(r.at)} ${r.byName ?? ""}` : r.seed ? `表格导入（${r.seed}）` : ""}</span>
+          {changed && (
+            <button type="button" className={ghost} onClick={() => setF({ ...r.f })}>
+              撤销
+            </button>
+          )}
+          <button type="button" className={primary} disabled={!changed} onClick={save}>
+            保存
+          </button>
+        </>
+      }
+    >
+      <Sec title="绑定的首页方案">
+        {r.nodes.map((n) => (
+          <span key={n} className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-zinc-200">
+            <span className="w-9 shrink-0 font-mono text-xs text-zinc-500">{n}</span>
+            <span className="min-w-0 flex-1 leading-5">
+              <span className="block text-zinc-900">{SCHEME_OF[n]?.t ?? "（目录里已经没有）"}</span>
+              <span className="block text-xs text-zinc-400">{SCHEME_OF[n]?.path}</span>
+            </span>
+            <button type="button" className={danger} onClick={() => unbind(n)}>
+              解绑
+            </button>
+          </span>
+        ))}
+        {!r.nodes.length && !picking && <span className="text-xs text-zinc-400">还没绑，首页「内部参考」里看不到这一条</span>}
+        {picking ? <BindPicker rec={r} bind={bind} recs={recs} onPick={bindTo} /> : (
+          <button type="button" className={ghost + " justify-self-start"} onClick={() => setPicking(true)}>
+            ＋ 绑定首页方案
+          </button>
+        )}
+      </Sec>
+      <Sec title="内部资料">
+        {fields.map(([k, t]) => {
+          const v = f[k] ?? "";
+          return (
+            <label key={k} className="grid gap-1">
+              <span className="flex items-baseline justify-between gap-2 text-xs font-medium text-zinc-600">
+                {t}
+                <span className={"font-normal " + (v.length > max * 0.9 ? "text-amber-600" : "text-zinc-400")}>
+                  {v.length}/{max}
+                </span>
+              </span>
+              <textarea data-note-field={k} rows={4} maxLength={max} value={v} placeholder="未填（清空就是删掉这一项）" onChange={(e) => setF({ ...f, [k]: e.target.value })} className="min-h-[88px] w-full resize-y rounded-lg bg-zinc-50 px-3 py-2 text-[13px] leading-relaxed text-zinc-900 outline-none ring-1 ring-zinc-200 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-brand/40" />
+            </label>
+          );
+        })}
+      </Sec>
+    </Drawer>
+  );
+}
+
+function Notes({ d, act }) {
+  const fields = d.noteFields || [];
+  const max = d.noteMax || 2000;
+  const bind = d.noteBind || {};
+  const [kw, setKw] = useState("");
+  const [st, setSt] = useState("all");
+  const [lim, setLim] = useState(STEP);
+  const [open, setOpen] = useState(null); // 抽屉里正在改的那一条的编号
+  const recs = useMemo(() => Object.fromEntries((d.noteRecs || []).map((r) => [r.id, r])), [d]);
+  const rows = useMemo(() => {
+    const nodes = {};
+    for (const [n, b] of Object.entries(bind)) if (b.id) (nodes[b.id] ||= []).push(n);
+    return (d.noteRecs || []).map((r) => ({ ...r, f: r.f || {}, nodes: (nodes[r.id] || []).sort((a, b) => a - b), n: fields.filter(([k]) => r.f?.[k]).length }));
+  }, [d, bind, fields]);
+  const cur = open && rows.find((r) => r.id === open);
+  const exportXlsx = () => {
+    // 照《方案库整理》表的样子导出（noteLayout：工作表、列名、列序、列宽），文件名也照它：方案库整理-年月日.xlsx
+    const u8 = writeXlsx(exportSheets({ recs: d.noteRecs || [], bind, fields, layout: d.noteLayout, schemes: SCHEME_LIST }));
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([u8], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })), download: `方案库整理-${new Date().toLocaleDateString("sv").replace(/-/g, "")}.xlsx` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  const bound = rows.filter((r) => r.nodes.length).length;
+  const gone = rows.filter((r) => r.gone).length;
+  const schemesBound = SCHEME_LIST.filter((s) => bind[s.l]?.id && recs[bind[s.l].id]).length;
+  const shown = rows.filter((r) => (st === "all" || (st === "bound" ? r.nodes.length : st === "gone" ? r.gone : !r.nodes.length)) && has(kw, r.id, r.seq, r.name, r.brief, r.scene, r.line, r.invest, ...Object.values(r.cols || {}), ...r.nodes, ...r.nodes.map((n) => SCHEME_OF[n]?.t), ...Object.values(r.f)));
+  const tag = "shrink-0 rounded px-1.5 text-[11px] font-medium leading-5";
+  return (
+    <div className={card}>
+      <Head title="内部资料" count={`${rows.length} 条 · 首页方案已绑 ${schemesBound} / ${SCHEME_LIST.length}`}>
+        <Search value={kw} onChange={(v) => (setKw(v), setLim(STEP))} placeholder="搜编号、名称、场景、方案号、内容" className="w-64" />
+        <Seg value={st} onChange={(v) => (setSt(v), setLim(STEP))} items={[["all", "全部", rows.length], ["bound", "已绑定", bound], ["free", "没绑定", rows.length - bound], ...(gone ? [["gone", "新表里没有了", gone]] : [])]} ariaLabel="按绑没绑筛" />
+        <button type="button" className={ghost} onClick={exportXlsx} title="照《方案库整理》表导出全部内部资料和绑定">
+          导出 Excel
+        </button>
+      </Head>
+      {/* 哪些对外、哪些仅内部（2026-11-16 用户：「设计好对内和对外展示的这些字段的区别」） */}
+      <div className="mb-3 grid gap-1.5 rounded-xl bg-zinc-100 px-3.5 py-2.5 text-xs leading-relaxed text-zinc-600">
+        <p className="m-0 flex items-start gap-2">
+          <span className={tag + " bg-white text-zinc-600"}>对外</span>
+          <span>{OUTSIDE.join(" · ")}<span className="text-zinc-400">（3D「节能效益」里，客户分享链接也能看）</span></span>
+        </p>
+        <p className="m-0 flex items-start gap-2">
+          <span className={tag + " bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-800/15"}>仅内部</span>
+          <span>{fields.map(([, t]) => t).join(" · ")}<span className="text-zinc-400">（在这里改）</span></span>
+        </p>
+      </div>
+      {!shown.length ? (
+        <Empty>没有符合的记录</Empty>
+      ) : (
+        <Table cols={["编号", "方案（表里的名称 / 简述）", "应用场景", "绑定的首页方案", "已填", "最后修改"]}>
+          <tbody>
+            {shown.slice(0, lim).map((r) => (
+              <tr key={r.id} data-ui="note-row" data-note={r.id} onClick={() => setOpen(r.id)} className={"cursor-pointer align-top " + (open === r.id ? "bg-brand-soft/50" : "hover:bg-zinc-50")}>
+                <td className={td + " w-px whitespace-nowrap font-mono text-xs text-zinc-500"}>{r.id}</td>
+                <td className={td}>
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium text-zinc-900">{one(r.name) || <span className="text-zinc-400">（没写名称）</span>}</span>
+                    {r.seq && <span className="text-xs text-zinc-400">#{r.seq}</span>}
+                    {r.sheet && r.sheet !== d.noteLayout?.[0]?.name && <span className={tag + " bg-zinc-100 text-zinc-600"}>{r.sheet.replace(/方案$/, "")}</span>}
+                    {r.gone && <span className={tag + " bg-amber-50 text-amber-800"}>新表里没有了（{r.gone}）</span>}
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-zinc-500">{one(r.brief)}</span>
+                </td>
+                <td className={td + " text-xs leading-relaxed text-zinc-500"}>
+                  {one(r.scene) || "—"}
+                  <span className="block text-zinc-400">{[r.invest, r.line && `原文件行号 ${r.line}`].filter(Boolean).join(" · ")}</span>
+                </td>
+                <td className={td + " text-xs"}>
+                  {r.nodes.length ? (
+                    r.nodes.map((n) => (
+                      <span key={n} className="block leading-relaxed text-zinc-700" title={SCHEME_OF[n]?.path}>
+                        <span className="font-mono text-zinc-500">{n}</span> {SCHEME_OF[n]?.t ?? "（目录里已经没有）"}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-zinc-400">没绑定</span>
+                  )}
+                </td>
+                <td className={td + " whitespace-nowrap"}>
+                  <Dot on={r.n > 0}>{r.n ? `${r.n}/${fields.length}` : "未填"}</Dot>
+                </td>
+                <td className={td + " whitespace-nowrap text-xs text-zinc-500"}>{r.at ? `${when(r.at)} ${r.byName ?? ""}` : r.seed ? `表格导入（${r.seed}）` : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      <More total={shown.length} shown={lim} onMore={() => setLim(lim + STEP)} />
+      {cur && <NoteEditor key={cur.id + (cur.at ?? "")} r={cur} fields={fields} max={max} bind={bind} recs={recs} act={act} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
 // ---------- 操作记录 ----------
 function Audit() {
   const [list, setList] = useState(null);
   const [kw, setKw] = useState("");
   const [lim, setLim] = useState(STEP);
   useEffect(() => void api("admin/audit?n=300").then((j) => setList(j.list), () => setList([])), []);
-  const what = (x) => [x.target, x.title, x.role && `角色 ${x.role}`, x.pct != null && x.act !== "改设置" && `折扣 ${x.pct}%`, x.ids && `${x.ids.length} 个：${x.ids.slice(0, 6).join("、")}${x.ids.length > 6 ? "……" : ""}`, x.username && `账号 ${x.username}`].filter(Boolean).join(" · ");
+  // 内部资料：11-18 起「改内部资料」记的是记录编号（id），之前记的是方案号（node）；「绑定 / 解绑」记方案号和编号
+  const notesOf = (x) =>
+    x.act === "导入内部资料"
+      ? x.add != null
+        ? `表 ${x.v}：新增 ${x.add}、更新 ${x.upd}、后台改过没盖 ${x.kept}、新表里没有了 ${x.gone}、删掉 ${x.drop}；表里带来的绑定 ${x.bind} 个`
+        : `表 ${x.v}，新补 ${x.n} 条`
+      : /绑定内部资料|解绑内部资料/.test(x.act)
+        ? `首页方案 ${x.node}${x.id ? (x.act === "绑定内部资料" ? ` → ${x.id}` : `（原来 ${x.id}）`) : ""}`
+        : x.fields && (x.id ? `记录 ${x.id}` : `方案 ${x.node}`);
+  const what = (x) => [notesOf(x), x.target, x.title, x.fields && `改了 ${x.fields.join("、")}`, x.role && `角色 ${x.role}`, x.pct != null && x.act !== "改设置" && `折扣 ${x.pct}%`, x.ids && `${x.ids.length} 个：${x.ids.slice(0, 6).join("、")}${x.ids.length > 6 ? "……" : ""}`, x.username && `账号 ${x.username}`].filter(Boolean).join(" · ");
   const shown = (list || []).filter((x) => has(kw, x.who, x.act, what(x), x.ip));
   return (
     <div className={card}>
-      <Head title="操作记录" count={list?.length} note="最近 300 条，不记密码和价格">
+      <Head title="操作记录" count={list?.length} note="最近 300 条，不记密码、价格和内部资料的内容">
         {list?.length > 0 && <Search value={kw} onChange={(v) => (setKw(v), setLim(STEP))} placeholder="搜人、操作、对象" className="w-60" />}
       </Head>
       {!list ? (

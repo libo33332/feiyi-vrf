@@ -31,11 +31,13 @@ import { W01G_LEDS } from '../chiller-panels.js';
 import { led } from '../parts.js';
 import { cloneVisual } from '../lib-icons.js';
 import { ROW_MAX } from '../lib-row.js';
+import { loc, loc1, B1 as MR } from './loc-tag.js'; // 牌子先写在哪（11-17 用户：标签描述增加位置指引）；本文件 B1 是 1# 主机那套，位置名改叫 MR
 
-export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxHand = [2.6, 3.4], rowTag = 'side' }) {
+export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxHand = [2.6, 3.4], fxDownSpeed = 0.6, rowTag = 'side' }) {
   const { X, THREE, LIB, world, item, anim, door, W01, V, SIG, CLOUDV, link, waves, pulse, BLUE, ORANGE, GREEN, psu30, CHLS, cabBox, ptBox, union, VIEW } = ctx;
   const V3 = THREE.Vector3;
   const has = (k) => LIB.installed.has(k);
+  const SPOTS = []; // 每个箱子的预留位（② 现场预设、④ 总览的浅蓝占位框），交给方案当总览气泡的目标（11-18）
   const TG = 'tag tag-main tag-lib';
   const DOT = '#b8ffcf';
   const path = (pts) => {
@@ -77,13 +79,14 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
   // ---------- 一台主机一个箱子 ----------
   function makeBox(i) {
     const n = i + 1, C = W01[i], cc = C.cc, ctl = C.ctl;
-    const FB = X.cabinet({ at: V(cc, [BX, 0, BZ]), rotY: Math.PI / 2, w: W, h: H, d: D, plate: ['飞奕', '标准箱'], name: `飞奕箱 · ${n}# 主机（新加）`, near: true, fly: true });
+    const FB = X.cabinet({ at: V(cc, [BX, 0, BZ]), rotY: Math.PI / 2, w: W, h: H, d: D, plate: ['飞奕', '标准箱'], name: `${MR} · ${n}# 主机控制柜旁 · 飞奕标准箱`, near: true, fly: true });
     FB.g.userData.lib = [M];
     door(nm(n), FB);
     item(() => has(nm(`b${n}`)) && LIB.stage !== 6, [M], FB.g); // ⑥ 换成一排复制的
     const FI = FB.inside, FZP = FI.position.z, HOME = FB.g.position.clone();
     const st = { drop: 0 };
     anim(nm(`b${n}`), [M], (u) => (st.drop = 1 - ease(u)), 0.9); // 挂箱那一步：箱子从上面落到位
+    ctx.newBox?.(nm(`b${n}`), FB.g, () => st.drop < 0.001); // 落到位那一刻起浅蓝闪两下，表示是新加的（11-18 用户，lib-a.js 的 newBox）
     block(FI, [-0.118, R, 0], [0.118, R + 0.03, 0.012], MAT.steel); // 导轨（标准箱自带）
     for (const x of [-0.105, 0.105]) block(FB.g, [x - 0.012, -0.07, -D / 2], [x + 0.012, 0, -D / 2 + 0.03], MAT.steel); // 底下两个支架，落在主机筒体上（和旁边控制柜一样）
     // 坐标换算：箱子安装板 → 主机控制柜 → 世界（箱子在原位时）；主机控制柜 z → 箱子安装板 z
@@ -92,8 +95,8 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
 
     // 产品：30W开关电源（不出名字牌：牌子会压住它上下的线；③ 配套牌、讲解条里有名字）、W01P（名字牌在箱顶上面）
     psu30(FB, [PS_X, R], { scale: K, key: nm(`i${n}`), schemes: [M], label: false });
-    const w = X.din(FB, 'W01P', [WP_X, R], { scale: K, text: `W01P · ${n}# 主机`, labelAt: [0.03, H - R + 0.03, 0.1] });
-    Object.assign(w.userData, { lib: [M], libOnly: true, lift: 0.12, when: () => has(nm(`i${n}`)) });
+    const w = X.din(FB, 'W01P', [WP_X, R], { scale: K, text: loc(`${MR} · ${n}# 主机控制柜旁 · 飞奕标准箱`, '<b>W01P</b>：读主机运行数据、远程改出水温度'), labelAt: [0.03, H - R + 0.03, 0.1] });
+    Object.assign(w.userData, { lib: [M], libOnly: true, lift: 0.12, when: () => has(nm(`i${n}`)), key: nm(`i${n}`) }); // key：④ 箱里卡装那步「挂上沿 → 压下卡扣」（lib-a.js sharedTick，11-18 照第 1 条柜里的 W01P）
     const leds = W01G_LEDS.map((p, k) => led(w, p, ['#52f07a', '#52f07a', '#3fb6ff', '#ff3b2f'][k], { size: [0.0034, 0.0016] }));
 
     // 220V（fyp）：箱里——护套线进箱底格兰头往上 5 cm，分成棕（L）、蓝（N），接 30W开关电源**底下**的进线端子「N L」
@@ -126,7 +129,8 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
     const ZW = toB(zw);
     const aBox = [[0.15, Y485, ZW], [WP_X - 0.028, Y485, ZW], [WP_X - 0.028, 0.115, ZW], [WP_X, 0.115, ZW], [WP_X, 0.115, T485[2]], [WP_X, T485[1], T485[2]]];
     item(nm(`v${n}`), [M], g485(FI, aBox));
-    const hand = pulse(G, path([...aBox.map(BW)].reverse().concat([...aCab].reverse().slice(1))), { color: DOT, r: 0.007 }); // 光点：0 在 W01P、1 在主控板
+    const c485 = path([...aBox.map(BW)].reverse().concat([...aCab].reverse().slice(1))); // 0 在 W01P、1 在主控板（G 的坐标）
+    const hand = pulse(G, c485, { color: DOT, r: 0.007 }); // 光点
 
     // 4G（fya）：W01P 天线口 → 往下 → 贴安装板往南 → 沿南边上去 → 箱顶格兰头 → 吸盘天线
     const antG = new THREE.Group();
@@ -162,8 +166,10 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
         spot.add(m);
       }
     }
-    item(() => has(nm('spot')) && !has(nm(`b${n}`)) && !(LIB.stage === 2 && tourI() === 0), [M], spot);
-    return { n, cc, FB, HOME, st, leds, hand, tip, up, wv, spot, BW, CW, zw };
+    item(() => ((has(nm('spot')) && !(LIB.stage === 2 && tourI() === 0)) || (isNew() && !!ctx.ovNow?.())) && !has(nm(`b${n}`)), [M], spot);
+    SPOTS.push(spot);
+    ctx.ovSpot?.(spot); // ④ 总览那一步（方式二）：同一个预留位换成浅蓝占位框、一亮一暗，标出箱子要挂在哪（11-18 用户，lib-a.js 的 ovSpot）
+    return { n, cc, FB, HOME, st, leds, hand, tip, up, wv, spot, BW, CW, zw, G, c485 };
   }
   const B = [makeBox(0), makeBox(1)];
   // 借用自查（lib-a.js 的 deps）只认 item() / anim() 按名字登记过的步骤键：下面几个键上面是用函数判断的（预留位、箱里产品、485 柜里那段），这里按名字补登记一下，不带物体，画面不变
@@ -173,25 +179,25 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
   // ---------- 牌子 ----------
   // ② 预留位（1# 旁边；牌子放在预留位南边：上面是 1# 主机控制柜的「已有：主控板 485 通讯口」牌）
   const SPOT_TAG = B1.BW([-W / 2 - 0.3, H * 0.7, 0.1]);
-  item(() => has(nm('spot')) && !has(nm('b1')) && LIB.stage === 2 && tourI() === 1, [M], X.tag(G, '<b>预留</b> · 飞奕箱挂在这里<br>每台主机控制柜旁边各挂一个', SPOT_TAG, `${TG} tag-note`));
+  item(() => has(nm('spot')) && !has(nm('b1')) && LIB.stage === 2 && tourI() === 1, [M], X.tag(G, loc(`${MR} · 1# 主机控制柜旁`, '<b>预留</b>：飞奕标准箱挂这里（每台主机控制柜旁各一个）'), SPOT_TAG, `${TG} tag-note`));
   // ③ 巡看：第 1 站两台主机各一个箱子（每个箱子头上一块配套牌）；第 2 站 1# 的箱子拉近看（配套牌 + 说明牌）；第 3 站 1# 主机控制柜只走线
   const seg3 = (...i) => () => LIB.stage === 3 && i.includes(tourI());
-  const RULE = '<b>每台主机一套</b>：飞奕箱 × 1 + 30W开关电源 × 1 + W01P × 1';
-  item(seg3(0, 1), [M], X.tag(FB1.g, RULE, [0, H + 0.36, 0], `${TG} tag-rule`));
-  item(seg3(0), [M], X.tag(FB2.g, RULE, [0, H + 0.36, 0], `${TG} tag-rule`));
+  const RULE = (n) => loc(`${MR} · ${n}# 主机控制柜旁`, '<b>每台主机一套</b>：飞奕标准箱 × 1 + 30W开关电源 × 1 + W01P × 1'); // 11-17：和清单「飞奕标准箱（外箱）」一个叫法
+  item(seg3(0, 1), [M], X.tag(FB1.g, RULE(1), [0, H + 0.36, 0], `${TG} tag-rule`));
+  item(seg3(0), [M], X.tag(FB2.g, RULE(2), [0, H + 0.36, 0], `${TG} tag-rule`));
   const REC_AT = [-W / 2 - 0.42, H * 0.5, D / 2 + 0.24];
-  item(seg3(1), [M], X.tag(FB1.g, '<b>新加飞奕标准箱</b> · 门上贴飞奕标<br>挂在自己那台主机控制柜旁边<br>W01P 接主控板 485 口 · 4G 上云<br>30W开关电源只给这台 W01P 供 24V', REC_AT, `${TG} tag-note tag-rec`));
+  item(seg3(1), [M], X.tag(FB1.g, loc(`${MR} · 1# 主机控制柜旁 · 新加飞奕标准箱`, '<b>W01P</b>：读主机数据、远程改出水温度，4G 上云 · 30W开关电源供 24V'), REC_AT, `${TG} tag-note tag-rec`));
   const NOTE_C1 = [0.04, c1.h + 0.2, c1.d / 2 + 0.05]; // 1# 主机控制柜头上（这一块 quiet，柜子自己的「点击开门」牌收着）
-  item(seg3(2), [M], X.tag(c1.g, '<b>原有主机控制柜 · 不装东西</b><br>主控板 485 线拉到旁边飞奕箱', NOTE_C1, `${TG} tag-note tag-rec`));
+  item(seg3(2), [M], X.tag(c1.g, loc(`${MR} · 1# 主机控制柜（原有）`, '<b>柜里不装东西</b>：主控板 485 线拉到旁边飞奕标准箱'), NOTE_C1, `${TG} tag-note tag-rec`));
   // ④ 这一步装的线
   // 11-15：下面两块「柜底 / 箱底下面」的牌原来放在底边往下 9 cm，镜头把箱子贴着讲解条上沿取景，牌子正好落到讲解条后面、被自动收起，一直没出来过
   //   （第 1、2 条走查都查到）；往上挪到紧贴护套线 / 箱底，落在取景范围里（VIEW 的 in 往下框到 -0.06）
   const UNDER = B1.CW([(SW + BWALL) / 2, -0.055, c0.d / 2 + 0.1]); // 两个柜子中间、柜底下那根护套线的下面
-  item(stepIs(nm('p1')), [M], X.tag(G, '220V 护套线 · 从旁边 1# 主机控制柜引来，进箱底', UNDER, TG));
+  item(stepIs(nm('p1')), [M], ((t) => (t.center.set(0.5, 1), t))(X.tag(G, loc1(`${MR} · 主机控制柜 → 飞奕标准箱`, '220V 护套线，进箱底'), UNDER, TG))); // 底边对着锚点往上排：整页时原来压到讲解条上沿（11-17）
   // 11-15：这块原来在柜顶上 14 cm，镜头（485a）只框到柜顶上 2 cm；首页嵌着时左上角没有方案小卡、柜顶贴着画面上沿，牌子被切掉、自动收起。压到柜顶上 5 cm，镜头框到 8 cm
-  item(stepIs(nm('w1')), [M], X.tag(c1.g, '485 线：主控板 485 口 → 中间线槽 → 穿侧板 → 旁边飞奕箱', [-0.06, c1.h + 0.05, c1.d / 2 + 0.05], TG));
-  item(stepIs(nm('v1')), [M], X.tag(FB1.g, '485 线 → W01P 底下的 RTU 口', [0, -0.035, D / 2 + 0.06], TG));
-  item(stepIs(nm('a1')), [M], X.tag(FB1.g, '天线线 → 箱顶 4G 吸盘天线', [0.06, H + 0.27, 0], TG));
+  item(stepIs(nm('w1')), [M], X.tag(c1.g, loc(`${MR} · 1# 主机控制柜里`, '485 线：主控板 485 口 → 中间线槽 → 穿侧板 → 飞奕标准箱'), [-0.06, c1.h + 0.05, c1.d / 2 + 0.05], TG));
+  item(stepIs(nm('v1')), [M], X.tag(FB1.g, loc(`${MR} · 1# 主机旁飞奕标准箱里`, '485 线 → W01P 底下的 485 端子'), [0, -0.035, D / 2 + 0.06], TG));
+  item(stepIs(nm('a1')), [M], X.tag(FB1.g, loc(`${MR} · 1# 主机旁飞奕标准箱顶`, '天线线 → 4G 吸盘天线'), [0.06, H + 0.27, 0], TG));
 
   // ---------- ⑥ 一排主机旁边各一个箱子（照 lib-row.js 的排法和动画：1 台在 1# 的位置，2 台在原来两台的位置，3 台以上在 x -5.2～-16.4 均匀排开） ----------
   //   第 1 条没给 lib-row.js 传 span，用的是它的默认值；它改了排法，这里跟着改
@@ -243,7 +249,7 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
   VIEW[nm('c1')] = () => ({ box: union(cabBox(c1, 0.1), cabBox(FB1, 0), ptBox(V(c1, NOTE_C1), 0.12)), dir: [1, 0.26, -0.42] }); // ③ 第 3 站：1# 主机控制柜开着门、头上的说明牌
 
   // ⑤ 下发（橙）：云平台 → 1# 箱顶天线（fxDown 那一段）
-  const down = link(SIG, CLOUDV, B1.tip, { color: ORANGE, lift: 0.6, dots: 3, speed: 0.6, opacity: 0.95, near: 0.035, far: 0.13 });
+  const down = link(SIG, CLOUDV, B1.tip, { color: ORANGE, lift: 0.6, dots: 3, speed: fxDownSpeed, opacity: 0.95, near: 0.035, far: 0.13 }); // fxDownSpeed：点飞多快（第 1、2 条 11-16 放慢传 0.3，第 4 条照旧 0.6）
 
   // ---------- 每帧 ----------
   let T = 0, lastSeg = null;
@@ -257,6 +263,12 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
     const hideUp = !!LIB.plan?.stages?.[st]?.hideUplink;
     for (const b of B) {
       b.FB.g.position.set(b.HOME.x, b.HOME.y + b.st.drop * 0.3, b.HOME.z);
+      // ② 推荐产品（setStage(3)）、③ 节能效益（setStage(5)，全显示）：箱子自己的「点击开门 / 关门」小牌收起——② 巡看时柜门由镜头那一站摆好，这块小牌挂在箱顶上，
+      //   和配套原则牌、说明牌挨着叠在一起（11-17 01-2 走查）；③ 全显示远景里它压在天气卡片上（11-17 第二轮互查，第 1 条方式二首页宽度）。
+      //   用 pieceVis（不动 hidden，③ 演示中 body.lib-fxdemo 那套收法照旧）；只管本条自己的两个箱子，不在本条时还原
+      // ④ 第 1 步挂 1# 主机的飞奕箱（镜头 nm('box')，框 1# 主机柜 + 箱子）：整页时 2# 主机控制柜的「点击开门」牌落在左上角方案小卡底下，只露半块（11-17 01-1 互查），这一步收起它
+      if (b.n === 2 && b.cc.tag) { const want = !(on && st === 4 && LIB.plan?.steps?.[window.__lib?.S?.step ?? -1]?.cam === nm('box')); if (b.cc.tag.userData.pieceVis !== want && (on || b.cc.tag.userData.pieceVis === false)) b.cc.tag.userData.pieceVis = want; }
+      if (b.FB.tag) { const want = !(on && (st === 3 || st === 5)); if (b.FB.tag.userData.pieceVis !== want && (on || b.FB.tag.userData.pieceVis === false)) b.FB.tag.userData.pieceVis = want; }
       // 指示灯：接上 24V 后电源常亮、运行慢闪；装了天线上云后 4G 灯快闪
       const powered = on && has(nm(`p${b.n}`)), upOk = powered && has(nm(`a${b.n}`)) && has('cloud');
       b.leds[0](powered ? 1 : 0);
@@ -293,10 +305,12 @@ export function mountBoxes(ctx, { M, isNew, pre = 'fy', fxDown = [1.6, 2.9], fxH
     t6.userData.hidden = !live;
     if (live) {
       const s0 = RS.slots[0];
-      if (rowTag === 'under') t6.position.set(s0.x + 0.85, -0.06, ROW_SOUTH); // 1# 主机机座东南角脚下（主机筒体半宽 0.85）
+      if (rowTag === 'under') t6.position.set(s0.x, -0.06, ROW_SOUTH); // 1# 主机机座正中脚下，往左下挂（11-17 01-2 互查：原来对着东南角、字又长，压着 1# 主机机座和南边一台泵，现在往西挪半台、字缩短）
       else t6.position.set(s0.x + DXB + 1.18, B1.HOME.y - 0.5, B1.HOME.z + 0.6); // 1# 那个箱子东南、往下：一排主机的牌子都在主机头上
-      html(t6, `<b>飞奕箱 × ${n}</b> · 每台主机一个（30W开关电源 + W01P）`);
+      html(t6, loc1(`${MR} · 主机控制柜旁`, rowTag === 'under' ? `<b>飞奕标准箱 × ${n}</b> · 每台主机一个` : `<b>飞奕标准箱 × ${n}</b> · 每台主机一个（30W开关电源 + W01P）`));
     }
   }
-  return { FB1, FB2, tick };
+  // path485：1# 箱子 485 线的路径（G 的坐标，0 在 W01P、1 在主控板），第 1 条 ③ 分步演示在上面另画一颗大光点（plans/a1-fx.js，2026-11-16）
+  // tip1：1# 箱子顶上 4G 天线尖（第 1 条 ③ 第 3 步「W01P 把出水报上云」的蓝点从这里出发，2026-11-18）
+  return { FB1, FB2, tick, path485: { parent: B[0].G, curve: B[0].c485 }, tip1: B[0].tip, spots: SPOTS };
 }
