@@ -39,8 +39,10 @@ export function lcd(parent, w, h, at, { bg = "#0b2417", fg = "#86ffa8" } = {}) {
 }
 
 // 原有水泵柜（lib-ac.js 的 LPC）里两台变频器各一块：返回 [set1, set2]（set(大字, 单位)），mesh 挂在 LPC.g 上，跟着柜子显隐
-export const VFD_X = [-0.2, 0.2], VFD_LCD_Y = 1.998;
+// 11-19 变频器换成产品库「变频器」模型（kit/cabinet-interior.js 的 vfd）：机身宽 0.25、高 0.439、底边 1.29，
+//   模型正面那块小屏中心离底边约 88% 高（1.676）、比机身中心偏左约 4% 宽（0.01），宽约 39% 机身宽；照产品缩略图估，示意
+export const VFD_X = [-0.2, 0.2], VFD_LCD_Y = 1.676, VFD_LCD_DX = -0.01;
 export function vfdLcds(LPC, VFD_Z) {
   if (!LPC?.g) return [];
-  return VFD_X.map((x) => lcd(LPC.g, 0.064, 0.026, [x, VFD_LCD_Y, VFD_Z + 0.009]));
+  return VFD_X.map((x) => lcd(LPC.g, 0.08, 0.032, [x + VFD_LCD_DX, VFD_LCD_Y, VFD_Z + 0.006]));
 }

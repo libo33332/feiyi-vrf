@@ -72,7 +72,7 @@ export default function planC5(ctx) {
   const sen = mountSensors(ctx, { M, fis: [0, 1, 2], cmp: FIS, compare, near: nearWall });
   const lcds = vfdLcds(LPC, VFD_Z);
   item(() => LIB.stage !== 6, [M], ...lcds.map((l) => l.mesh));
-  const vfdBox = () => union(...VFD_X.map((x) => new THREE.Box3().setFromPoints([[x - 0.12, 1.3, VFD_Z - 0.2], [x + 0.12, 2.07, VFD_Z + 0.01]].map((p) => new THREE.Vector3(...V(LPC.g, p))))));
+  const vfdBox = () => union(...VFD_X.map((x) => new THREE.Box3().setFromPoints([[x - 0.13, 1.29, VFD_Z - 0.4], [x + 0.13, 1.74, VFD_Z + 0.01]].map((p) => new THREE.Vector3(...V(LPC.g, p))))));
   // FQ24、温度传感器自己的名字牌先写在哪（照第 4 条）
   if (oFq?.userData?.label) ctx.locSwap?.(oFq.userData.label, loc(`${RF} · 水泵柜下排导轨`, "<b>FQ24</b>：按温差调冷冻水泵 1#、2#"));
   if (nFq?.userData?.label) ctx.locSwap?.(nFq.userData.label, loc(`${RF} · 飞奕水泵控制箱里`, "<b>FQ24</b>：按温差调冷冻水泵 1#、2#"));
@@ -190,7 +190,7 @@ export default function planC5(ctx) {
   VIEW.c5eff = () => ({ box: union(modsBox(), ebBox(0.3), ptBox(MODS_TOP, 0.4)), dir: [0.35, 0.38, 1] });
   VIEW.c5wireO = () => ({ box: union(ptBox(S_AT, 0.5), ptBox(R_AT, 0.5), cabBox(LPC, 0), ptBox(WIRE_AT, 0.3)), dir: [0.12, 0.75, 1] });
   VIEW.c5wireN = () => ({ box: union(ptBox(S_AT, 0.5), ptBox(R_AT, 0.5), cabBox(NB, 0), cabBox(LPC, 0), ptBox(WIRE_AT, 0.3)), dir: [0.12, 0.75, 1] });
-  VIEW.c5vfdFx = () => ({ box: union(vfdBox(), ptBox(V(LPC.g, [0, 2.14, 0]), 0.08)), dir: [0.06, 0.08, 1], pad: 1.06 });
+  VIEW.c5vfdFx = () => ({ box: union(vfdBox(), ptBox(V(LPC.g, [0, 1.84, 0]), 0.08)), dir: [0.06, 0.08, 1], pad: 1.06 });
   VIEW.c5fx = () => ({ box: union(modsBox(), pumpsBox(), ebBox(0.3), cabBox(LPC, 0.4), ptBox(MC, 0.4)), dir: [0.25, 0.55, 1] }); // 不框 DT_END：框进来镜头就退远、牌子又挤回一起
   VIEW.c5wide = () => ({ box: union(modsBox(), pumpsBox(), ebBox(0.3), rooms2(), boxOf(), ptBox(MODS_TOP, 0.3), ptBox(ROOM_SIDE, 0.3), ptBox(CLOUD5, 0.7), ptBox(CLOUD_SAY, 0.4)), dir: S_DIR });
   // ④ 总览（11-18 晚协调窗口复核：楼只占画面中间一小块、5 块编号牌挤成一摞）：画面又宽又矮（讲解条和上面之间只剩二百多像素），楼是高的，
@@ -356,9 +356,20 @@ export default function planC5(ctx) {
 
   // ---------- 每帧 ----------
   let T = 0;
+  // ②④ 不出顶上那组「室内温度计」切换（11-19 用户看首页 108 截图：「我框出来这个按照标准应该是取消掉的」；照 01 第 4 条 a4.js 的 hidePickBar）：
+  //   ② 巡看、④「选室内温度计」那步的对比卡上都能点着选（c2-rooms.js），顶上这组重复了。
+  //   这组按钮是 plan-library.js 按 plan.pick 画的；pick 不能去掉（选中哪款、对比卡、交付清单、首页联动都靠它），本条只把这组藏起来。
+  //   ③ 本来就不出；⑤ 配套数量没有对比卡，照旧出。讲解条每次重画都是新的一组，每帧找一次
+  let pickBar = null;
+  const hidePickBar = (on) => {
+    const bar = on && [2, 3, 4].includes(LIB.stage) ? document.querySelector(".lib-picks") : null;
+    if (bar !== pickBar) (pickBar && (pickBar.style.display = "")), (pickBar = bar);
+    if (bar && bar.style.display !== "none") bar.style.display = "none";
+  };
   function tick(dt, mode) {
     T += dt;
     const on = LIB.open && mode === M, fx = on && fxNow(), now = fx ? t() : 0, old = isOld(), play = on && playing();
+    hidePickBar(on);
     box.tick(dt, mode);
     spotE.tick(dt);
     sen.tick(dt, mode);

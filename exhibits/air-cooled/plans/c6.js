@@ -88,7 +88,7 @@ export default function planC6(ctx) {
   item(() => has("run") && LIB.stage === 4, [M], runTag);
 
   // ---------- 变频器屏幕（贴在两台变频器正面外面，不按柜内零件找；位置是示意） ----------
-  const VX = [-0.2, 0.2], LCD_Y = 2.02; // 盖在变频器模型顶上那块小屏的位置（照第 6 条 ③ 第 7 步截图量的，示意）
+  const VX = [-0.21, 0.19], LCD_Y = 1.676; // 产品库「变频器」模型正面那块小屏的位置（11-19 换模型：机身宽 0.25、高 0.439、底边 1.29，屏幕中心离底边约 88% 高、偏左约 4% 宽；照产品缩略图估，示意）
   const vfdLcd = LPC ? VX.map((x) => lcd(LPC.g, 0.08, 0.032, [x, LCD_Y, VFD_Z + 0.006])) : [];
   item(() => LIB.stage !== 6, [M], ...vfdLcd.map((l) => l.mesh));
 
@@ -219,7 +219,7 @@ export default function planC6(ctx) {
   VIEW.c6fxMods = () => ({ box: union(modsBox(), ptBox(MC, 0.5)), dir: [0.35, 0.45, 1] });
   VIEW.c6fxSen = () => ({ box: union(ptBox(S_AT, 0.5), ptBox(R_AT, 0.5), cabBox(LPC, 0.15)), dir: [0.2, 0.55, 1] });
   VIEW.c6fxSenN = () => ({ box: union(ptBox(S_AT, 0.5), ptBox(R_AT, 0.5), cabBox(NB, 0.15)), dir: [0.2, 0.55, 1] });
-  VIEW.c6fxVfd = () => ({ box: union(...VX.map((x) => ptBox(V(LPC.g, [x, 1.58, VFD_Z]), 0.22)), ptBox(V(LPC.g, [0, 2.14, 0]), 0.08)), dir: [0.1, 0.1, 1] }); // 两台变频器正面（屏幕、读数牌），差不多正对着
+  VIEW.c6fxVfd = () => ({ box: union(...VX.map((x) => ptBox(V(LPC.g, [x, 1.58, VFD_Z]), 0.22)), ptBox(V(LPC.g, [0, 1.84, 0]), 0.08)), dir: [0.1, 0.1, 1] }); // 两台变频器正面（屏幕、读数牌），差不多正对着
   // ④ 总览：头顶多框一截空（ROOF + 5.2）——首页嵌着时取景从顶上 86 px 起，屋面那几块编号牌正好压在安装进度卡底下（11-18 复核）
   VIEW.c6inst0 = () => ({ box: union(roomsBox(2), modsBox(), ptBox(S_AT, 0.4), ptBox(R_AT, 0.4), ...(OLD() ? [cabBox(LPC, 0.4)] : [cabBox(NB, 0.6)]), ...Object.values(OV_AT).map((p) => ptBox(p, 0.5)), ptBox([MC[0], ROOF + 5.2, MC[2]], 0.05)), dir: S_DIR, pad: 1.04 });
   VIEW.c6row = () => ({ box: union(groups.box(), pr.box(), ptBox(groups.cloud, 0.6)), dir: [0.35, 0.7, 1] }); // 楼外的云也框进来
@@ -272,7 +272,7 @@ export default function planC6(ctx) {
     ways: [
       {
         key: "old",
-        name: "全部装进原有的",
+        name: "原有柜子里加装", // 11-19 用户：前四个标准小场景里叫「原有柜子里加装 / 新加飞奕箱」，这里原来叫「全部装进原有的 / 全部新加」
         stages: {
           2: { say: "这些能直接用：主控模块电控箱里的主控板自带 485 口（W01P 直接接），旧温控器后面的 86 盒里有原来的线（F18G 直接换上去），原有水泵柜里两台变频器自带 485 口、下排导轨有空位，总管上有位置装温度传感器。", keys: ["has485", "has86", "vfdHz", "vfd485", "slots", "oSpot"], cam: "eb",
             tour: [{ label: "主控模块 · 485 口", cam: "eb", hold: 3.2 }, { label: "客房 · 旧温控器的 86 盒", cam: "s6has", hold: 3.2 }, { label: "水泵柜 · 485 口和空位", cam: "c6vfdO", hold: 3.4 }, { label: "总管上的安装位", cam: "sens" }] },
@@ -299,11 +299,11 @@ export default function planC6(ctx) {
       },
       {
         key: "new",
-        name: "全部新加",
+        name: "新加飞奕箱",
         stages: {
           2: { say: "这些能直接用：主控板自带 485 口（线改拉到新箱子）、旧温控器后面的 86 盒里有原来的线（旁边墙面留着装明装盒的位置）、原有水泵柜里两台变频器自带 485 口、柜子东边留着放一台飞奕箱的位置、总管上有位置装温度传感器。", keys: ["has485", "has86", "nSpot86", "vfdHz", "vfd485", "slots", "nSpot"], cam: "eb",
             tour: [{ label: "主控模块 · 485 口", cam: "eb", hold: 3.2 }, { label: "客房 · 明装盒的位置", cam: "s6nSpot", hold: 3.2 }, { label: "水泵柜东边 · 飞奕箱的位置", cam: "nspot", hold: 3.2 }, { label: "总管上的安装位", cam: "sens" }] },
-          3: { say: "全部新加：W01P + 30W开关电源、FQ24 + 75W开关电源装进一台新加的飞奕箱（挨着原有水泵柜），F18G 装在旁边新加的飞奕明装盒上（原 86 盒盖盲板）；原有的柜子、86 盒只改线。", keys: ["nBox", "nW", "nWw", "nAnt", "n24", "n485", "npw", "ntw", "sr1", "sb1", "st1", "sw1", "sf1", "sr2", "sb2", "st2", "sw2", "sf2", "f18rule", "f18rec", "tS", "tR", "nRule", "nWrule", "tRule"], doors: ["nbox", "ebox"], cam: "c6recN",
+          3: { say: "新加飞奕箱：W01P + 30W开关电源、FQ24 + 75W开关电源装进一台新加的飞奕箱（挨着原有水泵柜），F18G 装在旁边新加的飞奕明装盒上（原 86 盒盖盲板）；原有的柜子、86 盒只改线。", keys: ["nBox", "nW", "nWw", "nAnt", "n24", "n485", "npw", "ntw", "sr1", "sb1", "st1", "sw1", "sf1", "sr2", "sb2", "st2", "sw2", "sf2", "f18rule", "f18rec", "tS", "tR", "nRule", "nWrule", "tRule"], doors: ["nbox", "ebox"], cam: "c6recN",
             tour: [{ label: "飞奕箱（新加）", cam: "c6recN", hold: 3.6 }, { label: "F18G · 新装明装盒", cam: "s6nRec", hold: 3.2 }, { label: "主控模块电控箱 · 只改线", cam: "c6ebN", hold: 3.0 }, { label: "温度传感器 · 总管", cam: "sens" }] },
           5: { doors: ["nbox", "pcab"] },
           6: { say: "改主机台数、原温控器数、水泵台数、水系统数：屋面的模块组、换好的客房温控器、水泵、飞奕箱里的 W01P 和 FQ24 跟着加减，清单跟着变；每台 F18G 另配一个明装盒（辅材，不进清单）。", doors: ["nbox"] },

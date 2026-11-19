@@ -136,7 +136,7 @@ export default function planC4(ctx) {
   // ---------- 变频器屏幕（③ 第 5 步：闪两下新设定 → 输出连续降） ----------
   const lcds = vfdLcds(LPC, VFD_Z);
   item(() => LIB.stage !== 6, [M], ...lcds.map((l) => l.mesh));
-  const vfdBox = () => union(...VFD_X.map((x) => new THREE.Box3().setFromPoints([[x - 0.12, 1.3, VFD_Z - 0.2], [x + 0.12, 2.07, VFD_Z + 0.01]].map((p) => new V3(...V(LPC.g, p))))));
+  const vfdBox = () => union(...VFD_X.map((x) => new THREE.Box3().setFromPoints([[x - 0.13, 1.29, VFD_Z - 0.4], [x + 0.13, 1.74, VFD_Z + 0.01]].map((p) => new V3(...V(LPC.g, p))))));
 
   // ---------- 「牌子 → 产品 → 效果」指引（fx-guide.js，照 01 第 3 条） ----------
   const pumpG = (i) => () => PUMPS[i]?.g;
@@ -197,7 +197,7 @@ export default function planC4(ctx) {
   VIEW.c4wireN = () => ({ box: union(ptBox(S_AT, 0.5), ptBox(R_AT, 0.5), cabBox(NB, 0), cabBox(LPC, 0), ptBox(WIRE_AT, 0.3)), dir: [0.12, 0.75, 1] });
   VIEW.c4fqO = () => ({ box: union(ptBox(V(LPC.inside, [0.13, 0.68, 0.05]), 0.2), ptBox(V(LPC.inside, [0.13, 0.95, 0.1]), 0.08)), dir: [0.1, 0.15, 1], pad: 1.05 }); // 下排导轨的 FQ24、电源 + 上方的指令牌
   VIEW.c4fqN = () => ({ box: union(cabBox(NB, 0.25)), dir: [0.12, 0.18, 1], pad: 1.02 });
-  VIEW.c4vfdFx = () => ({ box: union(vfdBox(), ptBox(V(LPC.g, [0, 2.14, 0]), 0.08)), dir: [0.06, 0.08, 1], pad: 1.06 }); // ③ 第 5 步：两台变频器正面，差不多正对着看屏幕
+  VIEW.c4vfdFx = () => ({ box: union(vfdBox(), ptBox(V(LPC.g, [0, 1.84, 0]), 0.08)), dir: [0.06, 0.08, 1], pad: 1.06 }); // ③ 第 5 步：两台变频器正面，差不多正对着看屏幕
   VIEW.c4fxall = () => ({ box: union(pumpsBox(), ptBox(S_AT, 0.5), ptBox(R_AT, 0.5), ptBox([S_AT[0] + 1.6, S_AT[1] + 0.75, S_AT[2]], 0.3), cabBox(LPC, 0.4)), dir: [0.25, 0.6, 1] }); // ③ 全显示
   VIEW.c4vfdO = () => ({ box: union(ctx.VIEW.vfd485().box, ptBox(V(LPC.inside, [0.19, 0.53, 0.12]), 0.12)), dir: [0.12, 0.15, 1] }); // ② 方式一：485 口 + 下排导轨空位
   VIEW.c4rec = () => ({ box: union(ctx.VIEW.pcabIn().box, ptBox(V(LPC.g, [0, 0.32, 0.45]), 0.25)), dir: [0.12, 0.2, 1] }); // ② 推荐产品 方式一：柜里的 FQ24 + 配套牌

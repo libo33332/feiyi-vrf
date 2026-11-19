@@ -583,7 +583,7 @@ export default function planC8(ctx) {
       },
       {
         key: 'new',
-        name: '新加柜子',
+        name: '新加飞奕箱', // 11-19 用户：和前四个标准小场景一样叫「新加飞奕箱」（原来叫「新加柜子」）
         stages: {
           2: { say: '8# 主控模块旁边有地方挂一个箱子；每台模块电控箱底下能出线；进水支管上有地方装电动阀；水泵柜西边空着，能放新变频柜。', keys: ['c8Mod', 'n8Site'], doors: [], tour: [{ label: '8# 旁边 · 飞奕箱预留位', cam: 'c8nb', hold: 3.2 }, { label: '进水支管 · 电动阀的位置', cam: 'c8valves', hold: 3.0 }, { label: '原有水泵柜', cam: 'c8pumpCab' }] },
           3: { say: '8# 主控模块旁边新挂一个飞奕箱（W01P + 30W开关电源、8 个 WTEE + 75W开关电源），各台模块的 485 线走成一束拉进来；每台模块装一个电动阀；水泵柜西边新放一台变频柜。', keys: ['nBox', 'nIn', 'nBus', 'ev', 'evw', 'vc', 'vpw', 'v485n', 'nAnt', 'c8Rule'], doors: ['nb8'], cam: 'c8nb', tour: [{ label: '飞奕箱 · W01P + 8 个 WTEE', cam: 'c8nbIn', hold: 3.4 }, { label: '485 线走成一束', cam: 'c8tray', hold: 3.0 }, { label: '电动阀', cam: 'c8valves', hold: 3.0 }, { label: '新变频柜', cam: 'c8vc' }] },

@@ -507,8 +507,8 @@ export function buildLib(X, ctx0, { only = null } = {}) {
   LPC = X.cabinet({ fly: true, at: [3.4, ROOF, CZ], w: 0.95, h: 2.2, d: 0.65, plate: ["风冷机房", "水泵柜"], logo: false, name: "水泵柜（原有）", near: true, interior: "DUTY-4-OLD" });
   door("pcab", LPC);
   locSwap(LPC.tag, `${RF} · 水泵柜（原有）`); // 照 01 标准改过的条（std18）：柜名先写在哪（后面的「点击开门」由柜门管）
-  VFD_Z = LPC.inside.position.z + 0.232; // 变频器正面（柜子局部 z）
-  vfdTag = X.tag(LPC.g, "", [0, 2.14, 0.0], TG);
+  VFD_Z = LPC.inside.position.z + 0.4; // 变频器正面（柜子局部 z）；11-19 换成产品库「变频器」模型后比原来的 ABB 深 0.168（原来 + 0.232），见 kit/cabinet-interior.js 的 vfd
+  vfdTag = X.tag(LPC.g, "", [0, 1.84, 0.0], TG); // 两台变频器顶上（11-19 换产品库模型后顶在 1.73，原来 ABB 顶在 2.08、牌子在 2.14）
   item("vfdHz", PUMP_S, vfdTag);
   PORTV = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.7, toneMapped: false });
   const vfdPorts = [-0.2, 0.2].map((x) => {
