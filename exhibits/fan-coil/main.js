@@ -1227,6 +1227,20 @@ CHAPTERS[6].steps.unshift(...CHAPTERS[3].steps.map((x) => ({ ...x })), {
   go: () => (libB25Online(), overview(), pulse(R4G, { dur: 1.3, onArrive: () => flash(NET_R.tag.element) })),
   end: libB25Online,
 });
+// 本地主备（lib=4）的「预设安装」：机房装 B25L（照上面机房装 B25LG 的前 5 步）→ 后墙加装 FQ12
+const fqDone = () => {
+  fqSeq.stop(false);
+  X.state.fq = true;
+  SIM.fqWant = SIM.fq = SIM.fqShow = true;
+  SIM.cabT = 1;
+  FQC.forEach((c) => (c.goal = c.f = 1));
+  X.sync();
+};
+CHAPTERS.push({ name: "机房装 B25L + FQ12", lib: true, prep: () => libMRoomPrep(), steps: [
+  ...CHAPTERS[5].steps.slice(0, 5).map((x) => ({ ...x, text: x.text.replaceAll("B25LG", "B25L") })),
+  { d: 5.5, wait: true, text: "后墙加装 FQ12 本地控制箱，通讯线接到两台 B25L 的 A2 B2 口", go: () => (LIB_CAM.fq(), (X.state.fq = true), X.sync()), end: fqDone },
+  { d: 1.6, text: "主备改由现场 FQ12 执行：断网也照常切换", go: () => LIB_CAM.all() },
+] });
 const DEMO_N = CHAPTERS.filter((c) => !c.lib).reduce((n, c) => n + c.steps.length, 0); // 整段「▶ 演示」的步数（前 5 章）
 // ---- 装 4G 温度传感器用的小工具 ----
 function sensShow(on) {
@@ -1422,9 +1436,9 @@ function guideDraw() {
   // 方案库：写「原本状态 · 第 i / n 步」，放到最后一步「下一步」变灰（不出「结束演示」，照 09 号）
   const L = story.lib;
   if (L) {
-    const i = story.k - L.from, end = story.k >= L.to;
-    guide.innerHTML = `<span class="cap-n">${i + 1}</span><div class="g-txt"><small>${L.title} · 第 ${i + 1} / ${L.to - L.from + 1} 步</small><span>${n.text}</span></div>
-      <div class="g-btns"><button type="button" data-g="prev" ${i ? "" : "disabled"}>‹ 上一步</button><button type="button" data-g="next" ${end ? "disabled" : ""} class="${story.ready && !story.auto && !end ? "ready" : ""}">${end ? "放完了" : "下一步 ›"}</button></div>`;
+    const i = story.k - L.from;
+    guide.innerHTML = `<b>${NO(i)}</b><span>${n.text}</span>`;
+    libStepsMark();
     return;
   }
   guide.innerHTML = `<span class="cap-n">${n.ch}</span><div class="g-txt"><small>第 ${n.ch} 章 · ${CHAPTERS[n.ch - 1].name}<i>${story.k + 1} / ${DEMO_N}</i></small><span>${n.text}</span></div>
@@ -1833,9 +1847,56 @@ SETS.forEach((S) => {
 //   第 3 条 ③：模拟运行机组故障，云平台切到另一台；第 4 条 ③：装 FQ12 → 模拟断网 → 运行机组故障，FQ12 在现场切换（都是场景原来的按钮，这里按时间点一下）。
 //   第 2 条（传感器联动）场景里还没有温度传感器的造型，只停镜头；⑥ 配套数量三维里还不加机组（都待做）。
 //   场景自己的右侧云平台卡片在方案库里藏掉（fullscreen.css 末尾）
+// ---- 方案库步骤条（11-13 用户：集中控制的步骤照 12 号分体机 316 的样子——讲解条里一排步骤按钮，当前步品牌蓝，看过的灰蓝；字幕在讲解条上面）----
+const NO = (i) => "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"[i] ?? String(i + 1);
+// 按钮上的短名字（按这一步讲解的开头认；没列的取第一个逗号 / 冒号前面）
+const STEP_SHORT = [
+  ["原来：只有墙上", "只有原线控器"], ["18:00 下班人走了", "下班没人关"], ["人不在现场没法关", "管不着"],
+  ["飞奕 B25LG 风管机控制器", "B25LG 出现"], ["接线控通讯口就能控制", "能做什么"],
+  ["B25LG 先固定", "固定 B25LG"], ["断电，打开检修口", "断电开壳"], ["2 芯屏蔽线", "接线"], ["接到 B25LG", "接到 B25LG"],
+  ["上电", "上电配置"], ["扫码绑定", "扫码绑定"], ["没问题了", "装回外壳"], ["B25LG 走 4G", "上云"],
+  ["快进到周一", "08:30 自动开"], ["18:00 下班到点", "18:00 自动关"], ["19:30", "远程开机"],
+  ["断电，打开 1#", "断电开壳"], ["挂上 B25LG", "挂上 B25LG"], ["装回外壳、盖上", "装回外壳"], ["两台 B25LG 走 4G", "上云"],
+  ["1# 运行中出故障", "1# 故障"], ["云平台立即开 2#", "开 2#"],
+  ["挂上 B25L：", "挂上 B25L"], ["两台 B25L 走 4G", "上云"], ["后墙加装 FQ12", "加装 FQ12"], ["主备改由现场 FQ12", "FQ12 接管主备"],
+  ["接着装传感器", "墙上没测温点"], ["4G 温度传感器装到", "装传感器"], ["内置 4G，不用布线", "4G 上云"], ["云平台按实际室温", "联动风管机"], ["不再冷过头", "减少浪费"],
+];
+const shortOf = (t) => STEP_SHORT.find(([p]) => t.startsWith(p))?.[1] ?? t.split(/[，：]/)[0].slice(0, 10);
+const libRange = (L) => L?.open && L.plan && LIB_PLAY[window.__lib?.S.seq]?.[L.stage];
+function libStepsHtml(L) {
+  const r = libRange(L);
+  if (!r) return "";
+  return `<div class="lib-dsteps" aria-label="动画步骤">${FLAT.slice(r.from, r.to + 1).map((x, i) => `<button type="button" data-lib-dstep="${r.from + i}"><span>${NO(i)}</span>${shortOf(x.text)}</button>`).join("")}</div>`;
+}
+// 当前步品牌蓝、放过的灰蓝（演示没开始时都不亮）
+function libStepsMark() {
+  const k = story.running && story.lib ? story.k : -1;
+  document.querySelectorAll("[data-lib-dstep]").forEach((b) => {
+    const n = +b.dataset.libDstep;
+    b.classList.toggle("on", n === k);
+    b.classList.toggle("done", k >= 0 && n < k);
+  });
+}
+// 点步骤条上的某一步：从这一步接着放（没开始放就先进到这一块的那一段）
+document.querySelector("[data-panel]")?.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-lib-dstep]");
+  if (!b || !LIB.open) return;
+  const r = libRange(LIB);
+  if (!r) return;
+  story.lib = r;
+  story.auto = true;
+  story.goto(+b.dataset.libDstep);
+});
 const LIB_CAM = {
   all: () => X.flyTo(VIEWS[LIB.plan?.mode ?? X.state.mode].pos, VIEWS[LIB.plan?.mode ?? X.state.mode].target),
   close: () => X.flyTo(CLOSE.pos, CLOSE.target),
+  // 机房 1# 风管机旁装好的 B25LG（主备轮换的推荐产品：看装好后的效果，11-18 用户）
+  // 后墙控制箱里的 FQ12（点 FQ12 小卡）
+  fqClose: () => X.flyTo([0.25, 1.55, Z0 + 1.25], [-0.35, 1.3, Z0 + 0.12]),
+  mb: () => {
+    const t = M1.mountAt.clone().add(new THREE.Vector3(0, 0.08, 0));
+    X.flyTo(t.clone().add(new THREE.Vector3(0.85, 0.15, 0.55).normalize().multiplyScalar(0.95)).toArray(), t.toArray());
+  },
   // 机房后墙的 FQ12 控制箱：加装时镜头凑近看它落到墙上、接线（11-13 用户：FQ12 加入动画要看得到）
   fq: () => X.flyTo([2.0, 4.4, 4.6], [0.0, 1.9, Z0 + 0.3]),
   // 后墙原线控器旁的 4G 温度传感器
@@ -1844,13 +1905,16 @@ const LIB_CAM = {
 // 第 1 条点哪一块播哪几步
 const LIB_PLAY = {
   1: { 1: { from: firstOf(1), to: firstOf(2) - 1, title: "原本状态" }, 3: { from: firstOf(3), to: firstOf(5) + 3, title: "推荐产品" } },
-  3: { 3: { from: firstOf(6), to: firstOf(7) - 1, title: "推荐产品" } }, // 机房装 B25LG → 上云 → 故障切换
-  2: { 3: { from: firstOf(7), to: FLAT.length - 1, title: "推荐产品" } }, // 从无到有装 4G 温度传感器 → 4G 上云 → 联动风管机
+  3: { 4: { from: firstOf(6), to: firstOf(6) + 4, title: "预设安装" } }, // 机房装 B25LG → 上云（故障切换放到推荐产品，按场景按钮演示）
+  4: { 4: { from: firstOf(8), to: FLAT.length - 1, title: "预设安装" } }, // 机房装 B25L → 加装 FQ12
+  2: { 3: { from: firstOf(7), to: firstOf(8) - 1, title: "推荐产品" } }, // 从无到有装 4G 温度传感器 → 4G 上云 → 联动风管机
 };
 // 第 3、4 条「推荐产品」点了按时间点场景原来的按钮：[几秒后, 改哪个开关, 改成什么]，或 [几秒后, 函数]（挪镜头）
 const LIB_ACT = {
   // 第 4 条：镜头凑近后墙 → 场景原来的「＋ 加装 FQ12」三步（控制箱落到墙上 → 接线 → 主备改由 FQ12）→ 拉回全景 → 断网 → 故障
-  4: { 3: [[0, () => LIB_CAM.fq()], [0.6, "fq", true], [6.6, () => LIB_CAM.all()], [7.6, "cloud", false], [10.2, "fault", true]] },
+  // 推荐产品 = 装好以后的效果：云端主备直接演示故障切换；本地主备 FQ12 已装好，断网 → 故障，FQ12 在现场切换
+  3: { 3: [[0.8, "fault", true]] },
+  4: { 3: [[0.8, "cloud", false], [3.4, "fault", true]] },
 };
 const LIBQ = []; // 排着的动作 { t, key, v }
 // 装好、上线的样子（和演示结束时一样）
@@ -1879,6 +1943,8 @@ function libScene(L) {
   libKey = key;
   LIBQ.length = 0;
   LIBV.live = false;
+  capEl.classList.remove("on"); // 换块时把上一块的字幕收掉
+  capT = 0;
   story.lib = null;
   story.auto = false;
   story.running = false;
@@ -1888,9 +1954,9 @@ function libScene(L) {
   st.mode = L.plan.mode;
   st.fault = false;
   st.cloud = true;
-  st.fq = seq === 4 && L.stage === 6;
+  st.fq = seq === 4 && (L.stage === 3 || L.stage === 6); // 本地主备：推荐产品（效果）、配套数量时 FQ12 已装好
   enterMode(st);
-  libBare(L.plan.mode === 2 && (L.stage === 1 || (seq === 3 && L.stage === 3))); // 第 3 条推荐产品：点了才装
+  libBare(L.plan.mode === 2 && (L.stage === 1 || L.stage === 4)); // 原本状态没装；预设安装点了才装
   sensShow(false); // 4G 温度传感器只在「传感器联动」推荐产品点了播放才装上
   bName(seq === 4 ? "B25L" : "B25LG"); // 本地主备按原文用 B25L（11-13 用户）
   fqRow(0);
@@ -1904,6 +1970,7 @@ function libScene(L) {
 // 台数变了（⑥ 里 − / +）也走 onChange：块没换时 libScene 不动，只按台数刷三维
 function libChange(L) {
   libScene(L);
+  libStepsMark();
   const on = L.open && L.plan && L.stage === 6 && L.qty?.units;
   libRow(on ? L.qty.units : 0, L.plan?.mode ?? 0, L.plan?.bom(L.qty, null)[0]?.[0] ?? "B25LG");
   fqRow(on && L.qty.points ? Math.ceil(L.qty.points / 200) : 0);
@@ -1972,20 +2039,18 @@ function libPlay(L) {
   LIBV.live = true;
   for (const [t, key, v] of acts) LIBQ.push({ t, key, v });
 }
-// 底部产品小卡：点 B25LG / B25L 镜头看它（办公室看电控盒旁那台，机房看全景）；右上角 ↗ 还是去产品页
+// 底部产品小卡：点哪个产品镜头就凑近看哪个（B25LG / B25L 看 1# 电控盒旁那台，FQ12 看后墙控制箱里那个）；右上角 ↗ 还是去产品页
 document.querySelector("[data-kit]")?.addEventListener("click", (e) => {
   if (!LIB.open || e.target.closest("a")) return;
   const card = e.target.closest(".pcard[data-product]");
   if (!card) return;
   e.stopImmediatePropagation();
-  if (card.dataset.product === "FQ12" && window.__lib.S.seq === 4 && LIB.stage !== 6) {
-    if (LIB.stage !== 3) window.__lib.setStage(3);
-    return libPlay(LIB);
-  }
-  if (card.dataset.product === "FQ12") return LIB_CAM.fq();
-  if (card.dataset.product === "4G温湿度") return LIB_CAM.sens();
-  if (/^B25L/.test(card.dataset.product) && LIB.plan?.mode === 1) LIB_CAM.close();
-  else LIB_CAM.all();
+  // 11-18 用户：点小卡就聚焦到这个产品（不再跳块、不播动画）
+  const id = card.dataset.product;
+  if (id === "FQ12") return LIB_CAM.fqClose();
+  if (id === "4G温湿度") return LIB_CAM.sens();
+  if (/^B25L/.test(id)) return LIB.plan?.mode === 1 ? LIB_CAM.close() : LIB_CAM.mb();
+  LIB_CAM.all();
 }, true);
 // ---------- 方案库 ⑥ 配套数量：按台数加减机组（照 09 号 libRow）----------
 // 办公室（第 1 条，主机台数）：原来那台 + 东头 1 台 + 西头 1 台，最多画 3 台；机房（第 3、4 条，风管机台数）：1#、2# + 中间 1 台 + 东头 1 台，最多画 4 台。
@@ -2284,7 +2349,7 @@ const LIB_TABS = [
   ...[{ seqs: [1], mode: 1 }, { seqs: [3, 4], mode: 2 }].map(({ seqs, mode }) => ({ seq: seqs[0], seqs, name: MODES[mode - 1]?.name ?? "", sub: (MODES[mode - 1]?.products ?? []).join(" + ") })),
   { seq: 2, seqs: [2], name: plan2.name, sub: "4G温度传感器" },
 ];
-const LIBUI = mountLibrary({ PLANS: { 1: plan1, 2: plan2, 3: plan3, 4: plan4 }, modeTabs: LIB_TABS, fly: (k) => LIB_CAM[k]?.(), onChange: libChange, onPlay: libPlay });
+const LIBUI = mountLibrary({ PLANS: { 1: plan1, 2: plan2, 3: plan3, 4: plan4 }, modeTabs: LIB_TABS, fly: (k) => LIB_CAM[k]?.(), onChange: libChange, onPlay: libPlay, extra: libStepsHtml });
 // 场景框架重画底部面板（X.sync）会把产品小卡换回场景方案的卡片：方案库开着就再画回讲解条的小卡
 {
   const sync = X.sync;
@@ -2296,8 +2361,11 @@ onFrame((dt) => {
   if (libBoot) (LIBUI.open(libBoot), (libBoot = 0));
   popTick(dt);
   for (const s of ROW.built[ROW.mode] ?? []) if (s?.odu.visible) s.rotors.forEach((rt) => (rt.axis === "z" ? (rt.rotation.z += 12 * dt) : (rt.rotation.y += 12 * dt)));
+  // 按真实时间走（慢电脑上一帧被限到 1/20 秒，按帧算会拖很久才到）
+  const nowS = performance.now() / 1000, rdt = Math.max(0, nowS - (LIBQ.last ?? nowS));
+  LIBQ.last = nowS;
   for (const q of [...LIBQ]) {
-    if ((q.t -= dt) > 0) continue;
+    if ((q.t -= rdt) > 0) continue;
     LIBQ.splice(LIBQ.indexOf(q), 1);
     if (typeof q.key === "function") {
       q.key();

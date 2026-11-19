@@ -13,6 +13,7 @@ import SHELL_CSS from "../styles/scene-shell.css?inline";
 import { sceneBySlug } from "../data/catalog";
 import { ROOT } from "../base";
 import NotFound from "./NotFound";
+import { SCENE_SCALES } from '../../data/scene-scales.js';
 
 // 上一页是不是首页（同一个网站根目录下的 index.html），是就让「← 返回」直接后退
 function cameFromHome() {
@@ -70,9 +71,10 @@ function embedBack() {
 //   名字对法：01 的台数名以右边的名字开头就算一项（「主机」→「主机台数」、「典型房间」→「典型房间数」）；开头对不上的再看包不包含（「水泵」→「带变频器的水泵台数」）；
 //   超出 01 能画的范围按 01 的上下限画。
 type LibCalc = { key: string; label: string; min?: number; max?: number };
+const scaleSpecs: Record<number, { name: string; key: string; min: number; max: number }[]> = SCENE_SCALES;
 type Lib = {
   S: { seq: number; stage: number; qty: Record<number, Record<string, number>> };
-  LIB: { open?: boolean; plan?: { calc?: LibCalc[] } | null };
+  LIB: { open?: boolean; plan?: { line?: number; calc?: LibCalc[] } | null; qty?: Record<string, number> };
   setStage: (n: number) => void;
 };
 function syncScale() {
@@ -85,13 +87,21 @@ function syncScale() {
     const matching = calc?.find((x) => x.label.startsWith(name)) ?? calc?.find((x) => x.label.includes(name));
     return matching ?? (name === "风机" ? calc?.find((x) => x.key === "originalFans") : undefined);
   };
+  addEventListener("message", (event: MessageEvent) => {
+    if (event.origin !== location.origin || event.source !== window.parent || event.data?.bbx !== 'delivery-layout') return;
+    const position = event.data.position;
+    if (!['right', 'below', 'hidden'].includes(position)) return;
+    document.documentElement.dataset.deliveryPosition = position;
+    if (position === 'hidden') document.documentElement.classList.remove('lib-sync');
+  });
   addEventListener("message", (e: MessageEvent) => {
     if (e.origin !== location.origin || e.source !== window.parent || e.data?.bbx !== "scale" || !ready()) return;
     const { S, LIB, setStage } = lib()!;
     let hit = false;
     const changes: [string, number][] = []; // [01 的台数 key, 新的数]
     for (const [name, v] of Object.entries((e.data.scale ?? {}) as Record<string, number>)) {
-      const c = calcOf(LIB.plan?.calc, name);
+      const explicit = scaleSpecs[LIB.plan?.line ?? 0]?.find(spec => spec.name === name);
+      const c = explicit ?? calcOf(LIB.plan?.calc, name);
       if (!c) continue;
       hit = true;
       const n = Math.max(c.min ?? 0, Math.min(c.max ?? 999, Math.round(v)));
@@ -100,6 +110,13 @@ function syncScale() {
     }
     if (!hit) return;
     document.documentElement.classList.add("lib-sync");
+    if (scaleSpecs[LIB.plan?.line ?? 0]) {
+      for (const [key, value] of changes) S.qty[S.seq][key] = value;
+      LIB.qty = S.qty[S.seq];
+      if (LIB.plan?.line === 221) S.qty[S.seq].originalFans = S.qty[S.seq].fans;
+      if (changes.length && (e.data.go || S.stage !== 4)) setStage(e.data.go ? 6 : S.stage);
+      return;
+    }
     if (!e.data.go && S.stage !== 6) {
       // 刚打开：只把数字写进去，刷新产品小卡角上的数量；④ 正一步步装着就不打断
       for (const [k, n] of changes) S.qty[S.seq][k] = n;

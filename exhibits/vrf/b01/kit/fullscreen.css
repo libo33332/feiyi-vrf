@@ -575,3 +575,14 @@ body.lib-open .lib-nest .it i { background: #7ea6d6; }
 /* 配套数量：人在传感器标签强化（品牌蓝底白字、加粗） */
 .tag.lib-pir-hi { background: #0151A4 !important; color: #fff !important; font-weight: 600; box-shadow: 0 0 10px rgba(1, 81, 164, .45); }
 .demo-steps-row.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* 门窗磁四步：两行两列 */
+/* 11-18 用户：人在传感器演示的步骤放到下面讲解条里，方案库开着时右侧面板那排步骤按钮不再重复 */
+body.lib-open [data-pir-steps] { display: none; }
+/* 开窗报警强化（11-18 用户）：窗上方红色报警牌闪烁；画面四周红色光晕一呼一吸 */
+.tag.win-alarm-tag { background: #e5262b !important; color: #fff !important; font-size: 13px; font-weight: 600; padding: 5px 10px; border-radius: 6px; box-shadow: 0 0 0 0 rgba(229, 38, 43, .6); animation: win-alarm-tag 1.6s ease-out infinite; }
+/* 只动阴影和底色，不能动 transform（标签的位置就是靠 transform 摆的，动了会跑到屏幕左上角） */
+@keyframes win-alarm-tag { 0% { box-shadow: 0 0 0 0 rgba(229, 38, 43, .45); background: #e5262b; } 50% { background: #ef3a3a; } 100% { box-shadow: 0 0 0 6px rgba(229, 38, 43, 0); background: #e5262b; } }
+.win-alarm-veil { position: fixed; inset: 0; z-index: 25; pointer-events: none; opacity: 0; transition: opacity .3s; box-shadow: inset 0 0 55px 0 rgba(255, 40, 40, .22); }
+.win-alarm-veil.on { animation: win-alarm-veil 1.1s ease-in-out infinite; }
+@keyframes win-alarm-veil { 0%, 100% { opacity: .25; } 50% { opacity: .6; } }
+/* 11-18 用户：方案库里右侧「B 楼 · 智能传感」面板不要了（演示步骤都在下面讲解条里点）；面板只是藏起来，演示照常靠它的逻辑跑 */
+body.lib-open .demo-hud { display: none !important; }

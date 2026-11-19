@@ -9,7 +9,7 @@ import { M as MAT, block, mat } from "./kit/equipment.js";
 import { person } from "./people.js";
 import { makeSpot } from "./spot.js";
 
-export function mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS = [] }) {
+export function mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS = [], onPirStep = () => {}, onWinStep = () => {} }) {
   const { world, tag } = X;
   const spot = makeSpot(X);
   const WHITE = mat("#f4f5f3", { rough: 0.45 });
@@ -38,7 +38,7 @@ export function mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS = [] }) {
   big.position.set(xi - 0.012, MY, W1 - FW - 0.002);
   world.add(big);
   block(big, [-0.022, -0.045, -0.002], [0, 0.045, 0.028], WHITE);
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.004, 10, 8), new THREE.MeshStandardMaterial({ color: "#3a0b0b", emissive: "#ff3020", emissiveIntensity: 0 }));
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.007, 12, 10), new THREE.MeshStandardMaterial({ color: "#3a0b0b", emissive: "#ff3020", emissiveIntensity: 0 }));
   led.position.set(-0.023, 0.03, 0.013);
   big.add(led);
   const small = new THREE.Group();
@@ -46,7 +46,45 @@ export function mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS = [] }) {
   sash.add(small);
   block(small, [-0.016, -0.025, -0.02], [0, 0.025, 0], WHITE);
   const winTag = tag(big, "门窗磁传感器", [-0.05, 0.12, 0], "tag tag-dim");
+  // 冷气外泄（11-18 用户：开窗冷气往外跑要有动画）：和天花机送风同一种蓝色流线（X.airFlow），上中下三排从屋里窗前穿过窗口往窗外飘、略往下沉；
+  //   窗开得越大越浓，关上就淡掉
+  const cold = (() => {
+    const zc = (W0 + W1) / 2, w = W1 - W0 - 0.35;
+    const flows = [H1 - 0.3, (H0 + H1) / 2, H0 + 0.3].map((y) => X.airFlow([xi - 0.75, y, zc], { width: w, dir: [1, 0, 0], drop: 0.12, count: 6, color: [0.25, 0.6, 1.0] }));
+    return (dt, k) => flows.forEach((f) => f(dt, Math.max(0, Math.min(1, (k - 0.15) * 1.4))));
+  })();
   winTag.element.style.pointerEvents = "none";
+  // 开窗报警强化（11-18 用户；同日「有点强了」「再弱一点」调了两次：波纹、红光、光晕都淡一些、慢一些）：报警时 ① 门窗磁上一圈圈红色波纹往外扩 ② 整个窗洞红光一闪一闪 ③ 窗上方一块闪烁的红色报警牌 ④ 画面四周一圈红色光晕
+  const alarmFx = (() => {
+    const RED = "#ff2b2b";
+    const rings = [0, 1, 2].map(() => {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.07, 48), new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+      m.rotation.y = Math.PI / 2; // 贴着窗框、面朝屋里
+      m.position.set(big.position.x - 0.03, MY, big.position.z + 0.013);
+      m.renderOrder = 30;
+      world.add(m);
+      return m;
+    });
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(W1 - W0, H1 - H0), new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    glow.rotation.y = Math.PI / 2;
+    glow.position.set(xi - 0.02, (H0 + H1) / 2, (W0 + W1) / 2);
+    world.add(glow);
+    const sign = tag(world, "⚠ 报警 · 窗户被打开", [xi - 0.25, H1 + 0.4, (W0 + W1) / 2], "tag tag-main win-alarm-tag demo-hidden");
+    sign.element.style.pointerEvents = "none";
+    const veil = document.createElement("div");
+    veil.className = "win-alarm-veil";
+    document.body.append(veil);
+    let t = 0, on = false;
+    return (dt, alarm) => {
+      if (alarm !== on) (on = alarm), sign.element.classList.toggle("demo-hidden", !on), veil.classList.toggle("on", on), (t = 0);
+      for (const r of rings) r.visible = on;
+      glow.visible = on;
+      if (!on) return;
+      t += dt;
+      rings.forEach((r, i) => { const k = (t * 0.8 + i / 3) % 1; r.scale.setScalar(1 + k * 5); r.material.opacity = 0.45 * (1 - k); });
+      glow.material.opacity = 0.04 + 0.06 * (0.5 + 0.5 * Math.sin(t * 5));
+    };
+  })();
 
   // ---------- 3F 会议室：几个人 ----------
   const Y3 = FLOORS[2];
@@ -86,14 +124,15 @@ export function mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS = [] }) {
   hud.className = "demo-hud on";
   // 门窗磁演示拆成三步（11-12 用户：「想看哪个就点哪个」）：点哪一步就从哪一步开始，前面的状态直接摆好（点 ③ 时窗户先是开着的）
   // 11-12 用户：门窗磁也分原本状态 / 推荐产品——① 没有门磁（原本状态）；② 安装门磁 ③ 开窗报警 ④ 关窗解除（推荐产品）
-  const WIN_STEPS = ["没有门磁", "安装门磁", "开窗报警", "关窗解除"];
+  // 11-18 用户：原本状态拆成「有人开窗」「冷气外跑」（开着窗冷气往外跑要有动画），推荐产品三步不变
+  const WIN_STEPS = ["有人开窗", "冷气外跑", "安装门磁", "开窗报警", "关窗解除"];
   // 人在传感器演示也拆成四步（11-12 用户）：点 ③ ④ 时会议室直接是人走光的样子
   // 11-12 用户：加「安装传感器」一步，原本状态 = ①②（会议室里还没有人在传感器），推荐产品 = ③④⑤
   const PIR_STEPS = ["有人开会", "散会离开", "安装", "判定无人", "自动关机"]; // ③ 是安装人在传感器（按钮宽，写短）
   hud.innerHTML = `
     <div class="demo-hud-head"><span>B 楼 · 智能传感</span><i data-clock></i></div>
     <button type="button" class="demo-play" data-win>▶ 门窗磁演示</button>
-    <div class="demo-steps-row four" data-win-steps>${WIN_STEPS.map((t, i) => `<button type="button" data-win-step="${i}"><span>${"①②③④"[i]}</span>${t}</button>`).join("")}</div>
+    <div class="demo-steps-row five" data-win-steps>${WIN_STEPS.map((t, i) => `<button type="button" data-win-step="${i}"><span>${"①②③④⑤"[i]}</span>${t}</button>`).join("")}</div>
     <button type="button" class="demo-play" data-pir>▶ 人在传感器演示</button>
     <div class="demo-steps-row five" data-pir-steps>${PIR_STEPS.map((t, i) => `<button type="button" data-pir-step="${i}"><span>${"①②③④⑤"[i]}</span>${t}</button>`).join("")}</div>
     <div class="demo-alarm" data-alarm><b>⚠ 报警</b>2F 办公室有人打开窗户<small data-alarm-time></small></div>
@@ -128,6 +167,7 @@ export function mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS = [] }) {
   const VIEW = {
     win: [[10.6, Y + 1.75, 2.9], [13.45, Y + 1.5, 1.4]],
     winNear: [[12.0, Y + 1.85, 3.1], [13.4, MY, 1.75]],
+    cold: [[11.2, Y + 2.3, 4.4], [13.9, Y + 1.4, 1.2]], // 冷气外跑：屋里斜后方看窗口，窗外也在画面里
     room: [[10.2, Y3 + 2.4, 5.2], [10.5, Y3 + 1.0, -1.4]], // 门在画面左侧，人走出门能看到
     pir: [[11.95, Y3 + 1.35, 0.35], [12.6, Y3 + 2.45, -0.9]],
     ac: [[10.5, Y3 + 1.4, 0.4], [11.1, Y3 + 2.45, -1.6]],
@@ -163,12 +203,17 @@ export function mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS = [] }) {
   const winMark = (k) => hud.querySelectorAll("[data-win-step]").forEach((b, i) => (b.classList.toggle("on", i === k), b.classList.toggle("done", k >= 0 && i < k)));
   // from：从第几步开始（0 起）；前面几步不播，窗户直接摆到那一步开始时的样子
   const WIN_PLAY = [
-    async (id) => { // ① 没有门磁：有人开窗，平台不知道，空调照开
+    async (id) => { // ① 有人开窗：没有门窗磁，开了窗没人知道
       setWinFit(false); S.open = S.openGoal = 0;
       fly("win"); await sleep(1200, id);
       spot(sash);
       S.openGoal = 1; await until(() => S.open > 0.95, id);
-      say(CW, "窗户开着<br><small>没有门窗磁，没人知道窗开了，空调照样开着往外跑冷气</small>"); await sleep(3000, id); hush(CW);
+      say(CW, "有人打开窗户<br><small>窗上没有门窗磁，平台不知道窗开了</small>"); await sleep(2600, id); hush(CW);
+    },
+    async (id) => { // ② 冷气外跑：窗开着、空调照开，冷气从窗口往外跑（蓝色气流），最后关窗
+      setWinFit(false); S.open = S.openGoal = 1;
+      fly("cold"); await sleep(1400, id);
+      say(CW, "冷气往外跑<br><small>空调照样开着，冷气从窗口一直往外跑，白白浪费</small>"); await sleep(4200, id); hush(CW);
       S.openGoal = 0; await until(() => S.open < 0.02, id);
     },
     async (id) => { // ② 安装门磁：大片装窗框、小片装窗扇（放大飞上去）
@@ -201,6 +246,7 @@ export function mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS = [] }) {
     try {
       for (let k = from; k <= to; k++) {
         winMark(k);
+        onWinStep(k); // 方案库讲解条下面的小步骤跟着亮（../main.js）
         await WIN_PLAY[k](id);
       }
       await sleep(600, id);
@@ -254,6 +300,7 @@ export function mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS = [] }) {
     try {
       for (let k = from; k <= to; k++) {
         pirMark(k);
+        onPirStep(k); // 方案库讲解条下面的小步骤跟着亮（../main.js）
         await PIR_PLAY[k](id);
       }
     } catch (e) { if (e !== "stop") throw e; }
@@ -283,6 +330,8 @@ export function mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS = [] }) {
     // 窗扇开合、报警
     S.open += Math.sign(S.openGoal - S.open) * Math.min(Math.abs(S.openGoal - S.open), dt / 1.4);
     sash.rotation.y = -S.open * 0.8;
+    cold(dt, S.open);
+    alarmFx(dt, winFit && S.open > 0.05);
     const was = S.alarm;
     S.alarm = winFit && S.open > 0.05; // 没装门窗磁：窗开着也没人知道
     if (winPop) {
@@ -294,7 +343,7 @@ export function mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS = [] }) {
     if (S.alarm && !was) $("data-alarm-time").textContent = new Date().toTimeString().slice(0, 8);
     led.material.emissiveIntensity = S.alarm ? (Math.sin(clock * 12) > 0 ? 2.5 : 0.2) : 0;
     $("data-alarm").classList.toggle("on", S.alarm);
-    put("data-win-state", S.alarm ? "已打开 · 报警" : S.open > 0.05 ? "已打开 · 无人知道" : "关闭");
+    put("data-win-state", S.alarm ? "已打开 · 报警" : S.open > 0.05 ? "已打开 · 冷气外泄" : "关闭");
     $("data-win-state").classList.toggle("demo-red", S.alarm);
     // 人走出会议室
     for (const p of crowd) {

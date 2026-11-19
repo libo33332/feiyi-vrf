@@ -2,7 +2,7 @@ export const INSTALLATION_SPEED = 1.35;
 
 export function preparationTiming(stage, plan) {
   const section = plan?.stages?.[stage];
-  const tourHolds = section?.tour?.map(view => Math.max(3.4, Math.min(view.hold ?? 3.6, 4.4))) ?? [];
+  const tourHolds = stage === 2 ? [] : section?.tour?.map(view => Math.max(3.4, Math.min(view.hold ?? 3.6, 4.4))) ?? [];
   const readingTime = Math.min(7.2, (section?.say?.length ?? 0) / 15);
   const seconds = Math.max(({ 2: 4.2, 3: 5, 6: 5.2 })[stage] ?? 0, readingTime, tourHolds.reduce((total, hold) => total + hold, 0));
   return { seconds, tourHolds };
@@ -26,13 +26,13 @@ export function installationTiming(step) {
   return { duration, seconds, rate: duration / seconds, settle: .85 };
 }
 
-export function createInstallationPlayback(state, library, { plan, setStep, advance, refresh, finish, isMoving = () => false, enabled = () => true }) {
+export function createInstallationPlayback(state, library, { plan, setStep, refresh, isMoving = () => false, enabled = () => true, stages = [2, 4] }) {
   state.playback = { auto: false, paused: false, elapsed: 0, complete: false, focusing: false, focusRemaining: 0 };
-  const active = () => enabled() && [2, 3, 6, 4].includes(state.stage);
+  const active = () => enabled() && stages.includes(state.stage);
   let previousTime = performance.now();
   document.addEventListener('visibilitychange', () => { previousTime = performance.now(); });
-  function reset(auto = false) {
-    Object.assign(state.playback, { auto: active() && auto, paused: false, elapsed: 0, complete: false, focusing: false, focusRemaining: 0 });
+  function reset() {
+    Object.assign(state.playback, { auto: false, paused: false, elapsed: 0, complete: false, focusing: false, focusRemaining: 0 });
     library.installElapsed = 0;
     library.installPaused = false;
     library.presentationMoving = false;
@@ -45,11 +45,10 @@ export function createInstallationPlayback(state, library, { plan, setStep, adva
     previousTime = performance.now();
   }
   function toggle() {
-    if (!active()) return;
+    if (!active() || state.stage !== 4) return;
     const playback = state.playback;
-    if (playback.complete) return setStep(0, { auto: true });
-    playback.paused = playback.auto && !playback.paused;
-    playback.auto = !playback.paused;
+    if (playback.complete) return setStep(state.step);
+    playback.paused = !playback.paused;
     library.installPaused = playback.paused;
     previousTime = performance.now();
     refresh();
@@ -78,7 +77,6 @@ export function createInstallationPlayback(state, library, { plan, setStep, adva
     const playback = state.playback;
     playback.focusing = isMoving() || playback.focusRemaining > 0;
     library.presentationMoving = playback.focusing;
-    if (playback.paused || playback.complete) return;
     if (isMoving()) {
       playback.focusRemaining = .22;
       return;
@@ -87,26 +85,19 @@ export function createInstallationPlayback(state, library, { plan, setStep, adva
       playback.focusRemaining = Math.max(0, playback.focusRemaining - delta);
       return;
     }
+    if (playback.paused || playback.complete) return;
     if (!active()) return;
     const current = plan();
-    if (state.stage !== 4) {
-      if (!playback.auto) return;
-      playback.elapsed += delta;
-      if (playback.elapsed >= preparationTiming(state.stage, current).seconds) advance();
-      return;
-    }
-    const timing = installationTiming(current.steps[state.step]);
-    playback.elapsed += delta * timing.rate;
-    library.installElapsed = playback.elapsed;
-    if (!playback.auto) return;
-    if (playback.elapsed < timing.duration + timing.settle * timing.rate) return;
-    if (state.step + 1 < current.steps.length) setStep(state.step + 1, { auto: true });
-    else {
-      playback.auto = false;
+    const timing = state.stage === 4
+      ? installationTiming(current.steps[state.step])
+      : { duration: preparationTiming(state.stage, current).seconds, rate: 1, settle: 0 };
+    const end = timing.duration + timing.settle * timing.rate;
+    playback.elapsed = Math.min(end, playback.elapsed + delta * timing.rate);
+    if (state.stage === 4) library.installElapsed = Math.min(timing.duration, playback.elapsed);
+    if (playback.elapsed >= end) {
       playback.complete = true;
-      if (finish) finish();
-      else refresh();
+      refresh();
     }
   }
-  return { reset, toggle, pause, tick, tourIndex, holdForView, enabled };
+  return { reset, toggle, pause, tick, tourIndex, holdForView, enabled, active };
 }

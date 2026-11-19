@@ -92,3 +92,6 @@
 .lib-sync .lib-pbody:has(.lib-calc) .lib-say::before {
   content: "在右边「交付清单」里";
 }
+.lib-sync[data-delivery-position="below"] .lib-pbody:has(.lib-calc) .lib-say::before {
+  content: "在下方「交付清单」里";
+}

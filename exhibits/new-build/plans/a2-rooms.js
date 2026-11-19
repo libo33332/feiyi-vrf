@@ -494,10 +494,11 @@ const more4G = (n) => `另有 <b>${n}</b> 间典型房间（画面只画 ${ROOM_
 
 // tagY（可选，2026-11-12 第 2 条加）：第 k 间头上那块牌子的高度（房间里的 y），不传就是原来的 2.2（第 4、5、6 条照旧）
 // floorTag（可选，11-17 第 2、4 条加）：房间牌子前面写楼层（「3F · 房间 1」，标签先写在哪），不传照旧
-export function mountRooms(ctx, { modes, count, fit, more: moreText = more4G, tagY = () => 2.2, floorTag = false }) {
+export function mountRooms(ctx, { modes, count, fit, more: moreText = more4G, tagY = () => 2.2, floorTag = false, active, show = () => true, linked = () => true }) {
   const { X, world, LIB, FLOORS, SIG, CLOUDV } = ctx;
   const V3 = THREE.Vector3;
   const G = new THREE.Group();
+  G.name = 'scaled-guest-rooms';
   G.userData.campusSkip = true; // 不归到哪栋楼里，也不被虚化
   G.visible = false;
   world.add(G);
@@ -507,37 +508,42 @@ export function mountRooms(ctx, { modes, count, fit, more: moreText = more4G, ta
   const slots = SLOTS.map(([bx, fi], k) => {
     const y = FLOORS[fi], sx = bx + SENSOR_DX;
     const g = new THREE.Group();
+    g.name = 'scaled-guest-room-' + (k + 1);
     G.add(g);
     block(g, [bx - 0.15, 0, -2.99], [bx + 3.85, 0.03, 0.5], FLOOR); // 一间 4 m 宽，间与间留 0.1 m 缝
     block(g, [bx - 0.15, 0.03, -3.0], [bx + 3.85, 2.75, -2.98], WALL);
     hotelRoom(g, bx, 0.03, -2.98, { floor: [-0.15, 3.85, 3.49], partition: -0.15, desk: false, wardrobe: false, lounge: { dx: 2.95, dz: 2.6 } }); // 一间 4 m：西边隔墙，书桌、衣柜放不下
     const { label, tip: tp, tipB, tipW, sw } = put(g, sx, bx, k);
-    X.tag(g, `<b>${floorTag ? `${fi + 1}F · ` : ''}房间 ${k + 1}</b> · ${label}`, [sx - 0.2, tagY(k), -2.9], 'tag tag-main tag-lib tag-rule');
+    const tag = X.tag(g, `<b>${floorTag ? `${fi + 1}F · ` : ''}房间 ${k + 1}</b> · ${typeof label === 'function' ? label() : label}`, [sx - 0.2, tagY(k), -2.9], 'tag tag-main tag-lib tag-rule');
     const tip = new THREE.Object3D();
     tip.position.set(...tp);
     g.add(tip);
-    return { g, y, sw, tip, tp, tipB, tipW, wvB: tipB && waves(g, tipB, { size: 0.35 }), wvW: tipW && waves(g, tipW, { size: 0.35 }), s: k < 2 ? 1 : 0, wv: waves(g, tp, { size: 0.35 }), ln: link(SIG, tip, CLOUDV, { color: BLUE, lift: 1.0, dots: 3, speed: 0.45, opacity: 0.85, near: 0.04, far: 0.14 }) };
+    return { g, y, tag, label, fi, sw, tip, tp, tipB, tipW, wvB: tipB && waves(g, tipB, { size: 0.35 }), wvW: tipW && waves(g, tipW, { size: 0.35 }), s: k < 2 ? 1 : 0, wv: waves(g, tp, { size: 0.35 }), ln: link(SIG, tip, CLOUDV, { color: BLUE, lift: 1.0, dots: 3, speed: 0.45, opacity: 0.85, near: 0.04, far: 0.14 }) };
   });
   // 填的比画的多：3F 那排房间下方一块牌子「另有 x 间」
   const more = X.tag(G, '', [SLOTS[2][0] + 1.6, FLOORS[2] - 0.4, -2.6], 'tag tag-main tag-lib tag-warn');
   const moreEl = more.element;
   let live = false;
   function tick(dt, mode) {
-    live = LIB.open && modes.includes(mode) && !!LIB.plan?.stages?.[LIB.stage]?.roomRow;
+    live = LIB.open && modes.includes(mode) && (active ? active() : !!LIB.plan?.stages?.[LIB.stage]?.roomRow);
     G.visible = live;
     const m = n(), total = Math.round(count() || 1);
     slots.forEach((sl, k) => {
-      const on = live && k < m;
+      const on = live && k < m && show(k);
+      if (typeof sl.label === 'function') {
+        const content = `<b>${floorTag ? `${sl.fi + 1}F · ` : ''}房间 ${k + 1}</b> · ${sl.label()}`;
+        if (sl.tag.element.innerHTML !== content) sl.tag.element.innerHTML = content;
+      }
       sl.s += ((on ? 1 : 0) - sl.s) * (1 - Math.exp(-dt / 0.18));
       sl.g.visible = sl.s > 0.02;
       sl.sw?.(); // 两种温度计按选的开关（fit4G）
       sl.g.position.set(0, sl.y + (1 - sl.s) * 1.4, 0);
       const which = !sl.tipB || !sameSpot(LIB) ? 'p' : isBattery(LIB) ? 'b' : 'w'; // 上云从现在装的那台出发：第 2、4 条一排里选中的那台；别的条插座正上方那台
       sl.tip.position.set(...(which === 'b' ? sl.tipB : which === 'w' ? sl.tipW : sl.tp));
-      sl.wv(dt, on && which === 'p' ? 1 : 0, X.camera);
-      sl.wvB?.(dt, on && which === 'b' ? 1 : 0, X.camera);
-      sl.wvW?.(dt, on && which === 'w' ? 1 : 0, X.camera);
-      sl.ln(dt, on && sl.s > 0.9 ? 1 : 0, X.camera);
+      sl.wv(dt, on && linked() && which === 'p' ? 1 : 0, X.camera);
+      sl.wvB?.(dt, on && linked() && which === 'b' ? 1 : 0, X.camera);
+      sl.wvW?.(dt, on && linked() && which === 'w' ? 1 : 0, X.camera);
+      sl.ln(dt, on && linked() && sl.s > 0.9 ? 1 : 0, X.camera);
     });
     const extra = live && total > ROOM_MAX;
     more.userData.hidden = !extra;

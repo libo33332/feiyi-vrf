@@ -68,7 +68,10 @@ export async function mountRetrofitLibrary({ title, plans, build, initialSeq }) 
       if (token !== LIB.anim) { token = LIB.anim; elapsed = 0; }
       else elapsed = LIB.stage === 4 ? LIB.installElapsed ?? elapsed + (LIB.installPaused ? 0 : delta) : elapsed + delta;
       if (reduced.matches && LIB.stage === 4) elapsed = LIB.plan?.steps[window.__lib?.S.step]?.duration ?? 3;
-      if (LIB.fx && !LIB.presentationMoving) LIB.fxT = reduced.matches ? LIB.plan.fx.dur : Math.min(LIB.plan.fx.dur, LIB.fxT + delta);
+      if (LIB.fx && !LIB.presentationMoving && !LIB.fxHold) {
+        const stop = LIB.fxStop ?? LIB.plan.fx.dur;
+        LIB.fxT = reduced.matches ? stop : Math.min(stop, LIB.fxT + delta);
+      }
       LIB.fxDone = LIB.fx && LIB.fxT >= LIB.plan.fx.dur;
       prepare();
     },

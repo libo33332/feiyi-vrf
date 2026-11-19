@@ -1,9 +1,12 @@
 body.lib-open .fs-panel[data-installation-flow="grouped"] > .lib-stages {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
 }
-body.lib-open .fs-panel[data-installation-flow="grouped"]:not([data-library-stage="3"]) > .kit {
+body.lib-open .fs-panel:is([data-installation-flow="grouped"], [data-installation-flow="five"]):not([data-library-stage="3"]) > .kit {
   display: none;
 }
+body.lib-open .fs-panel[data-installation-flow="five"] { overflow: hidden; }
+body.lib-open .fs-panel[data-installation-flow="five"] > .lib-pbody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+body.lib-open .fs-panel[data-installation-flow="five"] > .lib-pbody.lib-scroll { mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent); padding-bottom: 12px; }
 .lib-pbody .lib-install-nav {
   display: flex;
   flex-wrap: wrap;
@@ -23,7 +26,7 @@ body.lib-open .fs-panel[data-installation-flow="grouped"]:not([data-library-stag
 .lib-pbody .lib-install-nav button:hover { background: rgba(24, 24, 27, .04); color: #18181b; }
 .lib-pbody .lib-install-nav button.on { background: rgba(24, 24, 27, .07); color: #18181b; font-weight: 600; }
 .lib-pbody .lib-install-nav button:focus-visible { outline: 2px solid #0151a4; outline-offset: 2px; }
-body.lib-open .fs-panel[data-installation-flow="grouped"] .lib-bom {
+body.lib-open .fs-panel:is([data-installation-flow="grouped"], [data-installation-flow="five"]) .lib-bom {
   max-height: min(108px, 12vh);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -54,7 +57,7 @@ body.lib-open .fs-panel[data-installation-flow="grouped"] .lib-bom {
 .lib-transition-meter { position: absolute; height: 2px; left: 14px; right: 14px; bottom: 5px; overflow: hidden; border-radius: 2px; background: rgba(24, 24, 27, .06); }
 .lib-transition-meter i { display: block; height: 100%; background: #8b9cae; transform-origin: left; }
 @media (max-width: 1100px) {
-  .fs-panel[data-installation-flow="grouped"] .lib-eye { flex-wrap: wrap; gap: 4px 12px; }
-  .fs-panel[data-installation-flow="grouped"]:is([data-library-stage="3"], [data-library-stage="6"]) .lib-say { font-size: 14px; line-height: 1.5; }
-  body.lib-open .fs-panel[data-installation-flow="grouped"][data-library-stage="3"] > .kit { max-height: 76px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .fs-panel:is([data-installation-flow="grouped"], [data-installation-flow="five"]) .lib-eye { flex-wrap: wrap; gap: 4px 12px; }
+  .fs-panel:is([data-installation-flow="grouped"], [data-installation-flow="five"]):is([data-library-stage="3"], [data-library-stage="6"]) .lib-say { font-size: 14px; line-height: 1.5; }
+  body.lib-open .fs-panel:is([data-installation-flow="grouped"], [data-installation-flow="five"])[data-library-stage="3"] > .kit { max-height: 76px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 }

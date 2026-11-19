@@ -12,7 +12,7 @@ const SLUGS = new Set(SCENES.map((s) => s.slug));
 for (const [k, v] of Object.entries(MAP)) if (!k.startsWith("_") && !SLUGS.has(v[0])) console.error(`data/index-map.json 第 ${k} 行对应的场景文件夹 ${v[0]} 不在 src/scenes.js 里`);
 
 // 首页产品缩略图：assets/products/<型号>.png（型号里的 / 换成 _）
-const PNG = import.meta.glob("../../assets/products/*.png", { eager: true, query: "?url", import: "default" });
+const PNG = import.meta.glob(["../../assets/products/*.png", "../../assets/equipment/*.png"], { eager: true, query: "?url", import: "default" });
 const THUMBS = Object.fromEntries(Object.entries(PNG).map(([p, url]) => [p.split("/").pop().replace(/\.png$/, ""), url]));
 export const thumbOf = (id) => THUMBS[id.replace(/\//g, "_")] || "";
 // ---------- 原文设备名 → 产品库（data/products.json）：模糊匹配，对上的用产品库的命名、图和详情页 ----------
@@ -60,7 +60,11 @@ function deviceOf(raw, use, line) {
   if (line === 161 && /室外.*温湿度/.test(raw)) return { raw, name: raw, use, img: thumbOf('室外温湿度传感器'), id: '', tip: '室外型外壳参考，4G 版本与平台数据接口待核定' };
   if (line === 206 && raw === '比例调节阀') return { raw, name: raw, use, img: thumbOf('电动阀'), id: '', tip: '比例执行器、控制信号与反馈须成套选型；图为阀体参考' };
   const id = productOf(raw, line), p = PRODUCT[id];
-  if (!p) return { raw, name: raw.replace(/[（(].*$/, "").trim(), use, img: "", id: "" };
+  if (!p) {
+    const name = raw.replace(/[（(].*$/, "").trim();
+    const imageName = name === '蒸发冷配套设备' && line === 143 ? '风冷热泵蒸发冷配套设备' : name;
+    return { raw, name, use, img: thumbOf(imageName), id: "" };
+  }
   return { raw, name: p.third ? p.name : p.id, use, img: thumbOf(id), id };
 }
 
@@ -80,7 +84,7 @@ export const SCHEMES = Object.fromEntries(
   ]),
 );
 export const installationEquipmentOf = (line) => (INSTALLATION_EQUIPMENT[line] ?? []).map(equipment => ({
-  ...equipment, raw: equipment.name, use: equipment.rule, id: equipment.id ?? "", img: equipment.id || equipment.referenceId ? thumbOf(equipment.id ?? equipment.referenceId) : "",
+  ...equipment, raw: equipment.name, use: equipment.rule, id: equipment.id ?? "", img: thumbOf(equipment.id ?? equipment.referenceId ?? equipment.name),
 }));
 export const NODE = {}, PARENT = {};
 (function index(nodes, up) {
