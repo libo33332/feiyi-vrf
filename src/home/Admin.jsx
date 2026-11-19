@@ -753,9 +753,10 @@ function Settings({ d, act }) {
       </div>
       <div className={row}>
         <span className={label}>必须登录</span>
+        {/* 11-19 起一直开着、不能关（用户：「这个地址竟然不需要登陆就能访问！」）：服务器那边也不认关 */}
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Switch on={f.requireLogin} onChange={(v) => setF({ ...f, requireLogin: v })} label={f.requireLogin ? "打开" : "关掉"} ariaLabel="必须登录" />
-          <span className={hint}>{f.requireLogin ? "未登录先跳登录页" : "未登录可浏览，看不到价格"}</span>
+          <span className="text-[13px] font-medium text-zinc-700">一直开着</span>
+          <span className={hint}>没登录先跳登录页；客户分享链接照常不用登录</span>
         </span>
       </div>
       <div className={row}>

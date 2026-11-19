@@ -127,7 +127,7 @@ function cleanLayout(x) {
 const notesOk = (r) => !!(r.admin || (r.notes ?? r.id === "default"));
 const fresh = () => ({
   v: 1,
-  // requireLogin：整站要登录才能看（关着时谁都能看页面，但只有登录了、角色能看价的才有价格）
+  // requireLogin：整站要登录才能看。11-19 起一直是 true、后台关不了（gate 也不再看它），留着这个字段只为网页那边的老写法
   settings: { ...DEFAULT_SETTINGS },
   roles: BUILTIN_ROLES.map((r) => ({ ...r, pages: [...r.pages] })),
   users: [],
@@ -162,6 +162,7 @@ function shape(d) {
   if (!d || typeof d !== "object" || !Array.isArray(d.users)) throw new Error("不是百宝箱的数据文件");
   d.v ??= 1;
   d.settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
+  d.settings.requireLogin = true; // 11-19 起整站一律要登录：以前在后台关掉过的，启动时改回开
   d.roles = Array.isArray(d.roles) ? d.roles : [];
   for (const r of BUILTIN_ROLES) if (!d.roles.some((x) => x.id === r.id)) d.roles.push({ ...r, pages: [...r.pages] });
   d.prices = d.prices && typeof d.prices === "object" ? d.prices : {};
@@ -910,7 +911,7 @@ const ROUTES = {
   "POST /api/admin/settings": ({ w, req, b }) => {
     adminOnly(w);
     const s = db.settings;
-    if ("requireLogin" in b) s.requireLogin = !!b.requireLogin;
+    if ("requireLogin" in b && !b.requireLogin) throw err(400, "整站必须登录，不能关（11-19 起）");
     if ("showPrices" in b) s.showPrices = !!b.showPrices;
     if ("shareDays" in b) s.shareDays = int(b.shareDays, 0, 365, "分享链接天数");
     if ("sessionDays" in b) s.sessionDays = int(b.sessionDays, 1, 90, "登录保持天数");
@@ -951,6 +952,7 @@ function getShare({ p, res }) {
   return { node: sh.node, slug: sh.slug, title: sh.title, cart: sh.cart, exp: sh.exp };
 }
 
+const STATIC_EXT = /\.(js|mjs|css|png|jpe?g|webp|gif|svg|ico|glb|gltf|bin|hdr|ktx2|woff2?|ttf|mp4|webm|wasm)$/;
 // ---------- 给 nginx 的 auth_request：每个页面先问这里（2xx 放行、401 去登录、403 拒绝，nginx 官方规则） ----------
 // 静态文件（脚本、样式、3D 模型、图片）一律放行：价格已经不在里面，客户分享页也要用它们；页面（html）才按账号、分享链接判断
 function gate(req, res) {
@@ -962,14 +964,26 @@ function gate(req, res) {
   } catch {
     return end(403);
   }
+  // 照 nginx 找文件的规矩规整路径再判断（11-19）：nginx 会合并多个斜杠（merge_slashes 默认开）、去掉「.」段，
+  // 这里要是按原始网址判断，/baibaoxiang//products/ 这种写法就和 nginx 认的不是同一页（权限按别的页算）
+  if (/[\\\0]/.test(p)) return end(403);
+  const segs = [];
+  for (const x of p.split("/")) {
+    if (x === "" || x === ".") continue;
+    if (x === ".." || x.includes("..")) return end(403);
+    segs.push(x);
+  }
+  p = "/" + segs.join("/") + (segs.length && /\/\.?$/.test(p) ? "/" : "");
   if (BASE && (p === BASE || p.startsWith(BASE + "/"))) p = p.slice(BASE.length) || "/";
-  if (p.includes("..")) return end(403);
-  if (!db.settings.requireLogin) return end(200);
+  // 整站一律要登录（11-19 用户：「https://3d.feiyikj.cn/baibaoxiang这个地址竟然不需要登陆就能访问！」「不管是重定向还是其他手段，修复类似的bug」）：
+  // 原来这里有一句「后台『必须登录』关着就全部放行」，被关掉后整站（连 AI 找方案）谁都能打开。开关已去掉，后台也关不了。
   if (p === "/login" || p.startsWith("/login/")) return end(200);
   const w = who(req);
   if (p === "/api/parse") return end(!w ? 401 : w.perm.pages.includes("ai") ? 200 : 403); // AI 找方案（nginx 给它也配了 auth_request 才会问到这里）
-  const last = p.split("/").pop().toLowerCase();
-  if (last && last.includes(".") && !last.endsWith(".html") && !last.endsWith(".htm")) return end(200);
+  // 不登录也放行的只有页面要用的这几类文件（脚本、样式、图片、3D 模型；客户分享页也要用），价格、内部资料都不在里面。
+  // 原来是「名字带点、不是 .html 就放行」，网站里的说明文档（.md / .txt / .json）也能不登录直接下载
+  const last = p.endsWith("/") ? "" : segs.at(-1)?.toLowerCase() || "";
+  if (STATIC_EXT.test(last)) return end(200);
   const code = u.searchParams.get("s");
   if (code) {
     const sh = liveShare(code);
