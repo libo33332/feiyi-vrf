@@ -6,6 +6,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .stage:active{cursor:grabbing}
 .stage canvas{display:block}
 .labels{position:absolute;inset:0;pointer-events:none}
+/* ③ 演示的「牌子 → 产品 → 效果」指引（fx-guide.js，11-17 用户）：画布和标签层中间一层，不挡点击。飞奕蓝细线 + 箭头（白边好在绿色主机上看清），
+   主角描一圈蓝框；有主角时画面蒙一层淡色，主角周围留一块不蒙（11-18 由橙改蓝） */
+.fx-guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;display:none}
+.fx-guide.on{display:block}
+.fx-guide .fxg-dim{fill:rgba(244,244,245,0);transition:fill .35s}
+.fx-guide.dim .fxg-dim{fill:rgba(244,244,245,.5)}
+.fx-guide .fxg-boxes rect{fill:none;stroke:#0151A4;stroke-width:2;filter:drop-shadow(0 0 3px rgba(255,255,255,.9))}
+.fx-guide .fxg-halo{fill:none;stroke:rgba(255,255,255,.85);stroke-width:4.5;stroke-linecap:round}
+.fx-guide .fxg-line{fill:none;stroke:#0151A4;stroke-width:2;stroke-linecap:round} /* 11-18 用户：产品凸显用蓝色，不用红色（原来 #f26b1d 橙） */
+.fx-guide .dash .fxg-line{stroke-dasharray:6 5}
+/* 气泡牌（11-18 用户：「这两块还是容易看不出是指向哪里，怕人误会」）：fx-guide.js 把「牌子 → 产品」的牌子挪到产品正上方，底边一个小尖角朝下指着产品；
+   尖角用牌子自己的底色，--tail 是牌子被画面边挡着往里挪时尖角的偏移 */
+.tag.fxg-callout{box-shadow:0 4px 14px -4px rgba(0,0,0,.28)}
+.tag.fxg-callout::after{content:"";position:absolute;left:calc(50% + var(--tail, 0px));top:100%;width:16px;height:9px;margin-left:-8px;background:inherit;clip-path:polygon(0 0,100% 0,50% 100%)}
+.is-thumb .fx-guide{display:none}
+.tag.tag-485{padding:1px 6px;border-radius:999px;background:#16a34a !important;color:#fff;font-size:10.5px;font-weight:600;letter-spacing:.02em;border:0 !important} /* ③ 演示：W01P → 主控板那根 485 线中间的小标签（11-17） */
 .fs-top{position:fixed;top:0;left:0;right:0;display:flex;align-items:flex-start;gap:20px;padding:16px 22px;pointer-events:none;background:linear-gradient(var(--paper),rgba(243,242,238,0))}
 .fs-top>*{pointer-events:auto}
 .fs-back{color:var(--muted);text-decoration:none;font-size:13px;margin-top:4px}
@@ -59,6 +75,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .tag-product{background:#e4e4e7;color:var(--strong)}
 .tag-product b{color:var(--strong)}
 .tag-dim{background:transparent;box-shadow:none;color:var(--muted)}
+/* 左边对着挂点的牌子（CSS2D 默认以挂点为中心；translate 和定位用的 transform 叠加，往右挪自己一半宽）：挂在器件右边、不压器件（客房插座旁的「220V 插座 · 适配器转 24V」，lib-a.js / plans/a2-rooms.js） */
+.tag.tag-from{translate:50% 0}
 .tag-cabinet{background:#fff;color:var(--strong);font-weight:600}
 .hint-open{font-weight:400;color:var(--ret);margin-left:6px}
 .tag-alarm{background:#fdecea;box-shadow:0 0 0 1px #e0372b;color:#a3231a;font-weight:600}
@@ -334,6 +352,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .tag.tag-rule b { color: #fff; }
 .tag.tag-note { text-align: left; line-height: 1.5; font-weight: 400; }
 .tag .lib-wx { color: #ffd56a; font-weight: 600; }
+/* 牌子里说到红线、蓝线时用线的颜色（第 3 条 FQ24 柜门按钮接线，深底牌子上用亮一点的红、蓝） */
+.tag b.lib-red { color: #ff8a80; }
+.tag b.lib-blue { color: #8ec1ff; }
 /* 第 1 条画面里的牌子 */
 .tag.tag-warn { background: #fff4d9; color: #8a5a00; border-color: #f0c26a !important; }
 .tag.tag-warn b { color: #c2410c; }
@@ -341,6 +362,31 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .tag.tag-cmd b { color: #c2410c; }
 .tag.tag-rec { background: #fff; color: #1b2430; border-color: #0151A4 !important; font-size: 12px; }
 .tag.tag-rec b { color: #0151A4; font-size: 14px; }
+/* 方案库第 2 条 ③ 第 2 步：效果最差那间客房的温湿度读数放大高亮（plans/a2-fx.js）。用户不要蓝色光环，只放大字、白底蓝边；
+   出来时里面那层 .a2hot-in 弹一下（外层的 transform 是 CSS2D 定位用的，不能动），减少动态效果时不弹 */
+.tag.tag-a2hot { padding: 8px 16px; background: #fff; color: #18181b; border: 2px solid #0151A4 !important; border-radius: 10px; text-align: center; line-height: 1.35; box-shadow: 0 6px 20px -6px rgba(1, 81, 164, 0.45); }
+.tag-a2hot .a2hot-in { display: grid; gap: 2px; }
+.tag i[data-sensor-name] { font-style: normal; } /* 牌子里选中的温度计名字（a2-rooms.js 换字） */
+.tag-a2hot small { font-size: 12px; color: #52525b; }
+.tag.tag-a2hot b { margin-left: 0; font-size: 26px; color: #0151A4; letter-spacing: 0.5px; }
+.tag-a2hot span { font-size: 13px; font-weight: 600; color: #18181b; }
+.tag-a2hot .a2hot-in.pop { animation: a2hot-pop 1.1s cubic-bezier(0.3, 0.7, 0.2, 1.25) 1; } /* 11-16 用户嫌快：0.55 → 1.1 秒 */
+@keyframes a2hot-pop { 0% { transform: scale(0.55); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tag-a2hot .a2hot-in.pop { animation: none; } }
+/* 方案库第 3 条 ③ 第 2 步：总管上的温差牌放大（plans/a3-fx.js 的 TL.hot；橙色「偏小」的底色不变，只放大字、加粗边） */
+.tag.tag-a3hot { padding: 8px 14px; font-size: 15px; line-height: 1.5; border-width: 2px !important; box-shadow: 0 6px 20px -6px rgba(194, 65, 12, 0.45); }
+.tag.tag-a3hot b { font-size: 24px; }
+/* 第 3 条 ③ 温差牌（11-18 用户：「温度变化 在标签通过文字变化表述不够明显」）：温差条（0～5 ℃）、原来的数划掉、正在变时牌子外圈橙色一闪一闪；总管传感器的读数牌同一个闪法 */
+.tag .a3dt { display: inline-block; width: 56px; height: 7px; margin: 0 5px 1px 3px; border-radius: 4px; background: rgba(127, 127, 127, 0.3); vertical-align: middle; overflow: hidden; }
+.tag .a3dt i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #4aa3e8, #f59e0b); }
+.tag s.a3old { opacity: 0.55; }
+.tag.tag-a3moving { animation: a3ring 0.5s ease-in-out infinite alternate; }
+@keyframes a3ring { from { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); } to { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.9); } }
+@media (prefers-reduced-motion: reduce) { .tag.tag-a3moving { animation: none; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.9); } }
+/* 方案库第 4 条 ③ 第 3 步：效果最差那间（4F）的实测牌放大，读数单独一行（11-16 自查：一行放大后三百八十多像素宽，压到左上角方案小卡） */
+/*   放大时底边对着挂点（translate 和 CSS2D 定位用的 transform 叠加，往上挪自己一半高）：挂点在温度计上方 0.35 m，牌子整块在温度计上面，不盖机身（plans/a4.js 的 roomTags） */
+.tag.tag-a4hot { padding: 8px 14px; font-size: 13.5px; line-height: 1.4; text-align: center; border: 2px solid #0151A4 !important; translate: 0 -50%; }
+.tag.tag-a4hot b { display: block; margin: 2px 0 0; font-size: 22px; }
 
 .fs-panel[data-folded] > .lib-stages:not([hidden]) { display: flex; }
 .lib-open .fs-panel[data-folded] .fs-fold { top: 50%; transform: translateY(-50%); }
@@ -450,6 +496,9 @@ body.lib-open .fs-panel > .lib-round[hidden] { display: none; }
 .lib-link { margin-left: 8px; padding: 0; border: 0; background: none; color: #0151a4; font: inherit; cursor: pointer; }
 .lib-link:hover { text-decoration: underline; }
 .lib-link[hidden] { display: none; } /* 节能效益「跳过演示」「再放一遍」按放没放完切换 */
+/* 装法、选型（室内温度计）两个切换挨着放在讲解条右上；窄的时候换行，不挤掉左边的字（plan-library.js 的 pickHtml） */
+.lib-pbody .lib-opts { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; min-width: 0; }
+.lib-pbody .lib-picks > span { display: inline-flex; align-items: center; padding: 0 4px 0 8px; color: #71717a; font-size: 12px; white-space: nowrap; }
 .lib-pbody .lib-ways { display: inline-flex; gap: 2px; margin: 0; padding: 3px; border-radius: 10px; background: rgba(24, 24, 27, 0.06); }
 .lib-pbody .lib-ways button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: #52525b; font-size: 12.5px; font-weight: 400; }
 .lib-pbody .lib-ways button b { color: inherit; font-size: 12px; font-weight: 600; }
@@ -459,6 +508,12 @@ body.lib-open .fs-panel > .lib-round[hidden] { display: none; }
 .lib-pbody .lib-tour button { border-color: rgba(24, 24, 27, 0.1); color: #3f3f46; }
 .lib-pbody .lib-tour button.on { border-color: #18181b; background: #18181b; color: #fff; }
 .lib-pbody .lib-tour button.on i { background: #fff; }
+/* 巡看圆点看得出能点（11-17：第 1～4 条不再自己跳站，要用户点）：鼠标移上去边框变深、底色变灰，按下往下沉一点 */
+.lib-pbody .lib-tour button { transition: border-color .15s, background-color .15s; }
+.lib-pbody .lib-tour button:not(.on):hover { border-color: rgba(24, 24, 27, 0.45); background: #f4f4f5; color: #18181b; }
+.lib-pbody .lib-tour button:not(.on):hover i { background: #71717a; }
+.lib-pbody .lib-tour button:active { transform: translateY(1px); }
+.lib-pbody .lib-tour button:focus-visible { outline: 2px solid #0151A4; outline-offset: 2px; }
 .lib-pbody .lib-calc { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; }
 .lib-pbody .lib-qrow { gap: 8px; font-size: 13px; color: #3f3f46; }
 .lib-pbody .lib-stepper { border-color: rgba(24, 24, 27, 0.12); border-radius: 8px; }
@@ -491,6 +546,78 @@ body.lib-open .lib-banner { bottom: calc(100vh - var(--fs-panel-top, 700px) + 12
 body.lib-open .lib-banner .hl b, body.lib-open .lib-nest .sv span { color: #0151a4; }
 body.lib-open .lib-nest .sv i { background: #0151a4; }
 body.lib-open .lib-nest .it i { background: #7ea6d6; }
+/* ③ 第 1～4 条（2026-11-16 用户：先展示单项节能率，再演示原理和数据；plan-library.js 的 fxBannerHtml）：
+   横条左边结果小牌、右边换算，进 ③ 就全显示（.lib-fxfull）。横条本身透明，两块各自是一张卡。原来进 ③ 先出的那张结果卡（停 2.8 秒）四条都改成全显示以后删了 */
+body.lib-open .lib-banner.lib-fx4 { align-items: stretch; gap: 10px; padding: 0; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lib-banner.lib-fx4 > div { border-radius: 16px; background: rgba(255, 255, 255, 0.9); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.7); box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 12px 32px -8px rgba(24, 24, 27, 0.2); }
+.lib-fxbadge { flex: none; display: grid; align-content: center; gap: 2px; padding: 10px 16px; }
+.lib-fxbadge small { font-size: 11.5px; color: #71717a; }
+.lib-fxbadge span { font-size: 15px; font-weight: 600; color: #18181b; white-space: nowrap; }
+.lib-banner .lib-fxbadge b { font-size: 24px; color: #0151a4; }
+.lib-fxbadge em { font-style: normal; font-size: 11.5px; color: #52525b; white-space: nowrap; }
+.lib-fxconv { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; padding: 12px 16px; opacity: 0; transform: translateY(6px); transition: opacity 0.4s, transform 0.4s; }
+.lib-banner.lib-fx4.done .lib-fxconv { opacity: 1; transform: none; }
+.lib-fxconv .lib-nest { flex: 0 0 44%; }
+/* ③ 第二版（plan-fx-table.js 写了 manual 的条，2026-11-16 先只有第 1 条）：进 ③ 小牌 + 换算一下子全出来，不淡入、不往上滑（用户：「不需要这个过渡的动画」）；
+   讲解条第一行的「▶ 演示原理」实心飞奕蓝，放着的时候同一个位置换成浅底「跳过演示 ›」（plan-library.js 的 fxPlayHtml） */
+body.lib-open .lib-banner.lib-fxfull, .lib-banner.lib-fxfull .lib-fxconv { transition: none; }
+.lib-fxplay { display: inline-flex; align-items: center; gap: 6px; height: 26px; margin-left: 10px; padding: 0 12px; border: 0; border-radius: 999px; background: #0151a4; color: #fff;
+  font: inherit; font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; vertical-align: middle; transition: background 0.15s; }
+.lib-fxplay svg { width: 10px; height: 10px; }
+.lib-fxplay:hover { background: #003f82; }
+.lib-fxplay.playing { background: #e7eff9; color: #0151a4; }
+.lib-fxplay.playing:hover { background: #d6e4f4; }
+.lib-fxplay:focus-visible { outline: 2px solid #0151a4; outline-offset: 2px; }
+/* 「③ 节能效益 · 3 / 5」和「▶ 演示原理」同一行，不拆开（2026-11-18 用户截图：首页嵌着框窄，右边装法切换把左边挤窄，按钮掉到第二行）：
+   左边这段不折行、不被挤；放不下时右边的装法切换整块换到下一行 */
+.lib-eye:has(.lib-fxplay) { flex-wrap: wrap; row-gap: 6px; }
+.lib-eye > span:has(> .lib-fxplay) { flex: none; white-space: nowrap; }
+/* ③ 分步讲解（fx-steps.js / plan-library.js 的 enterStep）：供需对比条（示意，不写数）。上面一根「供」= 蓝色（和「需」一样长）+ 红色多出来的一截，
+   --k 是红色那截剩多少（1 → 0 缩掉）；底下一行红色图例，缩没了换成「刚好够用」。放在左上角方案小卡下面（top 由 plan-library.js 按小卡算；首页嵌着时小卡藏着，在「← 返回」下面），
+   和小卡一样宽，分步镜头让开这一列（freeRect 的 side） */
+.lib-fxbars { position: fixed; top: 186px; left: 16px; z-index: 31; width: 340px; box-sizing: border-box; padding: 10px 14px 8px; border-radius: 14px; color: #18181b; font-size: 12.5px;
+  background: rgba(255, 255, 255, 0.9); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 12px 32px -8px rgba(24, 24, 27, 0.2); pointer-events: none; --k: 1; }
+.lib-fxbars[hidden] { display: none; }
+.is-thumb .lib-fxbars { display: none !important; }
+.lib-fxbars-row { display: flex; align-items: center; gap: 10px; height: 20px; }
+.lib-fxbars-row > span { flex: none; width: 66px; color: #3f3f46; white-space: nowrap; }
+.lib-fxbars-trk { position: relative; flex: 1; height: 11px; border-radius: 6px; background: #eef2f7; overflow: hidden; }
+.lib-fxbars-trk i { position: absolute; top: 0; bottom: 0; }
+.lib-fxbars-trk .need { left: 0; width: 64%; background: #7ea6d6; }
+.lib-fxbars-trk .over { left: 64%; width: calc(30% * var(--k)); background: #d64545; }
+.lib-fxbars-foot { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 3px; padding-left: 76px; }
+.lib-fxbars-foot .o, .lib-fxbars-foot .f { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+.lib-fxbars-foot .o { color: #c03434; opacity: clamp(0, calc(var(--k) * 2 - 1), 1); } /* 先淡出红字、再淡入蓝字，不叠在一起 */
+.lib-fxbars-foot .o i { width: 9px; height: 9px; border-radius: 2px; background: #d64545; }
+.lib-fxbars-foot .f { color: #0151a4; opacity: clamp(0, calc(1 - var(--k) * 2), 1); }
+.lib-fxbars-foot small { grid-area: 1 / 2; padding: 0 6px; border-radius: 5px; background: #f4f4f5; color: #71717a; font-size: 11px; line-height: 1.6; }
+/* ③ 演示原理时讲解条只留上一步 / 下一步（plan-library.js 的 demoOn，2026-11-16 16:37 用户）：讲解条根节点 .lib-demo，
+   顶上「③ 节能效益 · 3 / 5」那行（.lib-eye：装法切换、别的切换也放在这一行，跟着藏）、产品小卡、①～⑤ 进度都藏掉，只剩一行讲解；
+   别处要在演示时藏的东西加 .lib-demo-hide。右上角一个小的「结束演示 ×」。
+   11-17 用户 u21：演示条整体变小、挪到画面中上方——顶上一行（路径条、标签栏、首页嵌着时的「← 返回」、右上「标注」）下面，左右居中，整页时让开左上角方案小卡；
+   位置、宽度由 plan-library.js 的 demoPlace 算好写进 --demo-top / --demo-x / --demo-w。底部不再留演示条（下面的节能横条演示时也收着） */
+body.lib-open .fs-panel.lib-demo { top: var(--demo-top, 70px); bottom: auto; left: var(--demo-x, 50%); width: var(--demo-w, min(760px, calc(100% - 32px))); max-height: 40vh;
+  grid-template-columns: 34px minmax(0, 1fr) 34px; grid-template-areas: "prev body next"; column-gap: 12px; row-gap: 0; padding: 8px 10px; border-radius: 14px; }
+.fs-panel.lib-demo > .lib-round { width: 34px; height: 34px; font-size: 19px; }
+.fs-panel.lib-demo .lib-say-k { margin-right: 6px; font-size: 12px; }
+.fs-panel.lib-demo > .kit, .fs-panel.lib-demo > .lib-stages, .fs-panel.lib-demo .lib-pbody > .lib-eye, .fs-panel.lib-demo .lib-opts, .fs-panel.lib-demo .lib-ways,
+.fs-panel.lib-demo .lib-demo-hide { display: none !important; } /* .lib-opts：01-2 把装法、室内温度计两个切换包在这一层里（wip/01-sensor），整行藏掉时它也在里面，这里再写一遍防挪位置 */
+.fs-panel.lib-demo .lib-pbody .lib-say { margin: 0; font-size: 15px; line-height: 1.5; text-wrap: pretty; } /* pretty：折两行时不让末行只剩「℃」「Hz」一小截（11-16 第二轮；各步讲解本身也按一行写短） */
+.lib-fxend { display: none; }
+.tag .lib-where { display: none; font-style: normal; } /* 共用的牌子在 ③ 演示里才加位置前缀（11-17 用户：「演示过程中的标签描述 增加位置指引」），① 等照旧 */
+body.lib-fxdemo .tag .lib-where { display: inline; }
+body.lib-fxdemo .tag.tag-cabinet { visibility: hidden !important; } /* 演示中柜子 / 箱子的「点击开门」牌收起（11-16 自查：第 2 条方式二第 3、4 步多出两块，还压在方案小卡上） */
+.fs-panel.lib-demo .lib-fxend { display: inline-flex; float: right; align-items: center; height: 22px; margin: 0 0 0 12px; padding: 0 9px; border: 0; border-radius: 999px;
+  background: rgba(24, 24, 27, 0.06); color: #52525b; font: inherit; font-size: 12px; line-height: 1; white-space: nowrap; cursor: pointer; }
+.fs-panel.lib-demo .lib-fxend:hover { background: rgba(24, 24, 27, 0.12); color: #18181b; }
+/* 最后一步：结果小牌亮一下（11-17 起不用：演示时节能横条收着；plan-library.js 不再加 .flash，样式先留着） */
+.lib-banner .lib-fxbadge.flash { animation: lib-fxflash 2.2s ease-out 1; } /* 11-16 用户嫌快：1.2 → 2.2 秒 */
+@keyframes lib-fxflash { 0% { transform: scale(1); } 22% { transform: scale(1.08); background: #dce9f8; } 60% { background: #e7eff9; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .lib-banner .lib-fxbadge.flash { animation-name: lib-fxflash-still; } }
+@keyframes lib-fxflash-still { 0%, 60% { background: #dce9f8; } }
+.lib-pbody .lib-say-k { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 6px; background: #e7eff9; color: #0151a4; font-size: 12.5px; font-weight: 600; line-height: 1.6; vertical-align: 2px; }
 /* 网址带 lib=N 直接打开方案库时的遮罩（main.js）：盖住园区全景、面板和顶部（tab 进方案库后会挪到正中，先不露出来）；方案库摆好后淡出。
    中间：飞奕标识、一条细进度（飞奕蓝，按模型加载数走）、一行小字（11-11 用户：加载要体现飞奕的名称） */
 .lib-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #f4f4f5; transition: opacity 0.35s; }
@@ -507,9 +634,9 @@ body.lib-open .lib-nest .it i { background: #7ea6d6; }
 @keyframes lib-veil-creep { to { transform: translateX(-70%); } }
 @media (prefers-reduced-motion: reduce) { .lib-veil-box { animation: none; } .lib-veil-bar .creep { animation: none; transform: translateX(-70%); } .lib-veil-bar .real { transition: none; } }
 
-/* 嵌在首页里框窄（左栏展开时约 800 宽）：⑤ 配套数量的台数框折成两行、清单 5～7 行，讲解条超过 48vh，最下面的清单和 ①～⑤ 进度被切掉（2026-11-12 01-2 在 03 第 7、8 条查到；照 01 scene/01 945ce9a 的改法）。
-   窄框里字和间距收一点、清单说明只占一行（多的省略号，鼠标停上去看全文）；还放不下就在讲解条里滚动，①～⑤ 进度贴在讲解条底边一直看得见。
-   讲解条最高仍是 48vh（和宽框一样，不加高）：先前放到 58vh，800 宽时 3D 只剩上面一小条，牌子顶到左上角「← 返回」那一条（11-12 01-2 查到，大脑定改回） */
+/* 嵌在首页里框窄（左栏展开时约 800 宽）：⑤ 配套数量的台数框折成两行、清单 6～7 行，讲解条超过 48vh，最下面的清单和 ①～⑤ 进度被切掉（2026-11-12 01-2 在 04 查到，01 第 4、5、7 条同样）。
+   窄框里讲解条还是 48vh（11-12 改回：58vh 时 ⑤ 三维只剩上面约 200 px，主机一排的牌子顶到框顶；①～⑤ 进度贴底、内容多了在讲解条里滚，不用再加高），
+   字和间距收一点、清单说明只占一行（多的省略号，鼠标停上去看全文）；放不下就在讲解条里滚动，①～⑤ 进度贴在讲解条底边一直看得见 */
 @media (max-width: 900px) {
   body.lib-open .fs-panel { max-height: 48vh; padding: 12px 16px; row-gap: 8px; }
   body.lib-open .lib-pbody .lib-say { font-size: 15px; line-height: 1.5; }
@@ -517,8 +644,61 @@ body.lib-open .lib-nest .it i { background: #7ea6d6; }
   body.lib-open .lib-pbody .lib-bom { margin-top: 6px; gap: 2px 10px; }
   body.lib-open .lib-pbody .lib-bom > span:not(.q) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
-/* 任何宽度：讲解条内容超过最大高度就在讲解条里滚动，①～⑤ 进度贴在底边一直看得见。
+/* 任何宽度：讲解条内容超过最大高度（例如第 5 条 ⑤ 有 5 项台数、7 行清单）就在讲解条里滚动，①～⑤ 进度贴在底边一直看得见。
    讲解条底边的留白挪进进度这一行（不然滚上去的清单会从进度下面那条留白里露出来）；进度这一行用实色底，盖住滚到下面的字 */
 body.lib-open .fs-panel { padding-bottom: 0; }
-body.lib-open .fs-panel > .lib-stages { position: sticky; bottom: 0; padding: 8px 0 16px; background: #fafafa; box-shadow: 0 -8px 8px -6px rgba(250, 250, 250, 0.95); z-index: 1; }
+/* 11-13 改：进度这一行原来 sticky + 不透明底色挡住滚上来的字，背后 3D 一变色就是一块色差（用户截图）。现在讲解条不整体滚，
+   放不下时只让上面那块（.lib-pbody，plan-library.js 的 fitBody 按差多少给它限高）自己滚，进度这一行不铺底色 */
+body.lib-open .fs-panel > .lib-stages { padding: 8px 0 16px; background: none; box-shadow: none; }
+body.lib-open .fs-panel > .lib-pbody { overflow-y: auto; overscroll-behavior: contain; }
+body.lib-open .fs-panel > .lib-pbody.lib-scroll { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); padding-bottom: 14px; }
+body.lib-open .fs-panel.lib-s1 > .kit { display: none; } /* ① 原本状态不列要加装的产品（11-13 用户：会让人误解） */
 @media (max-width: 900px) { body.lib-open .fs-panel > .lib-stages { padding-bottom: 12px; } }
+
+/* 第 2、4 条客房墙上的温度计对比卡（plans/a2-rooms.js 的 mountCard，11-17 用户草图）：挂点在一排三样上方，卡片往上长（底边对着挂点）；
+   两列正对下面两台（左电池款、右插电款），每列三行短语；选中的那一列飞奕蓝底 + 「✓ 已选」，没选的字变灰。每一列能点（data-lib-pick，切到那一款），鼠标放上去亮一点 */
+.tag.a2cmp { translate: 0 -50%; padding: 0; white-space: nowrap; background: #fbfaf7; color: #1f2328; border: 1px solid #d6cfc2; border-radius: 8px; box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.45); font-size: 12px; line-height: 1.45; text-align: left; }
+.a2cmp .t { padding: 6px 10px 4px; font-weight: 700; font-size: 12.5px; color: #1f2328; }
+.a2cmp .g { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 0 6px; }
+.a2cmp .c { padding: 4px 8px 6px; border-radius: 6px; color: #9aa0a8; border: 1.5px solid transparent; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.a2cmp .c.on { background: #E7EFF9; border-color: #0151A4; color: #1f2328; cursor: default; }
+.a2cmp .c:not(.on):hover { background: #f1f4f8; border-color: #b8c7da; color: #4b5563; }
+.a2cmp .h { display: flex; align-items: center; gap: 4px; padding-bottom: 3px; margin-bottom: 3px; border-bottom: 1px solid #e4ded3; }
+.a2cmp .h b { font-size: 12.5px; }
+.a2cmp .c.on .h b, .a2cmp .c.on .h small { color: #0151A4; }
+.a2cmp .h small { font-size: 11px; }
+.a2cmp .h i { margin-left: auto; font-style: normal; font-size: 10.5px; font-weight: 700; color: #fff; background: #0151A4; border-radius: 9px; padding: 0 6px; }
+.a2cmp .f { padding: 3px 10px 6px; font-size: 11px; color: #6b7280; }
+/* 每列「优点 / 适合」两个小标签（2026-11-17 下午用户：「加上 适合和优点 的关键词」）：浅灰底小字，不吃行高 */
+.a2cmp .lb { font-weight: 700; color: #6b7280; } /* 11-18 下午：「条件：」「优点：」「适合：」和内容同一行（用户截图），不再单独一行小标签 */
+.a2cmp .c.on .lb { color: #0151A4; }
+.a2cmp .r + .r { margin-top: 2px; }
+/* ④ 安装「先选温度计」那一步（a2-rooms.js 的 a2pick，11-17 下午）：卡片比别的牌子醒目（字大一号、白底、阴影重），选中那列飞奕蓝边、没选那列淡一层；
+   底下实心飞奕蓝的「确认用 xx，继续安装 ›」是画面里唯一的实心蓝块，小白一看就知道点它。不加蓝色光环（11-03 用户） */
+.tag.a2cmp.a2pick { background: #fff; border-color: #b9ae9b; box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.6); font-size: 13px; }
+.a2cmp.a2pick .t { font-size: 14px; padding: 8px 12px 5px; }
+.a2cmp.a2pick .h b { font-size: 13.5px; }
+.a2cmp.a2pick .c { padding: 5px 9px 7px; }
+.a2cmp.a2pick .c.on { border-width: 2px; }
+.a2cmp.a2pick .c:not(.on) { opacity: 0.5; }
+.a2cmp.a2pick .c:not(.on):hover { opacity: 0.85; }
+.a2cmp .ok { display: block; width: calc(100% - 12px); margin: 0 6px 8px; padding: 7px 10px; border: 0; border-radius: 6px; background: #0151A4; color: #fff; font: inherit; font-size: 13.5px; font-weight: 700; text-align: center; cursor: pointer; }
+.a2cmp .ok:hover { background: #013f80; }
+/* 一排三样下面的名牌：电池款 / 插电款能点（选中的飞奕蓝底），插座那块是灰字说明 */
+.tag.a2kind { font-size: 11px; padding: 1px 7px; font-weight: 600; color: #0151A4; background: rgba(255, 255, 255, 0.92); transition: background .15s, color .15s; }
+.tag.a2kind.on { background: #0151A4; color: #fff; }
+.tag.a2kind:not(.on):hover, .tag.a2kind.hover:not(.on) { background: #E7EFF9; }
+.tag.a2kind.a2kind-sock { font-weight: 400; color: #6b7280; }
+/* ④ 换地方先看全局那 1.5 秒（install-wide.js，11-17）：只亮两头的位置牌，别的牌淡掉（楼层牌留着，看得出在哪层）；用 filter 不用 opacity，不和 kit 开关牌子的 opacity 打架 */
+body.lib-iwide .tag:not(.lib-iw):not(.tag-floor) { filter: opacity(0.18); }
+.tag.lib-iw { font-size: 13px; padding: 4px 9px; }
+
+/* ④ 安装：端子小字（lib-a.js 的 termTags，2026-11-17 用户：「接线的准确性得把控」）——贴在线头上，L / N / +V / −V 一眼看得出每根线落在哪个端子 */
+.tag.tag-term { padding: 0 4px; font-size: 10px; line-height: 1.45; font-weight: 700; color: #1f2328; background: rgba(255, 255, 255, 0.94); border: 1px solid #c9ced6; border-radius: 3px; white-space: nowrap; box-shadow: none; }
+/* ④ 安装进度卡（plan-library.js 的 instCard，参考 05 冷却塔的「施工 n/9 · 阶段」）：画面上方居中（顶上一行下面），一行「安装 n / N · 这一步装什么」+ 一根进度条 */
+.lib-instcard { position: fixed; left: 50%; z-index: 30; transform: translateX(-50%); min-width: 300px; max-width: 420px; padding: 8px 14px 9px; background: rgba(255, 255, 255, 0.95); border: 1px solid #e2e5ea; border-radius: 12px; box-shadow: 0 8px 22px -14px rgba(0, 0, 0, 0.45); pointer-events: none; font-size: 13px; color: #1f2328; }
+.lib-instcard[hidden] { display: none; }
+.lib-instcard small { display: block; font-size: 11px; color: #6b7280; margin-bottom: 2px; }
+.lib-instcard b { font-weight: 600; }
+.lib-instcard i { display: block; height: 3px; margin-top: 6px; border-radius: 2px; background: #e5e9ef; overflow: hidden; }
+.lib-instcard i::after { content: ""; display: block; height: 100%; width: calc(var(--k, 0) * 100%); background: #0151A4; }
