@@ -1,6 +1,7 @@
 import { CABINET_PROFILES } from './cabinet-config.js';
 import { temperatureLinkageFrame } from './temperature-linkage.js';
 import { baRoomFrame } from './ba-room-linkage.js';
+import { towerStaging } from './tower-staging.js';
 
 const profile = (line, control, telemetry, strategy, command, feedback, extra = {}) => ({
   line, gateway: CABINET_PROFILES[line]?.uplink, control, telemetry, strategy, command, feedback,
@@ -8,19 +9,26 @@ const profile = (line, control, telemetry, strategy, command, feedback, extra = 
 });
 
 export const CLOUD_SCENARIOS = {
-  47: profile(47, 'F18G', '房间温度、设定与运行状态', '按房间占用调整设定与排程', '有人房 26 ℃，空房关闭风盘', '有人房自动风速，空房已停供', { gateway: 'F18G · 自带 4G', direct: true }),
+  47: profile(47, 'F16G', '房间温度、设定与运行状态', '按房间占用调整设定与排程', '有人房 26 ℃，空房关闭风盘', '有人房自动风速，空房已停供', { gateway: 'F16G · 自带 4G', direct: true }),
   59: profile(59, 'FQ71', '分区回水温度、阀位与营业排程', '停用分区，复核最小流量许可', '关闭 1–2F 分区阀，其余保持开启', '首路阀已关，其余分区继续通水', { guard: '温度采集接口待核定；不以单点水温判断冷量' }),
   78: profile(78, 'FQ22 / FQ23', '储冷温度、流量与电价时段', '结合负荷与储冷余量安排移峰', '低谷蓄冷，高峰优先释冷', '储冷余量与泵阀状态回传', { kind: 'storage', guard: '云端排程，本地联锁；移峰不等于节电' }),
   143: profile(143, 'FQ22 / FQ23', '环境温湿度、水位、机组状态', '温湿度适宜且机组有冷却需求', '允许预冷，FQ11 本地控制泵阀', '预冷状态、保护事件与功率回传', { kind: 'evaporative', guard: '低液位本地停泵；机组通信接口待选型' }),
-  155: profile(155, 'FQ23S', '回水温度、运行状态 + 天气预报', '天气趋势与水温满足减机条件', '1# 风机停机，其余继续运行', '1# 已停，水路保持循环'),
-  161: profile(161, 'FQ23S', '室外温湿度、冷却回水温度', '结合实测环境与水温判断需求', '1# 风机停机，其余继续运行', '1# 已停，水路保持循环'),
-  169: profile(169, 'FQ24', '水温与湿球输入（测点待核）', '按逼近度目标修正风机频率', '经 FQ24 调整原变频器至 40 Hz', '运行频率 40 Hz，状态已回传', { guard: '湿球数据源与出塔测点需核定；本地保护保留' }),
+  155: profile(155, 'FQ23S', '出塔水温、运行状态 + 天气预报', '天气趋势与出塔水温满足减机条件', '按各水系统独立减台', '风机状态与出塔水温回传', {
+    kind: 'tower',
+    forecast: {
+      samples: [{ time: '现在', temperature: 30 }, { time: '1 小时后', temperature: 27 }, { time: '3 小时后', temperature: 25 }],
+      outletStart: 32, outletTarget: 31, outletLimit: 31,
+    },
+    guard: '采用方案库可选的出水温度控制，天气趋势仅作辅助；逼近度方式需另核湿球来源。出塔水温、散热余量、最短启停与现场保护共同许可后减台，超温恢复。每系统至少保留一台，水路持续循环。',
+  }),
+  161: profile(161, 'FQ23S', '4G 室外温湿度 + 出塔水温', '由温湿度计算湿球，结合出塔水温判断需求', '按各水系统独立减台', '风机状态与出塔水温回传', { kind: 'tower', auxiliarySensorDirect: true, guard: '4G 室外温湿度独立上传平台；减台前确认出塔水温与散热余量。每系统至少保留一台运行，水路持续循环。' }),
+  169: profile(169, 'FQ24', '出塔水温与湿球输入（来源待核）', '按逼近度目标修正风机频率', '经 FQ24 调整原变频器至 40 Hz', '运行频率 40 Hz，状态已回传', { guard: '11/15 新版未填配套清单，FQ24 数量暂沿用旧版；湿球来源和接口待核定，本地保护保留' }),
   185: profile(185, 'FQ31 / FQ23', '原厂温度、驱动频率、运行故障与分项电量', '平台下发需求，FQ11 执行本地调度', '经 FQ31 写入核准目标，原厂供风驱动 50 → 38 Hz', '频率、电量及运行状态经 FQ11 回传', { route: '云平台 ↔ FQ11 ↔ FQ31 / FQ23 ↔ 原厂控制', guard: 'FQ31 接厂家开放协议；FQ23 只接启停与干接点。频率为供风驱动示意，压缩机调节与安全保护由原厂控制器执行。' }),
   191: profile(191, 'FQ23S', '风机运行、故障与分项电量', '非营业时段退出无效运行', '经原启停回路停止组空风机', '运行反馈：风机已停'),
   195: profile(195, 'FQ23S', '回风温度与风机运行状态', '温度达标，结合回差判断需求', '满足现场许可后停止供冷', '运行反馈：需求结束、风机已停', { guard: '匹配采集接口；保留最小新风与防冻保护' }),
   201: profile(201, 'FQ23S / FQ71A', '典型区域温湿度 · 4G 上传', '平台温度回差判断', '联动盘管水阀与组空风机', '阀位、风机状态与室温回传', { kind: 'temperature', sensorDirect: true, route: '4G 测点 → 云平台 → FQ31-TX → FQ23S / FQ71A', guard: '制冷示意：26 ℃，回差 ±0.5 ℃；现场保留最短运行、新风、消防及防冻联锁。湿度仅监测，阀门通信版本与反馈接口按选型核定。' }),
   206: profile(206, 'FQ71 / 执行器', '回风温度、阀门开度与运行状态', '温度达标后降低盘管供水需求', '比例阀开度 100% → 35%', '阀位 35%，风机继续送风', { guard: '调节型 FQ71 与采集接口按实际选型核定' }),
-  214: profile(214, 'FQ24 / 变频器', '回风温度、运行频率与功率', '满足温度和必要新风量后降速', '风机频率 50 → 38 Hz', '38 Hz 运行，频率与功率回传'),
+  214: profile(214, 'FQ24 / 原有变频器', '回风温度、运行频率与功率', '满足温度和必要新风量后降速', '风机频率 50 → 38 Hz', '38 Hz 运行，频率与功率回传'),
   221: profile(221, 'FQ24 / EC 驱动', '运行反馈与已有需求信号', '按核准需求调整 EC 转速', 'EC 内置驱动降速至 76%', '转速 76%，运行状态已回传', { guard: '需求来源及 EC 接口需核定，不虚增传感器' }),
   228: profile(228, 'FQ12 → FQ24', '现场温度与本地控制运行状态', '同步管理策略，现场保存本地逻辑', '模拟断网，FQ12 继续本地闭环', '恢复通信后补传现场运行状态', { kind: 'edge', guard: 'FQ31-TX 负责上云；FQ12 本地控制不依赖云连接' }),
   237: profile(237, 'F18G', '房间温度、风盘启停与设定', '按空房排程关闭无效供冷', '301 空房停供，302 有人房保留', '301 已停，302 继续供冷', { gateway: 'F18G · 自带 4G', direct: true }),
@@ -41,11 +49,51 @@ export function cloudFrame(line, elapsed, duration, quantity = {}) {
   const cycle = repeated ? Math.min(1, Math.floor(progress * 2)) : 0;
   const local = repeated ? Math.min(1, progress * 2 - cycle) : progress;
   const offline = config.kind === 'edge' && progress >= .4 && progress < .82;
-  const action = smooth((local - .52) / .28);
+  const staging = config.kind === 'tower' ? towerStaging(quantity) : null;
+  let forecast = null;
+  if (config.forecast) {
+    const source = config.forecast;
+    const outletTemperature = source.outletStart + (source.outletTarget - source.outletStart) * smooth((local - .2) / .16);
+    const cooling = source.samples.at(-1).temperature < source.samples[0].temperature;
+    const verified = local >= .36;
+    const capacity = staging.standby.length > 0;
+    forecast = { ...source, outletTemperature, verified, capacity, permitted: cooling && verified && outletTemperature <= source.outletLimit && capacity };
+  }
+  const action = forecast && !forecast.permitted ? 0 : smooth((local - .52) / .28);
   const phase = local < .2 ? 'upload' : local < .36 ? 'decide' : local < .52 ? 'command' : local < .8 ? 'execute' : local < 1 ? 'feedback' : 'complete';
   let detail = ({ upload: config.telemetry, decide: config.strategy, command: config.command, execute: config.command, feedback: config.feedback, complete: config.feedback })[phase];
   let status = ({ upload: '采集上报', decide: '云端决策', command: '策略下发', execute: '现场执行', feedback: '状态回传', complete: '闭环完成' })[phase];
   let operationTime = action;
+  if (config.kind === 'tower' && phase !== 'upload') {
+    const targets = staging.standby.map(index => `${index + 1}#`).join('、');
+    if (!targets) detail = phase === 'decide'
+      ? '各水系统仅一台风机，本次不执行减台'
+      : '保留各系统风机运行，水温与运行状态持续回传';
+    else if (phase === 'decide') detail = '逐系统核对出塔水温、湿球条件与散热余量，满足许可后减台';
+    else if (phase === 'command' || phase === 'execute') detail = `${targets} 风机退出，各系统其余风机保持运行`;
+    else detail = `${targets} 已待机，${staging.fans - staging.standby.length} 台运行；水路持续循环`;
+  }
+  if (forecast) {
+    const targets = staging.standby.map(index => `${index + 1}#`).join('、');
+    if (phase === 'upload') {
+      status = '获取天气预报';
+      detail = `云端天气预报：未来 3 小时 ${forecast.samples[0].temperature} → ${forecast.samples.at(-1).temperature} ℃；同步上传出塔水温，风机保持运行。`;
+    } else if (phase === 'decide') {
+      status = '复核出塔水温与现场许可';
+      detail = forecast.capacity
+        ? '预报转凉，继续复核出塔水温、散热余量与最短启停保护；确认前所有风机保持运行。'
+        : '预报转凉，但各水系统仅一台风机；保留运行，不执行减台。';
+    } else if (!forecast.permitted) {
+      status = '保持必要散热';
+      detail = '减台许可未满足，风机保持运行；天气预报、出塔水温与运行状态持续更新。';
+    } else if (phase === 'command') {
+      detail = `天气趋势与出塔水温复核通过，平台经 FQ31-TX 向 FQ23S 下发 ${targets} 风机待机指令。`;
+    } else if (phase === 'execute') {
+      detail = `FQ23S 经原启停回路停止 ${targets} 风机；各系统至少一台继续运行，冷却水持续循环。`;
+    } else {
+      detail = `${targets} 已待机，${staging.fans - staging.standby.length} 台运行；出塔水温 ${forecast.outletTemperature.toFixed(1)} ℃，水路持续循环。`;
+    }
+  }
   if (temperature) {
     if (phase === 'upload') detail = `室温 ${temperature.temperature.toFixed(1)} ℃ / ${temperature.humidity}% RH，4G 上报平台`;
     else if (phase === 'decide') detail = cycle ? '室温 ≤ 25.5 ℃，平台判定供冷需求结束' : '室温 ≥ 26.5 ℃，平台请求供冷';
@@ -81,5 +129,5 @@ export function cloudFrame(line, elapsed, duration, quantity = {}) {
     else if (operationTime >= 5.6) { status = phase === 'complete' ? '闭环完成' : '许可恢复 · 状态回传'; detail = config.feedback; }
   }
   const protection = config.kind === 'evaporative' && operationTime >= 3.2 && operationTime < 5.6;
-  return { config, progress, local, cycle, phase, status, detail, action, offline, operationTime, protection, temperature, building, complete: progress >= 1 };
+  return { config, progress, local, cycle, phase, status, detail, action, offline, operationTime, protection, temperature, building, forecast, complete: progress >= 1 };
 }

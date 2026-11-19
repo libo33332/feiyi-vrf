@@ -13,3 +13,6 @@ launch.json
 
 # 本机登录服务的数据（账号、价格、登录状态），不进仓库
 server/.data/
+
+# 带账号上线时临时用，只放散列，导完从服务器删（server/auth.mjs seedUsers）
+server/users-seed.json

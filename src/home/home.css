@@ -60,3 +60,7 @@
 .bbx-drawer { animation: bbx-drawer-in 0.18s ease-out; }
 @keyframes bbx-drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .bbx-drawer { animation: none; } }
+/* 后台操作结果的弹出提示（Admin.jsx 的 Toast，11-18） */
+.bbx-toast { animation: bbx-toast-in 0.18s ease-out; }
+@keyframes bbx-toast-in { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bbx-toast { animation: none; } }

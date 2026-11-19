@@ -8,7 +8,13 @@ import { waves, link, BLUE } from "./signals.js";
 
 export const GROUP_MAX = 3;
 
-export function mountGroups(ctx, { modes, count, inBox = () => false }) {
+//   cloudOut（2026-11-18 晚加，默认 false = 原来的样子）：⑤ 的云放到楼东墙外（ctx.CLOUD_OUT，和照 01 标准改的条 ③ 的云一侧），
+//     不在屋面正上方（11-18 标准第 5 条：云放楼外、比室外地坪高，别让人以为是加装的设备）。照 01 改过的条传 true
+//   fyBox（2026-11-18 晚加，默认 null = 原来的样子）：W01P 装在电控箱下新加的飞奕标准箱里（plans/c12-box.js）时，
+//     传 () => ({ g: 箱子三维组, tip: 箱子天线尖 })，⑤ 复制的模块组也各带一个装好的飞奕箱（一台设备一个箱子），箱子天线连云；不传时照旧不带箱、不连云
+//   tagAt（2026-11-18 晚加，默认 null = 原来的位置）：{ roof: [x, y, z], more: [x, y, z] } 改「主机 1」牌、「另有 n 台主机」牌挂在哪。
+//     ⑤ 镜头要框楼下几层客房时退得远，原来的位置三块牌叠在一起（11-18 自测第 2 条填 8 台时叠 668～1799 px²）
+export function mountGroups(ctx, { modes, count, inBox = () => false, cloudOut = false, fyBox = null, tagAt = null }) {
   const { X, world, LIB, MODS, ROOF, SIG, CLOUDV, W01, M8, ptBox, union, box3, modsBox, TG } = ctx;
   const V3 = THREE.Vector3;
   const G = new THREE.Group();
@@ -19,8 +25,8 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
   const SLOT = [[4.55, -3.0], [4.55, -0.3]];
   const S = { slots: null, frames: 0, sig: "" };
   const n = () => Math.max(1, Math.round(count() || 1));
-  const roofTag = X.tag(world, "", [-4.6, ROOF + 3.1, -1.6], `${TG} tag-rule`); // 屋面那组的西半边上方（东边是第 2、3 组的牌子）
-  const more = X.tag(world, "", [6.4, ROOF + 2.9, 1.4], `${TG} tag-warn`);
+  const roofTag = X.tag(world, "", tagAt?.roof ?? [-4.6, ROOF + 3.1, -1.6], `${TG} tag-rule`); // 屋面那组的西半边上方（东边是第 2、3 组的牌子）
+  const more = X.tag(world, "", tagAt?.more ?? [6.4, ROOF + 2.9, 1.4], `${TG} tag-warn`);
   // 填到 3 组时「主机 2」「主机 3」两张牌合成一张，挂在两组中间：两组在屋面上前后排，从 ⑤ 的视角看两张牌上下叠在一起（11-12 嵌在首页 800 宽查到）
   const pair = X.tag(world, "", [SLOT[0][0] + 0.4, ROOF + 2.75, (SLOT[0][1] + SLOT[1][1]) / 2 - 0.6], `${TG} tag-rule`);
   function build() {
@@ -50,12 +56,27 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
         }
         for (const o of W01.parts) { const c = map.get(o); if (c) c.visible = !box; }
       });
-      const tipLocal = M8.g.worldToLocal(W01.antTip.getWorldPosition(new V3()));
+      // 飞奕标准箱（fyBox）：箱子是挂在 world 上的柜子，不在 M8.g 里，单独复制一份，按它和主控模块的相对位置摆进这一组（箱里的线挂在 M8.g 上，上面已经跟着复制了）
+      let fb = null;
+      try { fb = box && fyBox ? fyBox() : null; } catch (err) { console.warn("⑤ 模块组：fyBox 出错，复制的组不带飞奕箱", err); }
+      if (fb?.g) {
+        fb.g.updateMatrixWorld(true);
+        M8.g.updateMatrixWorld(true);
+        const c = cloneVisual(fb.g, map);
+        if (c) {
+          const wp = fb.g.getWorldPosition(new V3()), mp = M8.g.getWorldPosition(new V3());
+          c.position.copy(wp.sub(mp));
+          c.visible = true;
+          g.add(c);
+        }
+      }
+      const tipSrc = fb?.tip ?? W01.antTip;
+      const tipLocal = M8.g.worldToLocal(tipSrc.getWorldPosition(new V3()));
       const t = new THREE.Object3D();
       t.position.copy(tipLocal);
       g.add(t);
-      const tag = X.tag(g, `<b>主机 ${k + 2}</b>（一组模块）${box ? "" : " · W01P + 30W开关电源 × 1"}`, [0.4, 2.75, -0.6], `${TG} tag-rule`);
-      return { g, x, z, s: 0, tag, wv: waves(g, tipLocal.toArray(), { size: 0.3 }), ln: link(SIG, t, CLOUDV, { color: BLUE, lift: 0.8, dots: 3, speed: 0.45, opacity: 0.8, near: 0.03, far: 0.12 }) };
+      const tag = X.tag(g, `<b>主机 ${k + 2}</b>（一组模块）${box ? (fb?.g ? " · 飞奕标准箱 + W01P + 30W开关电源 × 1" : "") : " · W01P + 30W开关电源 × 1"}`, [0.4, 2.75, -0.6], `${TG} tag-rule`);
+      return { g, x, z, s: 0, tag, up: !box || !!fb?.g, wv: waves(g, tipLocal.toArray(), { size: 0.3 }), ln: link(SIG, t, CLOUDV, { color: BLUE, lift: 0.8, dots: 3, speed: 0.45, opacity: 0.8, near: 0.03, far: 0.12 }) };
     });
   }
   const cloneVisual = ctx.cloneVisual;
@@ -69,7 +90,7 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
     const m = n(), box = inBox();
     roofTag.userData.hidden = !want;
     if (want) {
-      const h = `<b>主机 1</b>（8 台模块并成一组）${box ? "" : " · W01P + 30W开关电源 × 1"}`;
+      const h = `<b>主机 1</b>（8 台模块并成一组）${box ? (fyBox ? " · 飞奕标准箱 + W01P + 30W开关电源 × 1" : "") : " · W01P + 30W开关电源 × 1"}`;
       if (roofTag.element.innerHTML !== h) roofTag.element.innerHTML = h;
     }
     const extra = want && m > GROUP_MAX;
@@ -80,7 +101,7 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
     }
     pair.userData.hidden = !(live && m >= 3);
     if (live && m >= 3) {
-      const h = `<b>主机 2、3</b>（各一组模块）${box ? "" : " · 各 W01P + 30W开关电源 × 1"}`;
+      const h = `<b>主机 2、3</b>（各一组模块）${box ? (fyBox ? " · 各一个飞奕标准箱 + W01P + 30W开关电源" : "") : " · 各 W01P + 30W开关电源 × 1"}`;
       if (pair.element.innerHTML !== h) pair.element.innerHTML = h;
       pair.position.y = M8.g.position.y + 2.75;
     }
@@ -91,13 +112,13 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
       sl.s += ((on ? 1 : 0) - sl.s) * (1 - Math.exp(-dt / 0.18));
       sl.g.visible = sl.s > 0.02;
       sl.g.position.set(sl.x, M8.g.position.y + (1 - sl.s) * 1.4, sl.z);
-      sl.wv(dt, on && !box ? 1 : 0, X.camera);
-      sl.ln(dt, on && !box && sl.s > 0.9 ? 1 : 0, X.camera);
+      sl.wv(dt, on && sl.up ? 1 : 0, X.camera);
+      sl.ln(dt, on && sl.up && sl.s > 0.9 ? 1 : 0, X.camera);
     });
   }
   // 镜头：屋面那组 + 东边两组都框进来（加减时不用重新取景）
   const box = () => union(modsBox(), box3([3.2, ROOF, -4.4], [6.0, ROOF + 2.6, 1.0]));
-  const cloud = [1.6, ROOF + 4.4, -1.4];
+  const cloud = cloudOut && ctx.CLOUD_OUT ? [ctx.CLOUD_OUT[0], ROOF + 2.2, -1.4] : [1.6, ROOF + 4.4, -1.4]; // cloudOut：楼东墙外、比屋面高 2.2 m，和东边那两组模块同一段 z
   return { tick, box, cloud, view: () => ({ box: union(box(), ptBox(cloud, 0.6)), dir: [0.35, 0.75, 1] }) };
 }
 
@@ -107,7 +128,9 @@ export function mountGroups(ctx, { modes, count, inBox = () => false }) {
 //   水系统：第 1 个就是屋面原来的供、回水总管（两支温度传感器）；填 2、3 个时在屋面东边各画一段供、回水管和两支温度传感器，多的写「另有」。
 //   用法：const pr = mountPumpRow(ctx, { modes: [M], pumps: () => LIB.qty?.pumps ?? 2, systems: () => LIB.qty?.systems ?? 1 })；每帧 pr.tick(dt, mode)；镜头框 pr.box()。
 export const PUMP_DRAW = 4, SYS_DRAW = 3;
-export function mountPumpRow(ctx, { modes, pumps, systems }) {
+//   mergeSys（2026-11-18 晚加，默认 false = 原来的样子）：水系统填到 3 个以上时「水系统 2」「水系统 3」两块牌合成一块（挂在水系统 2 那段上方）——
+//     两段管子前后只差 1 m，从 ⑤ 的视角看两块牌上下叠一大半（11-18 自测第 4、5 条填 8 个时叠 839～1354 px²）。照 01 标准改的条传 true
+export function mountPumpRow(ctx, { modes, pumps, systems, mergeSys = false }) {
   const { X, world, LIB, PUMPS, ROOF, PZ, PXS, TG, box3, union, cabBox, LPC, NB } = ctx;
   const G = new THREE.Group();
   G.userData.lib = ctx.ALL_LIB;
@@ -156,7 +179,7 @@ export function mountPumpRow(ctx, { modes, pumps, systems }) {
       leg.position.set(x, ROOF + 0.475, z);
       g.add(leg);
     }
-    X.tag(g, `<b>水系统 ${j + 2}</b> · 温度传感器 × 2（供、回各 1 支）`, [x0 + 1.4, ROOF + 1.55, z], `${TG} tag-rule`);
+    g.userData.sysTag = X.tag(g, `<b>水系统 ${j + 2}</b> · 温度传感器 × 2（供、回各 1 支）`, [x0 + 1.4, ROOF + 1.55, z], `${TG} tag-rule`);
     return g;
   });
   // 挂在水系统那一列的南边、贴近屋面：原来在第 3 个水系统牌的正下方，从 ⑤ 的视角看两张牌叠一条边（11-12 嵌在首页查到，挪到这里第 4、5、6 条 800 / 1100 宽两种装法都不叠）
@@ -188,6 +211,12 @@ export function mountPumpRow(ctx, { modes, pumps, systems }) {
     moreSys.userData.hidden = !xs;
     if (xs) { const h = `另有 <b>${ns - SYS_DRAW}</b> 个水系统（画面只画 ${SYS_DRAW} 个，清单照填的数）`; if (moreSys.element.innerHTML !== h) moreSys.element.innerHTML = h; }
     SYS.forEach((g, j) => (g.visible = live && j + 2 <= ns));
+    if (mergeSys && SYS.length >= 2) {
+      const both = live && ns >= 3, t2 = SYS[0].userData.sysTag, t3 = SYS[1].userData.sysTag;
+      const h = both ? "<b>水系统 2、3</b> · 各温度传感器 × 2（供、回各 1 支）" : "<b>水系统 2</b> · 温度传感器 × 2（供、回各 1 支）";
+      if (t2 && t2.element.innerHTML !== h) t2.element.innerHTML = h;
+      if (t3) t3.userData.hidden = both;
+    }
   }
   const box = () => union(box3([PXS[0] - 0.6, ROOF, PZ - 1.0], [XS[1] + 0.6, ROOF + 1.7, PZ + 1.3]), cabBox(LPC, 0.2), cabBox(NB, 0.2), box3([4.8, ROOF, 1.3], [7.7, ROOF + 1.8, 3.7]), box3(ctx.S_AT, ctx.S_AT));
   return { tick, box, live: () => live };

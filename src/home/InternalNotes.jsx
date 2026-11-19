@@ -36,8 +36,8 @@ const ICON = {
   fallback: <path d="M8 2l4.8 1.8v3.6c0 3-2.1 5.4-4.8 6.6-2.7-1.2-4.8-3.6-4.8-6.6V3.8zM6 8.2l1.4 1.4L10.2 7" />, // 盾牌
   fallbackCost: <><ellipse cx="8" cy="5" rx="4.5" ry="2" /><path d="M3.5 5v3c0 1.1 2 2 4.5 2s4.5-.9 4.5-2V5M3.5 8v3c0 1.1 2 2 4.5 2s4.5-.9 4.5-2V8" /></>, // 钱币
 };
-// 每一项的颜色：tone 图标和标题、soft 图标底色、dot 头部小圆点。深色模式首页只把白 / zinc 色阶反过来，这几种颜色要自己写 dark:
-const LOOK = {
+// 每一项的颜色（后台「内部资料」抽屉 Admin.jsx 也用这几个，两边一个样）：tone 图标和标题、soft 图标底色、dot 头部小圆点。深色模式首页只把白 / zinc 色阶反过来，这几种颜色要自己写 dark:
+export const LOOK = {
   assess: { tone: "text-brand", soft: "bg-brand-soft", dot: "bg-brand" },
   ideal: { tone: "text-emerald-600 dark:text-emerald-400", soft: "bg-emerald-50 dark:bg-emerald-950/60", dot: "bg-emerald-500" },
   unfit: { tone: "text-rose-600 dark:text-rose-400", soft: "bg-rose-50 dark:bg-rose-950/60", dot: "bg-rose-500" },
@@ -45,9 +45,9 @@ const LOOK = {
   fallback: { tone: "text-violet-600 dark:text-violet-400", soft: "bg-violet-50 dark:bg-violet-950/60", dot: "bg-violet-500" },
   fallbackCost: { tone: "text-zinc-600", soft: "bg-zinc-100", dot: "bg-zinc-500" },
 };
-const PLAIN = { tone: "text-zinc-600", soft: "bg-zinc-100", dot: "bg-zinc-500" };
+export const PLAIN = { tone: "text-zinc-600", soft: "bg-zinc-100", dot: "bg-zinc-500" };
 
-const Icon = ({ k, className = "" }) => (
+export const Icon = ({ k, className = "" }) => (
   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}>
     {ICON[k] ?? <circle cx="8" cy="8" r="2" />}
   </svg>

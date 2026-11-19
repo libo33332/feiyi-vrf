@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { PRODUCTS } from "../../src/product-models.js";
 import SCENARIOS from "../../data/scenarios.json";
 import { mountLibrary, LIB } from "./plan-library.js";
@@ -562,25 +563,46 @@ const ZW = -D / 2 + 0.08; // 冷媒管贴后墙
 const XE = W / 2 + 0.2; // 东墙外侧立管
 const LQ = [0.06, -0.05, 0.06]; // 液管相对气管整体平移，三个方向都错开
 const shift = (p) => p.map(([x, y, z]) => [x + LQ[0], y + LQ[1], z + LQ[2]]);
+// 送风粒子用的圆点贴图（第一次用时画一张，大家共用）
+let _dot = null;
+function dotTex() {
+  if (_dot) return _dot;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 32;
+  const c = cv.getContext("2d"), gr = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, "#fff"); gr.addColorStop(0.6, "rgba(255,255,255,0.9)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  c.fillStyle = gr; c.fillRect(0, 0, 32, 32);
+  return (_dot = new THREE.CanvasTexture(cv));
+}
 function wallUnit(u) {
   const y0 = u.f * H, g = new THREE.Group();
   g.position.set(u.x, y0 + 2.28, -D / 2 + 0.14);
   const body = MT.unit.clone(), face = MT.white.clone();
-  // 机身：圆润的长条壳 + 前面板 + 底部出风口 + 导风板
-  const shell = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.66, 6, 16), body);
-  shell.rotation.z = Math.PI / 2;
-  shell.scale.set(1, 1, 0.8);
+  // 机身（11-16 用户：壁挂机不像壁挂机，照真机重做）：宽 0.9、高 0.29、深 0.22 的圆角长方体白壳，背面离墙 1 厘米；
+  //   正面一块略凸的面板（四周留一圈细缝）、顶部进风格栅、底部内凹的出风口 + 导风板（关机合上、开机往下打开）、右侧深色显示窗（里面是指示灯）、左下角小标
+  const UW = 0.9, UH = 0.29, UD = 0.22, zc = -0.02, zf = zc + UD / 2; // zf：机壳正面
+  const shell = new THREE.Mesh(new RoundedBoxGeometry(UW, UH, UD, 5, 0.05), body);
+  shell.position.set(0, 0, zc);
   shell.castShadow = true;
   g.add(shell);
-  box(0.86, 0.2, 0.012, face, [0, 0.03, 0.11], g);
-  box(0.8, 0.03, 0.06, MT.slot, [0, -0.11, 0.06], g);
-  const flap = new THREE.Group();
-  flap.position.set(0, -0.12, 0.1);
-  box(0.8, 0.012, 0.07, face, [0, 0, 0.035], flap);
+  const panel = new THREE.Mesh(new RoundedBoxGeometry(UW - 0.03, UH - 0.075, 0.016, 4, 0.007), face); // 前面板：比机壳正面凸出一点，下沿留出出风口
+  panel.position.set(0, 0.025, zf - 0.002);
+  panel.castShadow = true;
+  g.add(panel);
+  for (let k = 0; k < 7; k++) box(UW - 0.16, 0.003, 0.012, MT.slot, [0, UH / 2 - 0.001, zc - 0.07 + k * 0.022], g); // 顶部进风格栅
+  box(UW - 0.08, 0.03, 0.09, MT.slot, [0, -UH / 2 + 0.012, zf - 0.05], g); // 底部出风口（深色内腔）
+  for (let k = 0; k < 9; k++) box(0.004, 0.026, 0.07, MT.dark, [-0.36 + k * 0.09, -UH / 2 + 0.014, zf - 0.05], g); // 出风口里的竖向扫风叶片
+  const flap = new THREE.Group(); // 导风板：铰在出风口后沿，绕 x 转（正值前沿往下打开）
+  flap.position.set(0, -UH / 2 + 0.002, zf - 0.09);
+  box(UW - 0.09, 0.006, 0.092, face, [0, 0, 0.046], flap);
   g.add(flap);
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshStandardMaterial({ color: "#888" }));
-  led.position.set(0.3, -0.02, 0.118);
+  const win = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.034, 0.004, 2, 0.008), new THREE.MeshStandardMaterial({ color: "#14181d", roughness: 0.15, metalness: 0.3 }));
+  win.position.set(0.3, 0.0, zf + 0.007);
+  g.add(win);
+  const led = new THREE.Mesh(new THREE.CircleGeometry(0.006, 16), new THREE.MeshStandardMaterial({ color: "#888" }));
+  led.position.set(0.335, 0.0, zf + 0.0095);
   g.add(led);
+  box(0.035, 0.008, 0.002, mat("#b9bdc0"), [-0.37, -0.055, zf + 0.007], g); // 左下角小标
   const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.06, 0.36, 0.3)), new THREE.LineBasicMaterial({ color: "#ef8a26" }));
   frame.visible = false;
   g.add(frame);
@@ -638,7 +660,7 @@ function wallUnit(u) {
   // 出风粒子：从底部出风口向前、向下吹
   const N = 40, geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-  const air = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.09, transparent: true, opacity: 0.85, depthWrite: false }));
+  const air = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.07, map: dotTex(), alphaTest: 0.05, transparent: true, opacity: 0.85, depthWrite: false })); // 小圆点（0.07，原来 0.09 的方块，离近了很大）
   air.position.set(u.x, y0 + 2.14, -D / 2 + 0.3);
   air.frustumCulled = false;
   world.add(air);
@@ -795,7 +817,7 @@ function cabUnit(u) {
   // 出风粒子：从上段出风口往前吹（frame() 里往前、往下飘）
   const N = 40, geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-  const air = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.09, transparent: true, opacity: 0.85, depthWrite: false }));
+  const air = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.07, map: dotTex(), alphaTest: 0.05, transparent: true, opacity: 0.85, depthWrite: false })); // 小圆点（0.07，原来 0.09 的方块，离近了很大）
   air.position.set(u.x, y0 + 1.55, g.position.z + CD / 2 + 0.05);
   air.frustumCulled = false;
   air.visible = false;
@@ -1109,8 +1131,8 @@ function frame(dt) {
     // 机身颜色跟随状态：制冷淡蓝、制热淡黄、送风淡绿、关闭淡灰、故障红白闪烁
     _uc.set(GLOW_C[run ? u.mode : u.st === "fault" ? (u.fault.seen ? "seen" : "fault") : "off"]);
     if (u.st === "fault") _uc.lerp(_white, 0.65 * pulse());
-    o.body.color.lerp(_uf.copy(_uc).lerp(_white, 0.15), Math.min(1, dt * 6));
-    o.face.color.lerp(_uc.lerp(_white, 0.4), Math.min(1, dt * 6));
+    o.body.color.lerp(_uf.copy(_uc).lerp(_white, 0.7), Math.min(1, dt * 6)); // 机壳只带一点状态色，看着还是白色的空调（11-16）
+    o.face.color.lerp(_uc.lerp(_white, 0.8), Math.min(1, dt * 6));
     o.flap.rotation.x += ((run ? 0.75 + (u.swing ? Math.sin(blink * 1.2 + u.i) * 0.3 : 0) : 0) - o.flap.rotation.x) * Math.min(1, dt * 3);
     o.ir = Math.max(0, o.ir - dt * 1.2);
     o.beam.material.opacity = o.ir * (0.55 + 0.45 * Math.sin(blink * 40));

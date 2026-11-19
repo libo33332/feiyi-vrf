@@ -15,7 +15,7 @@
 //   - 控件用 React Bits 现成的（同一天用户：可以用 reactbits 组件库现有的）：分段切换 RubberSegment（和首页顶栏同一个）、
 //     下拉 GlideSelect、开关 SquishSwitch（后两个在 app/ui/reactbits/，原样不改；外观在这里传颜色、在 home.css 的 .bbx-glide 调，深浅色跟着主题变量走）。
 // 2026-11-11 用户：销售分几档、每档折扣、链接过期、页面权限、价格这些都由后台 admin 账号调。
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, refreshPrices, refreshNotes } from "./auth.js";
 import { Modal } from "./Account.jsx";
 import RubberSegment from "./RubberSegment.jsx";
@@ -25,6 +25,8 @@ import { siteUrl, apiUrl } from "../../app/base.ts";
 import { PRODUCT_GROUPS, productIdOf, thumbOf, NODE, SCHEMES } from "./model.js";
 import { priceUses } from "./cart.js";
 import { writeXlsx } from "./xlsx.js";
+import { LOOK, PLAIN, Icon } from "./InternalNotes.jsx"; // 抽屉里各项的图标、颜色和首页「内部参考」一样
+import { describe } from "./device.js"; // 操作记录的「设备」：老记录只有 User-Agent 原文，这里再认
 import { exportSheets } from "./notes-table.js"; // 表格只有一种：房工的《方案库整理》表（2026-11-18 用户：「统一一下，包括导入时候的模板和要求」）
 
 const PAGE_NAME = { schemes: "方案库", ai: "AI 找方案", products: "产品库", scenes: "场景库" };
@@ -47,7 +49,8 @@ const ghost = btn + " bg-white text-zinc-700 ring-1 ring-zinc-200 hover:text-zin
 // 表格行里的小按钮：文字样式，鼠标移上去才有底色
 const act2 = "h-8 shrink-0 cursor-pointer rounded-md px-2.5 text-[13px] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent";
 const danger = act2 + " hover:text-red-600";
-const th = "whitespace-nowrap border-b border-zinc-100 px-2.5 py-2 text-left text-xs font-medium text-zinc-500";
+// 表头：灰底一条、圆角、字深一点加粗，和下面的行一眼分开（11-19 用户「父子级，表格标头不明显」）；后台所有表格共用
+const th = "whitespace-nowrap bg-zinc-100 px-2.5 py-2.5 text-left text-xs font-semibold text-zinc-600 first:rounded-l-lg last:rounded-r-lg";
 const td = "border-b border-zinc-100 px-2.5 py-2 align-middle text-[13px] text-zinc-700";
 const when = (t) => (t ? new Date(t).toLocaleString("zh-CN", { hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 const has = (kw, ...xs) => !kw || xs.join(" ").toLowerCase().includes(kw.trim().toLowerCase());
@@ -189,10 +192,47 @@ function Table({ cols, children }) {
 // 价格改了还没保存的：放在这里而不是组件里，切到别的页、回方案库再进后台，改动都还在（关页面 / 刷新会先问）
 let priceDraft = {};
 
+// 操作结果的提示：页面顶上居中弹出、盖在抽屉上面（2026-11-18 用户：「做弹窗的提示，而不是这种」——原来是页面里一条横幅，挤着下面的内容）。
+//   成功的 2.5 秒自己消失，出错的 6 秒；重置密码给的新密码不自动消失（要复制），点 × 才关
+function Toast({ msg, clear }) {
+  useEffect(() => {
+    if (msg.secret) return;
+    const t = setTimeout(() => clear(null), msg.ok ? 2500 : 6000);
+    return () => clearTimeout(t);
+  }, [msg, clear]);
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-5 z-[60] flex justify-center px-4">
+      <div role={msg.ok ? "status" : "alert"} data-ui="toast" className="bbx-toast pointer-events-auto flex max-w-[min(620px,100%)] items-center gap-2.5 rounded-xl bg-zinc-900 py-2.5 pe-2 ps-3.5 text-[13px] leading-relaxed text-white shadow-xl">
+        <span className={"grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold " + (msg.ok ? "bg-emerald-500 text-white" : "bg-amber-400 text-zinc-900")} aria-hidden="true">
+          {msg.ok ? "✓" : "!"}
+        </span>
+        {msg.secret ? (
+          <>
+            <span className="min-w-0">
+              {msg.secret.label}：<b className="font-mono text-[15px] tracking-wide">{msg.secret.value}</b>
+              <span className="block text-xs text-white/60">只显示这一次，复制发给本人；本人登录后可以在右上角改密码</span>
+            </span>
+            <button type="button" className="h-8 shrink-0 cursor-pointer rounded-lg bg-white/15 px-3 text-[13px] font-medium hover:bg-white/25" onClick={() => copy(msg.secret.value)}>
+              复制
+            </button>
+          </>
+        ) : (
+          <span className="min-w-0">{msg.text}</span>
+        )}
+        <button type="button" onClick={() => clear(null)} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-base leading-none text-white/50 hover:bg-white/10 hover:text-white" aria-label="关闭提示">
+          ×
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function Admin() {
   const [sec, setSec] = useState("users");
   const [d, setD] = useState(null);
-  const [msg, setMsg] = useState(null); // { text, ok } 或 { secret: { label, value } }
+  const [msg, setMsgState] = useState(null); // { text, ok } 或 { secret: { label, value } }
+  const [msgN, setMsgN] = useState(0); // 第几次提示：连着两次一样的提示（例如连点两次保存）也重新弹、重新计时
+  const setMsg = useCallback((m) => (setMsgState(m), m && setMsgN((n) => n + 1)), []);
   const [roleF, setRoleF] = useState(""); // 账号列表按角色筛（点角色那一行的「N 个」）
   const [edit, setEditState] = useState(priceDraft);
   const setEdit = (v) => ((priceDraft = v), setEditState(v));
@@ -241,26 +281,7 @@ export default function Admin() {
           aria-label="后台分区"
         />
       </div>
-      {msg && (
-        // 跟着页面走（sticky）：在页面下面改了角色、价格，提示照样看得见
-        <div className={"sticky top-3 z-30 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-[13px] shadow-sm " + (msg.secret ? "bg-amber-50 text-amber-800" : msg.ok ? "bg-brand-soft text-brand" : "bg-amber-50 text-amber-800")}>
-          {msg.secret ? (
-            <>
-              <span>
-                {msg.secret.label}：<b className="font-mono text-[15px] tracking-wide">{msg.secret.value}</b>（只显示这一次，复制发给本人；本人登录后可以在右上角改密码）
-              </span>
-              <button type="button" className={ghost} onClick={() => copy(msg.secret.value)}>
-                复制
-              </button>
-            </>
-          ) : (
-            <span>{msg.text}</span>
-          )}
-          <button type="button" onClick={() => setMsg(null)} className="ms-auto cursor-pointer text-lg leading-none opacity-60 hover:opacity-100" aria-label="关闭提示">
-            ×
-          </button>
-        </div>
-      )}
+      {msg && <Toast key={msgN} msg={msg} clear={setMsg} />}
       {!d ? (
         <div className={card}>正在读取……</div>
       ) : cur === "users" ? (
@@ -845,8 +866,9 @@ const SCHEME_LIST = Object.values(NODE)
 const SCHEME_OF = Object.fromEntries(SCHEME_LIST.map((s) => [s.l, s]));
 const SCHEME_SET = new Set(SCHEME_LIST.map((s) => s.l));
 
-// 右边拉出的抽屉：点灰底或按 Esc 关（onClose 自己决定要不要先问）
-function Drawer({ title, sub, onClose, foot, children }) {
+// 右边拉出的抽屉：点灰底或按 Esc 关（onClose 自己决定要不要先问）。
+// 样式（2026-11-18 用户看了第一版：「这块我觉得很丑」）：头部白底（编号小牌 + 名称、简述、几个灰色小标签），中间浅灰底、内容一块块白卡片，底部白底操作条
+function Drawer({ label, head, onClose, foot, children }) {
   useEffect(() => {
     const k = (e) => e.key === "Escape" && onClose();
     addEventListener("keydown", k);
@@ -854,28 +876,40 @@ function Drawer({ title, sub, onClose, foot, children }) {
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside role="dialog" aria-label={title} className="bbx-drawer flex h-full w-[min(600px,100vw)] flex-col bg-white shadow-2xl">
-        <header className="flex items-start gap-3 border-b border-zinc-100 px-5 py-4">
-          <div className="min-w-0 flex-1">
-            <b className="block text-base leading-snug text-zinc-900">{title}</b>
-            {sub && <p className="m-0 mt-1 text-xs leading-relaxed text-zinc-500">{sub}</p>}
-          </div>
-          <button type="button" onClick={onClose} aria-label="关闭" className="-mr-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-xl leading-none text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700">
+      <aside role="dialog" aria-modal="true" aria-label={label} className="bbx-drawer flex h-full w-[min(640px,100vw)] flex-col bg-zinc-50 shadow-2xl">
+        <header className="flex items-start gap-3 bg-white px-6 pb-4 pt-5 shadow-[0_1px_0_var(--color-zinc-200)]">
+          <div className="min-w-0 flex-1">{head}</div>
+          <button type="button" onClick={onClose} aria-label="关闭" className="-mr-2 -mt-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-xl leading-none text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700">
             ×
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {foot && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 px-5 py-3">{foot}</footer>}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        {foot && <footer className="flex flex-wrap items-center justify-end gap-2 bg-white px-6 py-3 shadow-[0_-1px_0_var(--color-zinc-200)]">{foot}</footer>}
       </aside>
     </div>
   );
 }
-const Sec = ({ title, children }) => (
-  <section className="mb-5 grid gap-2 last:mb-0">
-    <b className="text-[13px] font-semibold text-zinc-900">{title}</b>
+// 抽屉里的一段：小标题一行（右边可以放计数、按钮），下面内容
+const Sec = ({ title, extra, children }) => (
+  <section className="mb-6 last:mb-0">
+    <div className="mb-2 flex min-h-6 items-center gap-2 px-0.5">
+      <b className="text-xs font-semibold text-zinc-500">{title}</b>
+      {extra}
+    </div>
     {children}
   </section>
 );
+// 跟着内容长高的输入框：空的只占一行，写多少行高多少（不出现框里的滚动条，整个抽屉滚）
+function AutoText(p) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const t = ref.current;
+    if (!t) return;
+    t.style.height = "auto";
+    t.style.height = `${t.scrollHeight}px`;
+  }, [p.value]);
+  return <textarea ref={ref} rows={1} {...p} />;
+}
 
 // 绑首页方案：搜号 / 名称 / 位置，点一个就绑；原文件行号开头对得上的排前面、标出来（只是提示，绑不绑管理员定）
 function BindPicker({ rec, bind, recs, onPick }) {
@@ -883,22 +917,22 @@ function BindPicker({ rec, bind, recs, onPick }) {
   const start = rec.line.match(/^\d+/)?.[0];
   const list = SCHEME_LIST.filter((s) => bind[s.l]?.id !== rec.id && has(q, s.l, s.t, s.path)).sort((a, b) => (b.l === start) - (a.l === start));
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-2 rounded-xl bg-white p-2.5 ring-1 ring-zinc-200/80">
       <Search value={q} onChange={setQ} placeholder="搜首页方案号、名称、位置" className="w-full" />
-      <div className="max-h-60 overflow-y-auto rounded-lg ring-1 ring-zinc-200">
+      <div className="max-h-64 overflow-y-auto">
         {!list.length ? (
-          <p className="m-0 px-3 py-3 text-xs text-zinc-400">没有符合的首页方案</p>
+          <p className="m-0 px-2 py-3 text-xs text-zinc-400">没有符合的首页方案</p>
         ) : (
           list.map((s) => {
             const other = bind[s.l]?.id && recs[bind[s.l].id];
             return (
-              <button key={s.l} type="button" data-bind-node={s.l} onClick={() => onPick(s, other)} className="flex w-full cursor-pointer items-start gap-2 border-b border-zinc-100 px-3 py-2 text-left text-[13px] last:border-0 hover:bg-brand-soft/50">
-                <span className="w-9 shrink-0 font-mono text-xs leading-5 text-zinc-500">{s.l}</span>
-                <span className="min-w-0 flex-1 leading-5">
-                  <span className="block text-zinc-900">{s.t}</span>
-                  <span className="block text-xs text-zinc-400">{s.path}</span>
+              <button key={s.l} type="button" data-bind-node={s.l} onClick={() => onPick(s, other)} className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-zinc-100">
+                <span className="w-10 shrink-0 text-center font-mono text-xs text-zinc-500">{s.l}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] text-zinc-900">{s.t}</span>
+                  <span className="block truncate text-xs text-zinc-400">{s.path}</span>
                 </span>
-                {s.l === start && <span className="shrink-0 rounded bg-emerald-50 px-1.5 text-[11px] leading-5 text-emerald-700">行号对得上</span>}
+                {s.l === start && <span className="shrink-0 rounded-md bg-emerald-50 px-1.5 text-[11px] leading-5 text-emerald-700">行号对得上</span>}
                 {other && <span className="shrink-0 text-[11px] leading-5 text-amber-700">现在绑 {other.id}</span>}
               </button>
             );
@@ -909,11 +943,12 @@ function BindPicker({ rec, bind, recs, onPick }) {
   );
 }
 
-// 改一条：抽屉里上面是绑定的首页方案，下面各项内容，底部保存
-function NoteEditor({ r, fields, max, bind, recs, act, onClose }) {
+// 改一条：抽屉里上面是绑定的首页方案，下面各项内容（一项一张白卡片，图标、颜色和首页「内部参考」一样），底部保存
+function NoteEditor({ r, fields, max, bind, recs, firstSheet, act, onClose }) {
   const [f, setF] = useState(() => ({ ...r.f }));
   const [picking, setPicking] = useState(false);
-  const changed = fields.some(([k]) => norm(f[k]) !== (r.f[k] ?? ""));
+  const dirty = fields.filter(([k]) => norm(f[k]) !== (r.f[k] ?? "")).map(([k]) => k);
+  const changed = dirty.length > 0;
   useEffect(() => {
     if (!changed) return;
     const warn = (e) => (e.preventDefault(), (e.returnValue = ""));
@@ -931,15 +966,36 @@ function NoteEditor({ r, fields, max, bind, recs, act, onClose }) {
     if (await act("admin/note-bind", { node: Number(s.l), id: r.id, title: s.t }, `首页方案 ${s.l}「${s.t}」已绑 ${r.id}`)) (refreshNotes(), setPicking(false));
   };
   const unbind = async (l) => (await act("admin/note-bind", { node: Number(l), id: null, title: SCHEME_OF[l]?.t }, `首页方案 ${l} 已解绑`)) && refreshNotes();
-  const sub = [r.seq && `序号 ${r.seq}`, r.invest, one(r.scene), r.line && `原文件行号 ${r.line}`].filter(Boolean).join(" · ");
+  const chips = [r.seq && `序号 ${r.seq}`, r.invest, one(r.scene), r.line && `原文件行号 ${r.line}`, r.sheet && r.sheet !== firstSheet && r.sheet].filter(Boolean);
+  const filled = fields.filter(([k]) => norm(f[k])).length;
+  const link = "cursor-pointer text-xs font-medium";
   return (
     <Drawer
-      title={`${r.id} · ${name}`}
-      sub={(r.name ? one(r.brief) + (sub ? " · " : "") : "") + sub}
+      label={`${r.id} ${name}`}
       onClose={close}
+      head={
+        <>
+          <div className="flex items-center gap-2">
+            <span className="shrink-0 rounded-md bg-zinc-100 px-1.5 font-mono text-xs font-medium leading-5 text-zinc-600">{r.id}</span>
+            <b className="min-w-0 text-[17px] leading-snug text-zinc-900">{name}</b>
+          </div>
+          {r.name && r.brief && <p className="m-0 mt-1.5 text-[13px] leading-relaxed text-zinc-600">{one(r.brief)}</p>}
+          {chips.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {chips.map((c) => (
+                <span key={c} className="max-w-full rounded-md bg-zinc-100 px-2 text-[11px] leading-5 text-zinc-500">
+                  {c}
+                </span>
+              ))}
+            </div>
+          )}
+        </>
+      }
       foot={
         <>
-          <span className="me-auto text-xs text-zinc-500">{r.at ? `最后修改 ${when(r.at)} ${r.byName ?? ""}` : r.seed ? `表格导入（${r.seed}）` : ""}</span>
+          <span className="me-auto text-xs text-zinc-400">
+            {changed ? <span className="text-amber-700">改了 {dirty.length} 项，还没保存</span> : r.at ? `最后修改 ${when(r.at)} ${r.byName ?? ""}` : r.seed ? `表格导入（${r.seed}）` : ""}
+          </span>
           {changed && (
             <button type="button" className={ghost} onClick={() => setF({ ...r.f })}>
               撤销
@@ -951,41 +1007,75 @@ function NoteEditor({ r, fields, max, bind, recs, act, onClose }) {
         </>
       }
     >
-      <Sec title="绑定的首页方案">
-        {r.nodes.map((n) => (
-          <span key={n} className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-zinc-200">
-            <span className="w-9 shrink-0 font-mono text-xs text-zinc-500">{n}</span>
-            <span className="min-w-0 flex-1 leading-5">
-              <span className="block text-zinc-900">{SCHEME_OF[n]?.t ?? "（目录里已经没有）"}</span>
-              <span className="block text-xs text-zinc-400">{SCHEME_OF[n]?.path}</span>
-            </span>
-            <button type="button" className={danger} onClick={() => unbind(n)}>
-              解绑
-            </button>
-          </span>
-        ))}
-        {!r.nodes.length && !picking && <span className="text-xs text-zinc-400">还没绑，首页「内部参考」里看不到这一条</span>}
-        {picking ? <BindPicker rec={r} bind={bind} recs={recs} onPick={bindTo} /> : (
-          <button type="button" className={ghost + " justify-self-start"} onClick={() => setPicking(true)}>
-            ＋ 绑定首页方案
+      <Sec
+        title="绑定的首页方案"
+        extra={
+          <>
+            {r.nodes.length > 0 && <span className="text-xs text-zinc-400">{r.nodes.length} 个</span>}
+            {picking ? (
+              <button type="button" className={link + " ms-auto text-zinc-500 hover:text-zinc-900"} onClick={() => setPicking(false)}>
+                取消
+              </button>
+            ) : (
+              r.nodes.length > 0 && (
+                <button type="button" className={link + " ms-auto text-brand hover:underline"} onClick={() => setPicking(true)}>
+                  ＋ 再绑一个
+                </button>
+              )
+            )}
+          </>
+        }
+      >
+        {r.nodes.length > 0 && (
+          <div className="divide-y divide-zinc-100 overflow-hidden rounded-xl bg-white ring-1 ring-zinc-200/80">
+            {r.nodes.map((n) => (
+              <div key={n} data-bound-node={n} className="flex items-center gap-3 px-3.5 py-2.5">
+                <span className="shrink-0 rounded-md bg-brand-soft px-1.5 font-mono text-xs font-semibold leading-5 text-brand">{n}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-medium text-zinc-900">{SCHEME_OF[n]?.t ?? "（目录里已经没有）"}</span>
+                  <span className="block truncate text-xs text-zinc-400">{SCHEME_OF[n]?.path}</span>
+                </span>
+                <button type="button" className="h-7 shrink-0 cursor-pointer rounded-md px-2 text-xs text-zinc-400 hover:bg-zinc-100 hover:text-red-600" onClick={() => unbind(n)}>
+                  解绑
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {!r.nodes.length && !picking && (
+          <button type="button" onClick={() => setPicking(true)} className="w-full cursor-pointer rounded-xl border border-dashed border-zinc-300 px-4 py-3 text-left text-[13px] text-zinc-500 hover:border-brand hover:bg-white">
+            还没绑，首页「内部参考」里看不到这一条。<span className="font-medium text-brand">＋ 绑定首页方案</span>
           </button>
         )}
+        {picking && (
+          <div className={r.nodes.length ? "mt-2" : ""}>
+            <BindPicker rec={r} bind={bind} recs={recs} onPick={bindTo} />
+          </div>
+        )}
       </Sec>
-      <Sec title="内部资料">
-        {fields.map(([k, t]) => {
-          const v = f[k] ?? "";
-          return (
-            <label key={k} className="grid gap-1">
-              <span className="flex items-baseline justify-between gap-2 text-xs font-medium text-zinc-600">
-                {t}
-                <span className={"font-normal " + (v.length > max * 0.9 ? "text-amber-600" : "text-zinc-400")}>
-                  {v.length}/{max}
+      <Sec title="内部资料" extra={<span className="text-xs text-zinc-400">已填 {filled} / {fields.length}</span>}>
+        <div className="grid gap-2.5">
+          {fields.map(([k, t]) => {
+            const v = f[k] ?? "";
+            const L = LOOK[k] ?? PLAIN;
+            return (
+              <label key={k} className="group block cursor-text rounded-xl bg-white px-3.5 pb-2.5 pt-3 ring-1 ring-zinc-200/80 focus-within:ring-2 focus-within:ring-brand/40">
+                <span className="mb-1 flex items-center gap-2">
+                  <span className={"grid size-6 shrink-0 place-items-center rounded-md " + L.soft + " " + L.tone}>
+                    <Icon k={k} />
+                  </span>
+                  <span className="text-[13px] font-semibold text-zinc-800">{t}</span>
+                  {dirty.includes(k) && <span className="rounded-md bg-amber-50 px-1.5 text-[11px] leading-5 text-amber-800">已改</span>}
+                  <span className={"ms-auto text-[11px] tabular-nums " + (v.length > max * 0.9 ? "text-amber-600" : "text-zinc-400 opacity-0 group-focus-within:opacity-100")}>
+                    {v.length}/{max}
+                  </span>
                 </span>
-              </span>
-              <textarea data-note-field={k} rows={4} maxLength={max} value={v} placeholder="未填（清空就是删掉这一项）" onChange={(e) => setF({ ...f, [k]: e.target.value })} className="min-h-[88px] w-full resize-y rounded-lg bg-zinc-50 px-3 py-2 text-[13px] leading-relaxed text-zinc-900 outline-none ring-1 ring-zinc-200 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-brand/40" />
-            </label>
-          );
-        })}
+                <AutoText data-note-field={k} maxLength={max} value={v} placeholder="未填" onChange={(e) => setF({ ...f, [k]: e.target.value })} className="block w-full resize-none overflow-hidden bg-transparent ps-8 text-[13px] leading-relaxed text-zinc-900 outline-none placeholder:text-zinc-400" />
+              </label>
+            );
+          })}
+        </div>
+        <p className="m-0 mt-2.5 px-0.5 text-[11px] leading-relaxed text-zinc-400">只有开了「能看内部资料」的内部账号能看到；清空一项就是删掉这一项。</p>
       </Sec>
     </Drawer>
   );
@@ -1045,42 +1135,60 @@ function Notes({ d, act }) {
           <tbody>
             {shown.slice(0, lim).map((r) => (
               <tr key={r.id} data-ui="note-row" data-note={r.id} onClick={() => setOpen(r.id)} className={"cursor-pointer align-top " + (open === r.id ? "bg-brand-soft/50" : "hover:bg-zinc-50")}>
-                <td className={td + " w-px whitespace-nowrap font-mono text-xs text-zinc-500"}>{r.id}</td>
+                {/* 每格分两层（11-19 用户「父子级……需要优化」）：上面一行是这一格的主要内容（深色），下面一行是补充（小字、浅灰） */}
+                <td className={td + " w-px whitespace-nowrap"}>
+                  <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] text-zinc-600">{r.id}</span>
+                </td>
                 <td className={td}>
                   <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-medium text-zinc-900">{one(r.name) || <span className="text-zinc-400">（没写名称）</span>}</span>
+                    <span className="text-[14px] font-semibold text-zinc-900">{one(r.name) || <span className="font-normal text-zinc-400">（没写名称）</span>}</span>
                     {r.seq && <span className="text-xs text-zinc-400">#{r.seq}</span>}
                     {r.sheet && r.sheet !== d.noteLayout?.[0]?.name && <span className={tag + " bg-zinc-100 text-zinc-600"}>{r.sheet.replace(/方案$/, "")}</span>}
                     {r.gone && <span className={tag + " bg-amber-50 text-amber-800"}>新表里没有了（{r.gone}）</span>}
                   </span>
-                  <span className="mt-0.5 block text-xs leading-relaxed text-zinc-500">{one(r.brief)}</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-zinc-400">{one(r.brief)}</span>
                 </td>
-                <td className={td + " text-xs leading-relaxed text-zinc-500"}>
-                  {one(r.scene) || "—"}
-                  <span className="block text-zinc-400">{[r.invest, r.line && `原文件行号 ${r.line}`].filter(Boolean).join(" · ")}</span>
+                <td className={td}>
+                  <span className="block text-zinc-700">{one(r.scene) || "—"}</span>
+                  <span className="mt-1 block text-xs text-zinc-400">{[r.invest, r.line && `原文件行号 ${r.line}`].filter(Boolean).join(" · ")}</span>
                 </td>
-                <td className={td + " text-xs"}>
+                <td className={td}>
                   {r.nodes.length ? (
                     r.nodes.map((n) => (
-                      <span key={n} className="block leading-relaxed text-zinc-700" title={SCHEME_OF[n]?.path}>
-                        <span className="font-mono text-zinc-500">{n}</span> {SCHEME_OF[n]?.t ?? "（目录里已经没有）"}
+                      <span key={n} className="flex items-baseline gap-1.5 leading-relaxed text-zinc-700" title={SCHEME_OF[n]?.path}>
+                        <span className="shrink-0 rounded bg-brand-soft px-1 font-mono text-[11px] text-brand">{n}</span>
+                        {SCHEME_OF[n]?.t ?? <span className="text-zinc-400">（目录里已经没有）</span>}
                       </span>
                     ))
                   ) : (
-                    <span className="text-zinc-400">没绑定</span>
+                    <span className="text-xs text-zinc-400">没绑定</span>
                   )}
                 </td>
                 <td className={td + " whitespace-nowrap"}>
                   <Dot on={r.n > 0}>{r.n ? `${r.n}/${fields.length}` : "未填"}</Dot>
                 </td>
-                <td className={td + " whitespace-nowrap text-xs text-zinc-500"}>{r.at ? `${when(r.at)} ${r.byName ?? ""}` : r.seed ? `表格导入（${r.seed}）` : "—"}</td>
+                <td className={td + " whitespace-nowrap"}>
+                  {r.at ? (
+                    <>
+                      <span className="block text-zinc-700">{when(r.at)}</span>
+                      <span className="mt-1 block text-xs text-zinc-400">{r.byName ?? "—"}</span>
+                    </>
+                  ) : r.seed ? (
+                    <>
+                      <span className="block text-zinc-700">表格导入</span>
+                      <span className="mt-1 block text-xs text-zinc-400">{r.seed}</span>
+                    </>
+                  ) : (
+                    <span className="text-zinc-400">—</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
         </Table>
       )}
       <More total={shown.length} shown={lim} onMore={() => setLim(lim + STEP)} />
-      {cur && <NoteEditor key={cur.id + (cur.at ?? "")} r={cur} fields={fields} max={max} bind={bind} recs={recs} act={act} onClose={() => setOpen(null)} />}
+      {cur && <NoteEditor key={cur.id + (cur.at ?? "")} r={cur} fields={fields} max={max} bind={bind} recs={recs} firstSheet={d.noteLayout?.[0]?.name} act={act} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -1101,18 +1209,20 @@ function Audit() {
         ? `首页方案 ${x.node}${x.id ? (x.act === "绑定内部资料" ? ` → ${x.id}` : `（原来 ${x.id}）`) : ""}`
         : x.fields && (x.id ? `记录 ${x.id}` : `方案 ${x.node}`);
   const what = (x) => [notesOf(x), x.target, x.title, x.fields && `改了 ${x.fields.join("、")}`, x.role && `角色 ${x.role}`, x.pct != null && x.act !== "改设置" && `折扣 ${x.pct}%`, x.ids && `${x.ids.length} 个：${x.ids.slice(0, 6).join("、")}${x.ids.length > 6 ? "……" : ""}`, x.username && `账号 ${x.username}`].filter(Boolean).join(" · ");
-  const shown = (list || []).filter((x) => has(kw, x.who, x.act, what(x), x.ip));
+  // 设备（11-19 用户「操作记录的 ip 不如直接检测设备的型号」）：新记录网页认好了（dev），老记录只有 User-Agent（ua）就现认；都没有的是系统自己做的（导入内部资料、自动建管理员）
+  const devOf = (x) => x.dev || (x.ua ? describe(x.ua) : "");
+  const shown = (list || []).filter((x) => has(kw, x.who, x.act, what(x), devOf(x), x.ip));
   return (
     <div className={card}>
       <Head title="操作记录" count={list?.length} note="最近 300 条，不记密码、价格和内部资料的内容">
-        {list?.length > 0 && <Search value={kw} onChange={(v) => (setKw(v), setLim(STEP))} placeholder="搜人、操作、对象" className="w-60" />}
+        {list?.length > 0 && <Search value={kw} onChange={(v) => (setKw(v), setLim(STEP))} placeholder="搜人、操作、对象、设备" className="w-60" />}
       </Head>
       {!list ? (
         <Empty>正在读取……</Empty>
       ) : !shown.length ? (
         <Empty>{list.length ? "没有符合的记录" : "还没有记录"}</Empty>
       ) : (
-        <Table cols={["时间", "谁", "做了什么", "对象", "IP"]}>
+        <Table cols={["时间", "谁", "做了什么", "对象", "设备"]}>
           <tbody>
             {shown.slice(0, lim).map((x, i) => (
               <tr key={i}>
@@ -1120,7 +1230,9 @@ function Audit() {
                 <td className={td}>{x.who ?? "—"}</td>
                 <td className={td}>{x.act}</td>
                 <td className={td + " text-xs text-zinc-500"}>{what(x)}</td>
-                <td className={td + " font-mono text-xs text-zinc-500"}>{x.ip}</td>
+                <td className={td + " whitespace-nowrap text-xs text-zinc-500"} title={x.ip ? `IP ${x.ip}` : undefined}>
+                  {devOf(x) || <span className="text-zinc-400">{x.ip ? "没记设备（旧记录）" : "系统"}</span>}
+                </td>
               </tr>
             ))}
           </tbody>

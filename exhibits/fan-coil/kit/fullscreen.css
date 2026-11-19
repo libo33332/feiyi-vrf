@@ -408,3 +408,16 @@ body.lib-open .lib-pbody .lib-plans button b { margin-right: 2px; }
 body.lib-open .lib-pbody .lib-tabs { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 body.lib-open .lib-pbody .lib-alts button { height: 22px; font-size: 12px; }
 body.lib-open .lib-pbody .lib-alts button.on { background: #e7eff9; color: #0151a4; box-shadow: none; }
+
+/* ---------- 10 方案库步骤（11-13 用户：照 12 号分体机 316 的样子）：讲解条里一排步骤按钮 + 讲解条上面一条深色字幕 ---------- */
+.lib-pbody .lib-dsteps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.lib-pbody .lib-dsteps button { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: rgba(24, 24, 27, 0.05); color: #52606f; font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.lib-pbody .lib-dsteps button span { color: #9aa3af; }
+.lib-pbody .lib-dsteps button:hover { background: #e7eff9; color: #0151a4; }
+.lib-pbody .lib-dsteps button.done { color: #3d5f87; }
+.lib-pbody .lib-dsteps button.done span { color: #7ea6d6; }
+.lib-pbody .lib-dsteps button.on { background: #0151a4; color: #fff; font-weight: 600; }
+.lib-pbody .lib-dsteps button.on span { color: #cfe0ff; }
+body.lib-open .fc-guide { top: auto; bottom: calc(100vh - var(--fs-panel-top, 700px) + 12px); left: 50% !important; align-items: baseline; gap: 10px; width: auto; min-width: 420px; max-width: min(760px, calc(100vw - 120px)); padding: 10px 18px; border: 0; border-radius: 10px; background: rgba(20, 24, 30, 0.86); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 8px 24px #0003; color: #fff; font-size: 15px; line-height: 1.5; transform: translate(-50%, 8px); }
+body.lib-open .fc-guide.on { transform: translate(-50%, 0); }
+body.lib-open .fc-guide b { flex: none; font-size: 18px; color: #8fd6ff; }

@@ -91,6 +91,7 @@ export default function SchemeList({ filter, setFilter, cat, onCat, kw, setKw, o
                 <span className="text-lg font-semibold leading-snug text-zinc-900 dark:text-[#e4e4e7]">{it.t}</span>
                 <span className="flex flex-wrap items-center gap-1.5">
                   {rate && <span className="rounded bg-brand-soft px-1.5 text-xs font-semibold leading-relaxed text-brand">节能率 {rate}</span>}
+                  {it.l === 155 && <span data-weather-source className="inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 text-xs leading-relaxed text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"><svg viewBox="0 0 24 20" width="14" height="12" fill="none" aria-hidden="true"><path d="M6 16h12a4 4 0 0 0 .1-8 6.1 6.1 0 0 0-11.8-1A4.5 4.5 0 0 0 6 16Z" stroke="currentColor" strokeWidth="1.5"/></svg>天气预报 · 云端</span>}
                 </span>
                 {it.s.devices.length > 0 && (
                   <span className="mt-auto flex flex-wrap gap-1.5 pt-1">

@@ -21,9 +21,9 @@ function actionTitle(step) {
 
 const INTRO = {
   2: ['先看现场条件', '确认安装位置与可用接口'],
-  3: ['再看产品配套', '产品与安装位置一一对应'],
-  6: ['核对配套数量', '按项目规模配置，可暂停调整'],
-  5: ['安装演示结束', '查看联动运行与节能收益'],
+  3: ['推荐产品', '产品与安装位置一一对应'],
+  6: ['核对配套数量', '按项目规模调整，设备与管路同步更新'],
+  5: ['节能效益', '查看控制逻辑与预估效果'],
 };
 
 export function createInstallationTransitions(exhibit, { state, library, enabled }) {
@@ -70,32 +70,28 @@ export function createInstallationTransitions(exhibit, { state, library, enabled
       blend.style.opacity = String(1 - blendTime * blendTime * (3 - 2 * blendTime));
       if (blendTime === 1) blend.hidden = true;
     }
-    hint.hidden = ![2, 3, 6, 4, 5].includes(state.stage) || state.stage === 5 && !library.presentationMoving;
+    hint.hidden = ![2, 3, 6, 4, 5].includes(state.stage) || ![2, 4].includes(state.stage) && !library.presentationMoving;
     if (hint.hidden) return;
     const plan = library.plan, playback = state.playback;
-    let heading, detail, next, progress = 0, upcoming = false;
+    let heading, detail, progress = 0;
     if (state.stage === 4) {
       const step = plan.steps[state.step], timing = installationTiming(step);
       heading = `施工 ${state.step + 1} / ${plan.steps.length}`;
       detail = actionTitle(step);
       progress = Math.min(1, playback.elapsed / (timing.duration + timing.settle * timing.rate));
-      upcoming = playback.elapsed >= timing.duration;
-      next = state.step + 1 < plan.steps.length ? actionTitle(plan.steps[state.step + 1]) : '联动运行与节能收益';
     } else {
       [heading, detail] = INTRO[state.stage];
       const section = plan.stages[state.stage], tour = section?.tour, timing = preparationTiming(state.stage, plan);
       const index = state.tour.i;
       if (tour?.[index]) detail = tour[index].label;
       const start = timing.tourHolds.slice(0, index).reduce((total, seconds) => total + seconds, 0);
-      const end = tour && index < tour.length - 1 ? start + timing.tourHolds[index] : timing.seconds;
+      const end = index < timing.tourHolds.length - 1 ? start + timing.tourHolds[index] : timing.seconds;
       progress = Math.min(1, (playback.elapsed - start) / Math.max(1, end - start));
-      upcoming = state.stage !== 5 && playback.elapsed >= end - .85;
-      next = tour?.[index + 1]?.label ?? ({ 2: '推荐产品与安装位置', 3: '核对项目配套数量', 6: '从首台设备开始施工' })[state.stage];
     }
-    const phase = playback.paused ? 'paused' : playback.focusing ? 'focus' : upcoming && playback.auto ? 'next' : 'show';
+    const phase = playback.focusing ? 'focus' : playback.complete ? 'complete' : playback.paused ? 'paused' : 'show';
     if (phase === 'focus') heading = '正在定位 · 镜头就位后继续';
     if (phase === 'paused') heading = '已暂停 · 可查看细节';
-    if (phase === 'next') { heading = state.stage === 4 ? '本步完成 · 接下来' : '接下来'; detail = next; }
+    if (phase === 'complete') heading = state.stage === 4 ? '本步完成 · 点击下一步继续' : '确认现场 · 点击下一步开始安装';
     hint.dataset.phase = phase;
     if (phaseLabel.textContent !== heading) phaseLabel.textContent = heading;
     if (title.textContent !== detail) title.textContent = detail;

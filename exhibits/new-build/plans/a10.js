@@ -18,6 +18,14 @@
 import { THREE } from "../kit/exhibit-kit.js";
 import { block, pipe, mat, SUP, RET, COOL_S, COOL_R, M as MAT } from "../kit/equipment.js";
 import { cloneTinted, ring, ease } from "./a9-swap.js";
+import { span } from "../fx-steps.js";
+import { FX_TABLE } from "../plan-fx-table.js";
+import { TL, S10, fx10, inSpan, camAt } from "./a10-fx.js";
+import { loc, loc1, B1 } from "./loc-tag.js";
+import { createGuide } from "../fx-guide.js";
+// 2026-11-18 晚照小投资第 1～4 条的标准改（用户：「参考着这里的标准进行优化其他的小场景」）：这一条 products 空着（高效变频水机不是飞奕产品），② 忽闪、卡导轨用不上不做；
+//   牌子先写在哪（loc-tag.js）；镜头不隔楼板（B1 近景仰角 0.16、远景从南边看剖面）；③ 改成点着翻的 4 步（plans/a10-fx.js：老机组 → 换成小一号变频机 → 少耗电 → 结果）；
+//   ④ 第 1 步总览「要装 2 处」（1# 主机的机座、接电的柜子浅蓝一亮一暗），之后「第 N 处｜」，新配电控制柜落位闪两下，最后「2 处都装好」调试。
 const NEW_COLOR = "#5fa3e0"; // 新主机机身：明确的浅蓝（11-09 大脑：之前的浅灰白在 ⑥ 里像虚化的影子）；变频驱动箱白色。和原来运行中的绿色、备用的灰色分开
 const NEW_WHITE = "#f6f9fc";
 
@@ -27,8 +35,14 @@ const SMALL = 0.85; // 小一号
 const ROW_MAX = 8;
 
 export default function planA10(ctx) {
-  const { X, LIB, world, anim, door, pulse, CHLS, CHL_CABS, CHL_Z, VIEW, chlBox, ptBox, union } = ctx;
+  const { X, LIB, world, anim, door, pulse, CHLS, CHL_CABS, CHL_Z, VIEW, chlBox, ptBox, union, item } = ctx;
   const M = META.mode;
+  const S_DIR = [0.22, 0.2, 1], LOW = (x = 0.3) => [x, 0.16, 1]; // 远景从南边看剖面；B1 近景仰角 0.16（照第 3 条）
+  const fxNow10 = () => LIB.open && LIB.stage === 5 && LIB.fx && LIB.plan?.mode === M;
+  const playing10 = () => fxNow10() && LIB.fxT < TL.dur;
+  const wide10 = () => playing10() && !!LIB.fxWide;
+  const inStep10 = (i) => inSpan(LIB, M, [TL.at[i], TL.at[i + 1]]);
+  const fxOld = () => playing10() && LIB.fxT < TL.swap; // ③ 演示里 1# 还是旧机
   const V3 = THREE.Vector3;
   const box3 = (a, b) => new THREE.Box3(new V3(...a), new V3(...b));
   const has = (k) => LIB.installed.has(k);
@@ -243,24 +257,29 @@ export default function planA10(ctx) {
 
   // ---------- 牌子 ----------
   const TOPY = 2.75;
-  const tOld = T(`<b>1# 主机</b> · 2009 年投用 · 定频 · 额定 700 kW`, [GX, TOPY, CHL_Z], "tag tag-main tag-lib tag-warn");
-  const tKeep = T(`<b>2# 主机</b> · 备用 · 不常开，不换`, [C2.gx, TOPY, CHL_Z]);
-  const tShare = T(`主机约占空调用电 <b>50%</b> · 1# 常年在开`, [GX, TOPY + 0.42, CHL_Z]);
-  const tSurvey = T(`<b>调研：近一年最大负荷约 420 kW</b><br>只到 1# 额定 700 kW 的 60% → 超配<br>新机可选小一号（示意）`, [GX + 1.35, 1.9, CHL_Z + 0.6], TN);
-  const tNew = T(`<b>高效变频水机</b> · 额定 600 kW（小一号，示意）`, [GX, TOPY - 0.3, CHL_Z], "tag tag-main tag-lib tag-rule");
-  const tRule = T(`<b>高效水机 × 1</b> · 常用主机对应一个（不用全换）`, [GX, TOPY + 0.12, CHL_Z], "tag tag-main tag-lib tag-rule");
-  const tNot = T(`高效水机不是飞奕产品 · 按项目选型采购`, [GX + 1.9, 0.55, CHL_Z + 1.5]); // 机组右前方地面上
+  const tOld = T(loc1(B1, `<b>1# 主机</b> · 2009 年投用 · 定频 · 额定 700 kW`), [GX, TOPY, CHL_Z], "tag tag-main tag-lib tag-warn");
+  const tKeep = T(loc1(B1, `<b>2# 主机</b> · 备用 · 不常开，不换`), [C2.gx, TOPY, CHL_Z]);
+  const tShare = T(loc1(`${B1} · 1# 主机`, `主机约占空调用电 <b>50%</b> · 常年在开`), [GX, TOPY + 0.42, CHL_Z]);
+  const tSurvey = T(loc(`${B1} · 1# 主机`, `<b>调研：近一年最大负荷约 420 kW</b>，只到额定 700 kW 的 60% → 超配<br>新机可选小一号（示意）`), [GX + 1.35, 1.9, CHL_Z + 0.6], TN);
+  const tNew = T(loc1(B1, `<b>高效变频水机</b> · 额定 600 kW（小一号，示意）`), [GX, TOPY - 0.3, CHL_Z], "tag tag-main tag-lib tag-rule");
+  const tRule = T(loc1(`${B1} · 1# 主机`, `<b>高效水机 × 1</b> · 常用主机对应一个（不用全换）`), [GX, TOPY + 0.12, CHL_Z], "tag tag-main tag-lib tag-rule");
+  const tNot = T(loc1(B1, `高效水机不是飞奕产品 · 按项目选型采购`), [GX + 1.9, 0.55, CHL_Z + 1.5]); // 机组右前方地面上
+  const tWide = T(`${B1} · 1# 主机｜15 年以上、定频、常年在开`, [GX, TOPY + 0.6, CHL_Z], "tag tag-main tag-lib tag-warn"); // ③ 第 1 步全局
   const vTop = wv([(VB.x0 + VB.x1) / 2, VB.y1, (VB.z0 + VB.z1) / 2]);
   const tVfd = T(`变频驱动（机组自带）`, [vTop[0], vTop[1] + 0.22, vTop[2]]);
-  const tCut = T(`停机断电 · 回收冷媒 · 放水拆管（红圈）`, [GX, TOPY, CHL_Z], "tag tag-main tag-lib tag-warn");
-  const tSpool = T(`新机接口位置变了 → 加短管接到原管子上`, [GX - 1.0, 1.3, CHL_Z + 1.25]);
+  const tCut = T(loc1(`${B1} · 1# 主机`, `停机断电 · 回收冷媒 · 放水拆管（红圈）`), [GX, TOPY, CHL_Z], "tag tag-main tag-lib tag-warn");
+  const tSpool = T(loc1(`${B1} · 1# 主机接管处`, `新机接口位置变了 → 加短管接到原管子上`), [GX - 1.0, 1.3, CHL_Z + 1.25]);
   const tRun = T(`调试、试运行正常`, [GX, TOPY - 0.3, CHL_Z]);
   const tOut = T(`经运输通道运出（示意）`, [GX - MOVE, 2.2, CHL_Z]);
   const cabAt = [GX + RP.x1 + 0.55, Math.max(RP.y1, RC.y1) + 0.45, CHL_Z + (RP.z0 + RC.z1) / 2]; // 两个原有柜子的东上方
   const tCabs = T("", cabAt);
   const tFrame = T(`控制柜、配电柜从机组上拆下 · 用支架<b>留在原位</b>`, [GX + FX + 0.5, 0.55, CHL_Z + RC.z1 + 0.3]);
-  const tNC = X.tag(NC.g, `<b>主机配电控制柜</b>（新加）<br>不是飞奕产品 · 不贴飞奕标 · 按项目配`, [0, NCH + 0.32, 0.1], TN);
-  const tSpot = T(`<b>预留</b> · 新的配电控制柜放这里<br>主机东边靠后墙有空地`, [NCX, NCH + 0.35, NCZ], TN);
+  const tNC = X.tag(NC.g, loc(`${B1} · 1# 主机东边（新加）`, `<b>主机配电控制柜</b> · 不是飞奕产品 · 不贴飞奕标 · 按项目配`), [0, NCH + 0.32, 0.1], TN);
+  const tSpot = T(loc(`${B1} · 1# 主机东边靠后墙`, `<b>预留</b>：新的配电控制柜放这里`), [NCX, NCH + 0.35, NCZ], TN);
+  // ④ 总览：1# 主机机座、接电的柜子（方式一原有的控制柜 + 配电柜，方式二新柜的预留位）浅蓝占位 + 编号牌
+  const OV_M = new THREE.MeshBasicMaterial({ color: "#8fd0ff", transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
+  const ovBase = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 3.25), OV_M); ovBase.position.set(GX, BASE_Y + 0.02, CHL_Z - 0.12); ovBase.visible = false; G.add(ovBase);
+  const tOv1 = T("", [GX - 0.6, TOPY + 0.35, CHL_Z], TN), tOv2 = T("", [cabAt[0] + 0.3, cabAt[1] + 0.2, cabAt[2]], TN);
   const tFeed = T("", [FXX + 0.5, FYY + 0.32, WALLZ + 0.1]);
   // ⑤ 功率柱：主机东侧前方
   const BAR_K = 0.007; // 每 kW 高多少米
@@ -302,36 +321,47 @@ export default function planA10(ctx) {
   const c1Box = () => union(chlBox(0), box3([GX - 0.85, 0, CHL_Z - 1.7], [GX + 0.85, 2.5, CHL_Z + 1.6]));
   const cabsBox = () => box3([GX + Math.min(RC.x0, RP.x0) - 0.1, FY - 0.15, CHL_Z + RP.z0 - 0.1], [GX + FX + 0.1, Math.max(RC.y1, RP.y1) + 0.1, CHL_Z + RC.z1 + 0.1]);
   const ncBox = (up = 0.1) => box3([NCX - NCW / 2 - 0.05, 0, NCZ - NCD / 2], [NCX + NCW / 2 + 0.05, NCH + up, NCZ + NCD / 2 + 0.05]);
-  VIEW.b10both = () => ({ box: union(chlBox(0), chlBox(1), box3([C2.gx - 0.9, 0, CHL_Z - 1.7], [GX + 1.5, 3.0, CHL_Z + 1.6])), dir: [0.3, 0.45, 1] });
-  VIEW.b10p = () => ({ box: union(c1Box(), box3([GX - 0.9, 0.3, CHL_Z], [GX + 0.9, 1.2, C1.p.evapIn[2] + 0.3])), dir: [0.55, 0.38, 1] });
-  VIEW.b10move = () => ({ box: box3([GX - MOVE - 0.9, 0, CHL_Z - 1.7], [GX + 0.9, 2.9, CHL_Z + 1.6]), dir: [0.22, 0.42, 1] });
-  VIEW.b10new = () => ({ box: union(c1Box(), ptBox([GX, TOPY, CHL_Z], 0.3)), dir: [0.6, 0.35, 1], pad: 1.08 });
-  VIEW.b10survey = () => ({ box: union(c1Box(), ptBox([GX + 1.35, 1.9, CHL_Z + 0.6], 0.6)), dir: [0.4, 0.4, 1] });
-  VIEW.b10fx = () => ({ box: union(c1Box(), ptBox([GX + 1.7, 1.4, CHL_Z + 1.0], 0.3)), dir: [0.35, 0.3, 1], pad: 1.0 });
+  // 11-18：B1 里的镜头仰角都压到 0.16（原来 0.3～0.45，镜头高过 1F 楼板、隔着半透明楼板看）
+  VIEW.b10both = () => ({ box: union(chlBox(0), chlBox(1), box3([C2.gx - 0.9, 0, CHL_Z - 1.7], [GX + 1.5, 3.0, CHL_Z + 1.6])), dir: LOW(0.3) });
+  VIEW.b10p = () => ({ box: union(c1Box(), box3([GX - 0.9, 0.3, CHL_Z], [GX + 0.9, 1.2, C1.p.evapIn[2] + 0.3])), dir: LOW(0.55) });
+  VIEW.b10move = () => ({ box: box3([GX - MOVE - 0.9, 0, CHL_Z - 1.7], [GX + 0.9, 2.9, CHL_Z + 1.6]), dir: LOW(0.22) });
+  VIEW.b10new = () => ({ box: union(c1Box(), ptBox([GX, TOPY, CHL_Z], 0.3)), dir: LOW(0.6), pad: 1.08 });
+  VIEW.b10survey = () => ({ box: union(c1Box(), ptBox([GX + 1.35, 1.9, CHL_Z + 0.6], 0.6)), dir: LOW(0.4) });
+  VIEW.b10fx = () => ({ box: union(c1Box(), ptBox([GX + 1.7, 1.4, CHL_Z + 1.0], 0.3)), dir: LOW(0.35), pad: 1.0 });
+  VIEW.b10wide = () => ({ box: union(chlBox(0), chlBox(1), box3([C2.gx - 0.9, 0, CHL_Z - 1.7], [GX + 1.9, 3.5, CHL_Z + 1.6])), dir: S_DIR }); // ③ 全局：两台主机一屏，从南边看剖面
+  VIEW.b10inst0 = () => ({ box: union(chlBox(0), chlBox(1), box3([C2.gx - 0.9, 0, CHL_Z - 1.7], [GX + 2.4, 3.4, CHL_Z + 1.6])), dir: S_DIR, pad: 1.06 });
   VIEW.b10row = () => {
     const xs = rowX(qty().n);
     return { box: box3([Math.min(...xs) - 1.2, 0, CHL_Z - 1.75], [Math.max(...xs) + 1.2, 3.2, CHL_Z + (isNew() ? 2.1 : 1.5)]), dir: [0.3, 0.5, 1] };
   };
   // 接电相关：两个原有柜子（门朝东：从东、偏南、略高处看，连机顶的变频驱动箱和牌子一起）、新柜
-  VIEW.b10cabs = () => ({ box: union(cabsBox(), ptBox(vTop, 0.35), ptBox(cabAt, 0.25)), dir: [1, 0.45, 0.55] });
-  VIEW.b10nc = () => ({ box: union(ncBox(0.5), cabsBox(), ptBox(vTop, 0.3)), dir: [0.45, 0.4, 1] });
+  VIEW.b10cabs = () => ({ box: union(cabsBox(), ptBox(vTop, 0.35), ptBox(cabAt, 0.25)), dir: [1, 0.25, 0.55] });
+  VIEW.b10nc = () => ({ box: union(ncBox(0.5), cabsBox(), ptBox(vTop, 0.3)), dir: LOW(0.45) });
   VIEW.b10ncIn = () => ({ box: ncBox(0.1), dir: [0.3, 0.15, 1] });
-  VIEW.b10feed = () => ({ box: union(ncBox(0.2), cabsBox(), ptBox([FXX, FYY + 0.3, WALLZ], 0.3)), dir: [0.45, 0.4, 1] });
+  VIEW.b10feed = () => ({ box: union(ncBox(0.2), cabsBox(), ptBox([FXX, FYY + 0.3, WALLZ], 0.3)), dir: LOW(0.45) });
 
   const SWAP = ["d", "o", "n", "c"];
-  const swapSteps = (dText) => [
-    { text: dText, show: ["d"], cam: "b10p", doors: [] },
-    { text: "旧机组用搬运坦克车顶起，经运输通道运出机房（示意）", show: ["o"], cam: "b10move", doors: [] },
-    { text: "新的高效变频水机（小一号）运进来，落在原基础上，找平", show: ["n"], cam: "b10move", doors: [] },
-    { text: "新机小了、接口位置变了：加 4 段短管接到原来的冷冻水、冷却水管上", show: ["c"], cam: "b10p", doors: [] },
+  // ④（11-18 照第 3 条）：第 1 步总览「要装 2 处」，之后每步开头「第 N 处｜」，最后「2 处都装好」调试（2# 备用不换并进最后一步说）
+  //   方式一 ① 1# 主机（换机）② 1# 主机原有的控制柜、配电柜（接回）；方式二 ① 1# 主机东边新放的配电控制柜 ② 1# 主机（换机，原有柜子停用也算这一处）
+  const siteStep = (n, st) => ({ ...st, text: `第 ${n} 处｜${st.text}`, at: "B1 机房" }); // 全角竖线：plan-library.js 安装进度卡的正则只认全角
+  const swapSteps = (dText, n) => [
+    siteStep(n, { text: dText, show: ["d"], cam: "b10p", doors: [], phase: "停机断电、拆管" }),
+    siteStep(n, { text: "旧机组用搬运坦克车顶起，经运输通道运出机房（示意）", show: ["o"], cam: "b10move", doors: [], phase: "运出旧机组" }),
+    siteStep(n, { text: "新的高效变频水机（小一号）运进来，落在原基础上，找平", show: ["n"], cam: "b10move", doors: [], phase: "运进新机组" }),
+    siteStep(n, { text: "新机小了、接口位置变了：加 4 段短管接到原来的冷冻水、冷却水管上", show: ["c"], cam: "b10p", doors: [], phase: "加短管接管" }),
   ];
   const tailSteps = [
-    { text: "2# 备用主机不常开，不换（常用主机对应一个，不用全换）", show: ["keep"], cam: "b10both", doors: [] },
-    { text: "开阀、通电，厂家调试、试运行", show: ["run"], cam: "b10new", doors: [] },
+    { text: "2 处都装好：开阀、通电，厂家调试、试运行；2# 备用主机不常开，不换（常用主机对应一个，不用全换）", show: ["keep", "run"], cam: "b10both", at: "B1 机房", doors: [], phase: "调试、试运行" },
   ];
+  const OV_STEP = (way) => ({ text: way === "new" ? "这一条要装 2 处：1# 主机东边新放一个配电控制柜，1# 主机换成小一号的高效变频水机；一步步看" : "这一条要装 2 处：1# 主机换成小一号的高效变频水机，电源线、控制线接回原有的柜子；一步步看",
+    show: ["a10ov"], cam: "b10inst0", doors: [], phase: "先看全局：要装 2 处" });
   const D_TEXT = "1# 主机：停机、断电，回收冷媒，关进出水阀门、放水，拆下 4 根接管和电缆；机组上的控制柜、配电柜拆下来，用支架留在原位";
   const plan = {
     v2: true,
+    std: true, // 打开 lib-a.js 里照小投资第 1～4 条做的那几样（牌子写位置、说明不被进度卡挡；这一条没有飞奕产品，② 不闪、不卡装）
+    ovKey: "a10ov", // ④ 总览那一步的步骤键（lib-a.js 的 ovNow）
+    ovCabBlink: false,
+    wide: "b10wide", // ③ 演示的全局段
     mode: M,
     item: "主机",
     roles: {},
@@ -340,7 +370,7 @@ export default function planA10(ctx) {
       2: { keys: [], doors: [], cam: "b10survey", quiet: true },
       3: { keys: [...SWAP, "w"], doors: [], cam: "b10both", quiet: true },
       4: { say: "跟着「下一步」一步步换。", quiet: true },
-      5: { say: "变频机组部分负荷效率高，加上不再超配，同样的冷量，主机耗电降约 30%。", keys: [], doors: [], cam: "b10fx", fx: true, quiet: true },
+      5: { say: FX_TABLE[10].why[0], keys: [], doors: [], cam: "b10fx", fx: true, quiet: true }, // ③ 分步演示的每一步镜头在 a10-fx.js
       6: { keys: [], doors: [], cam: "b10row", row: true, quiet: true },
     },
     // 两种装法（plan-library.js 的 ways）：按接电分。新柜的门不写在 doors 里：镜头到新柜里面那一站时本条 tick 里开门
@@ -357,8 +387,9 @@ export default function planA10(ctx) {
           6: { say: "填主机总台数、其中常用的台数：常用的换新机（浅蓝、小一号），接回各自原有的柜子；备用的不换（灰色）。" },
         },
         steps: [
-          ...swapSteps(D_TEXT),
-          { text: "接电：新机的电源线接回 1# 主机原有的配电柜，控制线接回原有的控制柜，不另加柜子", show: ["w"], cam: "b10cabs", doors: [] },
+          OV_STEP("old"),
+          ...swapSteps(D_TEXT, 1),
+          siteStep(2, { text: "接电：新机的电源线接回 1# 主机原有的配电柜，控制线接回原有的控制柜，不另加柜子", show: ["w"], cam: "b10cabs", doors: [], phase: "接回原有的柜子" }),
           ...tailSteps,
         ],
       },
@@ -374,15 +405,16 @@ export default function planA10(ctx) {
           6: { say: "填主机总台数、其中常用的台数：常用的换新机（浅蓝、小一号），各配一个新的配电控制柜，原有的柜子停用；备用的不换（灰色）。" },
         },
         steps: [
-          { text: "1# 主机东边靠后墙，先放一个新的主机配电控制柜（不是飞奕产品，不贴飞奕标，按项目配）", show: ["nb"], cam: "b10nc", doors: [] },
-          ...swapSteps(D_TEXT),
-          { text: "接电：原来进 1# 主机配电柜的那路电源进线改接到新配电控制柜；新机的电源线、控制线接到新柜", show: ["nfeed", "w"], cam: "b10feed", doors: [] },
-          { text: "原有的 1# 主机控制柜、配电柜停用：门上挂「停用」牌，原来那段进线不再用", show: ["s"], cam: "b10cabs", doors: [] },
+          OV_STEP("new"),
+          siteStep(1, { text: "1# 主机东边靠后墙，先放一个新的主机配电控制柜（不是飞奕产品，不贴飞奕标，按项目配）", show: ["nb"], cam: "b10nc", doors: [], phase: "放新配电控制柜" }),
+          ...swapSteps(D_TEXT, 2),
+          siteStep(1, { text: "接电：原来进 1# 主机配电柜的那路电源进线改接到新配电控制柜；新机的电源线、控制线接到新柜", show: ["nfeed", "w"], cam: "b10feed", doors: [], phase: "电源改接、新机接新柜" }),
+          siteStep(2, { text: "原有的 1# 主机控制柜、配电柜停用：门上挂「停用」牌，原来那段进线不再用", show: ["s"], cam: "b10cabs", doors: [], phase: "原有柜子停用" }),
           ...tailSteps,
         ],
       },
     ],
-    fx: { text: "新的 1# 是变频机组，又按实际负荷选了小一号：主机功率 168 → 118 kW，降约 30%（示意）", dur: 3.4 },
+    fx: fx10({ text: "新的 1# 是变频机组，又按实际负荷选了小一号：主机功率 168 → 118 kW，降约 30%（示意）" }), // ③ 分步演示（a10-fx.js）
     calc: [
       { key: "all", label: "主机总台数", def: 2, min: 1, max: 20, cam: "b10row" },
       { key: "duty", label: "其中常用主机", def: 1, min: 0, max: 20, cam: "b10row" },
@@ -393,7 +425,13 @@ export default function planA10(ctx) {
 
   // ---------- 每帧（每帧都会调，不管现在是不是本条；不是本条时把自己的东西收掉） ----------
   let hid = false, frames = 0, TT = 0;
+  ctx.newBox?.("nb", NC.g, () => true, 700); // ④ 方式二放新柜那一步：落位后浅蓝闪两下（照第 1、3 条）
+  ctx.ovSpot?.(SPOT); // ④ 总览（方式二）：新柜预留位换浅蓝、一亮一暗
+  ctx.ovSpot?.(ovBase, { xray: true });
+  item?.("a10ov", [M]);
+  const guide = createGuide(ctx).arrow(() => playing10() && !LIB.fxWide && inStep10(S10.kw), () => tKw, () => bar, { glow: false, dim: false });
   const camNow = () => {
+    if (LIB.stage === 5) { const c = camAt(LIB, M); if (c) return c; }
     if (LIB.stage === 4) return plan.steps?.[window.__lib?.S?.step ?? -1]?.cam ?? null;
     const st = plan.stages?.[LIB.stage];
     return st?.tour?.[tourI()]?.cam ?? st?.cam ?? null;
@@ -422,10 +460,11 @@ export default function planA10(ctx) {
       S.old.visible = live && !row && hO && (S.uo < 0.999 || (s4 && LIB.anim.has("o")));
       S.old.position.set(GX - xo, BASE_Y + lo, CHL_Z);
       dOld.visible = S.old.visible;
+      if (fx && fxOld()) (S.old.visible = true), S.old.position.set(GX, BASE_Y, CHL_Z), (dOld.visible = false); // ③ 演示前两步：1# 还是旧机（11-18）
       dOld.position.set(GX - xo, BASE_Y - 0.0, CHL_Z);
       // 新机：从西边运进来 → 落到基础上
       const xn = MOVE * (1 - ease(S.un / 0.85)), ln = LIFT * (1 - ease((S.un - 0.85) / 0.15));
-      S.neu.visible = live && !row && hN;
+      S.neu.visible = live && !row && hN && !(fx && fxOld());
       S.neu.position.set(GX - xn, BASE_Y + ln, CHL_Z);
       dNew.visible = S.neu.visible && S.un < 0.999 && s4;
       dNew.position.set(GX - xn, BASE_Y, CHL_Z);
@@ -460,11 +499,21 @@ export default function planA10(ctx) {
     dotOld(power && !neu && loop <= 1 ? loop : null);
     dotNew(power && neu && loop <= 1 ? loop : null);
     // 牌子
-    hide(tOld, !(live && (st === 1 || (st === 2 && tourI() === 0))));
+    hide(tOld, !(live && (st === 1 || (st === 2 && tourI() === 0) || (fx && fxOld() && !wide10()))));
+    hide(tWide, !(wide10() && inStep10(S10.now)));
+    const ov = live && s4 && LIB.anim.has("a10ov");
+    ovBase.visible = ov;
+    SPOT.visible = SPOT.visible || (ov && neu);
+    hide(tOv1, !ov), hide(tOv2, !ov);
+    if (ov) { setH(tOv1, loc1(B1, neu ? "<b>②</b> 1# 主机 → 小一号的高效变频水机" : "<b>①</b> 1# 主机 → 小一号的高效变频水机")); setH(tOv2, neu ? loc1(`${B1} · 1# 主机东边`, "<b>①</b> 新放配电控制柜") : loc1(`${B1} · 1# 主机东边`, "<b>②</b> 原有控制柜、配电柜：接回")); tOv2.position.set(...(neu ? [NCX, NCH + 0.55, NCZ] : [cabAt[0] + 0.3, cabAt[1] + 0.2, cabAt[2]])); }
+    guide.tick(dt);
     hide(tShare, !(live && st === 1));
     hide(tKeep, !(live && !row && (st === 1 || (st === 2 && tourI() === 0) || (st === 3 && tourI() === 0) || (s4 && has("keep")))));
     hide(tSurvey, !(live && st === 2 && tourI() === 0));
-    hide(tNew, !(live && hN && S.un > 0.95 && ((st === 3 && tourI() < 2) || (s4 && !has("run") && !LIB.anim.has("w") && !LIB.anim.has("s")))));
+    // 加短管那一步（镜头 b10p 拉近到接管处）：铭牌原来挂在机组顶上，正好在画面顶上的安装进度卡底下（首页嵌着时被压 88%，11-18 晚）——这时挪到机组东侧下半截、往右排
+    { const low = cam === "b10p"; const at = low ? [GX + 0.95, 1.0, CHL_Z + 1.0] : [GX, TOPY - 0.3, CHL_Z];
+      if (tNew.position.x !== at[0] || tNew.position.y !== at[1]) tNew.position.set(...at), tNew.center.set(low ? 0 : 0.5, 0.5); }
+    hide(tNew, !(live && hN && S.un > 0.95 && ((st === 3 && tourI() < 2) || (s4 && !has("run") && !LIB.anim.has("w") && !LIB.anim.has("s")) || (fx && playing10() && !fxOld() && !wide10() && inStep10(S10.swap)))));
     hide(tRule, !(live && st === 3 && tourI() < 2));
     hide(tNot, !(live && st === 3 && tourI() === 0));
     hide(tVfd, !(live && hN && S.un > 0.95 && ((st === 3 && tourI() > 0 && cam !== "b10ncIn") || (s4 && (LIB.anim.has("n") || LIB.anim.has("w"))))));
@@ -486,17 +535,18 @@ export default function planA10(ctx) {
     const feedShow = live && !row && ((st === 2 && atCabs) || (s4 && LIB.anim.has("nfeed")));
     hide(tFeed, !feedShow);
     if (feedShow) setH(tFeed, moved ? `电源进线<b>改接到新柜</b>` : `已有：电源进线`);
-    // ⑤ 功率柱：1.0～2.2 秒 168 → 118 kW
-    const k = fx ? 1 - (50 / 168) * ease((t - 1.0) / 1.2) : 1;
-    bar.visible = fx;
+    // ③ 功率柱（11-18 改成分步）：第 3 步 168 → 118 kW；全显示是降完的样子
+    const u = fx ? (playing10() ? span(t, ...TL.kw) : 1) : 0, k = 1 - (50 / 168) * u, kw = Math.round(168 - 50 * u);
+    bar.visible = fx && !wide10();
     bar.scale.y = 168 * BAR_K * k;
     bar.position.y = BASE_Y + (168 * BAR_K * k) / 2;
-    bar.material.color.set(fx && t > 2.2 ? "#22c55e" : "#9aa3ad");
-    hide(tKw, !fx);
+    bar.material.color.set(fx && u >= 1 ? "#22c55e" : "#9aa3ad");
+    hide(tKw, !(fx && !wide10()));
     if (fx) {
       tKw.position.y = BASE_Y + 168 * BAR_K * k + 0.2;
-      setH(tKw, t > 2.2 ? `1# 主机功率 168 → <b>118 kW</b> · 降约 30%（示意）` : `1# 主机功率 <b>168 kW</b>`);
-      tKw.element.classList.toggle("tag-cmd", t > 2.2);
+      setH(tKw, `${B1} · 1# 主机｜功率 ${u > 0 ? '<s class="a3old">168</s> → ' : ""}<b>${kw} kW</b>${u >= 1 ? " · 降约 30%（示意）" : ""}`);
+      tKw.element.classList.toggle("tag-cmd", u > 0);
+      tKw.element.classList.toggle("tag-a3moving", playing10() && u > 0 && u < 1);
     }
     // ⑥ 一排
     ROW.visible = row;
