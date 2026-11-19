@@ -450,15 +450,16 @@ export const CABINET_LAYOUTS = {
       { kind: 'ground', x: -190, y: -340, w: 100, h: 18 },
     ],
   },
-  // 一期配电室 4# 柜（2200×950）：上部左右两台 ABB ACS550 变频器，下面一排端子（X1），再下面一排 FQ31 / FQ22 / NO / NC / YY / YY / II / IO 模块。
+  // 一期配电室 4# 柜（2200×950）：上部左右两台变频器（11-19 换成产品库的「变频器」模型，原来是代码画的 ABB ACS550），下面一排端子（X1），再下面一排 FQ31 / FQ22 / NO / NC / YY / YY / II / IO 模块。
+  //   变频器外框：宽照旧 250，高按模型比例 250 × 193 / 110 ≈ 439，底边照旧在 190（原来 h 790、y 585）；markProducts 的外框、牌子跟着这个外框走
   // 端子和模块按展示需要放大（feed）：每台变频器 6 根线接到端子上排，端子下排每两片接一个模块，导线在柜内明走、看得出走向
   'DUTY-4': {
     width: 950, height: 2200,
     rails: [[-150, -400, 400], [-420, -400, 400]],
     ducts: [1030, -640],
     items: [
-      { kind: 'vfd', x: -200, y: 585, w: 250, h: 790 },
-      { kind: 'vfd', x: 200, y: 585, w: 250, h: 790 },
+      { kind: 'vfd', x: -200, y: 409.5, w: 250, h: 439 },
+      { kind: 'vfd', x: 200, y: 409.5, w: 250, h: 439 },
       { ...terminals(0, -150, 16, 'X1'), s: 2, wide: 1.6, feed: true },
       ...['FQ31', 'FQ22', 'NO', 'NC', 'YY', 'YY', 'II', 'IO'].map((label, index) => ({ kind: 'module', x: -168 + index * 48, y: -420, w: 46, h: 134, d: 80, label, feed: true })),
       { kind: 'ground', x: -320, y: -700, w: 100, h: 18 },
@@ -467,7 +468,7 @@ export const CABINET_LAYOUTS = {
 };
 
 // 柜内器件的进深（图纸毫米，从安装板正面算起）
-const DEPTH = { xfmr: 88, wtee: 34, psuDr: 56, tempMod: 34, vfd: 230, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
+const DEPTH = { xfmr: 88, wtee: 34, psuDr: 56, tempMod: 34, vfd: 398, module: 63, terminals: 42, rcd: 74, filter: 52, socket: 58, psu: 100, switch: 78, relay: 58, ai6: 60, jci: 62, power: 55, ground: 12, fq11: 60, w01: 38, fq12: 33, w01p: 31 };
 const MODELS = { module: 'FQ2301', fq11: 'FQ11', w01: 'W01p01', fq12: 'FQ12', w01p: 'W01P' };
 // 模型摆正：FQ2301 正面朝 +x，FQ11 / W01P 正面朝 -z、长边竖直；后两者在图上横放，转 90° 变成横向
 // FQ12 / W01P 钣金外壳（由 STEP 转换）本身就是横放、正面朝 -z，只需转 180° 让正面朝外
@@ -855,51 +856,19 @@ export function buildCabinetInterior(size, key, environmentMap) {
         break;
       }
       case 'vfd': {
-        // ABB ACS550 变频器（按现场照片）：白色机壳、顶部圆弧顶盖，正面中间一条竖向分段装饰条，上端展开成操作面板（ABB 红字、ACS550、小屏和按键），
-        // 面板下方贴二维码铭牌，两侧各一条弧形压线，下部约 1/4 处是端子盖分缝，分缝上方贴黄色有电警示，侧面后部为深灰散热片，底部压线板和格兰头出线
-        const f = back + d, bottom = y - h / 2, split = bottom + h * 0.235, shell = back + d * 0.3;
-        box(x, y, back, w - 6, h - 10, d * 0.3, '#4a4f54', 'metal');
-        for (const side of [-1, 1]) for (let index = 0; index < 28; index++) box(x + side * (w / 2 - 3.5), y + h * 0.42 - index * h * 0.026, back + 4, 1.6, h * 0.014, d * 0.3 - 8, '#24282c', 'metal');
-        box(x, (split + y + h / 2 - 20) / 2, shell, w, y + h / 2 - 20 - split, d * 0.7, '#ecedea');
-        box(x, (bottom + split) / 2, shell, w + 2, split - bottom - 2, d * 0.7 + 2, '#eeefec');
-        box(x, split, f - 5, w + 2.5, 3.2, 7, '#a3a7a4');
-        // 顶部圆弧顶盖：半圆柱横放、竖向压扁
-        const radius = d * 0.35;
-        add('plastic', new THREE.CylinderGeometry(radius * k, radius * k, w * k, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 28 / radius, 1), '#ecedea', [x, y + h / 2 - 20, shell + radius]);
-        // 中间竖向装饰条：下部为一节节分段，上部逐级展开成操作面板的托座
-        const spineW = w * 0.2;
-        box(x, (bottom + 6 + y + h * 0.25) / 2, f, spineW, y + h * 0.25 - bottom - 6, 3, '#f3f4f1');
-        for (let ty = y + h * 0.22; ty > bottom + 20; ty -= 38) {
-          box(x, ty, f + 3, spineW * 0.9, 33, 1.6, '#f8f9f6');
-          box(x, ty - 18, f + 3, spineW * 0.9, 1.4, 1.8, '#bfc3bf');
-        }
-        for (let step = 0; step < 6; step++) box(x, y + h * 0.25 + (step + 0.5) * h * 0.031, f, spineW + (w * 0.46 - spineW) * (step + 1) / 6, h * 0.032, 3, '#f3f4f1');
-        box(x, y + h * 0.455, f, w * 0.46, h * 0.03, 3, '#f3f4f1');
-        // 操作面板
-        box(x, y + h * 0.375, f + 3, w * 0.32, h * 0.115, 3, '#e3e5e1');
-        box(x, y + h * 0.395, f + 6, w * 0.24, h * 0.058, 1, '#d4d7d2');
-        box(x, y + h * 0.398, f + 7, w * 0.13, h * 0.03, 0.6, '#c7cec2');
-        box(x + w * 0.05, y + h * 0.338, f + 6, w * 0.09, h * 0.016, 1, '#bcc0bb');
-        label('ABB', x - w * 0.12, y + h * 0.448, f + 3.6, w * 0.1, h * 0.018, '#e2231a');
-        label('ACS550', x + w * 0.09, y + h * 0.448, f + 3.6, w * 0.13, h * 0.013, '#8c918d');
-        led(x - w * 0.06, y + h * 0.338, f + 7, 1.8, '#52f07a', 0);
-        led(x - w * 0.025, y + h * 0.338, f + 7, 1.8, '#52f07a', 1);
-        // 二维码铭牌
-        box(x, y + h * 0.27, f + 3, w * 0.17, h * 0.032, 0.5, '#f9f9f9');
-        box(x + w * 0.045, y + h * 0.27, f + 3.6, h * 0.024, h * 0.024, 0.4, '#25282a');
-        disc(x - w * 0.045, y + h * 0.27, f + 3.8, h * 0.01, 0.4, '#b9c4cf', 'plastic', 16);
-        // 有电警示（黄底黑边三角）
-        const triangle = (r, z, color) => add('plastic', new THREE.CylinderGeometry(r * k, r * k, 0.5 * k, 3).rotateX(Math.PI / 2).rotateZ(Math.PI), color, [x, split + 42, z]);
-        triangle(15, f + 4.8, '#1d1f22'); triangle(12, f + 5.2, '#f2d21b');
-        box(x, split + 40, f + 5.6, 2.2, 9, 0.4, '#1d1f22');
-        // 两侧弧形压线：从机壳上部外侧向下收到装饰条旁，端子盖上再竖直往下
-        for (const side of [-1, 1]) {
-          const curve = new THREE.QuadraticBezierCurve(new THREE.Vector2(x + side * w * 0.47, y + h * 0.1), new THREE.Vector2(x + side * w * 0.4, split + h * 0.12), new THREE.Vector2(x + side * w * 0.2, split + 6));
-          wire(curve.getPoints(12).map(point => [point.x, point.y, f + 0.4]), '#c3c6c2', 0.7);
-          wire([[x + side * w * 0.2, split - 6, f + 1.4], [x + side * w * 0.2, bottom + 8, f + 1.4]], '#c3c6c2', 0.7);
-        }
-        // 底部压线板、格兰头和 6 根出线（接到端子排上排，见下方）
-        box(x, bottom - 6, back + 8, w * 0.9, 12, d * 0.45, '#b9bec1', 'metal');
+        // 2026-11-19 用户：「场景里的产品都要优先使用产品库里的」「柜子里，很多变频器都得换成 products/?id=变频器 这个」——
+        //   原来是代码画的 ABB ACS550（白壳、圆弧顶盖、操作面板），换成产品库的「变频器」模型（和产品页同一个）。写法照上面 ai6 换「模拟量输入模块」：
+        //   模型宽 110 × 高 193 × 深 175 mm，正面朝 +z、背面在 z = 0、原点在底边；按图上外框的宽等比放大，底边对齐原来的底边，背面贴安装导轨；
+        //   放大后比原来深（250 / 110 倍 → 深约 398），再按柜门内侧留 25 mm 限一次，柜门关上不穿出去；离镜头 5 米以外只画一个盒子，走近了才加载真模型（../product-lite.js）。
+        //   底部压线板、格兰头和 6 根出线照留（接到端子排上排，见下方「变频器 → 端子」），深度照原来的 104 mm。
+        //   04 的场景里没有贴在这两台变频器上的屏幕、读数牌：模型自己带操作面板，这里不另贴
+        const VFD = [110, 193, 175]; // 产品库里这款的宽、高、深（毫米）；产品库换了尺寸不一样的模型要跟着改
+        const bottom = y - h / 2, room = depth / 2 / k - 25 - back; // room：安装导轨到柜门内侧留 25 mm 能放多深
+        const fitted = Math.min(w / VFD[0], h / VFD[1], room / VFD[2]);
+        const model = liteProduct('变频器', { size: VFD, far: 5, fit: [VFD[0] * fitted * k, VFD[1] * fitted * k] });
+        model.position.set(x * k, bottom * k, back * k);
+        group.add(model);
+        box(x, bottom - 6, back + 8, w * 0.9, 12, 104, '#b9bec1', 'metal');
         for (let index = 0; index < 6; index++) {
           const gx = x + (index - 2.5) * 22;
           add('metal', new THREE.CylinderGeometry(6.5 * k, 6.5 * k, 14 * k, 12), '#d9dcde', [gx, bottom - 19, back + 40]);
