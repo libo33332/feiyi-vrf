@@ -3,6 +3,7 @@
 // 单价不在网页里（2026-11-11 起，免得谁都能在网页文件里看到全部价格）：登录后由接口按账号折扣算好给过来（auth.js 的 usePrices），这里只拿来乘。
 //   data/prices.json 是模拟价，只在接口第一次启动时导入服务器的数据库，网页不再引它。
 import { SCHEMES, rateOf, selfRateOf, installationEquipmentOf } from "./model.js";
+import { SCENE_SCALES, minimumSceneScale } from '../../data/scene-scales.js';
 
 export { rateOf, selfRateOf };
 
@@ -33,7 +34,11 @@ function itemOf(d, wayKey, line) {
   const calc = !c ? parseRule(rule) : c.max ? { base: "", per: 1, max: c.max } : c.base ? { base: c.base, per: c.per || 1 } : { base: "", per: 1, fix: c.n ?? 1 };
   if (Number(line) === 59 && calc.base === "阀门") calc.base = "分区支管";
   if (Number(line) === 221 && calc.base === "原风机") calc.base = "风机";
-  const key = d.origin ? `installation:${d.name}` : d.id || d.priceKey || d.name; // priceKey：ways 里写了显示名的行（model.js），价格键还是原来的名字
+  if (Number(line) === 206 && /比例.*阀/.test(d.raw || d.name)) {
+    calc.base = '阀门';
+    calc.per = 1;
+  }
+  const key = d.origin ? `installation:${d.name}` : d.id || d.priceKey || d.name;
   return { ...d, key, mk: wayKey ? `${wayKey}:${key}` : key, way: wayKey || "", rule, ...calc, mult, tip: d.tip || tip };
 }
 // way：第几种装法（0 起；没有 ways 的方案不管它）。bases 是两种装法合起来的项目规模，换装法时左边填的数不变
@@ -50,7 +55,7 @@ export function cartOf(l, way = 0, pick = 0) {
   const equipment = installationEquipmentOf(l);
   const items = [...swap(w ? w.devices : s?.devices || [], s?.pick, pick), ...equipment].map((device) => itemOf(device, w?.key, l));
   const all = ways ? ways.flatMap((way) => [...way.devices, ...equipment].map((device) => itemOf(device, way.key, l))) : items;
-  const bases = [...new Set(all.flatMap((x) => [x.base, ...(x.max || []).map(([b]) => b)]).filter(Boolean))];
+  const bases = [...new Set([...(SCENE_SCALES[l] ?? []).map(spec => spec.name), ...all.flatMap((x) => [x.base, ...(x.max || []).map(([b]) => b)]).filter(Boolean)])];
   return { scheme: s, items, notes: s?.notes || [], bases, ways };
 }
 // 项目规模默认值：点位数默认 800，其余默认 1
@@ -91,7 +96,11 @@ export function startOf(l) {
 export function loadCart(l) {
   try {
     const v = JSON.parse(sessionStorage.getItem(KEY(l)) || "{}");
-    return { scale: { ...startOf(l), ...v.scale }, manual: v.manual || {}, way: Number.isInteger(v.way) ? v.way : 0, pick: Number.isInteger(v.pick) ? v.pick : 0 };
+    const scale = { ...startOf(l), ...v.scale };
+    for (const spec of SCENE_SCALES[l] ?? []) scale[spec.name] = Math.max(minimumSceneScale(l, spec.name, scale), Math.min(spec.max, Math.round(Number(scale[spec.name]) || spec.def)));
+    const linked = new Set(cartOf(l, v.way ?? 0, v.pick ?? 0).items.filter(item => SCENE_SCALES[l]?.some(spec => spec.name === item.base)).map(item => item.mk));
+    const manual = Object.fromEntries(Object.entries(v.manual || {}).filter(([key]) => !linked.has(key)));
+    return { scale, manual, way: Number.isInteger(v.way) ? v.way : 0, pick: Number.isInteger(v.pick) ? v.pick : 0 };
   } catch {
     return { scale: startOf(l), manual: {}, way: 0, pick: 0 };
   }

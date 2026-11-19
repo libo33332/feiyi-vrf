@@ -7,6 +7,7 @@ import { detailPart } from './realism-assets.js';
 import { PRODUCTS } from '../../src/product-models.js';
 import { cabinetServiceRow, catalogCabinetPart, cabinetBus } from '../../src/retrofit-cabinet.js';
 import { cabinetCable, cabinetDuct, cabinetRoute } from '../../src/cabinet-wiring.js';
+import { sceneCopies } from '../../src/scene-copies.js';
 
 const clamp = value => THREE.MathUtils.clamp(value, 0, 1);
 const smooth = value => { const amount = clamp(value); return amount * amount * (3 - 2 * amount); };
@@ -71,9 +72,9 @@ function route(parent, points, color, radius = .075) {
 export async function buildStorageModel(X) {
   const root = group(X.world, 'storage-retrofit');
   const background = group(root, 'existing-plantroom');
-  box(background, [12.8, .18, 6], [0, -.09, 0], mat('#e5e6e3', { rough: .93 }));
-  box(background, [12.8, 1.35, .13], [0, .675, -2.7], mat('#ecf0f1', { rough: .94 }));
-  box(background, [.13, 1.35, 6], [-6.35, .675, 0], mat('#e4eaec', { rough: .94 }));
+  const floor = box(background, [12.8, .18, 6], [0, -.09, 0], mat('#e5e6e3', { rough: .93 }));
+  const rearWall = box(background, [12.8, 1.35, .13], [0, .675, -2.7], mat('#ecf0f1', { rough: .94 }));
+  const sideWall = box(background, [.13, 1.35, 6], [-6.35, .675, 0], mat('#e4eaec', { rough: .94 }));
   const machine = chiller(root, [-3.95, .14, -.75], { length: 3.3 });
   const machineReady = machine.ready.then(() => machine.g.traverse(object => {
     if (!object.isMesh) return;
@@ -114,8 +115,23 @@ export async function buildStorageModel(X) {
     const holder = group(root, 'additional-storage-tank', [index * 2.3, .18, -3.9]);
     holder.add(tankAsset.scene.clone(true));
     box(holder, [1.95, .18, 2.1], [0, -.09, 0], M.conc);
+    const branches = group(holder, 'connected-storage-branches');
+    holder.userData.branchFlows = [];
+    for (const [height, color] of [[.62, '#358cdb'], [2.4, '#e49a58']]) {
+      holder.userData.branchFlows.push(route(branches, [[0, height, 1.5], [0, height, 1.09]], color, .055));
+      flange(branches, [0, height, 1.24], 'z', .055, '#9daeb2');
+    }
+    holder.userData.branches = branches;
     holder.visible = false;
     return holder;
+  });
+  const parallelHeaders = [2, 3].map(count => {
+    const header = group(root, 'parallel-storage-headers-' + count);
+    header.userData.flows = [];
+    for (const [horizontal, height, color] of [[1, .8, '#358cdb'], [1.2, 2.58, '#e49a58']]) {
+      header.userData.flows.push(route(header, [[horizontal, height, .34], [1.35, height, .34], [1.35, height, -2.4], [(count - 1) * 2.3, height, -2.4]], color, .065));
+    }
+    return header;
   });
   const rig = group(root, 'temporary-lifting-slings');
   for (const horizontal of [-.48, .48]) pipe(rig, [[horizontal, 2.96, -.75], [0, 4.3, -.75]], .018, '#b58a40');
@@ -147,10 +163,12 @@ export async function buildStorageModel(X) {
   const pumpDischarge = hydraulics.worldToLocal(pumpBody.localToWorld(vector([.19, .587, 0]))).toArray();
   const chargeSupply = route(hydraulics, [machine.ports.evapOut, [machine.ports.evapOut[0], .8, .34], [0, .8, .34]], '#358cdb');
   const chargeReturn = route(hydraulics, [[0, 2.58, .34], [-1.5, 2.58, .34], [-1.5, 1.1, 1.15], [-2.92, 1.1, 1.15]], '#e49a58');
-  const meteredReturn = route(hydraulics, [[-3.32, 1.1, 1.15], [machine.ports.evapIn[0], 1.1, 1.15], machine.ports.evapIn], '#e49a58');
-  const dischargeSupply = route(hydraulics, [[0, .8, .34], [1, .8, .34], [1, .58, 1.7], pumpInlet], '#358cdb');
+  const meteredReturn = route(hydraulics, [[-3.32, 1.1, 1.15], [machine.ports.evapIn[0], 1.1, 1.15], [machine.ports.evapIn[0], machine.ports.evapIn[1], 1.15], machine.ports.evapIn], '#e49a58');
+  const tankSupply = route(hydraulics, [[0, .8, .34], [1, .8, .34]], '#358cdb');
+  const tankReturn = route(hydraulics, [[1.2, 2.58, .34], [0, 2.58, .34]], '#e49a58');
+  const dischargeSupply = route(hydraulics, [[1, .8, .34], [1, .58, 1.7], pumpInlet], '#358cdb');
   const pumpOutlet = route(hydraulics, [pumpDischarge, [pumpDischarge[0], 1.1, 1.7], [3.29, 1.1, 1.7], [3.29, .44, 0]], '#358cdb');
-  const dischargeReturn = route(hydraulics, [[2.81, 1.35, 0], [1.2, 1.35, 0], [1.2, 2.58, .34], [0, 2.58, .34]], '#e49a58');
+  const dischargeReturn = route(hydraulics, [[2.81, 1.35, 0], [1.2, 1.35, 0], [1.2, 2.58, .34]], '#e49a58');
   const load = group(root, 'building-cooling-load', [5.25, 0, -.6]);
   box(load, [1.4, 1.95, 1.2], [0, .98, 0], M.panel);
   for (let index = 0; index < 12; index++) box(load, [1.15, .028, .04], [0, .8 + index * .073, .62], M.dark);
@@ -232,9 +250,10 @@ export async function buildStorageModel(X) {
   const effectLabel = marker(root, '夜间低谷蓄冷 → 白天高峰释冷', [.1, 4.05, .8], 5.3);
   const benefitLabel = marker(root, '移峰与电费优化 ≠ 保证节电', [.2, .25, 2.85], 4.4);
   let currentTime = 0;
+  const cabinetCopies = sceneCopies(root, 'storage-control-cabinets', () => [cabinet.g]);
   const frame = (minimum, maximum, direction = [.25, .5, 1]) => () => ({ box: new THREE.Box3(vector(minimum), vector(maximum)), dir: direction, pad: 1.06 });
   const views = {
-    overview: () => frame([-6.2, 0, copies.some(copy => copy.visible) ? -5.1 : -2.7], [6, 4.3, 2.8], [.24, .55, 1])(),
+    overview: () => frame([-6.2, 0, copies.some(copy => copy.visible) ? -5.1 : -2.7], [6, 4.3, 2.8 + cabinetCopies.copies.filter(copy => copy.holder.visible).length * 1.6], [.24, .55, 1])(),
     foundation: frame([-1.4, 0, -2], [1.4, .6, .7], [.3, .8, 1]),
     tank: frame([-1.4, 0, -1.8], [1.4, 4.8, .7], [.35, .32, 1]),
     hydraulics: frame([-.5, .2, -.3], [3.85, 3, 2.2], [.5, .45, 1]),
@@ -289,8 +308,24 @@ export async function buildStorageModel(X) {
     });
     cabinet.g.visible = state.stage > 1;
     cabinet.tag.visible = cabinet.g.visible && !controllerLabel.object.visible;
-    const count = state.stage === 6 ? state.qty.tanks ?? 1 : 1;
-    copies.forEach((copy, index) => { copy.visible = index < count - 1; });
+    const count = state.qty.tanks ?? 1;
+    const rear = count > 1 && tankProgress > .8 ? -5.4 : -3;
+    const front = 3 + ((state.qty.cabinets ?? 1) - 1) * 1.6;
+    for (const surface of [floor, sideWall]) {
+      surface.position.z = (rear + front) / 2;
+      surface.scale.z = (front - rear) / 6;
+    }
+    rearWall.position.z = rear + .3;
+    copies.forEach((copy, index) => {
+      copy.visible = index < count - 1 && tankProgress > .8 && !cabinetDetail;
+      copy.userData.branches.visible = hydraulicProgress > .8;
+      copy.userData.branchFlows.forEach((branch, branchIndex) => branch.tick(currentTime, isEffect && dispatched, branchIndex === 0 ? day : !day));
+    });
+    parallelHeaders.forEach((header, index) => {
+      header.visible = count === index + 2 && hydraulicProgress > .8 && !cabinetDetail;
+      header.userData.flows.forEach((branch, branchIndex) => branch.tick(currentTime, isEffect && dispatched, branchIndex === 0 ? day : !day));
+    });
+    cabinetCopies.update((state.qty.cabinets ?? 1) - 1, index => [0, 0, index * 1.6]);
     for (const shell of shells) {
       if (shell.material.transparent !== isEffect) shell.material.needsUpdate = true;
       shell.material.transparent = isEffect;
@@ -305,11 +340,13 @@ export async function buildStorageModel(X) {
     chargeSupply.tick(currentTime, isEffect && dispatched && !day);
     chargeReturn.tick(currentTime, isEffect && dispatched && !day);
     meteredReturn.tick(currentTime, isEffect && dispatched && !day);
-    dischargeSupply.tick(currentTime, isEffect && day);
-    pumpOutlet.tick(currentTime, isEffect && day);
-    dischargeReturn.tick(currentTime, isEffect && day);
-    secondarySupply.tick(currentTime, isEffect && day);
-    secondaryReturn.tick(currentTime, isEffect && day);
+    tankSupply.tick(currentTime, isEffect && dispatched && (day || count > 1));
+    tankReturn.tick(currentTime, isEffect && dispatched && (day || count > 1));
+    dischargeSupply.tick(currentTime, isEffect && dispatched && day);
+    pumpOutlet.tick(currentTime, isEffect && dispatched && day);
+    dischargeReturn.tick(currentTime, isEffect && dispatched && day);
+    secondarySupply.tick(currentTime, isEffect && dispatched && day);
+    secondaryReturn.tick(currentTime, isEffect && dispatched && day);
     existingSupply.result.visible = state.stage === 1 || isEffect && !dispatched;
     existingReturn.result.visible = state.stage === 1 || isEffect && !dispatched;
     existingSupply.tick(performance.now() / 1000, existingSupply.result.visible);

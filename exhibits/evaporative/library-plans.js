@@ -2,7 +2,7 @@ import { cabinetBom, cabinetProducts } from '../../data/cabinet-config.js';
 
 const mechanicalSteps = [
   { text: '在首台外机进风侧固定基础与外挂支架；其余外机同一步同步完成，保留检修和进风间距。', show: ['support'], cam: 'first', doors: [], duration: 2.8 },
-  { text: '吊带托住湿帘框，向支架靠拢、落入承托后固定；布水管在顶部，集水槽在底部，不遮挡顶部排风。', show: ['pad'], cam: 'pad', doors: [], duration: 3.6 },
+  { text: '吊带托住湿帘框，向支架靠拢、落入承托后固定；布水管在顶部，集水槽在底部，不遮挡顶部排风。', show: ['pad'], cam: 'first', doors: [], duration: 3.6 },
   { text: '安放本机循环水箱与卧式供水泵，吸入口接水箱、出口接布水管；湿帘余水从低位回到水箱。', show: ['station'], cam: 'water', doors: [], duration: 3.8 },
   { text: '按 PPT 第 7 页安装浮球液位检测；水箱半透明以显示浮球位置。阀门、过滤与环境测点按图就位，联锁和信号接口待深化。', show: ['safety'], cam: 'water', doors: [], duration: 3.8 },
 ];
@@ -13,8 +13,8 @@ function cabinetSteps(way, gateway) {
     ...mechanicalSteps,
     { text: way === 'new' ? '把新控制柜落位在原柜旁边，固定基础；开门后在安装板上固定导轨。' : '打开原控制柜，确认断电和余量，在空安装板上固定导轨。', show: ['cabinet', 'rails'], cam: 'cabinet', doors: [way], duration: 2.8 },
     { text: `将${gateway}、FQ11、FQ22 状态采集与 FQ23 泵阀执行模块装入${destination}，再补齐电表、空开、24V 电源与继电器。`, show: ['products'], cam: 'cabinet', doors: [way], duration: 5.4 },
-    { text: '浮球、运行与故障干接点经 FQ22 采集，FQ23 经继电器控制泵阀；两者经 FQ11 接入平台。温湿度经匹配通信接口接入，电源与信号分槽。', show: ['wires'], cam: 'wiring', doors: [way], duration: 4 },
-    { text: '先验证外机制冷许可，再启动供水；模拟高湿停用、低液位停泵，确认保护后完成调试。', show: ['commission'], cam: 'first', doors: [], duration: 3.8 },
+    { text: '浮球、运行与故障干接点经 FQ22 采集，FQ23 经继电器控制泵阀；两者经 FQ11 接入平台。温湿度经匹配通信接口接入，电源与信号分槽。', show: ['wires'], cam: 'cabinet', doors: [way], duration: 4 },
+    { text: '先验证外机制冷许可，再启动供水；模拟高湿停用、低液位停泵，确认保护后完成调试。', show: ['commission'], cam: 'effect', doors: [], duration: 3.8 },
   ];
 }
 
