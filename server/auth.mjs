@@ -18,6 +18,7 @@
 //   对外的接口一律在 <根>/api/ 下面，nginx 只按 /baibaoxiang/api/ 这一个前缀转过来（原样带着前缀，这里去掉 BBX_BASE 再认；不带前缀的本机开发也认）：
 //     GET  api/auth/me                     我是谁、能看什么（没登录 401）
 //     POST api/auth/login | logout | password
+//     GET  api/auth/dingtalk               钉钉扫码登录：跳到钉钉；GET api/auth/dingtalk/callback 钉钉跳回来（11-19，见「钉钉扫码登录」一段）
 //     GET  api/prices                      这个账号看到的单价
 //     GET  api/notes                       方案的内部资料（角色开了「能看内部资料」才有；没登录 401、没开 403）
 //     POST api/share                       发分享链接；GET api/share/<码>  客户打开分享链接
@@ -86,7 +87,8 @@ function seedPrices() {
 }
 // showPrices：价格总开关（2026-11-12 用户：后台加一个开关，控制所有账号显示不显示价格）。关着时谁都拿不到价格（管理员也是），
 //   网页上配置清单、产品库、产品详情页都不显示价格，后台也不放「价格」页。默认关：模拟价不准，老数据没有这一项时也按关补上，升级不会突然冒出价格
-const DEFAULT_SETTINGS = { requireLogin: true, shareDays: 30, sessionDays: 7, showPrices: false };
+// dtRole：钉钉扫码第一次登录自动建的账号用哪个角色（11-19 用户「默认客户角色权限，没有管理员权限」；空着 = 用名字叫「客户」的角色）
+const DEFAULT_SETTINGS = { requireLogin: true, shareDays: 30, sessionDays: 7, showPrices: false, dtRole: null };
 const BUILTIN_ROLES = [
   { id: "admin", name: "管理员", admin: true, builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100 },
   { id: "default", name: "默认（原价）", builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100, notes: true },
@@ -441,6 +443,137 @@ setInterval(() => {
   for (const [k, v] of FAIL_IP) if (v.since + LOCK < now) FAIL_IP.delete(k);
 }, 60e3).unref();
 
+// ---------- 钉钉扫码登录（2026-11-19 用户：「做钉钉扫码登陆」「默认客户角色权限，没有管理员权限」） ----------
+// 流程（钉钉开放平台「网页方式登录第三方网站」，OAuth2 授权码）：
+//   登录页「钉钉扫码登录」→ GET api/auth/dingtalk：发一个一次性随机码（state，10 分钟，同时写进一个短 cookie）→ 302 到钉钉授权页
+//   → 用户手机钉钉扫码、点同意 → 钉钉带 authCode 和 state 跳回 GET api/auth/dingtalk/callback
+//   → 核对 state 和 cookie 对得上（防别人把自己的钉钉登录塞给你）→ 拿 authCode + 应用密钥向钉钉换用户 token → 再拿「这个人是谁」（unionId、昵称）
+//   → 库里找绑这个 unionId 的账号；没有就新建一个（账号名 dt-xxxxxxxxxx，没有密码，角色 = 设置里的 dtRole，默认「客户」）→ 发登录 cookie，回到原来那页。
+// 规矩：
+//   - 钉钉登录永远不给管理员：建账号只用非管理员角色；账号的角色被改成管理员（后台不让改）也不放行，管理员只能用账号密码登录；
+//   - 停用的账号进不来（和密码登录一样）；删掉的账号下次扫码会重新建一个「客户」账号，要拦住某人请「停用」不要删；
+//   - 只存 unionId 和昵称，不存手机号、不存钉钉 token；钉钉密码我们根本拿不到；
+//   - 只给公司同事用（11-19 用户「现在就做只有公司同事扫码登陆就行」）：钉钉应用建成「企业内部应用」，官方原文「内部应用不支持跨组织授权登录，
+//     仅限本组织内用户使用」，组织外的人钉钉那边就拦了。我们这边再加一层（官方常见问题：「检查返回的corpId字段是否与当前应用的所属企业一致」）：
+//     scope 一律要「openid corpid」，换 token 时钉钉返回「所选企业corpId」，记在账号上；配了 DINGTALK_CORP_ID 就只认这一个，并在授权页预先选好这个组织。
+//     没配时后台「设置」列出已登录的人来自哪些组织（应该只有公司一个），把那个编号填进服务器就开了这一层。
+// 配置（都在 /etc/bbx-api/env，不进 git）：DINGTALK_CLIENT_ID、DINGTALK_CLIENT_SECRET（钉钉开放平台应用的 Client ID / Secret），可选 DINGTALK_CORP_ID；
+//   回调地址 = 网址 + BBX_BASE + /api/auth/dingtalk/callback（线上 https://3d.feiyikj.cn/baibaoxiang/api/auth/dingtalk/callback），要填进钉钉应用的「重定向 URL」；
+//   要换就设 DINGTALK_REDIRECT。没配 ID / 密钥时登录页不出按钮，这两个地址也不工作。测试时可用 BBX_DT_AUTH、BBX_DT_API 指到假的钉钉。
+const DT = {
+  id: ENV.DINGTALK_CLIENT_ID || "",
+  secret: ENV.DINGTALK_CLIENT_SECRET || "",
+  corp: ENV.DINGTALK_CORP_ID || "",
+  auth: ENV.BBX_DT_AUTH || "https://login.dingtalk.com/oauth2/auth",
+  api: (ENV.BBX_DT_API || "https://api.dingtalk.com").replace(/\/$/, ""),
+  redirect: ENV.DINGTALK_REDIRECT || `${ORIGINS[0]}${(ENV.BBX_BASE ?? "").replace(/\/$/, "")}/api/auth/dingtalk/callback`,
+};
+DT.on = !!(DT.id && DT.secret);
+const SITE_BASE = (ENV.BBX_BASE ?? "").replace(/\/$/, ""); // 网页里的网站根目录（线上 /baibaoxiang；本机 vite 是根目录）
+const DT_COOKIE = COOKIE + "-dt";
+const DT_STATES = new Map(); // sha(state) → { exp, next }
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of DT_STATES) if (v.exp < now) DT_STATES.delete(k);
+}, 60e3).unref();
+const redirect = (res, to, cookies = []) => (res.writeHead(302, { Location: to, "Cache-Control": "no-store", ...(cookies.length && { "Set-Cookie": cookies }) }), res.end());
+const dtCookie = (v, maxAge) => `${DT_COOKIE}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${SECURE ? "; Secure" : ""}`;
+const toLoginPage = (res, why) => redirect(res, `${SITE_BASE}/login/#dt=${why}`, [dtCookie("", 0)]);
+// 回到哪一页：只认本站的路径（和登录页的 safeNext 一样），别的一律回首页
+function safeNext(v) {
+  const s = String(v || "");
+  return s.startsWith("/") && !s.startsWith("//") && !s.startsWith("/\\") && !s.includes("/login/") && s.length < 500 ? s : `${SITE_BASE}/`;
+}
+function cookieNamed(req, name) {
+  for (const part of String(req.headers.cookie || "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return "";
+}
+// 钉钉扫码建的账号用哪个角色：设置里定的；没定就找叫「客户」的；管理员角色一律不用
+function dtRole() {
+  const ok = (r) => r && !r.admin;
+  const r = db.roles.find((x) => x.id === db.settings.dtRole);
+  return ok(r) ? r : db.roles.find((x) => x.name === "客户" && !x.admin) || null;
+}
+async function dtCall(path, init) {
+  const r = await fetch(DT.api + path, { ...init, signal: AbortSignal.timeout(8000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(`钉钉 ${path} ${r.status} ${j.code || ""}`), { dt: true });
+  return j;
+}
+const DT_FAIL = new Map(); // IP → { n, since }：同一 IP 15 分钟里失败 20 次先停一停（每次失败都要去钉钉问一趟）
+function dtFailed(ip) {
+  const now = Date.now();
+  let i = DT_FAIL.get(ip);
+  if (!i || i.since + LOCK < now) i = { n: 0, since: now };
+  i.n++;
+  DT_FAIL.set(ip, i);
+}
+const dtLocked = (ip) => {
+  const i = DT_FAIL.get(ip);
+  return !!(i && i.n >= 20 && i.since + LOCK > Date.now());
+};
+function dtStart({ res, q }) {
+  if (!DT.on) return toLoginPage(res, "off");
+  const state = tok();
+  DT_STATES.set(sha(state), { exp: Date.now() + 10 * 60e3, next: safeNext(q.get("next")) });
+  if (DT_STATES.size > 5000) DT_STATES.delete(DT_STATES.keys().next().value); // 有人狂点也撑不爆内存
+  const u = new URL(DT.auth);
+  // 钉钉文档：scope「openid corpid」空格分隔、要 URL 编码；URLSearchParams 会把空格写成 +，换成 %20（其余值里的 + 已经编成 %2B，不受影响）
+  const qs = { redirect_uri: DT.redirect, response_type: "code", client_id: DT.id, scope: "openid corpid", state, prompt: "consent", ...(DT.corp && { corpId: DT.corp }) };
+  u.search = new URLSearchParams(qs).toString().replace(/\+/g, "%20");
+  redirect(res, u.href, [dtCookie(state, 600)]);
+}
+async function dtCallback({ req, res, q }) {
+  if (!DT.on) return toLoginPage(res, "off");
+  const ip = ipOf(req);
+  if (dtLocked(ip)) return toLoginPage(res, "busy");
+  const state = String(q.get("state") || ""), mine = cookieNamed(req, DT_COOKIE);
+  const st = state && DT_STATES.get(sha(state));
+  if (st) DT_STATES.delete(sha(state)); // 一次性：用过就作废
+  if (!st || st.exp < Date.now() || !mine || mine !== state) return (dtFailed(ip), toLoginPage(res, "expired"));
+  const code = String(q.get("authCode") || q.get("code") || "");
+  if (!code) return toLoginPage(res, "cancel"); // 用户在钉钉页面点了取消
+  let me, corpId;
+  try {
+    const t = await dtCall("/v1.0/oauth2/userAccessToken", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId: DT.id, clientSecret: DT.secret, code: code.slice(0, 200), grantType: "authorization_code" }) });
+    corpId = t.corpId || "";
+    if (!t.accessToken) throw Object.assign(new Error("钉钉没给 accessToken"), { dt: true });
+    me = await dtCall("/v1.0/contact/users/me", { headers: { "x-acs-dingtalk-access-token": t.accessToken } });
+  } catch (e) {
+    dtFailed(ip);
+    console.error("[bbx-api] 钉钉登录没成功：", e.dt ? e.message : e.name === "TimeoutError" ? "钉钉 8 秒没回" : e.message); // 不打 token、密钥
+    audit(req, null, "钉钉登录失败", { why: "钉钉接口出错" });
+    return toLoginPage(res, "fail");
+  }
+  if (DT.corp && corpId !== DT.corp) return (audit(req, null, "钉钉登录失败", { why: "不是本公司的钉钉" }), toLoginPage(res, "corp"));
+  const unionId = str(me?.unionId, 100);
+  if (!unionId) return (audit(req, null, "钉钉登录失败", { why: "钉钉没给身份编号" }), toLoginPage(res, "fail"));
+  const nick = str(me.nick, 20);
+  let u = db.users.find((x) => x.dt?.unionId === unionId);
+  if (!u) {
+    const role = dtRole();
+    if (!role) return (audit(req, null, "钉钉登录失败", { why: "后台还没定钉钉账号用哪个角色", nick }), toLoginPage(res, "norole"));
+    let un = "dt-" + sha(unionId).slice(0, 10);
+    for (let k = 2; db.users.some((x) => x.username === un); k++) un = "dt-" + sha(unionId + k).slice(0, 10);
+    u = { id: tok().slice(0, 12), username: un, name: nick || un, roleId: role.id, pct: null, disabled: false, createdAt: Date.now(), pw: null, dt: { unionId, nick, corpId: str(corpId, 100), at: Date.now() } };
+    db.users.push(u);
+    save();
+    audit(req, null, "钉钉扫码建账号", { target: un, role: role.name, nick });
+  }
+  if (u.disabled) return (audit(req, u, "钉钉登录失败", { why: "账号已停用" }), toLoginPage(res, "disabled"));
+  if (roleOf(u).admin) return (audit(req, u, "钉钉登录失败", { why: "管理员不能用钉钉登录" }), toLoginPage(res, "admin"));
+  if (nick && u.dt.nick !== nick) u.dt.nick = nick;
+  if (corpId && u.dt.corpId !== corpId) u.dt.corpId = str(corpId, 100);
+  // startSession 自己写登录 cookie；这里再加一条清掉一次性 cookie，两条一起发
+  startSession(res, req, u);
+  const set = [].concat(res.getHeader("Set-Cookie") || [], dtCookie("", 0));
+  audit(req, u, "钉钉扫码登录", { nick });
+  redirect(res, st.next, set);
+}
+
 // ---------- 请求 ----------
 const JSON_HEAD = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const send = (res, code, body) => (res.writeHead(code, JSON_HEAD), res.end(JSON.stringify(body)));
@@ -493,7 +626,7 @@ const need = (w, ok = true) => {
 const adminOnly = (w) => need(w, w?.perm.admin);
 
 // ---------- 账号、角色 ----------
-const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, roleId: u.roleId, pct: u.pct ?? null, disabled: !!u.disabled, createdAt: u.createdAt, lastLoginAt: u.lastLoginAt ?? null });
+const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, roleId: u.roleId, pct: u.pct ?? null, disabled: !!u.disabled, createdAt: u.createdAt, lastLoginAt: u.lastLoginAt ?? null, hasPw: !!u.pw, dt: u.dt ? { nick: u.dt.nick || "" } : null });
 async function newUser({ username, name, roleId, pct }, pw) {
   const un = str(username, 40).toLowerCase();
   if (!/^[a-z0-9][a-z0-9_.-]{1,31}$/.test(un)) throw err(400, "账号用 2～32 位小写字母、数字或 . _ -，开头是字母或数字");
@@ -541,10 +674,10 @@ const liveShare = (code) => db.shares.find((s) => s.code === code && !s.revoked 
 // ---------- 接口 ----------
 const ROUTES = {
   "GET /api/auth/me": ({ w, res }) => {
-    const settings = { requireLogin: !!db.settings.requireLogin, showPrices: !!db.settings.showPrices };
+    const settings = { requireLogin: !!db.settings.requireLogin, showPrices: !!db.settings.showPrices, dingtalk: DT.on };
     if (!w) return send(res, 401, { settings });
     const { role, pages, showPrice, canShare, admin, notes } = w.perm;
-    return { user: { username: w.user.username, name: w.user.name }, role: { name: role.name }, perms: { pages, showPrice, canShare, admin, notes }, settings, pwMin: PW_MIN };
+    return { user: { username: w.user.username, name: w.user.name, hasPw: !!w.user.pw, dt: !!w.user.dt }, role: { name: role.name }, perms: { pages, showPrice, canShare, admin, notes }, settings, pwMin: PW_MIN };
   },
   "POST /api/auth/login": async ({ req, res, b }) => {
     const name = str(b.username, 40).toLowerCase(), ip = ipOf(req);
@@ -561,12 +694,15 @@ const ROUTES = {
     startSession(res, req, u);
     audit(req, u, "登录");
   },
+  "GET /api/auth/dingtalk": dtStart,
+  "GET /api/auth/dingtalk/callback": dtCallback,
   "POST /api/auth/logout": ({ w, req, res }) => {
     if (w) ((db.sessions = db.sessions.filter((s) => s !== w.s)), save(), audit(req, w.user, "退出"));
     setCookie(res, "", 0);
   },
   "POST /api/auth/password": async ({ w, req, b }) => {
     need(w);
+    if (!w.user.pw) throw err(400, "这个账号用钉钉扫码登录，没有密码；要用密码登录请让管理员「重置密码」");
     const ip = ipOf(req);
     if (locked(w.user.username, ip)) throw err(429, "输错次数太多，请 15 分钟后再试");
     if (!(await pwOk(String(b.old ?? "").slice(0, 200), w.user.pw))) {
@@ -627,7 +763,7 @@ const ROUTES = {
       .map(({ by, ...r }) => ({ ...r, byName: by ? nameOf(by) : null }))
       .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
     const noteBind = Object.fromEntries(Object.entries(db.noteBind).map(([n, b]) => [n, { id: b?.id ?? null, at: b?.at ?? null, byName: b?.by ? nameOf(b.by) : null }]));
-    return { me: w.user.id, users: db.users.map(publicUser), roles: db.roles.map((r) => ({ ...r, notes: notesOk(r) })), prices: db.settings.showPrices ? db.prices : {}, settings: db.settings, pages: PAGES, backup, shares: db.shares.map((s) => ({ ...s, byName: nameOf(s.by) })).reverse(), noteRecs, noteBind, noteLayout: db.noteLayout, notesSeed: String(db.notesSeed || "").split("#")[0] || null, noteFields: NOTE_FIELDS, noteMax: NOTE_MAX };
+    return { me: w.user.id, users: db.users.map(publicUser), roles: db.roles.map((r) => ({ ...r, notes: notesOk(r) })), prices: db.settings.showPrices ? db.prices : {}, settings: db.settings, pages: PAGES, backup, shares: db.shares.map((s) => ({ ...s, byName: nameOf(s.by) })).reverse(), noteRecs, noteBind, noteLayout: db.noteLayout, notesSeed: String(db.notesSeed || "").split("#")[0] || null, noteFields: NOTE_FIELDS, noteMax: NOTE_MAX, dingtalk: { on: DT.on, corp: DT.corp || null, corps: [...new Set(db.users.map((u) => u.dt?.corpId).filter(Boolean))], redirect: DT.redirect, roleId: dtRole()?.id ?? null } };
   },
   // 下载一份完整备份（账号、角色、价格、分享链接、设置；登录状态不带）。里面有密码散列，只给管理员，自己保管好
   "GET /api/admin/backup": ({ w, req, res }) => {
@@ -651,6 +787,7 @@ const ROUTES = {
     if (b.op === "update") {
       if ("roleId" in b && b.roleId !== u.roleId) {
         if (!db.roles.some((r) => r.id === b.roleId)) throw err(400, "没有这个角色");
+        if (u.dt && db.roles.find((r) => r.id === b.roleId)?.admin) throw err(400, "钉钉扫码建的账号不能设成管理员");
         keepOneAdmin(u, isAdminUser(u, b.roleId));
         u.roleId = b.roleId;
       }
@@ -707,6 +844,7 @@ const ROUTES = {
       const r = db.roles[i];
       if (r.builtin) throw err(400, "自带的角色不能删");
       if (db.users.some((u) => u.roleId === r.id)) throw err(400, "还有账号用着这个角色，先把它们换到别的角色");
+      if (dtRole()?.id === r.id && DT.on) throw err(400, "钉钉扫码登录在用这个角色，先在「设置」里换一个");
       db.roles.splice(i, 1);
       save();
       audit(req, w.user, "删角色", { target: r.name });
@@ -776,6 +914,12 @@ const ROUTES = {
     if ("showPrices" in b) s.showPrices = !!b.showPrices;
     if ("shareDays" in b) s.shareDays = int(b.shareDays, 0, 365, "分享链接天数");
     if ("sessionDays" in b) s.sessionDays = int(b.sessionDays, 1, 90, "登录保持天数");
+    if ("dtRole" in b) {
+      const r = b.dtRole == null || b.dtRole === "" ? null : db.roles.find((x) => x.id === b.dtRole);
+      if (b.dtRole && !r) throw err(400, "没有这个角色");
+      if (r?.admin) throw err(400, "钉钉扫码登录不能用管理员角色");
+      s.dtRole = r ? r.id : null;
+    }
     save();
     audit(req, w.user, "改设置", { ...s });
     return { ok: true };
@@ -906,4 +1050,5 @@ function seedUsers() {
 seedUsers(); // 放在自动建 admin 后面：空库照旧先有 admin
 server.listen(PORT, HOST, () => {
   console.log(`[bbx-api] 在 http://${HOST}:${PORT} 运行（数据 ${DATA}，网址 ${ORIGINS[0]}，${SECURE ? "线上" : "本机"}模式）`);
+  console.log(DT.on ? `[bbx-api] 钉钉扫码登录：开（回调 ${DT.redirect}；${DT.corp ? "只认配好的组织" : "没配 DINGTALK_CORP_ID，只靠钉钉按组织拦"}）` : "[bbx-api] 钉钉扫码登录：关（没配 DINGTALK_CLIENT_ID / DINGTALK_CLIENT_SECRET）");
 });

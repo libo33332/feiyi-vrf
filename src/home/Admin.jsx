@@ -549,12 +549,18 @@ function UserRow({ u, d, act }) {
       <td className={td + " whitespace-nowrap"}>
         <b className={"font-semibold " + (u.disabled ? "text-zinc-400" : "text-zinc-900")}>{u.username}</b>
         {self && <span className="ms-1 text-xs text-zinc-400">（我）</span>}
+        {/* 钉钉扫码自动建的账号（11-19）：标一下，昵称放悬停 */}
+        {u.dt && (
+          <span title={`钉钉扫码建的账号${u.dt.nick ? `，钉钉昵称「${u.dt.nick}」` : ""}${u.hasPw ? "；也设了密码" : "；没有密码"}`} className="ms-1.5 rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700">
+            钉钉
+          </span>
+        )}
       </td>
       <td className={td}>
         <input className={cell + " w-28"} title="点击改姓名" placeholder="没填" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== u.name && up({ name }, `已改 ${u.username} 的姓名`)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
       </td>
       <td className={td}>
-        <Select quiet className="w-36" value={u.roleId} onChange={(v) => v !== u.roleId && up({ roleId: v }, `已把 ${u.username} 换到「${d.roles.find((r) => r.id === v)?.name}」`)} ariaLabel={`${u.username} 的角色`} options={d.roles.map((r) => ({ value: r.id, label: r.name }))} />
+        <Select quiet className="w-36" value={u.roleId} onChange={(v) => v !== u.roleId && up({ roleId: v }, `已把 ${u.username} 换到「${d.roles.find((r) => r.id === v)?.name}」`)} ariaLabel={`${u.username} 的角色`} options={d.roles.filter((r) => !u.dt || !r.admin).map((r) => ({ value: r.id, label: r.name }))} />
       </td>
       <td className={td + " whitespace-nowrap"}>
         {role?.admin ? (
@@ -572,8 +578,8 @@ function UserRow({ u, d, act }) {
       <td className={td + " whitespace-nowrap text-zinc-500"}>{when(u.lastLoginAt)}</td>
       <td className={td + " w-px whitespace-nowrap text-right"}>
         <span className="inline-flex items-center gap-1">
-          <button type="button" className={act2} onClick={() => confirm(`给 ${u.username} 重新生成一个密码？旧密码马上失效。`) && act("admin/user", { op: "reset", id: u.id }, `${u.username} 的新密码`)}>
-            重置密码
+          <button type="button" className={act2} onClick={() => confirm(u.hasPw === false ? `给 ${u.username} 生成一个密码？之后这个账号也能用账号密码登录。` : `给 ${u.username} 重新生成一个密码？旧密码马上失效。`) && act("admin/user", { op: "reset", id: u.id }, `${u.username} 的新密码`)}>
+            {u.hasPw === false ? "设密码" : "重置密码"}
           </button>
           {!self && (
             <button type="button" className={act2} onClick={() => act("admin/user", { op: u.disabled ? "enable" : "disable", id: u.id }, u.disabled ? `已启用 ${u.username}` : `已停用 ${u.username}`)}>
@@ -768,6 +774,24 @@ function Settings({ d, act }) {
             <input className={input + " w-20"} inputMode="numeric" value={f.sessionDays} onChange={(e) => setF({ ...f, sessionDays: e.target.value.replace(/\D/g, "").slice(0, 2) })} />天
           </span>
           <span className={hint}>1～90</span>
+        </span>
+      </div>
+      {/* 钉钉扫码登录（11-19 用户「默认客户角色权限，没有管理员权限」）：第一次扫码自动建账号，用这里选的角色；管理员角色不在选项里 */}
+      <div className={row} data-ui="dingtalk-setting">
+        <span className={label}>钉钉扫码登录</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {d.dingtalk?.on ? (
+            <>
+              <span className="text-[13px] text-zinc-600">新账号用</span>
+              <Select className="w-40" value={f.dtRole || d.dingtalk.roleId || ""} onChange={(v) => setF({ ...f, dtRole: v })} ariaLabel="钉钉扫码新账号的角色" options={[...(d.dingtalk.roleId || f.dtRole ? [] : [{ value: "", label: "还没选" }]), ...d.roles.filter((r) => !r.admin).map((r) => ({ value: r.id, label: r.name }))]} />
+              <span className={hint}>
+                只给公司钉钉组织里的人用，第一次扫码自动建账号，不会给管理员；
+                {d.dingtalk.corp ? `只认组织 ${d.dingtalk.corp}` : d.dingtalk.corps?.length ? `已登录的人来自组织 ${d.dingtalk.corps.join("、")}（应该只有公司一个）` : "还没人扫码登录过"}
+              </span>
+            </>
+          ) : (
+            <span className={hint}>还没开通：要在服务器上配好钉钉应用的编号和密钥（回调地址 {d.dingtalk?.redirect || "—"}）</span>
+          )}
         </span>
       </div>
       <div className={row}>
@@ -1208,7 +1232,7 @@ function Audit() {
       : /绑定内部资料|解绑内部资料/.test(x.act)
         ? `首页方案 ${x.node}${x.id ? (x.act === "绑定内部资料" ? ` → ${x.id}` : `（原来 ${x.id}）`) : ""}`
         : x.fields && (x.id ? `记录 ${x.id}` : `方案 ${x.node}`);
-  const what = (x) => [notesOf(x), x.target, x.title, x.fields && `改了 ${x.fields.join("、")}`, x.role && `角色 ${x.role}`, x.pct != null && x.act !== "改设置" && `折扣 ${x.pct}%`, x.ids && `${x.ids.length} 个：${x.ids.slice(0, 6).join("、")}${x.ids.length > 6 ? "……" : ""}`, x.username && `账号 ${x.username}`].filter(Boolean).join(" · ");
+  const what = (x) => [notesOf(x), x.target, x.title, x.fields && `改了 ${x.fields.join("、")}`, x.role && `角色 ${x.role}`, x.pct != null && x.act !== "改设置" && `折扣 ${x.pct}%`, x.ids && `${x.ids.length} 个：${x.ids.slice(0, 6).join("、")}${x.ids.length > 6 ? "……" : ""}`, x.username && `账号 ${x.username}`, x.nick && `钉钉昵称 ${x.nick}`, x.why].filter(Boolean).join(" · ");
   // 设备（11-19 用户「操作记录的 ip 不如直接检测设备的型号」）：新记录网页认好了（dev），老记录只有 User-Agent（ua）就现认；都没有的是系统自己做的（导入内部资料、自动建管理员）
   const devOf = (x) => x.dev || (x.ua ? describe(x.ua) : "");
   const shown = (list || []).filter((x) => has(kw, x.who, x.act, what(x), devOf(x), x.ip));

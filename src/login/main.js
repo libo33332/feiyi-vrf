@@ -27,6 +27,20 @@ function safeNext() {
 }
 const NEXT = safeNext();
 const DEAD_SHARE = /[?&]s=/.test(NEXT);
+// 钉钉扫码登录没成功，接口跳回来带 #dt=原因（server/auth.mjs 的 toLoginPage，11-19）
+const DT_WHY = {
+  off: "钉钉登录还没开通，请用账号密码登录",
+  busy: "失败次数太多，请 15 分钟后再试",
+  expired: "这次扫码已经过期，请重新点「钉钉扫码登录」",
+  cancel: "你在钉钉里取消了授权",
+  fail: "钉钉那边没连上，请稍后再试，或用账号密码登录",
+  corp: "这个钉钉不在本公司的组织里，不能登录",
+  norole: "管理员还没设好钉钉登录用的角色，请联系管理员",
+  disabled: "这个账号已经停用，请联系管理员",
+  admin: "管理员账号请用账号密码登录",
+};
+const DT_MSG = DT_WHY[location.hash.match(/^#dt=(\w+)/)?.[1]] || "";
+if (DT_MSG) history.replaceState(null, "", location.pathname + location.search); // 刷新不再提示
 
 async function call(path, body) {
   try {
@@ -40,7 +54,9 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const field = (name, label, type = "text", auto = "") =>
   `<label class="block"><span class="mb-1.5 block text-[13px] text-zinc-600">${label}</span><input name="${name}" type="${type}" ${auto ? `autocomplete="${auto}"` : ""} required class="h-11 w-full rounded-lg bg-zinc-100 px-3 text-sm text-zinc-900 outline-none focus:ring-2 focus:ring-brand/40"></label>`;
 
-function render(note = "") {
+function render(note = "", dingtalk = false) {
+  // 钉钉扫码：整页跳到接口，接口再跳钉钉；回来时回到原来要打开的那一页
+  const dtHref = `${apiUrl("auth/dingtalk")}?next=${encodeURIComponent(NEXT)}`;
   document.getElementById("root").innerHTML = `
   <main class="grid min-h-screen place-items-center px-4 py-10">
     <div class="w-full max-w-[380px]">
@@ -48,12 +64,21 @@ function render(note = "") {
       <form class="grid gap-3.5 rounded-2xl bg-white p-6 shadow-sm" novalidate>
         <div>
           <h1 class="m-0 text-lg font-semibold text-zinc-900">登录</h1>
-          <p class="m-0 mt-1 text-[13px] text-zinc-500">账号由管理员开通</p>
+          <p class="m-0 mt-1 text-[13px] text-zinc-500">${dingtalk ? "账号由管理员开通；公司同事也可以用钉钉扫码登录" : "账号由管理员开通"}</p>
         </div>
         ${DEAD_SHARE ? `<p class="m-0 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">这个分享链接已失效或被作废，请联系发给你链接的人重新发一个。</p>` : ""}
         ${field("username", "账号", "text", "username") + field("password", "密码", "password", "current-password")}
         <p data-err class="m-0 min-h-5 text-[13px] text-red-600">${esc(note)}</p>
         <button class="h-11 cursor-pointer rounded-lg bg-zinc-900 text-sm font-semibold text-white hover:bg-black disabled:cursor-default disabled:opacity-50">登录</button>
+        ${
+          dingtalk
+            ? `<div class="flex items-center gap-3 text-xs text-zinc-400"><span class="h-px flex-1 bg-zinc-200"></span>或<span class="h-px flex-1 bg-zinc-200"></span></div>
+        <a data-dingtalk href="${esc(dtHref)}" class="flex h-11 items-center justify-center gap-2 rounded-lg bg-white text-sm font-semibold text-zinc-800 no-underline ring-1 ring-zinc-200 hover:bg-zinc-50">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3M21 14v.01M14 21h7v-4"/></svg>
+          钉钉扫码登录
+        </a>`
+            : ""
+        }
       </form>
       <p class="mt-4 text-center text-xs text-zinc-400">没有账号或忘了密码，请联系管理员</p>
     </div>
@@ -79,5 +104,5 @@ function render(note = "") {
 // 不用顶层 await：打包目标里有不支持它的浏览器版本
 call("auth/me").then((me) => {
   if (me.s === 200) location.replace(NEXT); // 已经登录了
-  else render(me.s === 401 ? "" : "登录服务没连上，请稍后再试");
+  else render(me.s === 401 ? DT_MSG : "登录服务没连上，请稍后再试", me.s === 401 && !!me.j.settings?.dingtalk);
 });
