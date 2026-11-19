@@ -9,6 +9,7 @@
 const STAGES = ["原本状态", "预设场景", "推荐产品", "安装过程", "节能效益", "配套数量"];
 const NUM = ["①", "②", "③", "④", "⑤", "⑥"];
 const WAY_NO = ["方式一", "方式二", "方式三"];
+const nameOf = (P, k) => P?.names?.[k] ?? STAGES[k - 1]; // 方案可以改块名（10 号主备轮换：④ 叫「预设安装」）
 const pct = (v) => `${+Number(v).toFixed(2)}%`;
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -16,7 +17,7 @@ const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 export const LIB = { open: false, plan: null, stage: 1, step: 0, way: null, qty: {} };
 
 // PLANS：{ 序号: 方案 }；fly(cam)：镜头去哪（cam 是方案里写的镜头名，场景自己认）；onChange()：块 / 步 / 装法 / 台数变了，场景按 LIB 刷三维
-export function mountLibrary({ PLANS, modeTabs = [], fly = () => {}, onChange = () => {}, onPlay = () => {} }) {
+export function mountLibrary({ PLANS, modeTabs = [], fly = () => {}, onChange = () => {}, onPlay = () => {}, extra = () => "" }) {
   const S = { seq: null, stage: 1, step: 0, qty: {}, way: {} };
   for (const [seq, p] of Object.entries(PLANS)) S.qty[seq] = Object.fromEntries(p.calc.map((c) => [c.key, c.def]));
 
@@ -34,10 +35,11 @@ export function mountLibrary({ PLANS, modeTabs = [], fly = () => {}, onChange = 
   // 10 号（11-13 用户）：讲解条右上角的切换就是场景原来的两个方案（名字读 data/scenarios.json）：「快速上云远程控制，支持日程」「多机互为备用」，
   //   modeTabs: [{ name, sub, seq, seqs }]，seq 点了开哪条，seqs 这个按钮管哪几条（当前是其中一条就亮）；11-13 后面再加「传感器联动」；同一个画面里还有别的方案（方案写 alt: "按钮字"），下面再出一排小切换（多机互为备用：4G 云端 / 本地 FQ12）
   // 11-13 用户（照方案库的要求）：打开哪一条，右上角就只显示这一条的名字（集中控制 / 传感器联动 / 主备机轮换（4G）/ 主备机轮换（本地）），不再出切换按钮
-  // 11-13 用户（照方案库的要求）：打开哪一条，右上角就只显示这一条的名字（集中控制 / 传感器联动 / 主备机轮换（4G）/ 主备机轮换（本地）），不再出切换按钮
   const planTabs = () => {
     const P = PLANS[S.seq];
-    if (P) return `<div class="lib-ways lib-plans"><span class="on"><b>${esc(P.name)}</b>${esc(productsOf(P).map((n) => P.labels?.[n] ?? n).join(" + "))}</span></div>`;
+    // 11-13 用户：主备机轮换（4G）/（本地）两条（方案写 alt）右上角出切换，其余只显示这一条
+    const altPlans = P?.alt ? Object.entries(PLANS).filter(([, p]) => p.alt) : [];
+    if (altPlans.length > 1) return `<div class="lib-ways lib-plans">${altPlans.map(([seq, p]) => `<button type="button" class="${Number(seq) === S.seq ? "on" : ""}" data-lib-switch="${seq}" title="切换到：${esc(p.name)}"><b>${esc(p.name)}</b>${esc(productsOf(p).join(" + "))}</button>`).join("")}</div>`;
     if (P) return `<div class="lib-ways lib-plans"><span class="on"><b>${esc(P.name)}</b>${esc(productsOf(P).map((n) => P.labels?.[n] ?? n).join(" + "))}</span></div>`;
     const main = modeTabs.length > 1 ? `<div class="lib-ways lib-plans">${modeTabs.map((t) => `<button type="button" class="${(t.seqs ?? [t.seq]).includes(S.seq) ? "on" : ""}" data-lib-switch="${t.seq}" title="切换到：${esc(t.name)}"><b>${esc(t.name)}</b>${esc(t.sub ?? "")}</button>`).join("")}</div>` : "";
     const alts = P?.alt ? Object.entries(PLANS).filter(([, p]) => p.alt && p.mode === P.mode) : [];
@@ -112,9 +114,10 @@ export function mountLibrary({ PLANS, modeTabs = [], fly = () => {}, onChange = 
     const st = stageOf(P, S.stage);
     const steps = stepsOf(P), n = Math.max(1, steps.length);
     const list = blocksOf(P), at = list.indexOf(S.stage);
-    let eye = `${NUM[at]} ${STAGES[S.stage - 1]} · ${at + 1} / ${list.length}`;
+    let eye = `${NUM[at]} ${nameOf(P, S.stage)} · ${at + 1} / ${list.length}`;
     let say = st.say ?? "";
     let more = "";
+    try { more += extra(LIB) || ""; } catch (err) { console.warn("方案库：步骤条没画上，已跳过：", err); } // 场景自己的步骤条（11-13 照 12 号分体机）
     if (S.stage === 4 && steps.length) (eye += ` · 第 ${S.step + 1} / ${n} 步`), (say = steps[S.step].text);
     if (S.stage === 6)
       more += `<div class="lib-calc">${P.calc.map((c) => `<div class="lib-qrow"><span>${esc(c.label)}</span><span class="lib-stepper"><button type="button" data-lib-dec="${c.key}" aria-label="减一">−</button><input type="text" inputmode="numeric" value="${S.qty[S.seq][c.key]}" data-lib-qty="${c.key}" aria-label="${esc(c.label)}"><button type="button" data-lib-inc="${c.key}" aria-label="加一">+</button></span></div>`).join("")}</div>
@@ -123,11 +126,11 @@ export function mountLibrary({ PLANS, modeTabs = [], fly = () => {}, onChange = 
     prevBtn.disabled = at <= 0 && !(S.stage === 4 && S.step > 0);
     nextBtn.disabled = at >= list.length - 1 && !(S.stage === 4 && S.step + 1 < n);
     prevBtn.title = S.stage === 4 && S.step > 0 ? "上一步（←）" : "上一块（←）";
-    nextBtn.title = S.stage === 4 && S.step + 1 < n ? "下一步（→）" : at < list.length - 1 ? `下一块：${STAGES[list[at + 1] - 1]}（→）` : "";
+    nextBtn.title = S.stage === 4 && S.step + 1 < n ? "下一步（→）" : at < list.length - 1 ? `下一块：${nameOf(P, list[at + 1])}（→）` : "";
     stages.style.gridTemplateColumns = `repeat(${list.length}, minmax(0, 1fr))`;
     stages.innerHTML = list.map((k, i) => {
       const fill = i < at ? 100 : i > at ? 0 : k === 4 ? Math.round(((S.step + 1) / n) * 100) : 100;
-      return `<button type="button" class="lib-chip${S.stage === k ? " on" : i < at ? " done" : ""}" data-lib-stage="${k}" style="--p:${fill}%"><span>${NUM[i]}</span>${STAGES[k - 1]}</button>`;
+      return `<button type="button" class="lib-chip${S.stage === k ? " on" : i < at ? " done" : ""}" data-lib-stage="${k}" style="--p:${fill}%"><span>${NUM[i]}</span>${nameOf(P, k)}</button>`;
     }).join("");
   }
 

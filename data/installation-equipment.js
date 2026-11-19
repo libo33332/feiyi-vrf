@@ -35,12 +35,8 @@ export const INSTALLATION_EQUIPMENT = {
     { name: '接管与安装配套', rule: '减振基础、风管软接、供回水、冷凝水及电源接驳', origin: '施工配套', indicative: '按现场' },
   ],
   201: [
-    { name: 'FQ23S', referenceId: 'FQ23', rule: '每个组空一个', origin: '温度联动扩充', tip: '接原风机启停与运行反馈，经 FQ31-TX 上云；FQ23 系列外形参考，端子按子型号核定' },
     { name: 'FQ71A', id: 'FQ71A', rule: '每个组空一个', origin: '温度联动扩充', tip: '驱动盘管开关型电动阀，经 FQ31-TX 接收平台命令；通信版本、电源和到位反馈按选型核定' },
     { name: '冷热水电动开关阀', id: '电动阀', rule: '每个组空一个', origin: '温度联动扩充', tip: '两管制盘管支路示意；按口径、流向、介质与执行器供电选型，四管制冷热阀分别配置' },
-  ],
-  214: [
-    { name: '变频器', id: '变频器', rule: '每台风机一个', origin: '施工配套', tip: '容量、散热及电机适配按现场核定' },
   ],
   263: [...evaporative, { name: 'A02FG 网关', id: 'A02S/F/EG', rule: '用户指定加装于蒸发冷柜；外机协议、点表和版本仍需核对', origin: '用户指定', indicative: '按接口核定' }],
 };
@@ -51,7 +47,7 @@ for (const line of Object.keys(CABINET_PROFILES)) {
 
 export const SCHEME_PRODUCT_ADDITIONS = {
   185: ['变频器', 'FQ11', 'FQ31', 'FQ23'],
-  201: ['FQ23S', 'FQ71A', '冷热水电动开关阀'],
+  201: ['FQ71A', '冷热水电动开关阀'],
 };
 
 export const SCHEME_DEVICE_REPLACEMENTS = {

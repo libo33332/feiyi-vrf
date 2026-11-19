@@ -3,7 +3,7 @@ import { cabinetBom, cabinetProducts } from '../../data/cabinet-config.js';
 const complete = ['foundation', 'tank', 'hydraulics', 'sensors', 'controller', 'wires', 'commission'];
 
 const steps = [
-  { text: '核定荷载、机房净高及检修距离，放线定位并完成设备基础、锚栓和减振支承。', show: ['foundation'], cam: 'foundation', doors: [], duration: 2.4 },
+  { text: '核定荷载、机房净高及检修距离，放线定位并完成设备基础、锚栓和减振支承。', show: ['foundation'], cam: 'tank', doors: [], duration: 2.4 },
   { text: '按核定吊装方案用吊耳与吊带平稳落位，固定支脚；同类罐体只示范首台。', show: ['tank'], cam: 'tank', doors: [], duration: 3.2 },
   { text: '蓄冷回路、板换和循环泵按接口接管；安装充放冷切换阀、隔离阀及排水检修接口。', show: ['hydraulics'], cam: 'hydraulics', doors: [], duration: 3.4 },
   { text: '温度探头插入上、中、下测温套管；供回水测温和流量计落在相应管段，按厂家要求预留直管段。', show: ['sensors'], cam: 'sensors', doors: [], duration: 3 },

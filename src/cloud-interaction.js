@@ -18,6 +18,20 @@ export function mountCloudInteraction(exhibit, { library, anchors, line = () => 
   const status = overlay.querySelector('.cloud-status');
   const detail = overlay.querySelector('.cloud-detail');
   const steps = [...overlay.querySelectorAll('.cloud-phases span')];
+  route.insertAdjacentHTML('afterend', `<section class="cloud-weather" aria-label="天气预报与出塔水温联动" hidden>
+    <div class="cloud-weather-title"><svg viewBox="0 0 30 24" fill="none" aria-hidden="true"><circle cx="10" cy="8" r="4" stroke="currentColor" stroke-width="1.4"/><path d="M10 1v2M2 8h2M4 2l2 2m10-2-2 2M9 20h14a4 4 0 0 0 0-8 6 6 0 0 0-11-2 5 5 0 0 0-3 10Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><strong>天气预报</strong><small>云端获取</small><span>转凉趋势</span></div>
+    <div class="cloud-weather-samples">${Array.from({ length: 3 }, () => '<div><small></small><b></b></div>').join('')}</div>
+    <svg class="cloud-weather-trend" viewBox="0 0 240 30" preserveAspectRatio="none" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6"/><circle r="2.5"/><circle r="2.5"/><circle r="2.5"/><circle data-weather-cursor r="4"/></svg>
+    <div class="cloud-weather-water"><span>出塔水温 <b></b></span><strong></strong></div>
+    <p class="cloud-weather-limit"></p><small class="cloud-weather-note">演示数据 · 未接实时接口</small>
+  </section>`);
+  const weather = overlay.querySelector('.cloud-weather');
+  const weatherSamples = [...weather.querySelectorAll('.cloud-weather-samples > div')];
+  const weatherTrend = weather.querySelector('.cloud-weather-trend path');
+  const weatherDots = [...weather.querySelectorAll('.cloud-weather-trend circle')];
+  const weatherTemperature = weather.querySelector('.cloud-weather-water b');
+  const weatherPermission = weather.querySelector('.cloud-weather-water strong');
+  const weatherLimit = weather.querySelector('.cloud-weather-limit');
   const tracks = Array.from({ length: 3 }, () => {
     const path = document.createElementNS(svgNamespace, 'path');
     const dot = document.createElementNS(svgNamespace, 'circle');
@@ -32,7 +46,8 @@ export function mountCloudInteraction(exhibit, { library, anchors, line = () => 
   const write = (element, text) => { if (element.textContent !== text) element.textContent = text; };
   overlay.querySelector('button').addEventListener('click', () => {
     if (library.stage !== 5) return;
-    document.querySelector('[data-lib-replay]')?.click();
+    if (window.__lib?.replayFx) window.__lib.replayFx();
+    else document.querySelector('[data-lib-replay]')?.click();
   });
   function point(object, viewport) {
     if (!object) return null;
@@ -72,12 +87,34 @@ export function mountCloudInteraction(exhibit, { library, anchors, line = () => 
     overlay.dataset.phase = frame.phase;
     overlay.dataset.complete = frame.complete;
     card.dataset.offline = frame.offline;
+    card.dataset.weather = !!frame.forecast;
+    weather.hidden = !frame.forecast;
     const color = frame.offline ? '#a27e51' : frame.protection ? colors.feedback : colors[frame.phase];
     card.style.setProperty('--cloud-accent', color);
     if (lastLine !== selectedLine) {
       write(route, config.route ?? (config.direct ? `${config.gateway} ↔ 云平台` : `${config.control} ↔ ${config.gateway} ↔ 云平台`));
       card.title = config.guard;
       lastLine = selectedLine;
+    }
+    if (frame.forecast) {
+      const forecast = frame.forecast;
+      const high = Math.max(...forecast.samples.map(sample => sample.temperature));
+      const low = Math.min(...forecast.samples.map(sample => sample.temperature));
+      const points = forecast.samples.map((sample, index) => ({ x: 40 + index * 80, y: 5 + (high - sample.temperature) / Math.max(1, high - low) * 20 }));
+      weatherSamples.forEach((sample, index) => {
+        write(sample.querySelector('small'), forecast.samples[index].time);
+        write(sample.querySelector('b'), `${forecast.samples[index].temperature} ℃`);
+        weatherDots[index].setAttribute('cx', points[index].x);
+        weatherDots[index].setAttribute('cy', points[index].y);
+      });
+      weatherTrend.setAttribute('d', points.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.y}`).join(' '));
+      const cursor = Math.min(2, frame.local / .2 * 2), index = Math.min(1, Math.floor(cursor)), fraction = cursor - index;
+      weatherDots[3].setAttribute('cx', points[index].x + (points[index + 1].x - points[index].x) * fraction);
+      weatherDots[3].setAttribute('cy', points[index].y + (points[index + 1].y - points[index].y) * fraction);
+      weather.dataset.permitted = forecast.permitted;
+      write(weatherTemperature, `${forecast.outletTemperature.toFixed(1)} ℃`);
+      write(weatherPermission, !forecast.capacity ? '单塔保持运行' : forecast.permitted ? '减台许可已确认' : '等待现场复核');
+      write(weatherLimit, `出塔水温 ≤ ${forecast.outletLimit} ℃ 并满足现场许可 · 阈值按项目核定`);
     }
     write(status, frame.status); write(detail, frame.detail);
     steps.forEach((step, index) => { step.dataset.reached = index <= phaseSlots[frame.phase]; });
@@ -98,6 +135,7 @@ export function mountCloudInteraction(exhibit, { library, anchors, line = () => 
     const segment = (start, end) => (frame.local - start) / (end - start);
     canvas.style.display = frame.complete ? 'none' : '';
     tracks.forEach(track => paint(track, null, null, -1, color));
+    if (frame.forecast && !frame.forecast.permitted && ['command', 'execute'].includes(frame.phase)) return;
     if (config.groupControl) {
       (objects.group ?? []).slice(0, tracks.length).forEach((member, index) => {
         const control = point(member.controller, viewport), device = point(member.equipment, viewport);

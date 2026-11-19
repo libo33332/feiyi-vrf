@@ -6,6 +6,8 @@ import { TERMINAL_PLANS } from './library-plans.js';
 import { detailPart } from './realism-assets.js';
 import { CABINET_PROFILES } from '../../data/cabinet-config.js';
 import { BA_ROOM_POINTS } from '../../data/ba-room-linkage.js';
+import { sceneCopies } from '../../src/scene-copies.js';
+import { cabinetEnvelope } from '../../src/cabinet-layout.js';
 import { cabinetCable, cabinetRoute } from '../../src/cabinet-wiring.js';
 import { cabinetServiceRow, catalogCabinetPart, cabinetBus, oldCabinetMaterial, markOriginalCabinet } from '../../src/retrofit-cabinet.js';
 import { cabinetDetails, refineEquipment, pipeFlange, pipeSupport, wallMountDetails, ductHanger, fanFrameDetails, ecFan, extractOriginalFan, fastener, waterCabinetDetails } from './library-realism.js';
@@ -19,9 +21,7 @@ export async function buildTerminalLibrary(exhibit, library) {
   const root = group(exhibit.world, [0, 0, 0], 'terminal-scheme-library'); root.userData.lib = true;
   const ready = [], scenes = new Map();
   const hand = createInstallerHand(); root.add(hand.group); hand.group.scale.setScalar(.64); hand.group.visible = false;
-  let active, previousTime = performance.now(), operatingTime = 0, quantitySignature = '', productFocus = null;
-  const quantityRoot = group(root, [0, 0, 0], 'quantity-preview');
-  const quantityParts = [];
+  let active, previousTime = performance.now(), operatingTime = 0, productFocus = null, latest = null;
   function register(scene, key, object, options = {}) {
     object.userData.libraryMount = key;
     const record = { key, object, home: object.position.clone(), rotation: object.rotation.clone(), offset: options.offset ?? [0, 0, .45], ...options };
@@ -57,6 +57,7 @@ export async function buildTerminalLibrary(exhibit, library) {
     }
     label(originalLogic, scene.plan.seq === 9 ? '原 BA' : '原联锁', [0, .21, .02], .52);
     scene.cabinets = { original, adjacent };
+    scene.envelopes = [original, adjacent].map(cabinet => ({ cabinet, resize: cabinetEnvelope(cabinet), horizontal: cabinet.g.position.x }));
     scene.originalLogic = originalLogic;
     return original;
   }
@@ -102,12 +103,12 @@ export async function buildTerminalLibrary(exhibit, library) {
       label(existingDrive, '原有调速设备', [0, .3, 0], .7);
     }
     if (plan.seq === 5) {
-      const holder = group(cabinet.inside, [0, .56, .14], 'supported-new-VFD');
+      const holder = group(cabinet.inside, [0, .56, .14], 'existing-VFD');
       box(holder, [.59, .68, .025], [0, 0, -.08], '#a5b3b5'); box(holder, [.58, .035, .26], [0, -.34, .03], '#889da6');
       for (const side of [-1, 1]) for (const height of [-.28, .28]) fastener(holder, [side * .245, height, -.062], 'z', .015);
       const drive = product(holder, '变频器', [0, 0, .15], .48); ready.push(drive.userData.ready);
-      label(holder, '变频器 · 施工配套', [0, .39, .02], .9, COLOR.blue);
-      register(scene, 'vfd', holder, { cabinet: true, offset: [0, .3, .42], gesture: 'point', supported: true });
+      label(holder, '原有变频器 · 保留', [0, .39, .02], .9, COLOR.blue);
+      register(scene, 'vfd', holder, { cabinet: true, offset: [0, 0, 0], existing: true, noHand: true, supported: true });
     }
     const wires = group(cabinet.inside, [0, 0, 0], 'module-terminal-wiring');
     const controlChannel = rows.height > 2 ? rows.control - .18 : rows.terminal + .1;
@@ -160,6 +161,8 @@ export async function buildTerminalLibrary(exhibit, library) {
     duct(scene.root, [[-3.9, 2.85, -1.5], [-3.9, 2.85, .3], [-3.9, 1.25, .3], [-3.6, 1.25, .3]], .42);
     duct(scene.root, [[.6, 1.25, .3], [1.35, 1.25, .3], [1.35, 2.95, .3], [1.35, 2.95, -2.55], [5.2, 2.95, -2.55]], .42);
     scene.returnDuct = duct(scene.root, [[5.2, 2.45, -1.5], [-3.9, 2.45, -1.5]], .33, .28);
+    duct(scene.root, [[-3.9, 2.45, -1.5], [-3.9, 2.85, -1.5]], .33, .28);
+    scene.air.push(flow(scene.root, [[4.9, 2.45, -1.5], [-3.9, 2.45, -1.5], [-3.9, 2.85, -1.5]], '#c89b63', 14));
     for (const horizontal of [-2.9, -.8, 1.9, 4.5]) ductHanger(scene.returnDuct, [horizontal, 2.45, -1.5], .33, .28);
     for (const horizontal of [2.5, 4.6]) ductHanger(scene.root, [horizontal, 2.95, -2.55], .42, .35);
     label(scene.root, plan.seq === 3 ? '回风 → 混合风' : '回风 → 测温 → 混合风', [-.1, 2.9, -1.45], 2.4, '#817648');
@@ -182,6 +185,7 @@ export async function buildTerminalLibrary(exhibit, library) {
       cylinder(scene.waterConnections, [-2.31, height, 1.1], [-2.24, height, 1.1], .074, surface('#c0c4bf', 1, .35), 6);
     }
     scene.water = flow(scene.root, [[-2.2, 1.13, 1.2], [-5.7, 1.13, 1.2]], COLOR.return, 12);
+    scene.supplyWater = flow(scene.root, [[-5.7, .7, 1.2], [-2.2, .7, 1.2]], COLOR.supply, 12);
     const originalValve = valve(scene.root, [-3.5, 1.04, 1.1], false, [3, 4].includes(plan.seq) ? .366 : .42);
     if ([3, 4].includes(plan.seq)) {
       remove(scene, 'oldValveRemoved', originalValve.root);
@@ -190,7 +194,6 @@ export async function buildTerminalLibrary(exhibit, library) {
       if (plan.seq === 3) {
         replacement.root.name = 'coil-motorized-shutoff-valve';
         replacement.root.userData.equipmentName = '盘管电动开关阀';
-        scene.supplyWater = flow(scene.root, [[-5.7, .7, 1.2], [-2.2, .7, 1.2]], COLOR.supply, 12);
         const valveWiring = group(scene.root, [0, 0, 0], 'coil-valve-control-conduit');
         path(valveWiring, [[-4.75, .2, -2.3], [-4.75, .12, -2.3], [-5.1, .12, -2.3], [-5.1, .12, 1.4], [-3.5, .12, 1.4], [-3.5, 1.36, 1.4], [-3.5, 1.36, 1.23]], .012, '#899997');
         register(scene, 'wires', valveWiring, { noHand: true, offset: [0, 0, 0] });
@@ -258,6 +261,42 @@ export async function buildTerminalLibrary(exhibit, library) {
       register(scene, 'ec', ec, { offset: [0, .55, 1.2], gesture: 'point', hoist: true, replacement: 'oldFanRemoved' });
       scene.ec = ec;
     }
+    if ([2, 5, 7].includes(plan.seq)) {
+      scene.fanAssembly = group(unit.group, [0, 0, 0], 'controlled-ahu-fan');
+      ready.push(unit.ready.then(() => {
+        unit.group.updateWorldMatrix(true);
+        extractOriginalFan(unit, scene.fanAssembly);
+        for (const part of unit.parts.filter(part => part.userData.role?.startsWith('rotor'))) scene.fanAssembly.attach(part);
+      }));
+      scene.extraFans = Array.from({ length: 7 }, (_, index) => {
+        const assembly = fan(scene.root, [-2.9 + index * 1.05, 2.45, -1.5], .27);
+        assembly.root.name = 'additional-duct-fan-' + (index + 1);
+        assembly.root.rotation.y = Math.PI / 2;
+        ductHanger(assembly.root, [0, 0, 0], .6, .6);
+        scene.rotors.push(assembly.rotor);
+        return assembly.root;
+      });
+    }
+    if (plan.seq === 4) {
+      scene.extraValveBranches = Array.from({ length: 7 }, (_, index) => {
+        const branch = group(scene.root, [0, 0, (index + 1) * 1.05], 'additional-controlled-coil-branch-' + (index + 1));
+        const connected = group(branch, [0, 0, 0], 'parallel-coil-connection');
+        path(connected, [[-5.85, .62, 1.1], [-2.15, .62, 1.1]], .055, COLOR.supply);
+        path(connected, [[-2.15, 1.04, 1.1], [-3.26, 1.04, 1.1]], .055, COLOR.return);
+        path(connected, [[-3.74, 1.04, 1.1], [-5.85, 1.04, 1.1]], .055, COLOR.return);
+        const coil = group(branch, [-1.55, .83, 1.1], 'independent-terminal-coil');
+        box(coil, [1.05, .72, .34], [0, 0, 0], '#aab9b9');
+        for (let fin = 0; fin < 16; fin++) box(coil, [.018, .59, .025], [-.45 + fin * .06, 0, .18], '#728b91', .002);
+        path(coil, [[-.6, -.21, 0], [-.43, -.21, 0], [-.43, -.21, .2], [.42, -.21, .2], [.42, .21, .2], [-.43, .21, .2], [-.43, .21, 0], [-.6, .21, 0]], .035, COLOR.metal);
+        label(coil, '独立末端盘管 ' + (index + 1), [0, .57, .1], 1.5);
+        for (const horizontal of [-5.25, -2.7]) pipeSupport(connected, [horizontal, .04, 1.1], 1, .055);
+        for (const side of [-1, 1]) pipeFlange(connected, [-3.5 + side * .24, 1.04, 1.1], .15, -side);
+        const copy = sceneCopies(branch, 'coil-valve', () => [scene.valve.root, originalValve.root]);
+        const supply = flow(branch, [[-5.7, .7, 1.2], [-2.2, .7, 1.2]], COLOR.supply, 8);
+        const water = flow(branch, [[-2.2, 1.13, 1.2], [-5.7, 1.13, 1.2]], COLOR.return, 8);
+        return { root: branch, copy, supply, water };
+      });
+    }
     addControls(scene);
     scene.readout = label(scene.root, '', [-1.4, 2.2, .2], 2.05, COLOR.blue);
     scene.prototypes = [plan.seq === 3 ? scene.roomSensorSurface : unit.group];
@@ -265,24 +304,28 @@ export async function buildTerminalLibrary(exhibit, library) {
     return scene;
   }
   function buildRoomScene(plan) {
-    const scene = { plan, root: group(root, [0, 0, 0], 'terminal-plan-' + plan.seq), mounts: [], removals: [], air: [], rotors: [], status: [], roomDevices: [] };
+    const scene = { plan, root: group(root, [0, 0, 0], 'terminal-plan-' + plan.seq), mounts: [], removals: [], air: [], rotors: [], status: [], roomDevices: [], rooms: [], floors: [] };
     scene.background = group(scene.root, [0, 0, 0], 'context-envelope'); roomEnvelope(scene.background, 12.8, 7);
     if (plan.seq !== 9) makeCabinets(scene);
     box(scene.root, [.1, .75, 5.5], [-2.8, .375, -.6], '#cbd8d2'); box(scene.root, [.1, .75, 5.5], [1.6, .375, -.6], '#cbd8d2');
-    if (plan.seq === 9) {
-      scene.baRooms = [];
-      scene.upperFloor = group(scene.background, [0, 3.45, 0], 'BA-upper-floor-slab');
-      const slab = box(scene.upperFloor, [8.8, .14, 6.25], [1.55, -.08, -.2], '#cbd6d1');
+    const roomLimit = plan.calc[0].max;
+    if (plan.seq === 9) scene.baRooms = scene.rooms;
+    for (let level = 1; level < Math.ceil(roomLimit / 2); level++) {
+      const floor = group(scene.background, [0, level * 3.45, 0], 'room-floor-' + level);
+      scene.floors.push(floor);
+      const slab = box(floor, [8.8, .14, 6.25], [1.55, -.08, -.2], '#cbd6d1');
       slab.userData.cutawayOpacity = .18;
       slab.castShadow = false;
-      for (const depth of [-3.25, 2.9]) box(scene.upperFloor, [8.8, .08, .04], [1.55, -.08, depth], '#c2cec8');
-      box(scene.upperFloor, [8.8, 3.3, .1], [1.55, 1.65, -3.35], '#e1e7e2');
+      for (const depth of [-3.25, 2.9]) box(floor, [8.8, .08, .04], [1.55, -.08, depth], '#c2cec8');
+      box(floor, [8.8, 3.3, .1], [1.55, 1.65, -3.35], '#e1e7e2');
+    }
+    if (plan.seq === 9) {
       for (const horizontal of [-2.75, 5.85]) box(scene.background, [.12, 3.4, .15], [horizontal, 1.7, -3.25], '#b7c8c4');
       scene.groupSummary = label(scene.root, '4 房 · 2 组', [-4.1, 2.7, .5], 2.4, COLOR.blue);
     }
-    for (let index = 0; index < (plan.seq === 9 ? 4 : 2); index++) {
+    for (let index = 0; index < roomLimit; index++) {
       const horizontal = -.7 + index % 2 * 4.4;
-      const roomRoot = group(scene.root, [0, plan.seq === 9 ? Math.floor(index / 2) * 3.45 : 0, 0], 'room-' + index);
+      const roomRoot = group(scene.root, [0, Math.floor(index / 2) * 3.45, 0], 'room-' + index);
       const room = { root: roomRoot, name: `${3 + Math.floor(index / 2)}0${index % 2 + 1}` };
       box(roomRoot, [2.15, .3, 2.8], [horizontal, .2, .6], '#b8a48a'); box(roomRoot, [2.08, .25, 2.7], [horizontal, .47, .6], '#eeeee4');
       box(roomRoot, [2.05, .08, 1.2], [horizontal, .61, 1.25], index % 2 ? '#a7bcae' : '#b1c4d5'); box(roomRoot, [2.3, 1.15, .12], [horizontal, .64, -.86], '#cab698');
@@ -332,14 +375,27 @@ export async function buildTerminalLibrary(exhibit, library) {
           path(roomRoot, [[horizontal + (height === 3 ? 1.38 : 1.62), height, -2.1], [horizontal + 1.1, height, -2.1]], .035, color);
         }
         room.water = flow(roomRoot, [[horizontal + 1.12, 3.07, -2.07], [horizontal + 1.85, 3.07, -2.07]], COLOR.return, 4);
-        scene.baRooms.push(room);
-      } else for (const [height, color] of [[2.95, COLOR.supply], [3.15, COLOR.return]]) path(roomRoot, [[-2.6, height, -2.65], [horizontal + .55, height, -2.65], [horizontal + .55, 2.86, -2.2]], .04, color);
+      } else for (const [height, color] of [[2.76, COLOR.supply], [3, COLOR.return]]) {
+        if (index % 2 === 0) path(roomRoot, [[-2.6, height, -2.65], [5.6, height, -2.65]], .035, color);
+        path(roomRoot, [[horizontal + 1.9, height, -2.65], [horizontal + 1.9, height, -2.1], [horizontal + 1.1, height, -2.1]], .035, color);
+      }
+      for (const [height, depth, color] of [[2.76, -1.95, COLOR.supply], [3, -2.25, COLOR.return]]) {
+        path(roomRoot, [[horizontal + 1.1, height, -2.1], [horizontal + 1.1, height, depth], [horizontal + .82, height, depth], [horizontal + .82, 2.84, depth], [horizontal + .55, 2.84, depth]], .035, color);
+      }
+      scene.rooms.push(room);
       scene.thermostatMount ??= mount;
     }
-    if (plan.seq === 9) {
-      for (const [horizontal, height, color] of [[-3.05, 2.76, COLOR.supply], [-3.35, 3, COLOR.return]]) {
-        path(scene.root, [[horizontal, .1, -2.65], [horizontal, height + 3.45, -2.65], [-2.6, height + 3.45, -2.65]], .045, color);
-        path(scene.root, [[horizontal, height, -2.65], [-2.6, height, -2.65]], .045, color);
+    scene.risers = [];
+    for (let level = 0; level < Math.ceil(roomLimit / 2); level++) {
+      const riser = group(scene.root, [0, level * 3.45, 0], 'room-riser-' + level);
+      scene.risers.push(riser);
+      for (const [horizontal, height, depth, color] of [[-3.05, 2.76, -2.95, COLOR.supply], [-3.35, 3, -2.65, COLOR.return]]) {
+        path(riser, [[horizontal, 0, depth], [horizontal, height, depth]], .045, color);
+        const branch = [[horizontal, height, depth]];
+        if (depth !== -2.65) branch.push([-2.8, height, depth], [-2.8, height, -2.65]);
+        branch.push([-2.6, height, -2.65]);
+        path(riser, branch, .045, color);
+        if (level) path(riser, [[horizontal, height - 3.45, depth], [horizontal, 0, depth]], .045, color);
       }
     }
     addControls(scene);
@@ -441,6 +497,17 @@ export async function buildTerminalLibrary(exhibit, library) {
   for (const scene of scenes.values()) {
     scene.presentation = [];
     scene.root.traverse(object => { if (object.isMesh || object.isSprite) scene.presentation.push({ object, material: object.material, castShadow: object.castShadow }); });
+    scene.doorCutaways = new Map();
+    if (scene.plan.seq === 5) {
+      const translucent = material => {
+        const copy = material.clone();
+        copy.transparent = true; copy.opacity *= .1; copy.depthWrite = false;
+        return copy;
+      };
+      for (const cabinet of Object.values(scene.cabinets)) cabinet.pivot.traverse(object => {
+        if (object.isMesh) scene.doorCutaways.set(object, Array.isArray(object.material) ? object.material.map(translucent) : translucent(object.material));
+      });
+    }
   }
   const focusSignature = state => [state.seq, state.stage, state.step, state.way, library.tourI ?? 0].join(':');
   function focusScene(scene, state) {
@@ -466,108 +533,171 @@ export async function buildTerminalLibrary(exhibit, library) {
       for (let ancestor = entry.object; ancestor && ancestor !== scene.root; ancestor = ancestor.parent) if (kept.has(ancestor)) { inside = true; break; }
       if (entry.object.isSprite) entry.object.visible = !entry.object.userData.suppressLabel && (!focused || inside);
       else {
-        entry.object.material = focused && !inside ? contextMaterial : entry.material;
-        entry.object.castShadow = (!focused || inside) && entry.castShadow;
+        const cutaway = state.stage !== 1 && scene.doorCutaways.get(entry.object);
+        entry.object.material = focused && !inside ? contextMaterial : cutaway || entry.material;
+        entry.object.castShadow = (!focused || inside) && !cutaway && entry.castShadow;
       }
     }
-  }
-  function installedClone(prototype) {
-    const mounts = new Map(active.mounts.map(record => [record.object, record]));
-    const materials = new Map(active.presentation.map(entry => [entry.object, entry.material]));
-    const cloneTree = object => {
-      const data = object.userData;
-      let copy;
-      try {
-        object.userData = { libraryMount: data.libraryMount, libraryRemoval: data.libraryRemoval };
-        copy = object.clone(false);
-      } finally { object.userData = data; }
-      const mount = mounts.get(object);
-      if (mount) { copy.position.copy(mount.home); copy.rotation.copy(mount.rotation); }
-      if (materials.has(object)) copy.material = materials.get(object);
-      for (const child of object.children) if (!child.isCSS2DObject && !child.isSprite) copy.add(cloneTree(child));
-      return copy;
-    };
-    const model = cloneTree(prototype); model.visible = true;
-    model.traverse(object => {
-      if (object.userData.libraryRemoval) object.visible = false;
-      else if (object.userData.libraryMount) object.visible = true;
-    });
-    return model;
-  }
-  function updateQuantity(scene, state) {
-    const signature = JSON.stringify([state.seq, state.way, state.qty]);
-    if (signature === quantitySignature) return;
-    quantitySignature = signature;
-    quantityRoot.clear(); quantityParts.length = 0;
-    const sources = {
-      FQ23S: 'control', FQ23: 'io', FQ24: 'control', FQ71: 'control', FQ71A: 'valveControl', FQ11: 'control', FQ12: 'edge', FQ31: 'communication',
-      'FQ31-TX': 'uplink',
-      F18G: 'thermostat', F16G: 'thermostat', '回风温度+变送器': 'sensor', '4G温湿度': 'roomSensor',
-      '人体存在传感器': 'presence',
-      '比例调节阀': 'valve', '冷热水电动开关阀': 'valve', '变频器': 'vfd', 'EC风机': 'ec', '新变频水冷柜机': 'newUnit',
-    };
-    const listing = scene.plan.bom(state.qty);
-    listing.forEach(([name, amount], index) => {
-      const electrical = { '电表': scene.services?.parts.meter, '空开与回路保护': scene.services?.parts.protection, '继电器与接线端子': scene.services, '24V 控制电源': scene.cabinets?.original.inside.getObjectByName('detail-DINPowerSupply') };
-      const prototype = name === 'FQ23' ? scene.io : scene.mounts.find(record => record.key === sources[name])?.object ?? electrical[name];
-      if (!prototype) return;
-      const count = Math.max(0, Math.round(amount)), shown = Math.min(count, 6);
-      const columns = Math.min(listing.length, 3), row = Math.floor(index / 3);
-      const item = group(quantityRoot, [(index % 3 - (columns - 1) / 2) * 3.4, 0, row * 3.1], 'quantity-product-' + name);
-      item.userData.quantity = count;
-      item.userData.shown = shown;
-      box(item, [3.12, .1, 2.64], [0, -.06, 0], '#d7e0dd');
-      for (let copyIndex = 0; copyIndex < shown; copyIndex++) {
-        const model = installedClone(prototype);
-        model.position.set(0, 0, 0);
-        model.rotation.set(0, 0, 0);
-        model.updateMatrixWorld(true);
-        const bounds = new THREE.Box3().setFromObject(model), size = bounds.getSize(new THREE.Vector3());
-        const scale = Math.min((shown > 1 ? .82 : 1.7) / Math.max(size.x, size.z), 1.45 / size.y);
-        const center = bounds.getCenter(new THREE.Vector3());
-        model.scale.multiplyScalar(scale);
-        model.position.set((shown > 1 ? copyIndex % 3 - (Math.min(shown, 3) - 1) / 2 : 0) * .97 - center.x * scale, .04 - bounds.min.y * scale, (Math.floor(copyIndex / 3) - (shown > 3 ? .5 : 0)) * 1.12 - center.z * scale);
-        item.add(model);
-      }
-      label(item, name + ' × ' + count, [0, 1.82, -.35], 2.75, COLOR.blue);
-      if (['FQ23S', 'FQ71', 'FQ31-TX'].includes(name)) label(item, '系列外形参考 · 子型号及接口待核', [0, .17, .98], 2.65);
-      if (count > shown) label(item, '示意 ' + shown + ' 件 · 清单共 ' + count + ' 件', [0, .17, 1.28], 2.65);
-      quantityParts.push(item);
-    });
-    label(quantityRoot, scene.plan.seq === 7 ? 'FQ12 按每 200 点一台；风机与组空分别计数' : '按产品分别计数 · 各类模型独立等比展示', [0, .12, Math.ceil(listing.length / 3) * 3.1 - 1.25], 5.4);
   }
   function stateProgress(state, key) {
     if (!state.installed.has(key)) return 0;
     return state.stage === 4 && state.anim.has(key) ? smooth((state.progress - .08) / .78) : 1;
   }
-  function updateRepeatedDevices(scene, state, amount) {
-    if (scene.plan.kind !== 'ahu') return;
-    const primary = scene.plan.calc[0], count = Math.max(0, Math.min(3, (state.qty[primary.key] ?? primary.def) - 1));
-    const visible = state.stage === 4 && state.anim.has('repeat') && amount > 0 && count > 0;
-    if (!visible) { if (scene.repeated) scene.repeated.visible = false; return; }
-    const signature = [state.seq, state.way, count].join(':');
-    if (!scene.repeated || scene.repeatSignature !== signature) {
-      scene.repeated?.removeFromParent(); scene.repeated = group(scene.root, [0, 0, 0], 'synchronized-secondary-devices'); scene.repeatSignature = signature;
-      for (let index = 0; index < count; index++) {
-        const item = group(scene.repeated, [1.8 + index * 1.5, .04, 2.15]);
-        const model = installedClone(scene.prototypes[0]); model.position.set(0, scene.plan.seq === 3 ? .7 : 0, 0); model.scale.multiplyScalar(scene.plan.seq === 3 ? .6 : .3); item.add(model);
-        if (scene.plan.kind === 'ahu' && scene.plan.seq !== 3) {
-          const cabinet = installedClone(state.way === 'adjacent' ? scene.cabinets.adjacent.g : scene.cabinets.original.g); cabinet.position.set(-.85, 0, .1); cabinet.scale.setScalar(.3); item.add(cabinet);
+  function updateWaterHeaders(scene, counts, operating, waterFlow) {
+    if (scene.rooms) return;
+    const replacement = scene.plan.kind === 'replacement';
+    const extra = scene.extraValveBranches ? Math.max(0, counts.valves - counts.units) : 0;
+    const width = Math.max(0, (scene.cabinetColumns ?? 1) - 1) * 1.05;
+    const signature = [counts.units, extra, width].join(':');
+    if (scene.waterHeaderSignature !== signature) {
+      const geometries = new Set(), materials = new Set();
+      scene.waterHeaders?.traverse(object => {
+        if (object.geometry) geometries.add(object.geometry);
+        if (object.isSprite || object.material?.isMeshBasicMaterial) materials.add(object.material);
+      });
+      geometries.forEach(geometry => geometry.dispose());
+      materials.forEach(material => { material.map?.dispose(); material.dispose(); });
+      scene.waterHeaders?.removeFromParent();
+      scene.waterHeaders = group(scene.root, [0, 0, 0], 'connected-source-water-headers');
+      scene.headerFlows = [];
+      const positions = Array.from({ length: counts.units }, (_, index) => (replacement ? -1 : 1.1) - index * 7.6);
+      for (let index = 0; index < extra; index++) positions.push(1.1 + (index + 1) * 1.05);
+      const front = Math.max(...positions) + .65;
+      for (const [supply, height, color, horizontal] of [[true, replacement ? .6 : .62, COLOR.supply, -7.25 - width], [false, replacement ? 1.02 : 1.04, COLOR.return, -7.65 - width]]) {
+        const header = [[horizontal, height, front], [horizontal, height, Math.min(...positions) - .2]];
+        if (!supply) header.reverse();
+        path(scene.waterHeaders, header, .085, color);
+        scene.headerFlows.push(flow(scene.waterHeaders, header, color, Math.max(8, counts.units * 5)));
+        for (const depth of positions) {
+          const branch = [[horizontal, height, depth], [replacement ? -3.3 : -5.85, height, depth]];
+          if (!supply) branch.reverse();
+          path(scene.waterHeaders, branch, .055, color);
+          scene.headerFlows.push(flow(scene.waterHeaders, branch, color, 5));
         }
-        label(item, scene.plan.item + ' ' + (index + 2) + ' · 同步', [0, 1.4, .25], 1.25, COLOR.blue);
+        label(scene.waterHeaders, replacement ? supply ? '接冷却塔供水 → 冷凝器' : '冷凝器回水 → 冷却塔' : supply ? '接冷热源供水 → 末端' : '末端回水 → 冷热源', [horizontal, height + .27, front + .15], 2.6, color);
       }
+      scene.waterHeaderSignature = signature;
     }
-    scene.repeated.visible = true; scene.repeated.scale.setScalar(.72 + amount * .28);
+    for (const animation of scene.headerFlows) {
+      animation.root.position.set(0, .1, .1);
+      animation.update(operatingTime, operating ? waterFlow : 0);
+    }
+  }
+  function updateRepeatedDevices(scene, state, amount) {
+    const counts = quantitiesOf(scene, state);
+    if (!scene.copies && !scene.rooms) {
+      const excluded = new Set([scene.cabinets?.original.g, scene.cabinets?.adjacent.g, scene.signalRoot, scene.hoist, scene.roomSensorSurface, scene.waterHeaders, ...(scene.extraFans ?? []), ...(scene.extraValveBranches ?? []).map(branch => branch.root)]);
+      const sources = scene.root.children.filter(object => !excluded.has(object));
+      scene.copies = sceneCopies(scene.root, 'installed-equipment-bays', () => sources);
+    }
+    const synchronize = ({ source, target }, index) => {
+      if (source === scene.fanAssembly) target.visible = index < counts.fans;
+      if (source === scene.valve?.root && scene.plan.seq === 4 && index >= counts.valves) { target.visible = false; return; }
+      if (state.stage !== 4) return;
+      const mount = scene.mounts.find(record => record.object === source);
+      if (mount) {
+        target.visible = amount > .5;
+        target.position.copy(mount.home);
+        target.rotation.copy(mount.rotation);
+      }
+      if (source.userData.libraryRemoval) target.visible = amount <= .5;
+    };
+    scene.extraFans?.forEach((object, index) => { object.visible = index < counts.fans - counts.units; });
+    scene.extraValveBranches?.forEach((branch, index) => {
+      branch.root.visible = index < counts.valves - counts.units;
+      if (branch.root.visible) branch.copy.update(1, () => [0, 0, 0], synchronize);
+    });
+    scene.copies?.update(counts.units - 1, index => [0, 0, -index * 7.6], synchronize);
+    scene.background.traverse(object => {
+      if (!object.isMesh || !object.geometry) return;
+      object.geometry.computeBoundingBox();
+      const size = object.geometry.boundingBox.getSize(new THREE.Vector3()).multiply(object.scale);
+      if (size.y > 1) object.visible = counts.units === 1;
+    });
+    if (scene.cabinets) {
+      updateCabinetDevices(scene, state, counts, amount);
+      scene.cabinetCopies ??= sceneCopies(scene.root, 'installed-control-cabinets', () => [scene.cabinets.original.g, scene.cabinets.adjacent.g]);
+      scene.cabinetCopies.update(counts.cabinets - 1, index => [0, 0, -index * 7.6], (pair, index) => {
+        synchronize(pair, index);
+        if (pair.source.userData.scaleDevice) pair.target.visible = pair.source.userData.scaleVisible && pair.source.userData.scaleDevice % counts.cabinets === index;
+        if (pair.source.userData.scalePrimary) pair.target.visible = false;
+      });
+    }
+    if (scene.roomSensorSurface) {
+      scene.sensorCopies ??= sceneCopies(scene.root, 'installed-region-sensors', () => [scene.roomSensorSurface]);
+      scene.sensorCopies.update(counts.regions - 1, index => [-index % 3 * 1.35, 0, -Math.floor(index / 3) * 7.6], synchronize);
+    }
+    root.userData.scale = counts;
+  }
+  function quantitiesOf(scene, state = latest) {
+    const quantity = state?.qty ?? library.qty ?? {};
+    const value = (key, fallback = 1) => Math.max(1, Math.round(quantity[key] ?? scene.plan.calc.find(spec => spec.key === key)?.def ?? fallback));
+    return {
+      units: scene.plan.kind === 'replacement' ? value('units') : scene.plan.seq === 1 ? value('ahuFans') : scene.plan.seq === 6 ? value('originalFans') : value('ahus'),
+      rooms: scene.rooms ? value(scene.plan.calc[0].key) : 0,
+      cabinets: value('cabinets'), regions: value('regions'),
+      fans: scene.plan.seq === 2 ? value('ahuFans') : value('fans'), valves: value('valves'), edges: Math.ceil(value('points', 200) / 200),
+    };
+  }
+  function updateCabinetDevices(scene, state, counts, amount) {
+    const requests = new Map([
+      ...(scene.plan.seq === 10 ? [] : [['control', scene.plan.seq === 4 ? counts.valves : [2, 5, 6, 7].includes(scene.plan.seq) ? counts.fans : counts.units]]),
+      ['valveControl', counts.units], ...(scene.plan.seq === 10 ? [] : [['vfd', counts.fans]]), ['edge', counts.edges], ['io', counts.units], ['communication', counts.units],
+    ]);
+    scene.deviceCopies ??= new Map();
+    const cabinetColumns = new Map();
+    for (const [key, count] of requests) {
+      const record = scene.mounts.find(mount => mount.key === key && mount.object.name !== 'DIN-rail');
+      if (!record) continue;
+      const destination = state.way === 'adjacent' && !record.existing ? scene.cabinets.adjacent.inside : scene.cabinets.original.inside;
+      record.object.userData.scalePrimary = true;
+      let copies = scene.deviceCopies.get(key);
+      if (!copies) {
+        copies = sceneCopies(destination, 'cabinet-' + key + '-devices', () => [record.object]);
+        scene.deviceCopies.set(key, copies);
+      }
+      if (copies.root.parent !== destination) destination.add(copies.root);
+      const direction = destination === scene.cabinets.adjacent.inside ? 1 : -1;
+      cabinetColumns.set(destination, Math.max(cabinetColumns.get(destination) ?? 1, Math.ceil(count / counts.cabinets)));
+      copies.update(count - 1, index => [direction * Math.floor(index / counts.cabinets) * 1.05, 0, 0], ({ source, target }) => {
+        if (source !== record.object) return;
+        target.position.copy(record.home);
+        target.rotation.copy(record.rotation);
+        target.visible = record.existing || (state.stage === 4 ? amount > .5 : source.visible);
+      });
+      copies.copies.forEach((copy, index) => {
+        const slot = index + 1;
+        copy.holder.userData.scaleDevice = slot;
+        copy.holder.userData.scaleVisible = slot < count;
+        copy.holder.visible = slot < count && slot % counts.cabinets === 0;
+        if (!copy.support) {
+          copy.support = group(copy.holder, [0, 0, 0], 'mounted-module-rail-and-wiring');
+          rail(copy.support, [record.home.x, record.home.y - .04, .08], key === 'vfd' ? .65 : .7);
+          cabinetCable(copy.support, cabinetRoute([record.home.x + .08, record.home.y - .12, .18], [record.home.x + .08, scene.cabinetRows.terminal + .02, .1], {
+            side: .46, fromY: record.home.y - .18, toY: scene.cabinetRows.terminal + .1,
+          }), '#587d9c');
+        }
+        copy.support.visible = record.object.visible && (record.existing || state.stage !== 4 || amount > .5);
+      });
+    }
+    scene.cabinetColumns = Math.max(1, ...cabinetColumns.values());
+    for (const envelope of scene.envelopes) {
+      const extraWidth = ((cabinetColumns.get(envelope.cabinet.inside) ?? 1) - 1) * 1.05;
+      const direction = envelope.cabinet === scene.cabinets.adjacent ? 1 : -1;
+      envelope.resize(1.1 + extraWidth, scene.cabinetRows.height);
+      envelope.cabinet.g.position.x = envelope.horizontal + direction * extraWidth / 2;
+      envelope.cabinet.inside.position.x = -direction * extraWidth / 2;
+    }
   }
   function apply(state) {
+    latest = state;
     active = scenes.get(Number(state.seq)); if (!active) return;
-    for (const scene of scenes.values()) scene.root.visible = scene === active && state.stage !== 6;
-    quantityRoot.visible = state.stage === 6; hand.group.visible = false;
+    for (const scene of scenes.values()) scene.root.visible = scene === active;
+    hand.group.visible = false;
     focusScene(active, state);
-    if (state.stage === 6) { updateQuantity(active, state); return; }
     const now = performance.now(), delta = Math.min(.1, Math.max(0, (now - previousTime) / 1000)); previousTime = now;
     const effect = state.stage === 5 ? state.cloud?.action ?? smooth((state.fxTime - 2.1) / 2.2) : 0;
-    const installed = state.stage === 3 || state.stage === 5;
+    const installed = [3, 5, 6].includes(state.stage);
     const operating = state.stage !== 4 && state.stage !== 2;
     if (operating && !state.reducedMotion) operatingTime += delta;
     const adjacent = state.way === 'adjacent';
@@ -592,14 +722,14 @@ export async function buildTerminalLibrary(exhibit, library) {
     for (const record of active.mounts) {
       const { object, key } = record;
       if (record.cabinet) {
-        const destination = adjacent ? active.cabinets.adjacent.inside : active.cabinets.original.inside;
+        const destination = adjacent && !record.existing ? active.cabinets.adjacent.inside : active.cabinets.original.inside;
         if (object.parent !== destination) destination.add(object);
       }
       const progress = stateProgress(state, key);
       const current = state.stage === 4 && state.anim.has(key);
       const secondary = (record.index ?? 0) > 0;
       const secondaryProgress = installed ? 1 : repeat;
-      const amount = secondary ? secondaryProgress : progress;
+      const amount = record.existing ? 1 : secondary ? secondaryProgress : progress;
       object.visible = amount > 0 || state.installed.has(key) && !secondary;
       object.position.copy(record.home).addScaledVector(vector(record.offset), 1 - amount);
       object.rotation.copy(record.rotation);
@@ -621,7 +751,6 @@ export async function buildTerminalLibrary(exhibit, library) {
       }
       if (state.stage === 4 && state.anim.has(removal.key) && !secondary && state.progress < .98) handTarget = { key: removal.key, object: removal.object, gesture: active.plan.seq === 10 || active.plan.seq === 6 ? 'point' : 'grasp', hoist: active.plan.seq === 10 || active.plan.seq === 6, removing: true };
     }
-    updateRepeatedDevices(active, state, repeat);
     const temperature = active.plan.seq === 3 && state.stage === 5 ? state.cloud?.temperature : null;
     const building = active.plan.seq === 9 && state.stage === 5 ? state.cloud?.building : null;
     active.baState = building;
@@ -629,7 +758,7 @@ export async function buildTerminalLibrary(exhibit, library) {
     if (active.ahu) active.ahu.spin(state.reducedMotion ? 0 : delta * speed);
     active.rotors.forEach(rotor => { if (!state.reducedMotion && operating) rotor.rotation.z += delta * speed * 9; });
     active.air.forEach((air, index) => air.update(operatingTime, active.baRooms ? operating ? building?.rooms[index]?.output ?? 1 : 0 : active.plan.kind === 'room' ? operating ? index === 0 ? 1 - effect : 1 : 0 : speed));
-    const waterFlow = !operating ? 0 : temperature ? temperature.valveOpening : active.plan.seq === 4 ? 1 - effect * .65 : speed > .02 ? 1 : 0;
+    const waterFlow = !operating ? 0 : temperature ? temperature.valveOpening : active.plan.seq === 4 ? 1 - effect * .65 : 1;
     active.water?.update(operatingTime, waterFlow);
     active.supplyWater?.update(operatingTime, waterFlow);
     if (active.valve) active.valve.pointer.rotation.y = (temperature ? 1 - temperature.valveOpening : effect) * Math.PI * .5;
@@ -642,10 +771,15 @@ export async function buildTerminalLibrary(exhibit, library) {
       root.userData.temperatureLinkage = temperature ? { ...temperature, fanRunning: speed > .02, waterFlow, target: 'AHU-01', gateway: 'FQ31-TX', fanController: 'FQ23S', valveController: 'FQ71A' } : null;
     } else root.userData.temperatureLinkage = null;
     active.roomDevices?.forEach((device, index) => { if (!state.reducedMotion) device.spin(delta * (active.baRooms ? building?.rooms[index]?.output ?? 1 : 1), operating && (active.baRooms || index === 1 || effect < .98)); });
+    if (active.rooms) {
+      const count = state.qty[active.plan.calc[0].key] ?? active.plan.calc[0].def;
+      active.rooms.forEach((room, index) => { room.root.visible = index < count; });
+      active.floors.forEach((floor, index) => { floor.visible = count > (index + 1) * 2; });
+      active.risers.forEach((riser, index) => { riser.visible = index < Math.ceil(count / 2); });
+    }
     if (active.baRooms) {
       const count = state.qty.rooms ?? 4;
-      active.upperFloor.visible = count > 2;
-      active.groupSummary.userData.update(`${count} 房 · ${state.stage === 1 ? '逐房操作' : Math.ceil(count / 2) + ' 个群组'}${count > 4 ? ' · 展示首四房' : ''}`);
+      active.groupSummary.userData.update(`${count} 房 · ${state.stage === 1 ? '逐房操作' : Math.ceil(count / 2) + ' 个群组'}`);
       active.baRooms.forEach((room, index) => {
         const data = building?.rooms[index];
         for (const device of [room.thermostat, room.valve.root]) device.userData.nameplateHidden = state.stage === 1 || index > (building ? 1 : 0);
@@ -661,13 +795,13 @@ export async function buildTerminalLibrary(exhibit, library) {
         room.valve.root.userData.equipmentStatus = !operating ? '校验' : output < .02 ? '关闭' : output > .98 ? '开启' : '动作中';
         room.water.update(operatingTime, output);
       });
-      root.userData.baAutomation = { roomCount: count, visibleRooms: Math.min(4, count), pointCount: count * BA_ROOM_POINTS.length, pointTypes: BA_ROOM_POINTS, groupCount: Math.ceil(count / 2), gateway: null, thermostat: 'F16G', rooms: building?.rooms ?? [] };
+      root.userData.baAutomation = { roomCount: count, visibleRooms: count, pointCount: count * BA_ROOM_POINTS.length, pointTypes: BA_ROOM_POINTS, groupCount: Math.ceil(count / 2), gateway: null, thermostat: 'F16G', rooms: building?.rooms ?? [] };
     } else {
       root.userData.baAutomation = null;
-      active.status.forEach((status, index) => status.userData.update((index ? '302 · 有人' : '301 · 空房') + (!operating ? ' / 断电安装' : index || effect < .98 ? ' / 正在供冷' : ' / 已停供')));
+      active.status.forEach((status, index) => status.userData.update((active.rooms?.[index].name ?? '') + (index ? ' · 有人' : ' · 空房') + (!operating ? ' / 断电安装' : index || effect < .98 ? ' / 正在供冷' : ' / 已停供')));
     }
     if (active.readout) {
-      const text = !operating ? '停机隔离 · 现场安装' : active.plan.seq === 7 ? state.cloud?.offline ? '云端断开 · 本地仍运行' : state.cloud?.progress >= .82 ? '通信恢复 · 本地持续运行' : '本地逻辑 · 正常运行' : active.plan.seq === 4 ? `模拟水阀开度 ${Math.round(100 - effect * 65)}%` : active.plan.seq === 5 ? `模拟 ${Math.round(speed * 50)} Hz / ${(5.5 * speed ** 3).toFixed(1)} kW` : active.plan.seq === 6 ? `EC 转速 ${Math.round(speed * 100)}% · 内置驱动` : active.plan.seq === 10 ? effect > .4 ? '厂家变频控制 · 同工况比较' : '实际负荷与容量先核定' : speed < .02 ? '模拟：已停机 / 0.0 kW' : '模拟：送风运行 / 5.5 kW';
+      const text = !operating ? '停机隔离 · 现场安装' : active.plan.seq === 7 ? state.cloud?.offline ? '云端断开 · 本地仍运行' : state.cloud?.progress >= .82 ? '通信恢复 · 本地持续运行' : '本地逻辑 · 正常运行' : active.plan.seq === 4 ? `模拟水阀开度 ${Math.round(100 - effect * 65)}%` : active.plan.seq === 5 ? `15 kW 风机示意 · ${Math.round(speed * 50)} Hz / ${(15 * speed ** 3).toFixed(1)} kW` : active.plan.seq === 6 ? `EC 转速 ${Math.round(speed * 100)}% · 内置驱动` : active.plan.seq === 10 ? effect > .4 ? '厂家变频控制 · 同工况比较' : '实际负荷与容量先核定' : speed < .02 ? '模拟：已停机 / 0.0 kW' : '模拟：送风运行 / 5.5 kW';
       active.readout.userData.update(text);
       if (temperature) active.readout.userData.update(speed <= .02 ? '风机已停 · 0.0 kW' : speed < .99 ? '风机启停过渡 · 示意' : '风机运行 · 5.5 kW（示意）');
     }
@@ -686,6 +820,9 @@ export async function buildTerminalLibrary(exhibit, library) {
       root.userData.replacementControl = { line: 185, frequency: operating ? Math.round(speed * 50) : 0, uplink: 'FQ11', communication: 'FQ31', io: 'FQ23', factoryDrive: active.drive.visible && active.newUnit.visible, stage: state.stage };
     }
     active.hoist.visible = false;
+    updateRepeatedDevices(active, state, repeat);
+    updateWaterHeaders(active, quantitiesOf(active, state), operating, waterFlow);
+    active.extraValveBranches?.forEach(branch => { branch.supply.update(operatingTime, waterFlow); branch.water.update(operatingTime, waterFlow); });
     if (handTarget) {
       hand.group.visible = true; hand.pose(.9 * Math.sin(clamp(state.progress) * Math.PI), handTarget.gesture === 'tool', handTarget.gesture);
       hand.setOpacity(Math.min(1, state.progress * 8, (1 - state.progress) * 8));
@@ -706,10 +843,28 @@ export async function buildTerminalLibrary(exhibit, library) {
     }
   }
   const activeScene = () => scenes.get(Number(window.__lib?.S.seq ?? active?.plan.seq ?? 1));
-  const cabinetBox = pair => { const scene = activeScene(); return new THREE.Box3().setFromObject(pair && library.way === 'adjacent' ? scene.cabinets.adjacent.g : scene.cabinets.original.g).expandByScalar(.22); };
+  const cabinetBox = pair => {
+    const scene = activeScene();
+    const cabinet = pair && library.way === 'adjacent' ? scene.cabinets.adjacent : scene.cabinets.original;
+    const bounds = new THREE.Box3();
+    cabinet.g.updateWorldMatrix(true, true);
+    cabinet.g.traverseVisible(object => {
+      if (!object.isMesh || !object.geometry) return;
+      object.geometry.computeBoundingBox();
+      bounds.union(object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld));
+    });
+    return bounds.expandByScalar(.22);
+  };
+  const overview = () => {
+    const scene = activeScene(), counts = quantitiesOf(scene);
+    const rear = Math.max(counts.units - 1, Math.floor((counts.regions - 1) / 3)) * 7.6;
+    const height = scene.rooms ? Math.ceil(counts.rooms / 2) * 3.45 + .35 : 4.15;
+    const extraWidth = ((scene.cabinetColumns ?? Math.max(counts.units, counts.fans, counts.edges)) - 1) * 1.05;
+    return { box: extent([scene.rooms ? -6.4 : -8.2 - extraWidth, 0, -3.5 - Math.max(rear, (counts.cabinets - 1) * 7.6)], [6.4, height, Math.max(3.5, 2.5 + (counts.valves - counts.units) * 1.05)]), dir: scene.rooms ? [.4, .24, 1] : [.65, .55, 1], pad: 1.05 };
+  };
   const views = {
-    overview: () => ({ box: activeScene().plan.kind === 'replacement' ? extent([-4.2, 0, -3.1], [3.1, 4, 2.6]) : extent([-6.1, 0, -3.3], [5.9, activeScene().baRooms ? 7.25 : 3.6, 2.8]), dir: activeScene().baRooms ? [.4, .24, 1] : [.65, .48, 1], pad: 1.03 }),
-    effect: () => ({ box: extent([-6.1, 0, -3.3], [5.9, activeScene().baRooms ? 7.25 : 4.15, 2.8]), dir: activeScene().baRooms ? [.4, .24, 1] : [.65, .44, 1], pad: 1.03 }),
+    overview,
+    effect: overview,
     cabinet: () => ({ box: cabinetBox(true), dir: [.28, .10, 1], pad: 1.02 }),
     cabinetPair: () => ({ box: cabinetBox(false).union(cabinetBox(true)), dir: [.35, .14, 1], pad: 1.05 }),
     recommend: () => ({ box: [1, 7].includes(activeScene().plan.seq) ? cabinetBox(true) : extent([-4.5, .15, -.5], [.65, 2.8, 1.65]), dir: [.35, .32, 1], pad: 1.02 }),
@@ -720,9 +875,9 @@ export async function buildTerminalLibrary(exhibit, library) {
     drive: () => ({ box: new THREE.Box3().setFromObject(activeScene().driveBay.g).expandByScalar(.1), dir: [1, .18, .3], pad: 1.05 }),
     thermostat: () => ({ box: new THREE.Box3().setFromCenterAndSize(vector([-1.98, 1.42, -1.62]), vector([.72, .72, .72])), dir: [1, .08, .24], pad: 1.02 }),
     ba: () => ({ box: cabinetBox(true), dir: [.25, .15, 1], pad: 1.05 }),
-    rooms: () => ({ box: extent([activeScene().baRooms ? -5.5 : -2.8, 0, -3.3], [5.9, activeScene().baRooms ? 7.25 : 3.7, 2.8]), dir: activeScene().baRooms ? [.4, .24, 1] : [.65, .48, 1], pad: 1.04 }),
-    replacement: () => ({ box: extent([-4.2, 0, -3.1], [3.3, 4.2, 3]), dir: [.7, .38, 1], pad: 1.04 }),
-    quantity: () => ({ box: new THREE.Box3().setFromObject(quantityRoot).expandByScalar(.15), dir: [.25, .55, 1], pad: 1.05 }),
+    rooms: overview,
+    replacement: overview,
+    quantity: overview,
   };
   const productViews = Object.fromEntries(Object.entries({ FQ23S: 'cabinet', FQ24: 'cabinet', FQ71: 'cabinet', FQ71A: 'cabinet', FQ12: 'cabinet', 'FQ31-TX': 'cabinet', '电表': 'cabinet', '空开与回路保护': 'cabinet', '24V 控制电源': 'cabinet', '继电器与接线端子': 'cabinet', FQ11: 'ba', F18G: 'thermostat', '变频器': 'cabinet', '回风温度+变送器': 'sensor', '4G温湿度': 'roomSensor', '比例调节阀': 'valve', '电动阀': 'valve', '冷热水电动开关阀': 'valve', 'EC风机': 'fan', '新变频水冷柜机': 'replacement' }).map(([id, camera]) => [id, state => { productFocus = { camera, signature: focusSignature(state) }; activeScene().focusKey = null; return camera; }]));
   const cloudAnchors = () => {
@@ -745,5 +900,5 @@ export async function buildTerminalLibrary(exhibit, library) {
     if (activeScene().plan.seq !== 10) return driveProductView(state);
     productFocus = { camera: 'drive', signature: focusSignature(state) }; activeScene().focusKey = null; return 'drive';
   };
-  return { root, heroes: [root], ready: Promise.resolve(), views, doors: {}, apply, scenes, quantityParts, productViews, cloudAnchors };
+  return { root, heroes: [root], ready: Promise.resolve(), views, doors: {}, apply, scenes, productViews, cloudAnchors };
 }

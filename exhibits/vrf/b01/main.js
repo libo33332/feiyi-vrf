@@ -225,6 +225,7 @@ const GLASS = new THREE.MeshStandardMaterial({ color: "#cfe6ef", transparent: tr
 // 11 号方案库：每层两间会议室（11-12 用户：「一层两个会议室」）——01 原有的东头那间 + 西头新加一间（大开间后半段，01 大开间那台天花机正好在里面）。
 // MROOMS：8 间会议室按 1F 东、1F 西、2F 东……排，每间记下它的墙、门、吊顶、桌椅、人在传感器（parts），配套数量里按会议室数由虚变实
 const MROOMS = [];
+const OUT_DESKS = []; // 会议室外面大开间的办公桌椅
 // 西头会议室：x 3.25～8.55（东边和 01 那间共用侧墙），z -3～0.15；玻璃隔断在工位后面，门在东头靠侧墙
 function westMeetRoom(y) {
   const top = y + 3.05, at = world.children.length;
@@ -292,8 +293,10 @@ FLOORS.forEach((y, i) => {
     MROOMS.push({ parts: world.children.slice(at0), at: [11.1, y + 3.35, -1.6], pir: { g, t } });
   }
   MROOMS.push(westMeetRoom(y));
-  // 大开间办公
-  for (const x of [3.6, 5.8]) officeDesk(world, x, y, 0.4);
+  // 大开间办公（会议室外面的桌子：配套数量里藏掉，11-18 用户）
+  { const d0 = world.children.length;
+    for (const x of [3.6, 5.8]) officeDesk(world, x, y, 0.4);
+    OUT_DESKS.push(...world.children.slice(d0)); }
   for (const [cx, cz] of [CAS_MAIN, CAS_MEET]) {
     const c = cassette(world, [cx, y, cz]);
     c.led.material.emissiveIntensity = 2;
@@ -394,7 +397,13 @@ onFrame((dt, r, st) => {
 });
 ODUS.forEach((o) => X.running(o.g, (r, st) => !(st.mode === 2 && st.fault && o === FAULTY)));
 // 右侧「B 楼 · 智能传感」面板（01 进 B 楼时显示的那块），原样
-const SENS = mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS });
+// 人在传感器演示播到第 k 步（0～4）：方案库开着、在人在传感器这一边时，讲解条下面对应的小步骤亮起来（原本状态 = 0～1，推荐产品 = 2～4）
+// 门磁演示同样：原本状态 = 0～1，推荐产品 = 2～4
+const subOf = (k) => (LIB.stage === 1 ? k : LIB.stage === 3 ? k - 2 : -1);
+const SENS = mountSensorDemo(X, { FLOORS, MEET3, PIR3, DOOR3, PIRS,
+  onPirStep: (k) => { if (LIB.open && LIB.way !== "win" && subOf(k) >= 0) window.__lib?.setSub(subOf(k), true); },
+  onWinStep: (k) => { if (LIB.open && LIB.way === "win" && subOf(k) >= 0) window.__lib?.setSub(subOf(k), true); },
+});
 
 // ---------- 方案库播放条（11 号自己的 plan-library.js）----------
 // 镜头：home 整栋 B 楼；room 3F 会议室；pir 会议室吊顶人在传感器；win 2F 东墙窗户（门窗磁）；winNear 贴近门窗磁
@@ -409,13 +418,15 @@ const LIB_CAM = {
 //   原本状态 = ① 有人开会 ② 散会离开（没有人在传感器，人走了天花机还开着）；推荐产品 = ③ 安装人在传感器 ④ 判定无人 ⑤ 自动关机
 // 11-12 用户：门窗磁也一样分——原本状态 = 人在传感器 ①② + 门窗磁 ①（没有门磁）；推荐产品 = 人在传感器 ③④⑤ + 门窗磁 ②③④（安装、开窗报警、关窗解除）
 let libRun = 0;
-async function libPlay(L) {
+// sub：点讲解条下面第几个小步骤（11-18 用户：人在传感器演示的步骤放在下面）——从那一步开始播；不传就从这一块第一步播
+async function libPlay(L, sub = 0) {
   libRun++;
   const st = L.stage;
   SENS.stop();
   const win = L.way === "win"; // 讲解条右上角切到「门磁」（11-13 用户）
-  if (st === 1) await (win ? SENS.playWin(0, 0) : SENS.playPir(0, 1));
-  if (st === 3) await (win ? SENS.playWin(1, 3) : SENS.playPir(2, 4));
+  // 门磁（11-18 用户也分步骤）：原本状态 = ① 有人开窗 ② 冷气外跑；推荐产品 = ③ 安装门磁 ④ 开窗报警 ⑤ 关窗解除
+  if (st === 1) await (win ? SENS.playWin(Math.min(1, sub), 1) : SENS.playPir(Math.min(1, sub), 1));
+  if (st === 3) await (win ? SENS.playWin(2 + Math.min(2, sub), 4) : SENS.playPir(2 + Math.min(2, sub), 4));
 }
 // 换块：停掉正在播的；原本状态里没有人在传感器，别的块都装着
 // ---------- 配套数量：填几间会议室，就有几间由虚变实（11-12 用户：「一层两个会议室，根据会议室数量增加，由虚变实」）----------
@@ -428,7 +439,7 @@ BG.traverse((o) => { const p = o.geometry?.parameters; if (o.isMesh && p && Math
 // 会议室吊顶（白色半透明薄板，厚 0.02）：每间 parts 里找
 const CEILS = [];
 MROOMS.forEach((r) => r.parts.forEach((o) => { const p = o.geometry?.parameters; if (o.isMesh && p && Math.abs(p.height - 0.02) < 0.005 && p.width > 4) CEILS.push(o); }));
-const PIR_BIG = 2.5; // 配套数量里人在传感器放大 2.5 倍显示（强化）
+const PIR_BIG = 3.6; // 配套数量里人在传感器放大显示（强化；11-18 用户再强化：2.5 → 3.6）
 MROOMS.forEach((r, k) => {
   r.mats = [];
   r.home = r.pir.g.position.clone(); // 人在传感器的安装位置（吊顶上）
@@ -474,8 +485,10 @@ onFrame((dt) => {
         r.pir.g.scale.setScalar(PIR_BIG);
         const b = 0.5 + 0.5 * Math.sin(performance.now() / 260);
         r.ring.visible = true;
-        r.ring.scale.setScalar(PIR_BIG * (1.2 + 0.6 * b));
-        r.ring.material.opacity = 0.35 + 0.45 * (1 - b);
+        r.ring.scale.setScalar(PIR_BIG * (1.4 + 1.2 * b));
+        r.ring.material.opacity = 0.5 + 0.45 * (1 - b);
+        r.cone.visible = true; // 探测范围：从传感器往下的半透明光锥
+        r.cone.material.opacity = 0.22 + 0.2 * b;
       }
       continue;
     }
@@ -502,9 +515,14 @@ onFrame((dt) => {
     }
   }
 });
-// 每间一个到位时的蓝光圈（贴在吊顶下面）
+// 每间一个到位时的蓝光圈（贴在吊顶下面），和一道往下照到地面的探测光锥（11-18 用户：强化人在传感器效果）
 const RING_GEO = new THREE.RingGeometry(0.09, 0.13, 40);
+const CONE_GEO = new THREE.ConeGeometry(1.5, 2.4, 40, 1, true);
 MROOMS.forEach((r) => {
+  r.cone = new THREE.Mesh(CONE_GEO, new THREE.MeshBasicMaterial({ color: "#1f7ae0", transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  r.cone.position.copy(r.home).add(new THREE.Vector3(0, -1.22, 0)); // 锥尖在传感器，底面到地
+  r.cone.visible = false;
+  world.add(r.cone);
   r.ring = new THREE.Mesh(RING_GEO, new THREE.MeshBasicMaterial({ color: "#3fa0ff", transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
   r.ring.rotation.x = Math.PI / 2;
   r.ring.position.copy(r.home).add(new THREE.Vector3(0, -0.02, 0));
@@ -522,6 +540,7 @@ function setRooms(n, show) {
   MROOMS.forEach((r, k) => {
     const goal = !show || k < n ? 1 : 0;
     if (show && goal && (enter || r.goal < 1)) pirIn(r, 0.25 * q++); // 新变实的会议室：人在传感器入场
+    r.cone.visible = false; // 光锥每帧在实的会议室里再打开
     if (show && !goal) (pirAway(r), (r.pir.g.visible = false)); // 虚的会议室：还没装，不显示
     if (!show) pirAway(r); // 别的块：装没装由 SENS.setFit 管
     if (goal !== r.goal) (r.goal = goal), (r.done = false);
@@ -532,6 +551,7 @@ function setRooms(n, show) {
     r.pir.t?.element.classList.toggle("tag-product", !show); // 框架按 tag-product 拉远就藏（12 米），配套数量里去掉这个类，远看整栋楼也显示
   });
   for (const o of [...SLABS, ...CEILS]) o.visible = !show;
+  for (const o of OUT_DESKS) o.visible = !show; // 会议室外面的桌子：配套数量里藏掉
 }
 function libScene(L) {
   libRun++;

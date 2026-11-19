@@ -771,7 +771,7 @@ export function buildLibA(X, ctx0) {
     PORT.opacity = 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(T * 5)); // 485 口闪
     // ⑤ 效果计时（画面为主的方案）
     const fxOn = LIB.open && LIB.fx && !!P?.v2;
-    if (fxOn && !LIB.presentationMoving && !LIB.fxHold) LIB.fxT += dt; // fxHold：第 1～4 条 ③ 先出结果卡，卡片收起前演示不走（plan-library.js）
+    if (fxOn && !LIB.presentationMoving && !LIB.fxHold) LIB.fxT = Math.min(LIB.fxStop ?? Infinity, LIB.fxT + dt); // fxHold：第 1～4 条 ③ 先出结果卡，卡片收起前演示不走（plan-library.js）
     LIB.fxDone = fxOn && LIB.fxT >= (P.fx?.dur ?? 3.4);
     // quiet：这一块收起主机名、柜子「点击开门」这几块牌子，免得和天气卡片、功率、指令牌叠在一起
     //   upQuiet（方案写了才做，11-17 01-1 互查第 1 条）：④ 上云那一步（这一步装 cloud）也收，首页嵌着时「1# 主机 · 控制柜 点击开门」压在云平台图标的字上

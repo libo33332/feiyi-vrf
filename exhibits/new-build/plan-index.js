@@ -5,6 +5,8 @@
 // 另按原文改正 HTML 的两处误判：13「本地系统」的本地服务器是设备、不是备注；24～26 的「备注」是 HTML 重复了方案名，原文没有。
 // go：对应园区哪里（A = A 楼 B1，A2 = A 楼 1～2F，A3 = A 楼 3～4F，D = D 楼，null = 园区暂无）。
 // 本文件由脚本生成，改原文请重新生成，不要手改数据。
+import source from '../../data/index-tree.json';
+
 export const PLAN_PATH = ["系统级", "空调", "水系统"];
 export const PLANS = [
   {
@@ -871,7 +873,7 @@ export const PLANS = [
     "组合式空调器"
    ],
    "invest": "小投资",
-   "name": "增加典型室内温度计",
+   "name": "远程统一管理，启停控制+典型室内温度计",
    "raw": "5%*20%",
    "a": 5.0,
    "b": 20.0,
@@ -927,7 +929,7 @@ export const PLANS = [
     "组合式空调器"
    ],
    "invest": "中投资",
-   "name": "风机增加变频器",
+   "name": "风机变频控制",
    "raw": "20%*20%",
    "a": 20.0,
    "b": 20.0,
@@ -955,7 +957,7 @@ export const PLANS = [
     "组合式空调器"
    ],
    "invest": "大投资",
-   "name": "将风机更换为EC风机，增大全压，可取消原回风机（工厂大风机22kW以上）",
+   "name": "将风机更换为EC风机，增大全压，可取消原回风机（工厂大风机45kW以上）",
    "raw": "30%*20%",
    "a": 30.0,
    "b": 20.0,
@@ -1056,4 +1058,9 @@ export const PLANS = [
    "go": "A3",
    "where": "A 楼 3F～4F 客房风机盘管"
   }
-];
+].map(plan => {
+  const line = ({ 6: 47, 8: 59, 31: 201, 32: 206, 33: 214, 34: 221 })[plan.seq];
+  const scheme = source.schemes[line];
+  if (!scheme) return plan;
+  return { ...plan, raw: scheme.indicator, a: parseFloat(scheme.metric.a), b: scheme.metric.share, c: parseFloat(scheme.metric.c), metric: scheme.metric, devices: scheme.devices.map(([name, rule]) => ({ name, rule })) };
+});
