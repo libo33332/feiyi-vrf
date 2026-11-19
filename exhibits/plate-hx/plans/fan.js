@@ -234,17 +234,17 @@ export default function buildFan(ctx, meta) {
   VIEW.fWire = () => ({ box: union(box3([F.det[0] - 0.3, F.boilSig[1] - 0.3, WZ], [F.nb[0] + 0.4, TRY + 0.15, F.boilSig[2] + 0.2]), bxOB(0.1)), dir: [0.15, 0.25, 1] });
 
   // ---------- 文字、步骤 ----------
-  // 安装步骤（2026-11-17）：箱子里的几步排在一起（装 FQ23S、接输出、接电，聚焦箱子），然后全景里拉信号线、调试
+  // 安装步骤（2026-11-17）：箱子里的几步排在一起（装 FQ23S、接输出，聚焦箱子），然后全景里拉信号线，接完线再接电（2026-11-19 技术：先接线再上电）、调试
   const steps = (way) => {
     const old = way === "old", d = old ? ["fob"] : ["fnb"], dd = old ? ["fob"] : ["fnb", "fob"];
     return [
       ...(old ? [] : [{ text: "原有风机配电箱旁边的预留位挂一个新的飞奕风机联动箱（门上贴飞奕标），先挂空箱子", show: ["box"], cam: "fRoom", doors: [] }]),
       { text: old ? "打开客户原有的风机配电箱，下排空着的导轨上卡 2 台 FQ23S（每 1 台风机一个）和一个 75W开关电源，不另加箱子" : "打开新箱子，往里装 2 台 FQ23S（每 1 台风机一个）和一个 75W开关电源", show: ["fq"], cam: old ? "fOB" : "fNB", doors: d },
       { text: old ? "接线：两台 FQ23S 的输出各接一路风机启动回路（柜里短线），原来的手动按钮照样能用" : "接线：新箱子里两台 FQ23S 的输出沿桥架拉到原有配电箱，各接一路风机启动回路，原来的手动按钮照样能用", show: ["out"], cam: old ? "fOB" : "fRoom", doors: dd },
-      { text: old ? "接电：开关电源接配电箱里原有的 220V（断路器下口），转 24V 给 FQ23S" : "接电：从旁边原有配电箱引一路 220V 到新箱子，接开关电源、转 24V", show: ["pw"], cam: old ? "fOB" : "fRoom", doors: d },
       { text: `锅炉电控箱的运行信号（干接点）拉一根线，沿桥架接到${old ? "配电箱" : "新箱子"}里两台 FQ23S：锅炉一开，两台都知道`, show: ["sig"], cam: "fRoom", doors: d },
       { text: `顶上可燃气体探测器的报警干接点拉一根线，接到管排风机的那台 FQ23S`, show: ["gas"], cam: "fRoom", doors: d },
-      { text: "调试：开锅炉，送风机、排风机跟着开；按探测器的测试键模拟漏气，排风机强制全开", show: ["go"], cam: "fRoom", doors: [] },
+      { text: old ? "接电：开关电源接配电箱里原有的 220V（断路器下口），转 24V 给 FQ23S" : "接电：从旁边原有配电箱引一路 220V 到新箱子，接开关电源、转 24V", show: ["pw"], cam: old ? "fOB" : "fRoom", doors: d },
+      { text: "通电调试：开锅炉，送风机、排风机跟着开；按探测器的测试键模拟漏气，排风机强制全开", show: ["go"], cam: "fRoom", doors: [] },
     ];
   };
   const FXT = (w) => `锅炉一开 → ${w}里的 FQ23S 收到运行信号 → 送风机、排风机跟着开；漏气时探测器报警 → 排风机强制全开往外排；锅炉停了风机延时关。`;
@@ -259,8 +259,8 @@ export default function buildFan(ctx, meta) {
         keys: ["pre", o ? "oSpot" : "nSpot"], tour: [{ label: "锅炉电控箱 · 运行信号", cam: "fSig", hold: 3.2 }, { label: "送排风机 · 可燃气体探测器", cam: "fFans", hold: 3.2 }, { label: o ? "原有配电箱 · 空位" : "后墙 · 预留位", cam: o ? "fOB" : "fBoth" }], doors: [] },
       3: { say: `FQ23S × 2（每 1 台风机一个）+ 75W开关电源${o ? "直接装进客户原有的风机配电箱，不另加箱子" : "装进新加的飞奕风机联动箱"}；线接锅炉运行信号、燃气报警和两路风机启动回路。`,
         keys: ["fq", "box", "sig", "gas", "out", "pw", "rule"], doors: [o ? "fob" : "fnb"], tour: [{ label: o ? "原有配电箱里" : "新加的飞奕箱", cam: o ? "fOB" : "fNB", hold: 3.2 }, { label: "信号线 · 风机", cam: "fWire" }] },
-      4: { say: `跟着「下一步」一步步装：${o ? "先在原有配电箱里装" : "先挂新箱子、往箱里装"}，再拉信号线、接风机回路、接电，最后调试。` },
-      5: { say: FXT(o ? "原有配电箱" : "新箱子"), doors: [o ? "fob" : "fnb"], tour: [{ label: "锅炉一开 → 风机跟着开", cam: "fRoom", hold: TL.s[0] }, { label: "漏气 → 排风机强排", cam: "fPF" }] },
+      4: { say: `跟着「下一步」一步步装：${o ? "先在原有配电箱里装" : "先挂新箱子、往箱里装"}，再接风机回路、拉信号线；线都接完了再接电，最后通电调试。` },
+      5: { say: FXT(o ? "原有配电箱" : "新箱子"), doors: [o ? "fob" : "fnb"], tour: [{ label: "锅炉一开 → 风机跟着开", say: "锅炉一开，运行信号进 FQ23S → 送风机、排风机跟着开；锅炉停了延时再关", cam: "fRoom", hold: TL.s[0] }, { label: "漏气 → 排风机强排", say: "可燃气体探测器一报警，FQ23S 让排风机强制全开往外排", cam: "fPF" }] },
       6: { say: "点 − / + 改风机台数：FQ23S（每 1 台风机一个）跟着变，清单跟着变；画面里画送、排风各 1 台。", doors: [o ? "fob" : "fnb"] },
     },
     steps: steps(key),
