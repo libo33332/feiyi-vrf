@@ -796,7 +796,7 @@ export function buildCabinetInterior(size, key, environmentMap) {
       case 'aiz': {
         // 2026-11-14 用户：换成产品库的「模拟量输入模块」模型（中盛科技，和产品页是同一个）。
         // 原来两种都是代码画的：ai6 照图纸画的 6 路模块，aiz 照现场照片画的同一家的模块。
-        // 模型等比缩到图上的外框（w × h）里、背面贴导轨；离镜头 5 米以外只画一个盒子，走近了才加载真模型（../product-lite.js）。
+        // 模型等比缩到图上的外框（w × h）里、背面贴导轨；一直画真模型、不换成远处的盒子（11-19 用户：远看成了白盒子；../product-lite.js 的 far: Infinity、eager）。
         const AI = [128, 123.1, 44.6]; // 产品库里这款的宽、高、深（毫米，11-14 量的）；产品库换了尺寸不一样的模型要跟着改
         const model = liteProduct('模拟量输入模块', { size: AI, far: 5, anchor: 'center', fit: [w * k, h * k] });
         model.position.set(x * k, y * k, back * k);
@@ -859,13 +859,13 @@ export function buildCabinetInterior(size, key, environmentMap) {
         // 2026-11-19 用户：「场景里的产品都要优先使用产品库里的」「柜子里，很多变频器都得换成 products/?id=变频器 这个」——
         //   原来是代码画的 ABB ACS550（白壳、圆弧顶盖、操作面板），换成产品库的「变频器」模型（和产品页同一个）。写法照上面 ai6 换「模拟量输入模块」：
         //   模型宽 110 × 高 193 × 深 175 mm，正面朝 +z、背面在 z = 0、原点在底边；按图上外框的宽等比放大，底边对齐原来的底边，背面贴安装导轨；
-        //   放大后比原来深（250 / 110 倍 → 深约 398），再按柜门内侧留 25 mm 限一次，柜门关上不穿出去；离镜头 5 米以外只画一个盒子，走近了才加载真模型（../product-lite.js）。
+        //   放大后比原来深（250 / 110 倍 → 深约 398），再按柜门内侧留 25 mm 限一次，柜门关上不穿出去；一直画真模型、不换成远处的盒子（11-19 用户：远看成了白盒子；../product-lite.js 的 far: Infinity、eager）。
         //   底部压线板、格兰头和 6 根出线照留（接到端子排上排，见下方「变频器 → 端子」），深度照原来的 104 mm。
         //   04 的场景里没有贴在这两台变频器上的屏幕、读数牌：模型自己带操作面板，这里不另贴
         const VFD = [110, 193, 175]; // 产品库里这款的宽、高、深（毫米）；产品库换了尺寸不一样的模型要跟着改
         const bottom = y - h / 2, room = depth / 2 / k - 25 - back; // room：安装导轨到柜门内侧留 25 mm 能放多深
         const fitted = Math.min(w / VFD[0], h / VFD[1], room / VFD[2]);
-        const model = liteProduct('变频器', { size: VFD, far: 5, fit: [VFD[0] * fitted * k, VFD[1] * fitted * k] });
+        const model = liteProduct('变频器', { size: VFD, far: Infinity, eager: true, fit: [VFD[0] * fitted * k, VFD[1] * fitted * k] });
         model.position.set(x * k, bottom * k, back * k);
         group.add(model);
         box(x, bottom - 6, back + 8, w * 0.9, 12, 104, '#b9bec1', 'metal');
