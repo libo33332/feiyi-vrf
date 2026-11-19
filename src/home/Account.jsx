@@ -105,7 +105,7 @@ export default function Account({ me, onAdmin }) {
           <div className="px-3 pb-2 pt-1.5">
             <b className="block text-sm text-zinc-900">{name}</b>
             <span className="text-xs text-zinc-500">
-              {me.user.username} · {me.role.name}
+              {me.user.dt ? "钉钉扫码登录" : me.user.username} · {me.role.name}
             </span>
           </div>
           <div className="my-1 h-px bg-zinc-100" />
@@ -114,9 +114,12 @@ export default function Account({ me, onAdmin }) {
               后台管理
             </button>
           )}
-          <button type="button" className={item} onClick={() => (setOpen(false), setDone(false), setPw(true))}>
-            修改密码
-          </button>
+          {/* 钉钉扫码建的账号没有密码（11-19），不给改密码 */}
+          {me.user.hasPw !== false && (
+            <button type="button" className={item} onClick={() => (setOpen(false), setDone(false), setPw(true))}>
+              修改密码
+            </button>
+          )}
           <button type="button" className={item} onClick={logout}>
             退出登录
           </button>
