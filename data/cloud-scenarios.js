@@ -2,6 +2,8 @@ import { CABINET_PROFILES } from './cabinet-config.js';
 import { temperatureLinkageFrame } from './temperature-linkage.js';
 import { baRoomFrame } from './ba-room-linkage.js';
 import { towerStaging } from './tower-staging.js';
+import { towerControlFrame } from './tower-control.js';
+import { zoneValveProgress } from './zone-valve-timeline.js';
 
 const profile = (line, control, telemetry, strategy, command, feedback, extra = {}) => ({
   line, gateway: CABINET_PROFILES[line]?.uplink, control, telemetry, strategy, command, feedback,
@@ -22,7 +24,7 @@ export const CLOUD_SCENARIOS = {
     guard: '采用方案库可选的出水温度控制，天气趋势仅作辅助；逼近度方式需另核湿球来源。出塔水温、散热余量、最短启停与现场保护共同许可后减台，超温恢复。每系统至少保留一台，水路持续循环。',
   }),
   161: profile(161, 'FQ23S', '4G 室外温湿度 + 出塔水温', '由温湿度计算湿球，结合出塔水温判断需求', '按各水系统独立减台', '风机状态与出塔水温回传', { kind: 'tower', auxiliarySensorDirect: true, guard: '4G 室外温湿度独立上传平台；减台前确认出塔水温与散热余量。每系统至少保留一台运行，水路持续循环。' }),
-  169: profile(169, 'FQ24', '出塔水温与湿球输入（来源待核）', '按逼近度目标修正风机频率', '经 FQ24 调整原变频器至 40 Hz', '运行频率 40 Hz，状态已回传', { guard: '11/15 新版未填配套清单，FQ24 数量暂沿用旧版；湿球来源和接口待核定，本地保护保留' }),
+  169: profile(169, 'FQ24', '出塔水温与湿球输入（来源待核）', '按逼近度目标修正风机频率', '经 FQ24 调节原变频器，升温时恢复散热', '频率、水温与保护状态回传', { kind: 'tower-frequency', guard: '11/15 新版未填配套清单，FQ24 数量暂沿用旧版；湿球来源和接口待核定，本地保护保留' }),
   185: profile(185, 'FQ31 / FQ23', '原厂温度、驱动频率、运行故障与分项电量', '平台下发需求，FQ11 执行本地调度', '经 FQ31 写入核准目标，原厂供风驱动 50 → 38 Hz', '频率、电量及运行状态经 FQ11 回传', { route: '云平台 ↔ FQ11 ↔ FQ31 / FQ23 ↔ 原厂控制', guard: 'FQ31 接厂家开放协议；FQ23 只接启停与干接点。频率为供风驱动示意，压缩机调节与安全保护由原厂控制器执行。' }),
   191: profile(191, 'FQ23S', '风机运行、故障与分项电量', '非营业时段退出无效运行', '经原启停回路停止组空风机', '运行反馈：风机已停'),
   195: profile(195, 'FQ23S', '回风温度与风机运行状态', '温度达标，结合回差判断需求', '满足现场许可后停止供冷', '运行反馈：需求结束、风机已停', { guard: '匹配采集接口；保留最小新风与防冻保护' }),
@@ -46,8 +48,9 @@ export function cloudFrame(line, elapsed, duration, quantity = {}) {
   const temperature = config.kind === 'temperature' ? temperatureLinkageFrame(progress) : null;
   const building = config.kind === 'ba' ? baRoomFrame(progress, quantity.rooms ?? 4) : null;
   const repeated = config.kind === 'storage' || !!temperature || !!building;
-  const cycle = repeated ? Math.min(1, Math.floor(progress * 2)) : 0;
-  const local = repeated ? Math.min(1, progress * 2 - cycle) : progress;
+  const towerControl = [161, 169].includes(Number(line)) ? towerControlFrame(line, progress, quantity) : null;
+  const cycle = towerControl?.cycle ?? (repeated ? Math.min(1, Math.floor(progress * 2)) : 0);
+  const local = towerControl?.local ?? (Number(line) === 59 ? zoneValveProgress(progress) : repeated ? Math.min(1, progress * 2 - cycle) : progress);
   const offline = config.kind === 'edge' && progress >= .4 && progress < .82;
   const staging = config.kind === 'tower' ? towerStaging(quantity) : null;
   let forecast = null;
@@ -59,11 +62,27 @@ export function cloudFrame(line, elapsed, duration, quantity = {}) {
     const capacity = staging.standby.length > 0;
     forecast = { ...source, outletTemperature, verified, capacity, permitted: cooling && verified && outletTemperature <= source.outletLimit && capacity };
   }
-  const action = forecast && !forecast.permitted ? 0 : smooth((local - .52) / .28);
+  const action = towerControl?.action ?? (forecast && !forecast.permitted ? 0 : smooth((local - .52) / .28));
   const phase = local < .2 ? 'upload' : local < .36 ? 'decide' : local < .52 ? 'command' : local < .8 ? 'execute' : local < 1 ? 'feedback' : 'complete';
   let detail = ({ upload: config.telemetry, decide: config.strategy, command: config.command, execute: config.command, feedback: config.feedback, complete: config.feedback })[phase];
   let status = ({ upload: '采集上报', decide: '云端决策', command: '策略下发', execute: '现场执行', feedback: '状态回传', complete: '闭环完成' })[phase];
   let operationTime = action;
+  if (Number(line) === 47) {
+    const rooms = Math.max(1, Math.round(Number(quantity.stats) || 2));
+    if (['command', 'execute'].includes(phase)) detail = rooms === 1 ? '有人房设为 26 ℃，保持自动风速' : '有人房设为 26 ℃，空房关闭风盘与水阀';
+    else if (['feedback', 'complete'].includes(phase)) detail = rooms === 1 ? '有人房 26 ℃、自动风速，温控器状态已回传' : '有人房自动风速，空房风机已停、水阀已关';
+  }
+  if (Number(line) === 59) {
+    const zones = Math.max(1, Math.round(Number(quantity.zones) || 3));
+    if (phase === 'decide') detail = zones === 1 ? '唯一分区停用：先确认冷热源与循环泵停机许可及最小流量保护' : '按营业排程停用首路，先复核系统最小流量许可';
+    else if (['command', 'execute'].includes(phase)) detail = zones === 1 ? '系统停机许可确认后，关闭唯一分区阀' : `关闭首路分区阀，其余 ${zones - 1} 路保持开启`;
+    else if (['feedback', 'complete'].includes(phase)) detail = zones === 1 ? '唯一分区阀已关；冷热源与循环泵按停机许可退出，最小流量保护保留' : `首路阀已关，其余 ${zones - 1} 个分区继续通水`;
+  }
+  if (Number(line) === 237) {
+    const rooms = Math.max(1, Math.round(Number(quantity.thermostats) || 2));
+    if (['command', 'execute'].includes(phase)) detail = rooms === 1 ? '301 空房停供' : `301 空房停供，其余 ${rooms - 1} 间有人房保留`;
+    else if (['feedback', 'complete'].includes(phase)) detail = rooms === 1 ? '301 已停，温控器状态已回传' : `301 已停，其余 ${rooms - 1} 间有人房继续供冷`;
+  }
   if (config.kind === 'tower' && phase !== 'upload') {
     const targets = staging.standby.map(index => `${index + 1}#`).join('、');
     if (!targets) detail = phase === 'decide'
@@ -93,6 +112,27 @@ export function cloudFrame(line, elapsed, duration, quantity = {}) {
     } else {
       detail = `${targets} 已待机，${staging.fans - staging.standby.length} 台运行；出塔水温 ${forecast.outletTemperature.toFixed(1)} ℃，水路持续循环。`;
     }
+  }
+  if (towerControl) {
+    const control = towerControl;
+    const targets = control.staging.standby.map(index => `${index + 1}#`).join('、');
+    const readings = `出塔 ${control.outletTemperature.toFixed(1)} ℃ − 湿球 ${control.wetBulb.toFixed(1)} ℃ = 逼近度 ${control.approach.toFixed(1)} K`;
+    if (cycle) {
+      status = phase === 'upload' ? '负荷增加 · 复核水温' : phase === 'execute' ? '升温保护 · 恢复散热' : '保护结果回传';
+      detail = phase === 'upload' ? `模拟负荷增加，出塔水温上升；${readings}`
+        : phase === 'execute' ? `水温超出 ${control.outletLimit} ℃ 示例限值，本地保护${control.variableSpeed ? '恢复原变频器至 50 Hz' : control.capacity ? `恢复 ${targets} 风机` : '保持各系统风机运行'}`
+        : `${readings}；${control.variableSpeed ? '已恢复 50 Hz' : '风机全部运行'}，等待水温回落再评估节能许可`;
+    } else if (phase === 'upload') {
+      status = control.variableSpeed ? '读取水温与湿球输入' : '温湿度上报 · 计算湿球';
+      detail = control.variableSpeed ? `湿球 24.0 ℃ 为演示输入，现场来源待核；${readings}` : `室外 30 ℃ / 60% RH，近似湿球 ${control.wetBulb.toFixed(1)} ℃；同步采集出塔水温`;
+    } else if (!control.capacity) {
+      status = '保持必要散热'; detail = '各水系统仅一台风机，本次不执行减台；水温和运行状态持续回传';
+    } else if (phase === 'decide' || !control.permitted) {
+      status = '复核逼近度与许可';
+      detail = `${readings}；出塔 ≤ ${control.outletLimit} ℃、逼近度 ≤ ${control.approachLimit} K 且现场保护许可后${control.variableSpeed ? '降频' : '减台'}`;
+    } else if (phase === 'command' || phase === 'execute') {
+      detail = `${readings}，许可满足；${control.variableSpeed ? `FQ24 → 原变频器 ${control.frequency.toFixed(0)} Hz` : `${targets} 风机退出，各系统至少一台保持运行`}`;
+    } else detail = `${readings}；${control.variableSpeed ? '40 Hz 运行' : `${targets} 已待机`}，水路持续循环`;
   }
   if (temperature) {
     if (phase === 'upload') detail = `室温 ${temperature.temperature.toFixed(1)} ℃ / ${temperature.humidity}% RH，4G 上报平台`;
@@ -129,5 +169,5 @@ export function cloudFrame(line, elapsed, duration, quantity = {}) {
     else if (operationTime >= 5.6) { status = phase === 'complete' ? '闭环完成' : '许可恢复 · 状态回传'; detail = config.feedback; }
   }
   const protection = config.kind === 'evaporative' && operationTime >= 3.2 && operationTime < 5.6;
-  return { config, progress, local, cycle, phase, status, detail, action, offline, operationTime, protection, temperature, building, forecast, complete: progress >= 1 };
+  return { config, progress, local, cycle, phase, status, detail, action, offline, operationTime, protection, temperature, building, forecast, towerControl, complete: progress >= 1 };
 }

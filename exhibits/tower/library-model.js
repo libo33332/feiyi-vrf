@@ -409,7 +409,7 @@ export function buildTowerLibrary(X, LIB) {
   refineWeatherMount(weatherBase, weather);
   const weatherTag = X.tag(weatherBase, '4G 室外温湿度 · 1 套 / 项目', [0, 1.85, 0], 'tag tag-main tag-lib');
   const sourceForecast = icon(root, '天气预报', '转凉趋势 · 演示数据', [3.9, 3.35, -.6], 1.7, '#b1772b');
-  const sourceHumidity = icon(root, '室外实测', '26 ℃ · 65% RH · 示意', [3.9, 3.35, -.6], 1.7);
+  const sourceHumidity = icon(root, '室外温湿度', '30 ℃ · 60% RH · 示意', [3.9, 3.35, -.6], 1.7);
   const sourceWetBulb = icon(root, '湿球数据 · 来源待核', '24 ℃ · 演示输入', [3.9, 3.35, -.6], 1.7);
   const cloud = cloudIcon(root, [1.0, 3.9, .5]);
   const sourceSignal = signal(root, orange);

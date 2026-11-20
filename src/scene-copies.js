@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export function sceneCopies(parent, name, sources, { omit = () => false } = {}) {
+export function sceneCopies(parent, name, sources, { omit = () => false, isolateMaterials = () => false } = {}) {
   const root = new THREE.Group();
   root.name = name;
   parent.add(root);
@@ -47,7 +47,16 @@ export function sceneCopies(parent, name, sources, { omit = () => false } = {}) 
           target.quaternion.copy(source.quaternion);
           target.scale.copy(source.scale);
           target.visible = source.visible;
-          if (source.material) target.material = source.material;
+          if (source.material) {
+            if (isolateMaterials(source)) {
+              if (pair.materialSource !== source.material) {
+                for (const material of Array.isArray(pair.material) ? pair.material : [pair.material]) material?.dispose();
+                pair.materialSource = source.material;
+                pair.material = Array.isArray(source.material) ? source.material.map(material => material.clone()) : source.material.clone();
+              }
+              target.material = pair.material;
+            } else target.material = source.material;
+          }
           adjust?.(pair, index + 1);
         }
       });
