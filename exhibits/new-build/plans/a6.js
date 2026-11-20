@@ -1,5 +1,6 @@
-import { ceilingFcu, block, pipe, mat } from "../kit/equipment.js";
+import { block, pipe, mat } from "../kit/equipment.js";
 import { mountRooms, ROOM_MAX } from "./a2-rooms.js";
+import { roomFanCoil } from "./a6-room-equipment.js";
 import { Parts } from "../parts.js";
 import { dashedBox } from "./a7-parts.js";
 import { createInstallerHand } from "./a8-installation-hand.js";
@@ -19,6 +20,7 @@ export default function planA6(ctx) {
   const CLOUD_ROW = [-5.0, FLOORS[3] - 0.2, 1.0]; // ⑥：一排房间的东头
   const ROOMS = [2, 3].map((fi, j) => ({ fi, j, y: FLOORS[fi], n: fi + 1 }));
   const rowStage = () => !!LIB.plan?.stages?.[LIB.stage]?.row;
+  const roomCount = () => Math.max(1, Math.min(ROOM_MAX, Math.round(LIB.qty?.stats ?? 2)));
   const has = (k) => LIB.installed.has(k);
   const NEW = () => LIB.way === "new"; // 方式二「新装明装盒」（LIB.way 是当前这条方案的装法：只在本条打开时才有意义，用的地方都先判断是不是本条）
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -166,11 +168,12 @@ export default function planA6(ctx) {
   const PLATE = mat("#efe9dc", { rough: 0.55 }), BOXM = mat("#2a2d31", { rough: 0.8 });
   const WIRES = [["#8b4a1c", -0.022, 0.012], ["#2a5bd7", 0, 0.012], ["#d73a2a", 0.022, 0.012], ["#e0b21a", -0.022, -0.012], ["#2f9e44", 0, -0.012], ["#e9e9e9", 0.022, -0.012]]; // L、N、高、中、低、水阀
   const OLD_SET = [{ set: 16, fan: "高" }, { set: 24, fan: "中" }];
-  const FX_SET = [{ set: 26, fan: "自动", room: 22 }, null]; // ⑤ 之后：3F 26 ℃ 自动；4F 远程关掉
-  const PRE_SET = [{ set: 16, fan: "高", room: 22 }, { set: 24, fan: "中", room: 25 }]; // 刚换上时先沿用原来的设定
+  const FX_SET = [{ set: 26, fan: "自动", room: 27 }, null]; // ⑤ 之后：有人房 26 ℃ 自动并继续运行；其余空房远程关掉
+  const PRE_SET = [{ set: 16, fan: "高", room: 27 }, { set: 24, fan: "中", room: 25 }]; // 刚换上时先沿用原来的设定
 
   const R = ROOMS.map(({ fi, j, y, n }) => {
     const r = { j, y, n, uRm: 0, uF: 0, uNb: 0, uNt: 0 };
+    const roomItem = (key, ...objects) => item(() => j < roomCount() && !rowStage() && (typeof key === 'function' ? key() : has(key)), [M], ...objects);
     // 原来的普通温控器：拆的那一步往前拔出来、往下落，然后收起
     const old = new THREE.Group();
     old.position.set(TX, y + TY, TZ);
@@ -214,7 +217,7 @@ export default function planA6(ctx) {
     anim(`f${j + 1}`, [M], (u) => (r.uF = u), 0.9);
     if (r.g) {
       r.g.userData.equipmentName = 'F16G 温控器';
-      Object.assign(r.g.userData, { lib: [M], when: () => has(`w${j + 1}`) && !NEW() && !rowStage(), lift: 0.12 }); // 方式二不用这一台（另有一台装在明装盒上）
+      Object.assign(r.g.userData, { lib: [M], when: () => j < roomCount() && has(`w${j + 1}`) && !NEW() && !rowStage(), lift: 0.12 }); // 方式二不用这一台（另有一台装在明装盒上）
       r.scr = screenOf(r.g);
       r.tip = new V3(TX, y + TY + 0.115, TZ + 0.03); // 上云起点：F16G 机身正上方（波纹不盖屏幕）
     }
@@ -238,38 +241,38 @@ export default function planA6(ctx) {
     // F16G（方式二专用的一台，中心对着原 86 盒的高度）：接线那一步出现在明装盒前面 14 厘米，装上那一步推到明装盒上
     r.gN = X.piece("F16G");
     r.gN.userData.equipmentName = 'F16G 温控器';
-    Object.assign(r.gN.userData, { lib: [M], libOnly: true, when: () => has(`w${k}`) && NEW() && !rowStage(), lift: 0.12 });
+    Object.assign(r.gN.userData, { lib: [M], libOnly: true, when: () => j < roomCount() && has(`w${k}`) && NEW() && !rowStage(), lift: 0.12 });
     r.gN.position.set(XB, y + TY - HALF, ZN);
     r.gN.add(X.product("F16G", 1.6));
     r.scrN = screenOf(r.gN);
     r.tipN = new V3(XB, y + TY - HALF + 0.115, ZN + 0.03);
     // ② 墙上的预留位：一圈和明装盒一样大的绿色虚线框
-    item("nSpot", [M], dashedBox(world, [XB - BW / 2, y + TY - BW / 2, WZ], [XB + BW / 2, y + TY + BW / 2, WZ + BD], { t: 0.005, pitch: 0.03 }));
+    roomItem("nSpot", dashedBox(world, [XB - BW / 2, y + TY - BW / 2, WZ], [XB + BW / 2, y + TY + BW / 2, WZ + BD], { t: 0.005, pitch: 0.03 }));
     // 牌子
     const at = (dx, dy) => [TX + dx, y + TY + dy, -2.9];
-    item("feel", [M], X.tag(world, j ? `4F 今天没人住 · 风盘还 <b>${OLD_SET[1].set} ℃ · ${OLD_SET[1].fan}速</b> 开着` : `客人把普通温控器拧到 <b>${OLD_SET[0].set} ℃ · ${OLD_SET[0].fan}速</b>`, at(0, 0.17), "tag tag-main tag-lib tag-warn"));
+    roomItem("feel", X.tag(world, j ? `4F 今天没人住 · 风盘还 <b>${OLD_SET[1].set} ℃ · ${OLD_SET[1].fan}速</b> 开着` : `客人把普通温控器拧到 <b>${OLD_SET[0].set} ℃ · ${OLD_SET[0].fan}速</b>`, at(0, 0.17), "tag tag-main tag-lib tag-warn"));
     const NOTE = "tag tag-main tag-lib tag-note", TGM = "tag tag-main tag-lib";
     // ② 已有什么：方式一「F16G 直接换上去」；方式二 86 盒不动、旁边留着装明装盒的位置
-    if (!j) item(() => has("has86") && !NEW(), [M], X.tag(world, `<b>已有：旧温控器后面的 86 盒 + 原来的线</b><br>电源 L / N · 风机高 / 中 / 低 · 水阀<br>核对版本、供电和负载后，复用合格原线`, at(-0.36, 0.0), NOTE));
-    if (!j) item(() => has("has86") && NEW(), [M], X.tag(world, `<b>已有：旧温控器后面的 86 盒 + 原来的线</b><br>电源 L / N · 风机高 / 中 / 低 · 水阀<br>86 盒不动，线引到旁边新装的明装盒`, at(0.02, -0.18), NOTE));
-    if (!j) item(() => has("nSpot"), [M], X.tag(world, `<b>预留</b> · 飞奕明装盒装这里（旧温控器旁边的墙面）`, at(-DX, 0.14), NOTE));
+    if (!j) roomItem(() => has("has86") && !NEW(), X.tag(world, `<b>已有：旧温控器后面的 86 盒 + 原来的线</b><br>电源 L / N · 风机高 / 中 / 低 · 水阀<br>核对版本、供电和负载后，复用合格原线`, at(-0.36, 0.0), NOTE));
+    if (!j) roomItem(() => has("has86") && NEW(), X.tag(world, `<b>已有：旧温控器后面的 86 盒 + 原来的线</b><br>电源 L / N · 风机高 / 中 / 低 · 水阀<br>86 盒不动，线引到旁边新装的明装盒`, at(0.02, -0.18), NOTE));
+    if (!j) roomItem(() => has("nSpot"), X.tag(world, `<b>预留</b> · 飞奕明装盒装这里（旧温控器旁边的墙面）`, at(-DX, 0.14), NOTE));
     // ④ 拆下旧温控器以后：86 盒里原来的线（方式一到接线为止；方式二到装明装盒为止）
-    item(() => has(`rm${k}`) && !has(NEW() ? `nb${k}` : `w${k}`) && r.uRm > 0.9, [M], X.tag(world, `86 盒里原来的线：电源 L / N · 风机高 / 中 / 低 · 水阀`, at(0, -0.14), TGM));
-    item(() => has(`w${k}`) && !has(`f${k}`) && !NEW(), [M], X.tag(world, `原来的线接到 F16G 对应的端子`, at(0, -0.14), TGM));
-    item(() => has(`w${k}`) && !has(`f${k}`) && NEW(), [M], X.tag(world, `原来的线接到 F16G 对应的端子`, at(-DX, -0.14), TGM));
+    roomItem(() => has(`rm${k}`) && !has(NEW() ? `nb${k}` : `w${k}`) && r.uRm > 0.9, X.tag(world, `86 盒里原来的线：电源 L / N · 风机高 / 中 / 低 · 水阀`, at(0, -0.14), TGM));
+    roomItem(() => has(`w${k}`) && !has(`f${k}`) && !NEW(), X.tag(world, `原来的线接到 F16G 对应的端子`, at(0, -0.14), TGM));
+    roomItem(() => has(`w${k}`) && !has(`f${k}`) && NEW(), X.tag(world, `原来的线接到 F16G 对应的端子`, at(-DX, -0.14), TGM));
     // ④ 方式二：装空的明装盒、线槽引线 + 盖盲板
-    item(() => NEW() && stepIs(`nb${k}`), [M], X.tag(world, `<b>飞奕明装盒</b> · 先装空盒（辅材）· 侧面贴飞奕标`, at(-DX, 0.14), NOTE));
-    item(() => NEW() && stepIs(`nt${k}`), [M], X.tag(world, `原 86 盒<b>盖盲板</b> · 线经<b>明装线槽</b>引到明装盒`, at(-0.03, -0.13), NOTE));
-    item(() => has("f16rule") && !NEW(), [M], X.tag(world, `<b>F16G × 1</b> · 每个原温控器一个`, at(0, 0.17), "tag tag-main tag-lib tag-rule"));
-    item(() => has("f16rule") && NEW(), [M], X.tag(world, `<b>F16G × 1</b> · 每个原温控器一个`, at(-DX, 0.11), "tag tag-main tag-lib tag-rule"));
+    roomItem(() => NEW() && stepIs(`nb${k}`), X.tag(world, `<b>飞奕明装盒</b> · 先装空盒（辅材）· 侧面贴飞奕标`, at(-DX, 0.14), NOTE));
+    roomItem(() => NEW() && stepIs(`nt${k}`), X.tag(world, `原 86 盒<b>盖盲板</b> · 线经<b>明装线槽</b>引到明装盒`, at(-0.03, -0.13), NOTE));
+    roomItem(() => has("f16rule") && !NEW(), X.tag(world, `<b>F16G × 1</b> · 每个原温控器一个`, at(0, 0.17), "tag tag-main tag-lib tag-rule"));
+    roomItem(() => has("f16rule") && NEW(), X.tag(world, `<b>F16G × 1</b> · 每个原温控器一个`, at(-DX, 0.11), "tag tag-main tag-lib tag-rule"));
     const recOn = () => has("f16rec") && !(LIB.stage === 3 && (LIB.tourI ?? 0) > 0); // ③ 拉远看两间房时收起，免得和配套牌叠在一起
-    if (!j) item(() => recOn() && !NEW(), [M], X.tag(world, `<b>F16G 4G 温控器</b><br>控风盘高 / 中 / 低速和水阀<br>装在原来的 86 盒里 · 自带 4G 上云`, at(-0.36, 0.0), "tag tag-main tag-lib tag-note tag-rec"));
-    if (!j) item(() => recOn() && NEW(), [M], X.tag(world, `<b>F16G 4G 温控器</b><br>控风盘高 / 中 / 低速和水阀<br>装在新加的飞奕明装盒上 · 自带 4G 上云`, at(-DX, -0.19), "tag tag-main tag-lib tag-note tag-rec"),
+    if (!j) roomItem(() => recOn() && !NEW(), X.tag(world, `<b>F16G 4G 温控器</b><br>控风盘高 / 中 / 低速和水阀<br>装在原来的 86 盒里 · 自带 4G 上云`, at(-0.36, 0.0), "tag tag-main tag-lib tag-note tag-rec"));
+    if (!j) roomItem(() => recOn() && NEW(), X.tag(world, `<b>F16G 4G 温控器</b><br>控风盘高 / 中 / 低速和水阀<br>装在新加的飞奕明装盒上 · 自带 4G 上云`, at(-DX, -0.19), "tag tag-main tag-lib tag-note tag-rec"),
       X.tag(world, `原 86 盒<b>盖盲板</b> · 线经<b>明装线槽</b>引到明装盒`, at(0.03, 0.13), NOTE));
     // ⑤ 每间房的状态牌（文字随时间变）：跟着 F16G 走，两种装法各一块
     r.st = [X.tag(world, "", at(0, 0.17), TGM), X.tag(world, "", at(-DX, 0.11), TGM)];
-    item(() => LIB.fx && !NEW(), [M], r.st[0]);
-    item(() => LIB.fx && NEW(), [M], r.st[1]);
+    roomItem(() => LIB.fx && !NEW(), r.st[0]);
+    roomItem(() => LIB.fx && NEW(), r.st[1]);
     // 上云：F16G 正面 → 云平台（⑥ 那一块由一排房间自己画）；两种装法各一套，从各自那台 F16G 出发
     const mkSig = (tip) => ({
       wv: waves(SIG, tip.toArray(), { size: 0.11 }),
@@ -278,8 +281,8 @@ export default function planA6(ctx) {
     });
     const sigs = [r.tip ? mkSig(r.tip) : null, mkSig(r.tipN)];
     r.sig = (dt, on, fx, t, neu) => {
-      const upOn = on && has("cloud") && !rowStage() && (!fx || t < 1.3); // ⑤ 指令下发以后镜头凑近温控器，上云线收起
-      const dnOn = on && fx && LIB.stage !== 5 && t > 1.3 && t < 2.8;
+      const upOn = on && j < roomCount() && has("cloud") && !rowStage() && (!fx || t < 1.3); // ⑤ 指令下发以后镜头凑近温控器，上云线收起
+      const dnOn = on && j < roomCount() && fx && LIB.stage !== 5 && t > 1.3 && t < 2.8;
       sigs.forEach((S, i) => {
         if (!S) return;
         const mine = i === (neu ? 1 : 0);
@@ -298,7 +301,7 @@ export default function planA6(ctx) {
   item(() => LIB.installed.has("cloud") && tour0() && LIB.stage !== 5, [M], cloud);
   // 两块牌子都在云的上方（放下面会压到 4F 客房的状态牌）
   // ⑤ 巡看到 4F：风盘旁边一块「风盘已停」
-  item(() => LIB.fx && cloudFrame(47, LIB.fxT, plan.fx.dur).action >= .5 && LIB.tourI === 2, [M], X.tag(world, `风盘已停 · 空房不再白开`, [-5.55, FLOORS[3] + 2.3, -2.4], "tag tag-main tag-lib tag-cmd"));
+  item(() => roomCount() > 1 && !rowStage() && LIB.fx && cloudFrame(47, LIB.fxT, plan.fx.dur, LIB.qty).action >= .5 && LIB.tourI === 2, [M], X.tag(world, `风盘已停 · 空房不再白开`, [-5.55, FLOORS[3] + 2.3, -2.4], "tag tag-main tag-lib tag-cmd"));
 
   // ⑥ 一排房间：每间一台风盘 + 一台 F16G（墙上 86 盒），头上一块「房间 n · F16G × 1」
   //   每间房两套，按装法只显示一套：方式一 F16G 在原 86 盒的位置；方式二 原 86 盒盖盲板 + 明装线槽 + 明装盒，F16G 在明装盒上
@@ -308,9 +311,9 @@ export default function planA6(ctx) {
     count: () => LIB.qty?.stats ?? 2,
     active: () => true,
     show: index => rowStage() || index >= 2,
-    linked: () => has('cloud'),
-    fit: (g, sx, bx) => {
-      ceilingFcu(g, [bx + 2.6, 0.03, -2.65]);
+    linked: () => has('cloud') && LIB.stage !== 5,
+    fit: (g, sx, bx, index) => {
+      const fcu = roomFanCoil(X, g, [bx + 2.6, 0.03, -2.65], index);
       const o = new THREE.Group(), nw = new THREE.Group();
       g.add(o, nw);
       const d = X.product("F16G", 1.6);
@@ -330,8 +333,9 @@ export default function planA6(ctx) {
       parts.cyl([0, .04, .045], .038, .017, '#7f8982', { axis: 'z', seg: 24 });
       parts.box([0, .105, .04], [.1, .018, .006], '#78877a');
       parts.build(old);
-      rowVar.push([o, nw, old]);
-      return { label: () => LIB.stage >= 5 || LIB.stage === 3 || has('f2') ? 'F16G × 1' : '原温控器 × 1', tip: [sx, TY + 0.08, -2.9] };
+      const room = { g, originalMount: o, surfaceMount: nw, old, controls: [d, d2], screens: [screenOf(d), screenOf(d2)], fcu, state: '' };
+      rowVar.push(room);
+      return { label: () => room.state, tip: [sx, TY + 0.08, -2.9] };
     },
     more: (n) => `另有 <b>${n}</b> 个原温控器（画面只画 ${ROOM_MAX} 间房，清单照填的数）`,
   });
@@ -375,13 +379,17 @@ export default function planA6(ctx) {
 
   const ALL = ["rm1", "w1", "f1", "rm2", "w2", "f2"];
   const ALLN = ["rm1", "nb1", "nt1", "w1", "f1", "rm2", "nb2", "nt2", "w2", "f2"];
-  const cloudStep = { text: "上云：两台 F16G 自带 4G，连到飞奕云平台", show: ["cloud", "f16rule"], cam: "b6up", doors: [] }; // f16rule：拉远时标出两台 F16G 在哪
+  const cloudStep = { text: "上云：各房 F16G 自带 4G，连到飞奕云平台", show: ["cloud", "f16rule"], cam: "b6up", doors: [] }; // f16rule：拉远时标出 F16G 在哪
   const tour5 = () => [{ label: "平台 → 全部客房", cam: "b6up", hold: 3.4 }];
   plan = {
     v2: true,
     mode: M,
     line: 47,
-    cloudAnchors: () => ({ sensor: NEW() ? R[1].gN : R[1].g, gateway: NEW() ? R[1].gN : R[1].g, controller: NEW() ? R[1].gN : R[1].g, equipment: [-5.55, FLOORS[3] + 2.3, -2.4] }),
+    cloudAnchors: () => {
+      const index = Math.min(1, roomCount() - 1);
+      const controller = rowStage() ? rowVar[index].controls[NEW() ? 1 : 0] : NEW() ? R[index].gN : R[index].g;
+      return { sensor: controller, gateway: controller, controller, equipment: rowStage() ? rowVar[index].fcu.g : ctx.FCUS[index].g };
+    },
     item: "风盘",
     cloudAt: CLOUD_A,
     roles: { F16G: "换掉原来的普通温控器：控风盘高 / 中 / 低速和水阀，自带 4G 上云，平台远程看、远程改。方式一装回原来的 86 盒，方式二装在旁边新加的飞奕明装盒上" },
@@ -466,7 +474,7 @@ export default function planA6(ctx) {
     }
     const st = LIB.plan?.stages?.[LIB.stage];
     const fx = on && LIB.fx, t = LIB.fxT;
-    const cloudState = fx ? cloudFrame(47, t, plan.fx.dur) : null;
+    const cloudState = fx ? cloudFrame(47, t, plan.fx.dur, LIB.qty) : null;
     const after = fx && cloudState.action >= .5;
     // main.js 的自动插拔卡：本条里先停住（插着），⑤ 远程关机后借它把 4F 风盘停下；离开本条恢复
     if (on) (CARD.timer = 0), (CARD.in = !after), (held = true);
@@ -476,7 +484,7 @@ export default function planA6(ctx) {
     if (t4 && on !== f16TagHidden) (t4.userData.hidden = on), (f16TagHidden = on);
     for (const r of R) {
       const k = r.j + 1, rm = has(`rm${k}`), w = has(`w${k}`), f = has(`f${k}`), nt = has(`nt${k}`);
-      const live = on && !rowStage() && r.j < (LIB.qty?.stats ?? 2);
+      const live = on && !rowStage() && r.j < roomCount();
       const amount = key => !has(key) ? 0 : !activeStep?.show.includes(key) ? 1 : r.j ? (progress >= 0.88 ? 1 : 0) : progress;
       r.uRm = amount(`rm${k}`);
       r.uF = amount(`f${k}`);
@@ -527,11 +535,18 @@ export default function planA6(ctx) {
         }
       }
     }
-    for (const [originalMount, surfaceMount, old] of rowVar) {
+    for (const [index, room] of rowVar.entries()) {
+      const { originalMount, surfaceMount, old, screens, fcu } = room;
       const installed = LIB.stage >= 5 || LIB.stage === 3 || has('f2');
       originalMount.visible = installed && !neu;
       surfaceMount.visible = installed && neu;
       old.visible = !installed;
+      const face = after ? (index ? null : FX_SET[0]) : PRE_SET[index ? 1 : 0];
+      const live = on && index < roomCount() && (rowStage() || index >= 2);
+      for (const screen of screens) screen.draw(face, installed && on);
+      fcu.tick(dt, live && !!face, after ? .6 : index ? .75 : 1);
+      const device = installed ? 'F16G × 1' : '原温控器 × 1';
+      room.state = `${device}<br>${index ? '空房' : '有人房'} · ${face ? `${face.set} ℃ · 运行<br>${face.fan}${face.fan === '自动' ? '风速' : '速'} · 水阀开` : '已停风 · 已关阀'}`;
     }
     cloud.position.copy(CLOUDV);
     const s = st?.cloudScale ?? 1;

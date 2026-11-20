@@ -1,9 +1,9 @@
 import { cabinetBom, cabinetProducts } from '../../data/cabinet-config.js';
 
 const mechanicalSteps = [
-  { text: '在首台外机进风侧固定基础与外挂支架；其余外机同一步同步完成，保留检修和进风间距。', show: ['support'], cam: 'first', doors: [], duration: 2.8 },
+  { text: '核定外机基础和湿帘标高，让集水槽高于水箱最高工作液位；固定外挂支架，保留检修和进风间距。示例抬高 0.5 m，实际按荷载、坡度和排水设计。', show: ['support'], cam: 'first', doors: [], duration: 2.8 },
   { text: '吊带托住湿帘框，向支架靠拢、落入承托后固定；布水管在顶部，集水槽在底部，不遮挡顶部排风。', show: ['pad'], cam: 'first', doors: [], duration: 3.6 },
-  { text: '安放本机循环水箱与卧式供水泵，吸入口接水箱、出口接布水管；湿帘余水从低位回到水箱。', show: ['station'], cam: 'water', doors: [], duration: 3.8 },
+  { text: '安放循环水箱与卧式供水泵，吸入口接水箱、出口接布水管；余水从高集水槽沿下坡管进入水箱液位上方，保持重力回水水头。', show: ['station'], cam: 'water', doors: [], duration: 3.8 },
   { text: '按 PPT 第 7 页安装浮球液位检测；水箱半透明以显示浮球位置。阀门、过滤与环境测点按图就位，联锁和信号接口待深化。', show: ['safety'], cam: 'water', doors: [], duration: 3.8 },
 ];
 
@@ -51,9 +51,9 @@ function plan(seq, line, name, kind, share) {
       ['湿帘 / 水处理 / 水箱 / 循环水泵', '按设计', 'PPT 系统构成；集中或分组供水需设计'],
       ['电动阀 / 过滤器 / 压力表', '按水路', '工程建议；机械压力表不提供控制信号'],
       ['浮球液位 / 室外温湿度测点', '按点表', '浮球来自 PPT 第 7 页；型号、数量和接口未定'],
-      [heatpump ? '机组通信接口' : 'A02FG 网关', '待核定', heatpump ? '风冷热泵协议另行选型' : '用户指定，协议与点表待核定'],
-      ['FQ11', 1, '本地逻辑与统一上云，I/O 不独立接入平台；按点表核定容量'],
-      ...cabinetBom(line),
+      [heatpump ? '机组通信接口' : 'A02FG', quantities.cabinets ?? 1, heatpump ? '示意每柜一个接口；风冷热泵协议和型号另行选型' : '示意每柜一个，用户指定；协议、点表与总线容量待核定'],
+      ['FQ11', quantities.cabinets ?? 1, '示意每柜一个，本地逻辑与统一上云，I/O 不独立接入平台；按点表核定容量'],
+      ...cabinetBom(line, quantities.cabinets ?? 1),
     ],
   };
 }

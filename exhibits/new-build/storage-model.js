@@ -52,11 +52,7 @@ function marker(parent, message, position, width = 2.8) {
   return { object, update };
 }
 
-function route(parent, points, color, radius = .075) {
-  const result = group(parent, 'connected-pipe');
-  pipe(result, points, radius, color).material = mat(color, { metal: .16, rough: .4 });
-  const path = new THREE.CurvePath();
-  points.slice(1).forEach((coordinate, index) => path.add(new THREE.LineCurve3(vector(points[index]), vector(coordinate))));
+function pipeFlow(result, path, radius) {
   const dots = Array.from({ length: 7 }, () => {
     const dot = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.16, 10, 8), new THREE.MeshBasicMaterial({ color: '#d7fbff', transparent: true, opacity: .85, depthWrite: false }));
     result.add(dot);
@@ -67,6 +63,30 @@ function route(parent, points, color, radius = .075) {
     const progress = ((time * .13 + index / dots.length) % 1 + 1) % 1;
     if (active) dot.position.copy(path.getPointAt(reverse ? 1 - progress : progress));
   }); } };
+}
+
+function route(parent, points, color, radius = .075, name = 'connected-pipe') {
+  const result = group(parent, name);
+  const mesh = pipe(result, points, radius, color);
+  mesh.material = mat(color, { metal: .16, rough: .4 });
+  return pipeFlow(result, mesh.geometry.parameters.path, radius);
+}
+
+function iceCoil(parent) {
+  const result = group(parent, 'ice-bank-and-glycol-coil');
+  const helix = Array.from({ length: 401 }, (_, index) => {
+    const angle = Math.PI / 2 + index / 400 * Math.PI * 20;
+    return new THREE.Vector3(.58 * Math.cos(angle), 2.4 - index / 400 * 1.78, .58 * Math.sin(angle));
+  });
+  const path = new THREE.CurvePath();
+  path.add(new THREE.LineCurve3(vector([0, 2.4, 1.09]), helix[0]));
+  path.add(new THREE.CatmullRomCurve3(helix));
+  path.add(new THREE.LineCurve3(helix.at(-1), vector([0, .62, 1.09])));
+  const coil = new THREE.Mesh(new THREE.TubeGeometry(path, 720, .025, 8, false), mat('#b3a4d2', { metal: .65, rough: .35 }));
+  coil.name = 'continuous-glycol-coil';
+  result.add(coil);
+  const iceMass = cyl(result, .65, 1.9, [0, 1.5, 0], mat('#b0ecf4', { transparent: true, opacity: .36, rough: .22 }), { segments: 40 });
+  return { result, iceMass, flow: pipeFlow(result, path, .025) };
 }
 
 export async function buildStorageModel(X) {
@@ -90,6 +110,10 @@ export async function buildStorageModel(X) {
     object.material = Array.isArray(object.material) ? object.material.map(refine) : refine(object.material);
   }));
   const machineLabel = marker(root, '原主机 · 峰时直接供冷', [-4.15, 2.3, -1.2], 3.2);
+  const icePlant = group(root, 'ice-specific-hydraulics');
+  const lowTemperatureMachine = chiller(icePlant, [-3.8, .14, -4.5], { length: 3, color: '#7796b4' });
+  lowTemperatureMachine.g.name = 'low-temperature-ice-chiller';
+  const icePlantLabel = marker(icePlant, '低温制冰主机 · 工况待选型', [-3.8, 2.25, -4.5], 3.2);
   const foundation = group(root, 'storage-foundations');
   const tankHolder = group(root, 'installed-storage-tank', [0, .18, -.75]);
   box(foundation, [1.95, .18, 2.1], [0, .09, -.75], M.conc);
@@ -103,17 +127,11 @@ export async function buildStorageModel(X) {
     const disc = cyl(stored, .75, .205, [0, .55 + index * .205, 0], mat(index < 6 ? '#44bfe5' : '#dc9c55', { transparent: true, opacity: .72, rough: .4 }), { segments: 40 });
     return disc;
   });
-  const ice = group(tankHolder, 'ice-bank-and-glycol-coil');
-  for (let turn = 0; turn < 10; turn++) {
-    const coil = new THREE.Mesh(new THREE.TorusGeometry(.58, .025, 8, 40), M.steel);
-    coil.rotation.x = Math.PI / 2;
-    coil.position.y = .62 + turn * .18;
-    ice.add(coil);
-  }
-  cyl(ice, .65, 1.9, [0, 1.5, 0], mat('#b0ecf4', { transparent: true, opacity: .5, rough: .22 }), { segments: 40 });
+  const iceBanks = [iceCoil(tankHolder)];
   const copies = [1, 2].map(index => {
     const holder = group(root, 'additional-storage-tank', [index * 2.3, .18, -3.9]);
     holder.add(tankAsset.scene.clone(true));
+    iceBanks.push(iceCoil(holder));
     box(holder, [1.95, .18, 2.1], [0, -.09, 0], M.conc);
     const branches = group(holder, 'connected-storage-branches');
     holder.userData.branchFlows = [];
@@ -169,13 +187,55 @@ export async function buildStorageModel(X) {
   const dischargeSupply = route(hydraulics, [[1, .8, .34], [1, .58, 1.7], pumpInlet], '#358cdb');
   const pumpOutlet = route(hydraulics, [pumpDischarge, [pumpDischarge[0], 1.1, 1.7], [3.29, 1.1, 1.7], [3.29, .44, 0]], '#358cdb');
   const dischargeReturn = route(hydraulics, [[2.81, 1.35, 0], [1.2, 1.35, 0], [1.2, 2.58, .34]], '#e49a58');
+  // Ice storage is a closed antifreeze circuit. Charging goes through the
+  // separate low-temperature machine; discharging goes through the plate HX.
+  // The building water remains on the opposite side of the exchanger.
+  const glycol = group(hydraulics, 'antifreeze-charge-discharge-circuit');
+  const coldGlycol = '#7162ba', warmGlycol = '#b381bd';
+  const glycolLower = [1, .8, .34], glycolUpper = [1.35, 2.58, -2.4];
+  const pumpTee = [3.29, 1.1, 1.7];
+  const glycolPumpIn = route(glycol, [glycolLower, [1, .58, 1.7], pumpInlet], coldGlycol, .065, 'glycol-pump-inlet');
+  const glycolMeterCenter = [2.94, 1.1, 1.7];
+  const glycolPumpOut = route(glycol, [pumpDischarge, [pumpDischarge[0], 1.1, 1.7], [2.74, 1.1, 1.7]], coldGlycol, .065, 'glycol-pump-outlet');
+  const glycolMeterOut = route(glycol, [[3.14, 1.1, 1.7], pumpTee], coldGlycol, .065, 'glycol-meter-outlet');
+  const lowIn = lowTemperatureMachine.ports.evapIn, lowOut = lowTemperatureMachine.ports.evapOut;
+  const glycolChargeIn = route(glycol, [pumpTee, [3.29, 1.1, 2.45], [-1.35, 1.1, 2.45], [-1.35, .38, 2.45], [-1.35, .38, -3.35], [-5.6, .38, -3.35], [-5.6, lowIn[1], -3.35], [-5.6, lowIn[1], lowIn[2]], lowIn], warmGlycol, .065, 'glycol-charge-to-chiller');
+  const glycolChargeOut = route(glycol, [lowOut, [-5.8, lowOut[1], lowOut[2]], [-5.8, 2.58, lowOut[2]], [-5.8, 2.58, -2.4], glycolUpper], coldGlycol, .065, 'glycol-charge-from-chiller');
+  const glycolDischargeIn = route(glycol, [pumpTee, [3.29, 1.1, 0], [3.29, .44, 0]], coldGlycol, .065, 'glycol-discharge-to-exchanger');
+  const glycolDischargeOut = route(glycol, [[2.81, 1.35, 0], [2.81, 2.58, 0], [1.35, 2.58, 0], glycolUpper], warmGlycol, .065, 'glycol-discharge-from-exchanger');
+  const glycolMainSupply = route(glycol, [glycolUpper, [1.35, 2.58, .34], [0, 2.58, .34]], coldGlycol, .065, 'glycol-tank-1-supply');
+  const glycolMainReturn = route(glycol, [[0, .8, .34], glycolLower], warmGlycol, .065, 'glycol-tank-1-return');
+  const glycolTankBranches = copies.map((copy, index) => {
+    const horizontal = copy.position.x;
+    return {
+      supply: route(glycol, [[horizontal, 2.58, -2.4], [horizontal, 2.58, -2.81]], coldGlycol, .055, `glycol-tank-${index + 2}-supply`),
+      returning: route(glycol, [[horizontal, .8, -2.81], [horizontal, .8, -2.4]], warmGlycol, .055, `glycol-tank-${index + 2}-return`),
+    };
+  });
+  const glycolHeaders = [2, 3].map(count => ({
+    supply: route(glycol, [glycolUpper, [(count - 1) * 2.3, 2.58, -2.4]], coldGlycol, .065, `glycol-${count}-tank-supply-header`),
+    returning: route(glycol, [[(count - 1) * 2.3, .8, -2.4], [1, .8, -2.4], glycolLower], warmGlycol, .065, `glycol-${count}-tank-return-header`),
+  }));
+  const glycolValves = [
+    { position: [1.8, 1.1, 2.45], charge: true },
+    { position: [-4.8, 2.58, -2.4], charge: true },
+    { position: [3.29, 1.1, .9], charge: false, rotate: true },
+    { position: [2.0, 2.58, 0], charge: false },
+  ].map(definition => {
+    const holder = group(glycol, definition.charge ? 'ice-charge-isolation-valve' : 'ice-discharge-isolation-valve', definition.position);
+    holder.rotation.y = definition.rotate ? Math.PI / 2 : 0;
+    detailPart(holder, 'MotorizedGlobeValve', { scale: .68 });
+    const indicator = box(holder, [.04, .012, .004], [0, .226, .051], mat('#359788', { rough: .5 }));
+    return { ...definition, holder, indicator };
+  });
+  const glycolLabel = marker(glycol, '紫：防冻液闭环 · 板换隔离末端水', [2.25, 3.15, .3], 3.7);
   const load = group(root, 'building-cooling-load', [5.25, 0, -.6]);
   box(load, [1.4, 1.95, 1.2], [0, .98, 0], M.panel);
   for (let index = 0; index < 12; index++) box(load, [1.15, .028, .04], [0, .8 + index * .073, .62], M.dark);
   const loadLabel = marker(root, '建筑末端负荷', [5.2, 2.35, -.6], 1.9);
   const secondarySupply = route(hydraulics, [[3.29, .44, -1], [3.8, .44, -1], [3.8, .44, -1.45], [5.25, .44, -1.45], [5.25, .44, -.6]], '#358cdb');
   const secondaryReturn = route(hydraulics, [[5.25, 1.35, -.6], [5.25, 1.35, -1.7], [2.81, 1.35, -1.7], [2.81, 1.35, -1]], '#e49a58');
-  const existingSupply = route(root, [machine.ports.evapOut, [machine.ports.evapOut[0], .8, -2.2], [5.25, .8, -2.2], [5.25, .44, -.6]], '#358cdb');
+  const existingSupply = route(root, [machine.ports.evapOut, [machine.ports.evapOut[0], 1.9, machine.ports.evapOut[2]], [machine.ports.evapOut[0], 1.9, -2.2], [6.2, 1.9, -2.2], [6.2, 1.9, -.6], [6.2, .44, -.6], [5.25, .44, -.6]], '#358cdb');
   const existingReturn = route(root, [[5.25, 1.35, -.6], [5.25, 1.35, -2.5], [machine.ports.evapIn[0] - .3, 1.35, -2.5], [machine.ports.evapIn[0] - .3, machine.ports.evapIn[1], machine.ports.evapIn[2]], machine.ports.evapIn], '#e49a58');
   const valveGroups = [[-2.1, .8, .34], [1.35, .58, 1.7]].map(position => {
     const holder = group(hydraulics, 'motorised-switching-valve', position);
@@ -253,10 +313,10 @@ export async function buildStorageModel(X) {
   const cabinetCopies = sceneCopies(root, 'storage-control-cabinets', () => [cabinet.g]);
   const frame = (minimum, maximum, direction = [.25, .5, 1]) => () => ({ box: new THREE.Box3(vector(minimum), vector(maximum)), dir: direction, pad: 1.06 });
   const views = {
-    overview: () => frame([-6.2, 0, copies.some(copy => copy.visible) ? -5.1 : -2.7], [6, 4.3, 2.8 + cabinetCopies.copies.filter(copy => copy.holder.visible).length * 1.6], [.24, .55, 1])(),
+    overview: () => frame([-6.2, 0, icePlant.visible ? -5.8 : copies.some(copy => copy.visible) ? -5.1 : -2.7], [6, 4.3, 2.8 + cabinetCopies.copies.filter(copy => copy.holder.visible).length * 1.6], [.24, .55, 1])(),
     foundation: frame([-1.4, 0, -2], [1.4, .6, .7], [.3, .8, 1]),
     tank: frame([-1.4, 0, -1.8], [1.4, 4.8, .7], [.35, .32, 1]),
-    hydraulics: frame([-.5, .2, -.3], [3.85, 3, 2.2], [.5, .45, 1]),
+    hydraulics: () => icePlant.visible ? frame([-6, .15, -5.4], [5.6, 3.3, 2.65], [.35, .65, 1])() : frame([-.5, .2, -.3], [3.85, 3, 2.2], [.5, .45, 1])(),
     sensors: frame([-3.6, .4, -1.2], [1.7, 3.1, 2], [-.4, .3, 1]),
     cabinet: frame([-3.7, .15, 1.8], [-2.1, 2.3, 2.35], [.15, .2, 1]),
   };
@@ -288,14 +348,29 @@ export async function buildStorageModel(X) {
     tankLabel.update(isIce ? '冰蓄冷 · 盘管相变储冷' : '水蓄冷 · 上温下冷');
     hydraulics.visible = hydraulicProgress > 0 && !cabinetDetail;
     hydraulics.position.y = (1 - hydraulicProgress) * .35;
+    icePlant.visible = isIce && hydraulics.visible;
+    icePlant.position.y = hydraulics.position.y;
+    icePlantLabel.object.visible = !detail;
+    glycol.visible = isIce;
+    glycolLabel.object.visible = !detail;
+    const waterRoutes = [chargeSupply, chargeReturn, meteredReturn, tankSupply, tankReturn, dischargeSupply, pumpOutlet, dischargeReturn];
+    waterRoutes.forEach(entry => { entry.result.visible = !isIce; });
     valveGroups.forEach((entry, index) => {
+      entry.holder.visible = !isIce;
       const opened = !isEffect || dispatched && (day ? index === 1 : index === 0);
       entry.indicator.material.color.set(opened ? '#34a794' : '#c38d4d');
       entry.indicator.position.x = opened ? .018 : -.018;
     });
     sensors.visible = sensorProgress > 0 && !cabinetDetail;
-    temperatureSensors.forEach((sensor, index) => { if (index < 3) sensor.position.x = -.8 - (1 - sensorProgress) * .3; else sensor.position.y = (index === 3 ? .68 : 1.45) + (1 - sensorProgress) * .3; });
-    flowmeter.position.y = 1.1 + (1 - sensorProgress) * .3;
+    temperatureSensors.forEach((sensor, index) => {
+      if (index < 3) sensor.position.x = -.8 - (1 - sensorProgress) * .3;
+      else {
+        sensor.position.fromArray(index === 3 ? [1.57, .68, 1.7] : isIce ? [1.35, 2.68, -1.5] : [1.8, 1.45, 0]);
+        sensor.position.y += (1 - sensorProgress) * .3;
+      }
+    });
+    flowmeter.position.fromArray(isIce ? glycolMeterCenter : [-3.12, 1.1, 1.15]);
+    flowmeter.position.y += (1 - sensorProgress) * .3;
     controller.visible = amount('controller') > 0;
     controller.position.z = .03 + (1 - amount('controller')) * .24;
     services.visible = controller.visible;
@@ -309,7 +384,7 @@ export async function buildStorageModel(X) {
     cabinet.g.visible = state.stage > 1;
     cabinet.tag.visible = cabinet.g.visible && !controllerLabel.object.visible;
     const count = state.qty.tanks ?? 1;
-    const rear = count > 1 && tankProgress > .8 ? -5.4 : -3;
+    const rear = isIce && hydraulicProgress > 0 ? -5.8 : count > 1 && tankProgress > .8 ? -5.4 : -3;
     const front = 3 + ((state.qty.cabinets ?? 1) - 1) * 1.6;
     for (const surface of [floor, sideWall]) {
       surface.position.z = (rear + front) / 2;
@@ -318,11 +393,11 @@ export async function buildStorageModel(X) {
     rearWall.position.z = rear + .3;
     copies.forEach((copy, index) => {
       copy.visible = index < count - 1 && tankProgress > .8 && !cabinetDetail;
-      copy.userData.branches.visible = hydraulicProgress > .8;
+      copy.userData.branches.visible = !isIce && hydraulicProgress > .8;
       copy.userData.branchFlows.forEach((branch, branchIndex) => branch.tick(currentTime, isEffect && dispatched, branchIndex === 0 ? day : !day));
     });
     parallelHeaders.forEach((header, index) => {
-      header.visible = count === index + 2 && hydraulicProgress > .8 && !cabinetDetail;
+      header.visible = !isIce && count === index + 2 && hydraulicProgress > .8 && !cabinetDetail;
       header.userData.flows.forEach((branch, branchIndex) => branch.tick(currentTime, isEffect && dispatched, branchIndex === 0 ? day : !day));
     });
     cabinetCopies.update((state.qty.cabinets ?? 1) - 1, index => [0, 0, index * 1.6]);
@@ -333,10 +408,28 @@ export async function buildStorageModel(X) {
       shell.material.depthWrite = !isEffect;
     }
     stored.visible = isEffect && !isIce;
-    ice.visible = isEffect && isIce;
     const reserve = day ? 1 - clamp((operationTime - 3.6) / 4.4) * .55 : .28 + clamp(operationTime / 3.4) * .72;
     strata.forEach((disc, index) => disc.material.color.set(index < reserve * 10 ? '#44bfe5' : '#dc9c55'));
-    ice.scale.setScalar(.7 + reserve * .3);
+    iceBanks.forEach(bank => {
+      bank.result.visible = isIce && isEffect;
+      bank.iceMass.scale.setScalar(.7 + reserve * .3);
+      bank.flow.tick(currentTime, isEffect && isIce && dispatched);
+    });
+    const glycolActive = isEffect && isIce && dispatched;
+    [glycolPumpIn, glycolPumpOut, glycolMeterOut, glycolMainSupply, glycolMainReturn].forEach(entry => entry.tick(currentTime, glycolActive));
+    [glycolChargeIn, glycolChargeOut].forEach(entry => entry.tick(currentTime, glycolActive && !day));
+    [glycolDischargeIn, glycolDischargeOut].forEach(entry => entry.tick(currentTime, glycolActive && day));
+    glycolTankBranches.forEach((entry, index) => {
+      for (const branch of Object.values(entry)) { branch.result.visible = index < count - 1; branch.tick(currentTime, glycolActive); }
+    });
+    glycolHeaders.forEach((entry, index) => {
+      for (const branch of Object.values(entry)) { branch.result.visible = count === index + 2; branch.tick(currentTime, glycolActive); }
+    });
+    glycolValves.forEach(entry => {
+      const opened = isEffect && dispatched && (entry.charge ? !day : day);
+      entry.indicator.material.color.set(opened ? '#34a794' : '#c38d4d');
+      entry.indicator.position.x = opened ? .018 : -.018;
+    });
     chargeSupply.tick(currentTime, isEffect && dispatched && !day);
     chargeReturn.tick(currentTime, isEffect && dispatched && !day);
     meteredReturn.tick(currentTime, isEffect && dispatched && !day);
@@ -347,11 +440,13 @@ export async function buildStorageModel(X) {
     dischargeReturn.tick(currentTime, isEffect && dispatched && day);
     secondarySupply.tick(currentTime, isEffect && dispatched && day);
     secondaryReturn.tick(currentTime, isEffect && dispatched && day);
-    existingSupply.result.visible = state.stage === 1 || isEffect && !dispatched;
-    existingReturn.result.visible = state.stage === 1 || isEffect && !dispatched;
+    existingSupply.result.visible = state.stage === 1 || isEffect && (!dispatched || isIce && !day);
+    existingReturn.result.visible = existingSupply.result.visible;
     existingSupply.tick(performance.now() / 1000, existingSupply.result.visible);
     existingReturn.tick(performance.now() / 1000, existingReturn.result.visible);
-    machineLabel.update(isEffect && !dispatched ? '等待云端排程 · 主机原路供冷' : isEffect ? (day ? '峰时 · 储冷优先，主机按需补冷' : isIce ? '谷时 · 低温主机制冰' : '谷时 · 主机制冷蓄冷') : isIce ? '需核定低温制冰工况的机组' : '原主机 · 峰时直接供冷');
+    machineLabel.update(isEffect && !dispatched ? '等待云端排程 · 主机原路供冷' : isIce ? isEffect && !day ? '原主机 · 夜间末端供冷' : '原主机 · 末端补冷备用' : isEffect ? (day ? '峰时 · 储冷优先，主机按需补冷' : '谷时 · 主机制冷蓄冷') : '原主机 · 峰时直接供冷');
+    icePlantLabel.update(isEffect && dispatched ? day ? '放冷：低温主机隔离停机' : '蓄冰：低温主机与防冻液循环' : '低温制冰主机 · 工况待选型');
+    exchangerLabel.update(isIce ? '板换 · 防冻液 / 末端水隔离' : '板式换热器 · 回路隔离');
     effectLabel.object.visible = isEffect;
     effectLabel.update(day ? `白天释冷 · 储冷余量 ${Math.round(reserve * 100)}%（示意）` : `夜间蓄冷 · 储冷量 ${Math.round(reserve * 100)}%（示意）`);
     benefitLabel.object.visible = isEffect || state.stage === 6;
@@ -363,9 +458,9 @@ export async function buildStorageModel(X) {
     }
     root.userData.installation = { tankProgress, hydraulicProgress, sensorProgress, controllerProgress: amount('controller'), day, reserve, count, isIce };
   };
-  const ready = [machineReady, pumpUnit.ready, controllerProduct.userData.ready, meterReady, electrical.userData.ready, inputModule.userData.ready, outputModule.userData.ready];
+  const ready = [machineReady, lowTemperatureMachine.ready, pumpUnit.ready, controllerProduct.userData.ready, meterReady, electrical.userData.ready, inputModule.userData.ready, outputModule.userData.ready];
   root.traverse(object => { if (object.userData.componentKey) ready.push(object.userData.ready); });
   root.userData.pumpPorts = { inlet: pumpInlet, outlet: pumpDischarge };
-  const cloudAnchors = () => ({ sensor: temperatureSensors[0], gateway: controller, controller: outputModule, equipment: valveGroups[0].holder });
+  const cloudAnchors = () => ({ sensor: temperatureSensors[0], gateway: controller, controller: outputModule, equipment: glycol.visible ? glycolValves[root.userData.installation?.day ? 2 : 0].holder : valveGroups[0].holder });
   return { root, views, productViews: { FQ11: 'cabinet', FQ22: 'cabinet', FQ23: 'cabinet', '电表': 'cabinet', '空开与回路保护': 'cabinet', '24V 控制电源': 'cabinet', '继电器与接线端子': 'cabinet', '蓄冷罐': 'tank', '板式换热器': 'hydraulics', '循环泵': 'hydraulics', '电动阀': 'hydraulics', '温度传感器': 'sensors', '流量计': 'sensors', '控制柜及电气配套': 'cabinet' }, doors: { control: cabinet }, ready: Promise.all(ready), apply, cloudAnchors };
 }

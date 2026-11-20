@@ -32,6 +32,14 @@ export function mountCloudInteraction(exhibit, { library, anchors, line = () => 
   const weatherTemperature = weather.querySelector('.cloud-weather-water b');
   const weatherPermission = weather.querySelector('.cloud-weather-water strong');
   const weatherLimit = weather.querySelector('.cloud-weather-limit');
+  route.insertAdjacentHTML('afterend', `<section class="cloud-thermal" aria-label="湿球与逼近度联动" hidden>
+    <div class="cloud-thermal-title"><strong>湿球 · 逼近度</strong><small>模拟工况</small></div>
+    <p class="cloud-thermal-source"></p>
+    <div class="cloud-thermal-equation"><span>出塔水温<b data-thermal="outlet"></b></span><i>−</i><span>湿球温度<b data-thermal="wetbulb"></b></span><i>=</i><span>逼近度<b data-thermal="approach"></b></span></div>
+    <div class="cloud-thermal-decision"><strong></strong><span></span></div>
+    <small class="cloud-thermal-limit"></small>
+  </section>`);
+  const thermal = overlay.querySelector('.cloud-thermal');
   const tracks = Array.from({ length: 3 }, () => {
     const path = document.createElementNS(svgNamespace, 'path');
     const dot = document.createElementNS(svgNamespace, 'circle');
@@ -88,7 +96,9 @@ export function mountCloudInteraction(exhibit, { library, anchors, line = () => 
     overlay.dataset.complete = frame.complete;
     card.dataset.offline = frame.offline;
     card.dataset.weather = !!frame.forecast;
+    card.dataset.thermal = !!frame.towerControl;
     weather.hidden = !frame.forecast;
+    thermal.hidden = !frame.towerControl;
     const color = frame.offline ? '#a27e51' : frame.protection ? colors.feedback : colors[frame.phase];
     card.style.setProperty('--cloud-accent', color);
     if (lastLine !== selectedLine) {
@@ -116,6 +126,17 @@ export function mountCloudInteraction(exhibit, { library, anchors, line = () => 
       write(weatherPermission, !forecast.capacity ? '单塔保持运行' : forecast.permitted ? '减台许可已确认' : '等待现场复核');
       write(weatherLimit, `出塔水温 ≤ ${forecast.outletLimit} ℃ 并满足现场许可 · 阈值按项目核定`);
     }
+    if (frame.towerControl) {
+      const control = frame.towerControl;
+      thermal.dataset.permitted = control.permitted;
+      write(thermal.querySelector('.cloud-thermal-source'), control.variableSpeed ? '湿球为演示输入 · 现场来源待核定' : `${control.temperature} ℃ / ${control.humidity}% RH → 近似计算湿球`);
+      write(thermal.querySelector('[data-thermal="outlet"]'), `${control.outletTemperature.toFixed(1)} ℃`);
+      write(thermal.querySelector('[data-thermal="wetbulb"]'), `${control.wetBulb.toFixed(1)} ℃`);
+      write(thermal.querySelector('[data-thermal="approach"]'), `${control.approach.toFixed(1)} K`);
+      write(thermal.querySelector('.cloud-thermal-decision strong'), !control.capacity ? '单塔保持运行' : control.recovery ? '升温保护 · 恢复散热' : control.permitted ? '节能许可满足' : '等待水温许可');
+      write(thermal.querySelector('.cloud-thermal-decision span'), control.variableSpeed ? `${control.frequency.toFixed(0)} Hz` : `${control.action >= .98 ? control.staging.fans - control.staging.standby.length : control.staging.fans} 台运行`);
+      write(thermal.querySelector('.cloud-thermal-limit'), `示例：出塔 ≤ ${control.outletLimit} ℃；逼近度目标 ${control.approachTarget} K，≤ ${control.approachLimit} K 允许${control.variableSpeed ? '降频' : '减台'}。阈值及保护按项目核定。`);
+    }
     write(status, frame.status); write(detail, frame.detail);
     steps.forEach((step, index) => { step.dataset.reached = index <= phaseSlots[frame.phase]; });
     const viewport = exhibit.renderer.domElement.getBoundingClientRect();
@@ -136,6 +157,7 @@ export function mountCloudInteraction(exhibit, { library, anchors, line = () => 
     canvas.style.display = frame.complete ? 'none' : '';
     tracks.forEach(track => paint(track, null, null, -1, color));
     if (frame.forecast && !frame.forecast.permitted && ['command', 'execute'].includes(frame.phase)) return;
+    if (frame.towerControl && !frame.towerControl.permitted && !frame.towerControl.recovery && ['command', 'execute'].includes(frame.phase)) return;
     if (config.groupControl) {
       (objects.group ?? []).slice(0, tracks.length).forEach((member, index) => {
         const control = point(member.controller, viewport), device = point(member.equipment, viewport);
