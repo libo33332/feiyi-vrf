@@ -11,7 +11,7 @@
 //     角色开了「能看内部资料」才给（GET /api/notes），没登录、没开的角色、客户分享链接一个字都拿不到。不受「显示价格」总开关管；
 //     对外的（单项节能率、能耗基准、占系统能耗、系统整体节能率、节能原理）在 3D「节能效益」里给客户看，不归这里；
 //     存法（2026-11-18 用户：「给每条记录赋一个 id……给确定的方案绑定上唯一的 id，这样后面随便怎么更新文档，都能对应上」）：
-//     《方案库整理》表的每一行是一条记录（编号 N001……，固定不变），首页方案绑定到编号上；拿不准的不绑，管理员在后台「内部资料」里绑；
+//     《方案库整理》表的每一行是一条记录，首页方案绑定到编号上；编号 = N + 表里的序号（序号 48 = N048，11-20 用户定和序号统一，见 renameNotes），已有行的序号不再重排、新方案往后加号；拿不准的不绑，管理员在后台「内部资料」里绑；
 //   - /gate：给 nginx 的 auth_request 用（每个页面先问这里能不能看），只听本机，外面访问不到。
 //
 // 地址规范（2026-11-12）：网站根目录 <根> 线上是 https://3d.feiyikj.cn/baibaoxiang/（BBX_BASE=/baibaoxiang），本机是 http://127.0.0.1:5188/。
@@ -261,6 +261,29 @@ setInterval(backup, 3600e3).unref();
 //   以后表格更新了（2026-11-18 用户：后台导入「现在还闭环不了，先去掉，先由我上传」）：用户把表给到主理人，
 //   node tools/notes-import.mjs <新表.xlsx> --write 按原来的编号重新生成，传上去重启。
 //   文件没找到、读不出来：只在日志里说一句，网站照常跑（内部资料是空的），补传到这个目录后重启就会导入
+// 内部资料换编号：map 旧编号 → 新编号。库里有条不在 map 里的旧记录正好占着某个新编号（新表里删掉的那条），先挪到「X + 原编号」，
+//   下面导入时按「新表里没有了」处理（没改过、没绑的删掉，改过的留着标出来）。先算好再一起换，算出来有两条撞到同一个号就整个不换
+function renameNotes(map, v) {
+  const ok = Object.fromEntries(Object.entries(map).filter(([a, b]) => /^N\d{3,6}$/.test(a) && /^N\d{3,6}$/.test(b)));
+  const targets = new Set(Object.values(ok));
+  const to = {};
+  for (const id of Object.keys(db.noteRecs)) to[id] = ok[id] ?? (targets.has(id) ? "X" + id : id);
+  const used = new Set();
+  for (const nid of Object.values(to)) {
+    if (used.has(nid)) return void console.error(`[bbx-api] 内部资料改编号（${v}）算出来有两条都要用 ${nid}，没改，照旧编号导入`);
+    used.add(nid);
+  }
+  const recs = {};
+  let n = 0;
+  for (const [id, r] of Object.entries(db.noteRecs)) {
+    if (to[id] !== id) n++;
+    recs[to[id]] = { ...r, id: to[id] };
+  }
+  for (const b of Object.values(db.noteBind)) if (b?.id && to[b.id]) b.id = to[b.id];
+  db.noteRecs = recs;
+  audit({ headers: {}, socket: {} }, null, "内部资料改编号", { v, n });
+  console.log(`[bbx-api] 内部资料改编号（${v}）：${n} 条换了编号，绑定、后台改过的内容跟着走`);
+}
 function seedNotes() {
   const f = ENV.BBX_SEED_NOTES ?? join(HERE, "notes-seed.json");
   if (!f) return;
@@ -275,6 +298,13 @@ function seedNotes() {
   }
   const tag = `${j.v}#${createHash("sha256").update(raw).digest("hex").slice(0, 12)}`;
   if (db.notesSeed === tag) return;
+  // 改编号（2026-11-20 用户：平台编号和表里的序号统一，序号 1 = N001、第二页序号 101 = N101）：种子带 rename { v, map: { 旧编号: 新编号 } }，
+  //   导入前先把库里的记录、绑定、后台改过的内容一起换到新编号上；每个 v 只换一次（记在 db.noteRenames），以后的种子带着同一份也不会再换
+  db.noteRenames = Array.isArray(db.noteRenames) ? db.noteRenames : [];
+  if (j.rename?.v && j.rename.map && typeof j.rename.map === "object" && !db.noteRenames.includes(String(j.rename.v))) {
+    renameNotes(j.rename.map, String(j.rename.v));
+    db.noteRenames.push(String(j.rename.v));
+  }
   const s = (x, n = 400) => (x == null ? "" : String(x).slice(0, n));
   const ids = new Set();
   const c = { add: 0, upd: 0, kept: 0, gone: 0, drop: 0, bind: 0 };

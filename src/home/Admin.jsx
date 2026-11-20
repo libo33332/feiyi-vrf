@@ -1174,7 +1174,8 @@ function Notes({ d, act }) {
                 <td className={td}>
                   <span className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[14px] font-semibold text-zinc-900">{one(r.name) || <span className="font-normal text-zinc-400">（没写名称）</span>}</span>
-                    {r.seq && <span className="text-xs text-zinc-400">#{r.seq}</span>}
+                    {/* 编号就是「N + 序号」（11-20 统一）：对得上就不再重复显示序号，对不上（表里序号重排过）才标出来 */}
+                    {r.seq && "N" + String(r.seq).padStart(3, "0") !== r.id && <span className="text-xs text-amber-600" title="表里的序号和编号对不上：序号重排过">序号 {r.seq}</span>}
                     {r.sheet && r.sheet !== firstSheet && <span className={tag + " bg-zinc-100 text-zinc-600"} title={r.sheet}>{kindOf(r.sheet)}</span>}
                     {r.gone && <span className={tag + " bg-amber-50 text-amber-800"}>新表里没有了（{r.gone}）</span>}
                   </span>

@@ -47,8 +47,21 @@ if (isMain) {
   if (like.length) console.log("  按相似度认的（要人看一眼）：\n" + like.map((x) => `    「${x.sheet}」第 ${x.r} 行 ${x.now} → ${x.id}（原来 ${x.was}）`.replace(/\n/g, " ")).join("\n"));
   if (add.length && recs.length) console.log("  新增：\n" + add.map((x) => `    「${x.sheet}」第 ${x.r} 行 ${x.name || "（没写名称）"} / ${x.brief}`.replace(/\n/g, " ")).join("\n"));
   if (del.length) console.log("  删掉：\n" + del.map((r) => `    ${r.id} ${r.name} / ${r.brief}`.replace(/\n/g, " ")).join("\n"));
-  let next = Math.max(0, ...recs.map((r) => (/^N\d+$/.test(r.id) ? +r.id.slice(1) : 0)), ...payload.records.map((r) => (/^N\d+$/.test(r.id || "") ? +r.id.slice(1) : 0)));
-  const records = payload.records.map((r) => ({ id: r.id || "N" + String(++next).padStart(3, "0"), sheet: r.sheet, ord: r.ord, cols: r.cols, f: r.f, nodes: r.nodes }));
+  // 编号和表里的序号一致（2026-11-20 用户定）：新加的行用「N + 三位序号」（序号 72 → N072、序号 120 → N120）；那个号已经有人用了、或序号不是数字，才接着最大的号往后排。
+  //   已有的行照旧按编号 / 名称认，不跟着序号改号——序号重排了会在下面列出来，要统一就再做一次改编号（种子的 rename）
+  const seqId = (r) => (/^\d{1,6}$/.test(String(r.cols?.["序号"] ?? "").trim()) ? "N" + String(+r.cols["序号"]).padStart(3, "0") : null);
+  const taken = new Set([...recs.map((r) => r.id), ...payload.records.map((r) => r.id).filter(Boolean)]);
+  let next = Math.max(0, ...[...taken].map((id) => (/^N\d+$/.test(id) ? +id.slice(1) : 0)));
+  const records = payload.records.map((r) => {
+    let id = r.id;
+    if (!id) {
+      id = seqId(r) && !taken.has(seqId(r)) ? seqId(r) : "N" + String(++next).padStart(3, "0");
+      taken.add(id);
+    }
+    return { id, sheet: r.sheet, ord: r.ord, cols: r.cols, f: r.f, nodes: r.nodes };
+  });
+  const off = records.filter((r) => seqId(r) && seqId(r) !== r.id);
+  if (off.length) console.log(`  编号和序号对不上 ${off.length} 条（表里序号重排过）：${off.slice(0, 8).map((r) => `${r.id}≠序号${r.cols["序号"]}`).join("、")}${off.length > 8 ? "……" : ""}`);
   const seedBind = {};
   for (const r of records) for (const n of r.nodes) seedBind[n] = r.id;
   console.log(`  绑定：${Object.keys(seedBind).length} 个首页方案`);
@@ -64,6 +77,8 @@ if (isMain) {
       layout: payload.layout,
       records: records.map(({ nodes, ...r }) => r), // eslint-disable-line no-unused-vars
       bind: Object.fromEntries(Object.entries(seedBind).sort((a, b) => a[0] - b[0])),
+      // 改编号（接口导入时只做一次，见 server/auth.mjs 的 renameNotes）：上一版种子带的照旧带着，没导入过那一版的库也能换对
+      ...(prev?.rename && { rename: prev.rename }),
     };
     writeFileSync(SEED, JSON.stringify(seed, null, 1) + "\n");
     console.log(`已写 ${SEED}`);
