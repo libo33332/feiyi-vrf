@@ -128,7 +128,7 @@ export function mountLibrary(X, { A, retro, title = "地暖系统" }) {
     return PLANS[seq].bom(S.qty[seq], wayKey(seq));
   }
   const bomRows = (seq) => bomOf(seq).map(([n, q, rule]) => `<b>${esc(n)}</b><span class="q">× ${q}</span><span>${esc(rule)}</span>`).join("");
-  // 巡看：一块里要看好几处（例如 ③ 产品装在三个地方），镜头每隔 hold 秒自己走到下一处；点圆点直接去那一处
+  // 巡看：一块里要看好几处（例如 ③ 产品装在三个地方）；2026-11-19 用户：全部手动，镜头不再自己走；换哪一处只点这一排按钮，「›」只管进度条上的块 / 步（照 01 小投资四条）
   const tourHtml = (st) => (st.tour ? `<div class="lib-tour">${st.tour.map((t, i) => `<button type="button" class="${i === S.tour.i ? "on" : ""}" data-lib-tour="${i}"><i></i>${esc(t.label)}</button>`).join("")}</div>` : "");
   // ③ 节能效益一站一站点着看（2026-11-17 用户：老板说镜头来回动太多看着晕；节能效益不要自动连着放，和安装一样点「›」走一站）：
   //   每一站的时间段按巡看的 hold 累加（方案文件里的时间线本来就按这个排：第 i 站 = [前几站 hold 之和, 再加这一站的 hold]，最后一站到 fx.dur）；
@@ -151,6 +151,7 @@ export function mountLibrary(X, { A, retro, title = "地暖系统" }) {
     LIB.tourI = i;
     if (S.stage === 5 && !fromFx) fxStation(i);
     detail.querySelectorAll("[data-lib-tour]").forEach((b, k) => b.classList.toggle("on", k === i));
+    if (S.demo) renderPlayer(); // 演示中：讲解换成这一步的
     fly(st.tour[i].cam);
     renderNav();
   }
@@ -180,14 +181,19 @@ export function mountLibrary(X, { A, retro, title = "地暖系统" }) {
     let more = "";
     if (S.stage === 2) eye += ` · ${STAGES[1]}`;
     if (S.stage === 4) (eye += ` · 安装第 ${S.step + 1} / ${n} 步`), (say = P.steps[S.step].text);
-    if (S.stage === 5 && st.tour) eye += `<span data-lib-fxstep> · 第 ${S.tour.i + 1} / ${st.tour.length} 站</span>`;
-    else more += tourHtml(st);
-    // 节能效益：演示放着的时候是「跳过演示 ›」（直接到放完的样子，下面的计算卡片出来），放完是「再放一遍」；每帧按 LIB.fxDone 切（见 onFrame）
-    const replay = S.stage === 5 && P.fx ? `<button type="button" class="lib-link" data-lib-skip title="不看演示，直接看节能计算">跳过演示 ›</button><button type="button" class="lib-link" data-lib-replay hidden>再放一遍</button>` : ""; // 演示说明和讲解文字基本是同一句，不再单列
+    else if (S.stage !== 5) more += tourHtml(st); // ③ 不放巡看圆点：全显示时不用，演示时讲解条上写「第 n / N 步」
+    // ③ 节能效益（2026-11-19 用户：跟 01 第 2 条看齐）：进来是放完的样子，讲解条第一行一个「▶ 演示原理」（实心飞奕蓝），点了才一步一步演示（startDemo）
+    const tourN = S.stage === 5 ? st.tour?.length ?? 0 : 0;
+    const replay = tourN ? `<button type="button" class="lib-fxplay" data-lib-fxplay title="一步一步演示节能原理">${FX_PLAY}</button>` : "";
+    if (S.demo && tourN) {
+      const t = st.tour[S.tour.i];
+      say = null;
+      more = `<p class="lib-say"><button type="button" class="lib-fxend" data-lib-fxend title="不看了，回到全显示">结束演示 ×</button><span class="lib-say-k">第 ${S.tour.i + 1} / ${tourN} 步</span><span class="lib-say-t">${esc(t.say ?? t.label)}</span></p>`;
+    }
     if (S.stage === 6)
       more += `<div class="lib-calc">${P.calc.map((c) => `<div class="lib-qrow"><span>${esc(c.label)}</span><span class="lib-stepper"><button type="button" data-lib-dec="${c.key}" aria-label="减一">−</button><input type="text" inputmode="numeric" value="${S.qty[p.seq][c.key]}" data-lib-qty="${c.key}" aria-label="${esc(c.label)}"><button type="button" data-lib-inc="${c.key}" aria-label="加一">+</button></span></div>`).join("")}</div>
         <div class="lib-bom">${bomRows(p.seq)}</div>`;
-    detail.innerHTML = `<div class="lib-eye"><span>${eye}${replay}</span>${S.stage >= 2 ? wayHtml(P, "lib-ways") : ""}</div><p class="lib-say">${esc(say)}</p>${more}`;
+    detail.innerHTML = `<div class="lib-eye"><span>${eye}${replay}</span>${S.stage >= 2 ? wayHtml(P, "lib-ways") : ""}</div>${say == null ? "" : `<p class="lib-say">${esc(say)}</p>`}${more}`;
     renderNav();
     // 进度：预设与安装这一块按「预设场景 + 每一步」算（预设场景算第 1 格）
     const sub = S.stage === 2 ? 1 : S.stage === 4 ? S.step + 2 : 0;
@@ -196,50 +202,89 @@ export function mountLibrary(X, { A, retro, title = "地暖系统" }) {
       return `<button type="button" class="lib-chip${i === cur ? " on" : i < cur ? " done" : ""}" data-lib-stage="${ks[0]}" style="--p:${fill}%"><span>${NUM[i]}</span>${SLOT[i]}</button>`;
     }).join("");
   }
-  // 左右按钮的提示：节能效益里是「下一站：xx」「上一站」
+  // 左右按钮的提示：有巡看的块（①②③ 的几处、⑤ 的几站）先一处一处走：「下一处 / 下一站：xx」「上一处 / 上一站」
   function renderNav() {
     const P = S.seq && PLANS[S.seq];
     if (!P) return;
-    const n = P.steps.length, tour = S.stage === 5 ? P.stages?.[5]?.tour : null, i = S.tour.i;
+    const n = P.steps.length, tour = S.stage === 5 && S.demo && P.stages?.[5]?.tour?.length > 0 ? P.stages[5].tour : null, i = S.tour.i, w = "步"; // 只有 ③ 演示时「‹ ›」走演示的步
     prevBtn.disabled = S.stage <= 1;
     nextBtn.disabled = S.stage >= 6;
-    prevBtn.title = S.stage === 4 ? "上一步（←）" : tour && i > 0 ? "上一站（←）" : "上一块（←）";
-    nextBtn.title = S.stage === 4 && S.step + 1 < n ? "下一步（→）" : tour && i < tour.length - 1 ? `下一站：${tour[i + 1].label}（→）` : S.stage === 2 ? "下一步：开始安装（→）" : S.stage < 6 ? `下一块：${SLOT[slotOf(NEXT[S.stage] ?? 6)]}（→）` : "";
+    if (S.demo && tour) {
+      prevBtn.disabled = false;
+      prevBtn.title = i > 0 ? "上一步（←）" : "从第 1 步重放（←）";
+      nextBtn.title = i < tour.length - 1 ? "下一步（→）" : "结束演示（→）";
+      return;
+    }
+    prevBtn.title = S.stage === 4 ? "上一步（←）" : tour && i > 0 ? `上一${w}（←）` : "上一块（←）";
+    nextBtn.title = S.stage === 4 && S.step + 1 < n ? "下一步（→）" : tour && i < tour.length - 1 ? `下一${w}：${tour[i + 1].label}（→）` : S.stage === 2 ? "下一步：开始安装（→）" : S.stage < 6 ? `下一块：${SLOT[slotOf(NEXT[S.stage] ?? 6)]}（→）` : "";
     const eye = detail.querySelector("[data-lib-fxstep]");
-    if (eye && tour) eye.textContent = ` · 第 ${i + 1} / ${tour.length} 站`;
+    if (eye && tour) eye.textContent = ` · 第 ${i + 1} / ${tour.length} ${w}`;
   }
-  // 节能效益：跳过演示 = 演示时间直接拨到结束（LIB.fxDone，计算卡片出来、各条的读数牌是放完的样子），镜头去巡看的最后一处（2026-11-11 用户）；
-  //   再放一遍 = 时间拨回 0，巡看从第一处重新自己走（不然跳过以后再放，镜头会停在最后一处）
-  function skipFx() {
+  // ③ 节能效益「▶ 演示原理」（2026-11-19 用户：跟 01 第 2 条看齐——进 ③ 是放完的样子，点按钮才演示；演示时讲解条挪到画面中上方，别的都藏掉，只留上一步 / 下一步）：
+  //   演示的每一步就是方案文件里 ③ 的巡看（stages[5].tour：每一站 label、cam、hold，say 是演示时讲解条上的一句话，没写就用 label）；
+  //   每一步放到这一站的末尾就停住（LIB.fxCap，见 fxStation），点「下一步」才走；最后一步点「下一步」或「结束演示 ×」回到全显示
+  const FX_PLAY = `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.2 1.2 8.8 5 2.2 8.8z" fill="currentColor"/></svg>演示原理`;
+  // 全显示：时间拨到头（读数、牌子是放完的样子），巡看停在最后一站（方案 tick 按 tourI 摆牌子），镜头回全景
+  function fxFull(P, { move = true } = {}) {
+    const tour = P.stages[5]?.tour ?? [];
+    LIB.fxT = Math.max(fxEdges(P).at(-1), P.fx?.dur ?? 3.4);
+    LIB.fxCap = Infinity;
+    S.tour = { i: Math.max(0, tour.length - 1), t: 0, auto: false };
+    LIB.tourI = S.tour.i;
+    if (move) fly(P.home ?? P.stages[5].cam ?? tour.at(-1)?.cam);
+  }
+  function startDemo() {
     const P = S.seq && PLANS[S.seq];
-    if (!P || S.stage !== 5) return;
-    const tour = P.stages[5]?.tour;
-    S.tour.auto = false;
-    if (tour) tourGo(tour.length - 1, { fromFx: true });
-    LIB.fxT = LIB.fxCap = Math.max(LIB.fxT, P.fx?.dur ?? 3.4);
+    if (!P || S.stage !== 5 || !P.stages[5]?.tour?.length) return;
+    S.demo = true;
+    demoSync();
+    tourGo(0); // 时间拨到第 1 步开头、飞到第 1 步的镜头、讲解换成第 1 步
   }
-  function replayFx() {
+  function endDemo() {
     const P = S.seq && PLANS[S.seq];
-    const tour = P?.stages?.[5]?.tour;
-    if (tour) tourGo(0);
-    else (LIB.fxT = 0), (LIB.fxCap = Infinity);
+    if (!P) return;
+    S.demo = false;
+    demoSync();
+    fxFull(P);
+    renderPlayer();
   }
+  // 演示条挪到画面中上方（照 01 的 demoPlace）：顶上一行（路径条、标签栏、首页嵌着时左上角「← 返回」、右上「标注」那排）下面，左右居中，让开左上角方案小卡
+  const DEMO_W = 760;
+  function demoPlace() {
+    const W = innerWidth, m = 16, R = (el) => el?.getBoundingClientRect();
+    const row = [crumb, document.querySelector(".toptabs"), document.querySelector(".embed-back"), document.querySelector(".fs-tools")].map(R).filter((r) => r?.width && r.top < 90);
+    const y = Math.round(Math.max(14, ...row.map((r) => r.bottom + 10)));
+    const pick = R(tree.querySelector(".lib-pick"));
+    const x0 = pick?.width && pick.bottom > y ? pick.right + m : m, x1 = W - m;
+    const w = Math.max(0, Math.min(DEMO_W, x1 - x0)), cx = Math.min(Math.max(W / 2, x0 + w / 2), x1 - w / 2);
+    panel.style.setProperty("--demo-top", `${y}px`);
+    panel.style.setProperty("--demo-x", `${Math.round(cx)}px`);
+    panel.style.setProperty("--demo-w", `${Math.round(w)}px`);
+  }
+  function demoSync() {
+    const demo = !!(S.demo && LIB.open && S.stage === 5);
+    if (panel.classList.contains("lib-demo") === demo) return;
+    if (demo) demoPlace();
+    panel.classList.toggle("lib-demo", demo);
+    document.body.classList.toggle("lib-fxdemo", demo);
+    if (!demo) panelTop(); // 回到底部：节能横条按讲解条上沿摆
+  }
+  addEventListener("resize", () => S.demo && demoPlace());
   // 讲解条左右按钮（键盘 ← →）：平常一块一块翻（顺序见开头 ORDER）；预设与安装里先预设场景、再一步一步翻
   function back() {
     const P = S.seq && PLANS[S.seq];
     if (!P) return;
     if (S.stage === 4) return setStep(S.step - 1);
     if (S.stage === 6) return setStep(P.steps.length - 1);
-    if (S.stage === 5 && P.stages[5]?.tour && S.tour.i > 0) return tourGo(S.tour.i - 1);
+    if (S.stage === 5 && S.demo) return tourGo(Math.max(0, S.tour.i - 1)); // 演示中：上一步（第 1 步时从头重放）
     if (PREV[S.stage]) setStage(PREV[S.stage]);
   }
   function fwd() {
     const P = S.seq && PLANS[S.seq];
     if (!P) return;
     if (S.stage === 4) return setStep(S.step + 1);
+    if (S.stage === 5 && S.demo) return S.tour.i < P.stages[5].tour.length - 1 ? tourGo(S.tour.i + 1) : endDemo(); // 演示中：下一步，最后一步再点 = 结束演示
     if (S.stage === 2) return setStep(0);
-    const ft = S.stage === 5 && P.stages[5]?.tour;
-    if (ft && S.tour.i < ft.length - 1) return tourGo(S.tour.i + 1);
     if (NEXT[S.stage]) setStage(NEXT[S.stage]);
   }
   // 产品卡片角上标数量（⑥ 改了台数跟着变）
@@ -326,6 +371,7 @@ export function mountLibrary(X, { A, retro, title = "地暖系统" }) {
   function freeRect() {
     const W = innerWidth, m = 22;
     const pick = tree.querySelector(".lib-pick")?.getBoundingClientRect();
+    if (panel.classList.contains("lib-demo")) return { x0: m, x1: W - m, y0: Math.max(panel.getBoundingClientRect().bottom, 64) + m, y1: innerHeight - m }; // 演示时讲解条在中上方
     let y1 = panel.getBoundingClientRect().top;
     if (S.stage === 5 && banner.innerHTML) y1 -= 12 + (banner.offsetHeight || 118);
     return { x0: m, x1: W - m, y0: Math.max(pick?.bottom ?? 0, 64) + m, y1: y1 - m };
@@ -371,7 +417,8 @@ export function mountLibrary(X, { A, retro, title = "地暖系统" }) {
   const viewOf = (P, k) => {
     if (!A.VIEW?.[k]) return CAM[k];
     if (!(P?.pano ?? []).includes(k)) return fitView(A.VIEW[k]()); // 聚焦的每次现算：模型是陆续加载的
-    const key = `${S.seq}|${LIB.way ?? ""}|${k}`;
+    // 演示时讲解条在上面、③ 全显示时讲解条上面多一条节能横条：这两种情况空出来的屏幕不一样，全景各算一个（不然 ③ 的横条压住画面）
+    const key = `${S.seq}|${LIB.way ?? ""}|${k}|${panel.classList.contains("lib-demo") ? "demo" : S.stage === 5 && banner.innerHTML ? "fx" : ""}`;
     if (!FIXED.has(key)) FIXED.set(key, fitView(A.VIEW[k]()));
     return FIXED.get(key);
   };
@@ -438,10 +485,12 @@ export function mountLibrary(X, { A, retro, title = "地暖系统" }) {
       LIB.rowN = S.qty[S.seq].chillers ?? 2;
       LIB.qty = S.qty[S.seq]; // ⑥ 填的数（方案的 tick 按它加减三维里的设备）
       const tour = S.stage !== 4 && P.stages[S.stage].tour;
-      S.tour = { i: 0, t: 0, auto: !!tour && S.stage !== 5 }; // 节能效益不自动走（点「›」走下一站）
+      S.tour = { i: 0, t: 0, auto: false }; // 巡看都不自己走（2026-11-19 用户：全部手动，点「›」走下一处 / 下一站）
       LIB.tourI = 0;
       if (tour) cam = tour[0].cam;
-      if (tour && S.stage === 5) fxStation(0);
+      S.demo = false; // 换块 / 换装法 / 换方案：演示收掉
+      demoSync();
+      if (S.stage === 5 && tour) fxFull(P, { move: false }), (cam = P.home ?? P.stages[5].cam ?? cam); // ③ 进来就是放完的样子（2026-11-19）
       LIB.preview = false;
       // 柜门：doors 里写门名（A.DOORS：c1 / c2 主机控制柜、duty4 配电室 4# 柜、pbox 水泵控制箱，方案文件可用 ctx.door(名, 柜) 再登记）
       const open = new Set(doors);
@@ -572,8 +621,8 @@ export function mountLibrary(X, { A, retro, title = "地暖系统" }) {
     if (st && !st.disabled) return setStage(Number(st.dataset.libStage));
     const wy = t.closest("[data-lib-way]");
     if (wy) return setWay(Number(wy.dataset.libWay));
-    if (t.closest("[data-lib-skip]")) return skipFx();
-    if (t.closest("[data-lib-replay]")) return replayFx();
+    if (t.closest("[data-lib-fxplay]")) return startDemo();
+    if (t.closest("[data-lib-fxend]")) return endDemo();
     const td = t.closest("[data-lib-tour]");
     if (td) return (S.tour.auto = false), tourGo(Number(td.dataset.libTour));
     if (t.closest("[data-lib-back]")) return back();
@@ -627,7 +676,7 @@ export function mountLibrary(X, { A, retro, title = "地暖系统" }) {
   let warned = false, floorT = 0, wasOpen = false;
   X.onFrame((dt, r, st) => {
     const P = S.seq && PLANS[S.seq];
-    banner.classList.toggle("on", !!(LIB.open && P && S.stage === 5 && (P.v2 ? LIB.fxDone : true) && banner.innerHTML));
+    banner.classList.toggle("on", !!(LIB.open && P && S.stage === 5 && !S.demo && (P.v2 ? LIB.fxDone : true) && banner.innerHTML)); // 演示时节能横条收着（同 01）
     if (LIB.open && S.stage === 5) {
       const done = !P?.v2 || LIB.fxDone, sk = detail.querySelector("[data-lib-skip]"), rp = detail.querySelector("[data-lib-replay]");
       if (sk && sk.hidden !== done) sk.hidden = done;
@@ -660,10 +709,9 @@ export function mountLibrary(X, { A, retro, title = "地暖系统" }) {
       LIB.pending = null;
     }
     // 节能效益这一站放完了：「›」按钮轻轻闪，提示点下一站
-    const ready = !!(LIB.open && P?.v2 && S.stage === 5 && P.stages[5]?.tour && S.tour.i < P.stages[5].tour.length - 1 && LIB.fxT >= (LIB.fxCap ?? Infinity) - 1e-6);
+    const ready = !!(LIB.open && P?.v2 && S.stage === 5 && S.demo && LIB.fxT >= (LIB.fxCap ?? Infinity) - 1e-6); // 演示中这一步放完了
     if (nextBtn.classList.contains("lib-ready") !== ready) nextBtn.classList.toggle("lib-ready", ready);
-    const tour = LIB.open && P?.v2 && S.stage !== 4 && P.stages[S.stage]?.tour;
-    if (tour && S.tour.auto && S.tour.i < tour.length - 1 && (S.tour.t += dt) > (tour[S.tour.i].hold ?? 3.2)) tourGo(S.tour.i + 1);
+    // （原来这里按 hold 秒数自动走下一处，2026-11-19 起全部手动，去掉了）
     try {
       A.tick(dt, st.mode);
     } catch (err) {

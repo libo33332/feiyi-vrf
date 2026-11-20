@@ -32,10 +32,13 @@ export async function buildTerminalLibrary(exhibit, library) {
   function remove(scene, key, object, offset = [.8, .2, .7]) {
     object.userData.libraryRemoval = key;
     const materials = [];
+    scene.removalMaterials ??= new Map();
     object.traverse(child => {
       if (!child.material) return;
       child.material = Array.isArray(child.material) ? child.material.map(material => material.clone()) : child.material.clone();
-      for (const material of Array.isArray(child.material) ? child.material : [child.material]) materials.push({ material, opacity: material.opacity, transparent: material.transparent });
+      const originals = (Array.isArray(child.material) ? child.material : [child.material]).map(material => ({ material, opacity: material.opacity, transparent: material.transparent, depthWrite: material.depthWrite }));
+      scene.removalMaterials.set(child, originals);
+      materials.push(...originals);
     });
     scene.removals.push({ key, object, home: object.position.clone(), offset, materials });
   }
@@ -291,7 +294,7 @@ export async function buildTerminalLibrary(exhibit, library) {
         label(coil, '独立末端盘管 ' + (index + 1), [0, .57, .1], 1.5);
         for (const horizontal of [-5.25, -2.7]) pipeSupport(connected, [horizontal, .04, 1.1], 1, .055);
         for (const side of [-1, 1]) pipeFlange(connected, [-3.5 + side * .24, 1.04, 1.1], .15, -side);
-        const copy = sceneCopies(branch, 'coil-valve', () => [scene.valve.root, originalValve.root]);
+        const copy = sceneCopies(branch, 'coil-valve', () => [scene.valve.root, originalValve.root], { isolateMaterials: source => scene.removalMaterials.has(source) });
         const supply = flow(branch, [[-5.7, .7, 1.2], [-2.2, .7, 1.2]], COLOR.supply, 8);
         const water = flow(branch, [[-2.2, 1.13, 1.2], [-5.7, 1.13, 1.2]], COLOR.return, 8);
         return { root: branch, copy, supply, water };
@@ -588,9 +591,20 @@ export async function buildTerminalLibrary(exhibit, library) {
     if (!scene.copies && !scene.rooms) {
       const excluded = new Set([scene.cabinets?.original.g, scene.cabinets?.adjacent.g, scene.signalRoot, scene.hoist, scene.roomSensorSurface, scene.waterHeaders, ...(scene.extraFans ?? []), ...(scene.extraValveBranches ?? []).map(branch => branch.root)]);
       const sources = scene.root.children.filter(object => !excluded.has(object));
-      scene.copies = sceneCopies(scene.root, 'installed-equipment-bays', () => sources);
+      scene.copies = sceneCopies(scene.root, 'installed-equipment-bays', () => sources, { isolateMaterials: source => scene.removalMaterials?.has(source) });
     }
     const synchronize = ({ source, target }, index) => {
+      const originals = scene.removalMaterials?.get(source);
+      if (originals) {
+        const materials = Array.isArray(target.material) ? target.material : [target.material];
+        const sourceMaterials = Array.isArray(source.material) ? source.material : [source.material];
+        originals.forEach((original, index) => {
+          if (sourceMaterials[index] !== original.material) return;
+          const material = materials[index];
+          if (material.transparent !== original.transparent) { material.transparent = original.transparent; material.needsUpdate = true; }
+          material.opacity = original.opacity; material.depthWrite = original.depthWrite;
+        });
+      }
       if (source === scene.fanAssembly) target.visible = index < counts.fans;
       if (source === scene.valve?.root && scene.plan.seq === 4 && index >= counts.valves) { target.visible = false; return; }
       if (state.stage !== 4) return;
@@ -600,7 +614,11 @@ export async function buildTerminalLibrary(exhibit, library) {
         target.position.copy(mount.home);
         target.rotation.copy(mount.rotation);
       }
-      if (source.userData.libraryRemoval) target.visible = amount <= .5;
+      const removal = scene.removals.find(record => record.object === source);
+      if (removal) {
+        target.visible = amount <= .5;
+        target.position.copy(removal.home);
+      }
     };
     scene.extraFans?.forEach((object, index) => { object.visible = index < counts.fans - counts.units; });
     scene.extraValveBranches?.forEach((branch, index) => {
@@ -754,14 +772,15 @@ export async function buildTerminalLibrary(exhibit, library) {
     const temperature = active.plan.seq === 3 && state.stage === 5 ? state.cloud?.temperature : null;
     const building = active.plan.seq === 9 && state.stage === 5 ? state.cloud?.building : null;
     active.baState = building;
+    const roomOutputs = active.rooms?.map((room, index) => !operating ? 0 : active.baRooms ? building?.rooms[index]?.output ?? 1 : index === 0 ? 1 - effect : 1);
     const speed = !operating ? 0 : temperature ? temperature.fanSpeed : [1, 2].includes(active.plan.seq) ? 1 - effect : [5, 6, 7, 10].includes(active.plan.seq) ? 1 - effect * .24 : 1;
     if (active.ahu) active.ahu.spin(state.reducedMotion ? 0 : delta * speed);
     active.rotors.forEach(rotor => { if (!state.reducedMotion && operating) rotor.rotation.z += delta * speed * 9; });
-    active.air.forEach((air, index) => air.update(operatingTime, active.baRooms ? operating ? building?.rooms[index]?.output ?? 1 : 0 : active.plan.kind === 'room' ? operating ? index === 0 ? 1 - effect : 1 : 0 : speed));
+    active.air.forEach((air, index) => air.update(operatingTime, roomOutputs?.[index] ?? speed));
     const waterFlow = !operating ? 0 : temperature ? temperature.valveOpening : active.plan.seq === 4 ? 1 - effect * .65 : 1;
     active.water?.update(operatingTime, waterFlow);
     active.supplyWater?.update(operatingTime, waterFlow);
-    if (active.valve) active.valve.pointer.rotation.y = (temperature ? 1 - temperature.valveOpening : effect) * Math.PI * .5;
+    if (active.valve) active.valve.pointer.rotation.y = (1 - waterFlow) * Math.PI * .5;
     if (active.temperatureSensor) {
       active.temperatureSensor.userData.equipmentStatus = temperature ? `${temperature.temperature.toFixed(1)} ℃ / ${temperature.humidity}% RH` : '';
       active.valve.root.userData.equipmentStatus = !operating ? '安装校验' : waterFlow <= .01 ? '关到位' : waterFlow >= .99 ? '开到位' : temperature?.cycle ? '关闭中' : '开启中';
@@ -770,7 +789,7 @@ export async function buildTerminalLibrary(exhibit, library) {
       active.temperatureZone.material.color.set(temperature && temperature.temperature <= 26 ? '#63aa9a' : '#cf985f');
       root.userData.temperatureLinkage = temperature ? { ...temperature, fanRunning: speed > .02, waterFlow, target: 'AHU-01', gateway: 'FQ31-TX', fanController: 'FQ23S', valveController: 'FQ71A' } : null;
     } else root.userData.temperatureLinkage = null;
-    active.roomDevices?.forEach((device, index) => { if (!state.reducedMotion) device.spin(delta * (active.baRooms ? building?.rooms[index]?.output ?? 1 : 1), operating && (active.baRooms || index === 1 || effect < .98)); });
+    active.roomDevices?.forEach((device, index) => { if (!state.reducedMotion) device.spin(delta * roomOutputs[index], roomOutputs[index] > .02); });
     if (active.rooms) {
       const count = state.qty[active.plan.calc[0].key] ?? active.plan.calc[0].def;
       active.rooms.forEach((room, index) => { room.root.visible = index < count; });
@@ -786,7 +805,7 @@ export async function buildTerminalLibrary(exhibit, library) {
         room.root.visible = index < count;
         room.status.userData.update(`${room.name} · ${!operating ? '安装调试' : data?.status ?? (state.stage === 1 ? '原风盘运行' : '配套已就位')}`);
         room.thermostat.userData.equipmentStatus = data ? `${data.output > .02 ? '开' : '关'} / ${data.setpoint}℃` : '';
-        const output = !operating ? 0 : data?.output ?? 1;
+        const output = roomOutputs[index];
         room.display?.({ temperature: data?.temperature ?? 27, setpoint: data?.setpoint ?? 26, running: output > .02, powered: operating || state.installed.has('groupBinding') });
         room.groupMarker.visible = state.stage >= 3 || state.installed.has('groupBinding');
         if (room.groupMarker.material !== contextMaterial) room.groupMarker.material.opacity = data?.selected ? .16 : .08;
@@ -798,10 +817,10 @@ export async function buildTerminalLibrary(exhibit, library) {
       root.userData.baAutomation = { roomCount: count, visibleRooms: count, pointCount: count * BA_ROOM_POINTS.length, pointTypes: BA_ROOM_POINTS, groupCount: Math.ceil(count / 2), gateway: null, thermostat: 'F16G', rooms: building?.rooms ?? [] };
     } else {
       root.userData.baAutomation = null;
-      active.status.forEach((status, index) => status.userData.update((active.rooms?.[index].name ?? '') + (index ? ' · 有人' : ' · 空房') + (!operating ? ' / 断电安装' : index || effect < .98 ? ' / 正在供冷' : ' / 已停供')));
+      active.status.forEach((status, index) => status.userData.update((active.rooms?.[index].name ?? '') + (index ? ' · 有人' : ' · 空房') + (!operating ? ' / 断电安装' : roomOutputs[index] > .02 ? ' / 正在供冷' : ' / 已停供')));
     }
     if (active.readout) {
-      const text = !operating ? '停机隔离 · 现场安装' : active.plan.seq === 7 ? state.cloud?.offline ? '云端断开 · 本地仍运行' : state.cloud?.progress >= .82 ? '通信恢复 · 本地持续运行' : '本地逻辑 · 正常运行' : active.plan.seq === 4 ? `模拟水阀开度 ${Math.round(100 - effect * 65)}%` : active.plan.seq === 5 ? `15 kW 风机示意 · ${Math.round(speed * 50)} Hz / ${(15 * speed ** 3).toFixed(1)} kW` : active.plan.seq === 6 ? `EC 转速 ${Math.round(speed * 100)}% · 内置驱动` : active.plan.seq === 10 ? effect > .4 ? '厂家变频控制 · 同工况比较' : '实际负荷与容量先核定' : speed < .02 ? '模拟：已停机 / 0.0 kW' : '模拟：送风运行 / 5.5 kW';
+      const text = !operating ? '停机隔离 · 现场安装' : active.plan.seq === 7 ? state.cloud?.offline ? '云端断开 · 本地仍运行' : state.cloud?.progress >= .82 ? '通信恢复 · 本地持续运行' : '本地逻辑 · 正常运行' : active.plan.seq === 4 ? `模拟水阀开度 ${Math.round(waterFlow * 100)}%` : active.plan.seq === 5 ? `15 kW 风机示意 · ${Math.round(speed * 50)} Hz / ${(15 * speed ** 3).toFixed(1)} kW` : active.plan.seq === 6 ? `EC 转速 ${Math.round(speed * 100)}% · 内置驱动` : active.plan.seq === 10 ? effect > .4 ? '厂家变频控制 · 同工况比较' : '实际负荷与容量先核定' : speed < .02 ? '模拟：已停机 / 0.0 kW' : '模拟：送风运行 / 5.5 kW';
       active.readout.userData.update(text);
       if (temperature) active.readout.userData.update(speed <= .02 ? '风机已停 · 0.0 kW' : speed < .99 ? '风机启停过渡 · 示意' : '风机运行 · 5.5 kW（示意）');
     }

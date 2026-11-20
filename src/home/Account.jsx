@@ -104,8 +104,9 @@ export default function Account({ me, onAdmin }) {
         <div className="fixed right-16 top-15 z-40 w-52 rounded-xl bg-white p-1.5 shadow-xl ring-1 ring-zinc-200">
           <div className="px-3 pb-2 pt-1.5">
             <b className="block text-sm text-zinc-900">{name}</b>
+            {/* 钉钉扫码的账号只写「钉钉扫码登录」，不带角色（11-20 用户「只保留 钉钉扫码登录」）；账号密码登录的照旧「账号 · 角色」 */}
             <span className="text-xs text-zinc-500">
-              {me.user.dt ? "钉钉扫码登录" : me.user.username} · {me.role.name}
+              {me.user.dt ? "钉钉扫码登录" : `${me.user.username} · ${me.role.name}`}
             </span>
           </div>
           <div className="my-1 h-px bg-zinc-100" />

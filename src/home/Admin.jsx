@@ -883,6 +883,8 @@ function Shares({ d, act }) {
 const OUTSIDE = ["单项节能率", "能耗基准", "占系统能耗", "系统整体节能率", "节能原理"]; // 对外的：3D「节能效益」里给客户看（2026-11-16 用户定的分法），不在这里改
 const norm = (t) => String(t ?? "").replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").trim(); // 和接口保存时的规整一样
 const one = (t) => String(t ?? "").replace(/\s*\n\s*/g, " "); // 表里的多行说法在列表里压成一行
+// 表里的两页（2026-11-20 用户「节能和非节能得体现筛选功能」）：「节能方案明细」71 条、「其他非节能通用性需求方案」19 条。按工作表名叫短名字；认不出的照原名
+const kindOf = (sheet) => (/非节能/.test(sheet || "") ? "非节能需求" : /节能/.test(sheet || "") ? "节能方案" : sheet || "");
 // 首页方案（data/index-tree.json 的方案）：号、名称、位置
 const SCHEME_LIST = Object.values(NODE)
   .filter((n) => n.k === "scheme")
@@ -1112,6 +1114,7 @@ function Notes({ d, act }) {
   const bind = d.noteBind || {};
   const [kw, setKw] = useState("");
   const [st, setSt] = useState("all");
+  const [kind, setKind] = useState("all"); // 节能方案 / 非节能需求（按表里哪一页）
   const [lim, setLim] = useState(STEP);
   const [open, setOpen] = useState(null); // 抽屉里正在改的那一条的编号
   const recs = useMemo(() => Object.fromEntries((d.noteRecs || []).map((r) => [r.id, r])), [d]);
@@ -1131,12 +1134,16 @@ function Notes({ d, act }) {
   const bound = rows.filter((r) => r.nodes.length).length;
   const gone = rows.filter((r) => r.gone).length;
   const schemesBound = SCHEME_LIST.filter((s) => bind[s.l]?.id && recs[bind[s.l].id]).length;
-  const shown = rows.filter((r) => (st === "all" || (st === "bound" ? r.nodes.length : st === "gone" ? r.gone : !r.nodes.length)) && has(kw, r.id, r.seq, r.name, r.brief, r.scene, r.line, r.invest, ...Object.values(r.cols || {}), ...r.nodes, ...r.nodes.map((n) => SCHEME_OF[n]?.t), ...Object.values(r.f)));
+  const firstSheet = d.noteLayout?.[0]?.name;
+  const kindOfRec = (r) => kindOf(r.sheet || firstSheet);
+  const kinds = [...new Set((d.noteLayout || []).map((l) => kindOf(l.name)).filter(Boolean))];
+  const shown = rows.filter((r) => (kind === "all" || kindOfRec(r) === kind) && (st === "all" || (st === "bound" ? r.nodes.length : st === "gone" ? r.gone : !r.nodes.length)) && has(kw, r.id, r.seq, r.name, r.brief, r.scene, r.line, r.invest, ...Object.values(r.cols || {}), ...r.nodes, ...r.nodes.map((n) => SCHEME_OF[n]?.t), ...Object.values(r.f)));
   const tag = "shrink-0 rounded px-1.5 text-[11px] font-medium leading-5";
   return (
     <div className={card}>
       <Head title="内部资料" count={`${rows.length} 条 · 首页方案已绑 ${schemesBound} / ${SCHEME_LIST.length}`}>
         <Search value={kw} onChange={(v) => (setKw(v), setLim(STEP))} placeholder="搜编号、名称、场景、方案号、内容" className="w-64" />
+        {kinds.length > 1 && <Seg value={kind} onChange={(v) => (setKind(v), setLim(STEP))} items={[["all", "全部", rows.length], ...kinds.map((k) => [k, k, rows.filter((r) => kindOfRec(r) === k).length])]} ariaLabel="按节能 / 非节能筛" />}
         <Seg value={st} onChange={(v) => (setSt(v), setLim(STEP))} items={[["all", "全部", rows.length], ["bound", "已绑定", bound], ["free", "没绑定", rows.length - bound], ...(gone ? [["gone", "新表里没有了", gone]] : [])]} ariaLabel="按绑没绑筛" />
         <button type="button" className={ghost} onClick={exportXlsx} title="照《方案库整理》表导出全部内部资料和绑定">
           导出 Excel
@@ -1167,8 +1174,9 @@ function Notes({ d, act }) {
                 <td className={td}>
                   <span className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[14px] font-semibold text-zinc-900">{one(r.name) || <span className="font-normal text-zinc-400">（没写名称）</span>}</span>
-                    {r.seq && <span className="text-xs text-zinc-400">#{r.seq}</span>}
-                    {r.sheet && r.sheet !== d.noteLayout?.[0]?.name && <span className={tag + " bg-zinc-100 text-zinc-600"}>{r.sheet.replace(/方案$/, "")}</span>}
+                    {/* 编号就是「N + 序号」（11-20 统一）：对得上就不再重复显示序号，对不上（表里序号重排过）才标出来 */}
+                    {r.seq && "N" + String(r.seq).padStart(3, "0") !== r.id && <span className="text-xs text-amber-600" title="表里的序号和编号对不上：序号重排过">序号 {r.seq}</span>}
+                    {r.sheet && r.sheet !== firstSheet && <span className={tag + " bg-zinc-100 text-zinc-600"} title={r.sheet}>{kindOf(r.sheet)}</span>}
                     {r.gone && <span className={tag + " bg-amber-50 text-amber-800"}>新表里没有了（{r.gone}）</span>}
                   </span>
                   <span className="mt-1 block text-xs leading-relaxed text-zinc-400">{one(r.brief)}</span>

@@ -504,9 +504,9 @@ export default function buildPumps(ctx, METAS) {
     const pw = { text: old ? "接电：开关电源接柜里原有的 220V（断路器下口），转 24V 给我们的产品" : "接电：从旁边原有配电柜引一路 220V 到新箱子，接开关电源、转 24V", show: ["pw"], cam: old ? "pcc" : "pall", doors: d };
     const last = k === "plant" || k === "valve"
       ? { text: k === "plant" ? "通电上云：FQ31、4G 温湿度经 4G，FQ11 经网络，都连到飞奕云平台；FQ11 统一调度热源和水泵" : "通电上云：FQ71A 经 4G 连到飞奕云平台", show: ["cloud"], cam: k === "plant" ? "pfxR" : "pfxP", doors: d }
-      : { text: "调试：FQ24 读进、回水温差，在本地调变频器频率（单控，不用上云）", show: ["go"], cam: "pall", doors: d };
-    // 柜子 / 箱子里的几步 → 总管上的温度传感器 → 全景里拉线、接热源 / 调节阀 → 最后一步
-    return [...S1, ...(w485 ? [w485] : []), pw, ...sensorSteps(d), sig, ...extra, last];
+      : { text: "通电调试：FQ24 读进、回水温差，在本地调变频器频率（单控，不用上云）", show: ["go"], cam: "pall", doors: d };
+    // 柜子 / 箱子里的几步 → 总管上的温度传感器 → 全景里拉线、接热源 / 调节阀 → 接电 → 通电（2026-11-19 技术：永远先接线再上电，接电放在所有线接完之后）
+    return [...S1, ...(w485 ? [w485] : []), ...sensorSteps(d), sig, ...extra, pw, last];
   };
   const PRESET = {
     vfd: { old: "客户原有的水泵配电柜里，两台变频器管着 1#、2# 循环泵，自带 485 口；下排导轨空着、柜里有 220V；供、回水总管上有位置装温度传感器。", new: "客户原有的水泵配电柜里两台变频器自带 485 口；柜子旁边的后墙上有位置挂一个新箱子，220V 从原有配电柜引；供、回水总管上有位置装温度传感器。" },
@@ -583,10 +583,19 @@ export default function buildPumps(ctx, METAS) {
   };
   const TOURS = {
     // 2026-11-17：线上的光点、水泵转慢、热源出水在全景里看（pall），只有看柜里的变频器小屏才聚焦，看完拉回全景
-    vfd: (o) => [{ label: "温差 → FQ24", cam: "pall", hold: TL.vfd.s[0] }, { label: "变频器降频", cam: o ? "pccFx" : "pbothFx", hold: TL.vfd.s[1] - TL.vfd.s[0] }, { label: "循环泵转慢", cam: "pall" }],
-    fixed: (o) => [{ label: "温差 → FQ24", cam: "pall", hold: TL.fixed.s[0] }, { label: "新装的变频器降频", cam: o ? "pccFx" : "pnb", hold: TL.fixed.s[1] - TL.fixed.s[0] }, { label: "循环泵转慢", cam: "pall" }],
-    plant: (o) => [{ label: "房间、温度 → 云平台", cam: "pfxR", hold: TL.plant.s[0] }, { label: "FQ31 调低热源出水", cam: "pall", hold: TL.plant.s[1] - TL.plant.s[0] }, { label: "FQ24 让水泵降频", cam: o ? "pccFx" : "pbothFx", hold: TL.plant.s[2] - TL.plant.s[1] }, { label: "循环泵转慢", cam: "pall" }],
-    valve: () => [{ label: "温度 → 云平台 → FQ71A", cam: "pfxP", hold: TL.valve.s[0] }, { label: "调节阀关小", cam: "pall" }],
+    // say：③「▶ 演示原理」每一步讲解条上的一句话（2026-11-19 跟 01 第 2 条看齐，短句、说清从哪到哪；数字和画面牌子上的一致）
+    vfd: (o, h) => [{ label: "温差 → FQ24", say: `温度传感器测到供、回水温差只有 3 ℃：水送多了，信号沿桥架送到${o ? "原有配电柜" : "新箱子"}里的 FQ24`, cam: "pall", hold: TL.vfd.s[0] },
+      { label: "变频器降频", say: "FQ24 经 485 告诉变频器：1# 循环泵从 50 Hz 降到 40 Hz", cam: o ? "pccFx" : "pbothFx", hold: TL.vfd.s[1] - TL.vfd.s[0] },
+      { label: "循环泵转慢", say: "循环泵转慢，温差回到 5 ℃，楼里照样够暖 → 水泵自己省约 10%", cam: "pall" }],
+    fixed: (o, h) => [{ label: "温差 → FQ24", say: `温度传感器测到供、回水温差只有 3 ℃：水送多了，信号沿桥架送到${o ? "原有配电柜" : "新变频柜"}里的 FQ24`, cam: "pall", hold: TL.fixed.s[0] },
+      { label: "新装的变频器降频", say: "FQ24 经 485 告诉新装的变频器：1# 循环泵从 50 Hz 降到 40 Hz", cam: o ? "pccFx" : "pnb", hold: TL.fixed.s[1] - TL.fixed.s[0] },
+      { label: "循环泵转慢", say: "循环泵转慢，温差回到 5 ℃，楼里照样够暖 → 水泵自己省约 10%", cam: "pall" }],
+    plant: (o, h) => [{ label: "房间、温度 → 云平台", say: "典型房间的 4G 温湿度把室温报上云：房间已经偏热，云平台算出热源、水泵都能少出力", cam: "pfxR", hold: TL.plant.s[0] },
+      { label: "FQ31 调低热源出水", say: `云平台发指令给 FQ31：${h.name}出水从 50 ℃ 调低到 45 ℃`, cam: "pall", hold: TL.plant.s[1] - TL.plant.s[0] },
+      { label: "FQ24 让水泵降频", say: "云平台发指令给 FQ24：经 485 让变频器把 1# 循环泵从 50 Hz 降到 42 Hz", cam: o ? "pccFx" : "pbothFx", hold: TL.plant.s[2] - TL.plant.s[1] },
+      { label: "循环泵转慢", say: `热源、水泵一起少出力，房间照样够暖 → 机房约省 20%（${h.less}）`, cam: "pall" }],
+    valve: (o, h) => [{ label: "温度 → 云平台 → FQ71A", say: "供、回水温度经 4G 上云：楼里不缺热，云平台把「关小调节阀」发给 FQ71A", cam: "pfxP", hold: TL.valve.s[0] },
+      { label: "调节阀关小", say: "FQ71A 让热量调节阀从 80 % 关到 62 %：楼里不过热，按流量计费的少交热费", cam: "pall" }],
   };
   const makePlan = (meta) => {
     const k = meta.kind, h = HEATS[meta.heat];
@@ -595,8 +604,8 @@ export default function buildPumps(ctx, METAS) {
       stages: {
         2: { say: PRESET[k][key], keys: ["pre", o ? "oSpot" : "nSpot"], doors: o ? [] : [], tour: [{ label: "总管和水泵", cam: "pall", hold: 3.0 }, { label: o ? "原有配电柜 · 空位" : "后墙 · 预留位", cam: o ? "pcc" : "pall" }] },
         3: { say: RECO[k](o), keys: ["fq", "vfd", "rm", "box", "t1", "t2", "tw", "w485", "feed", "hs", "vc", "pw", "cloud", "go", ...ROOMS.flatMap((r) => [r.key, `${r.key}p`]), "rule", "tbd"], doors: [o ? "pcc" : "pnb"], tour: [{ label: "总管 · 温度传感器", cam: "pall", hold: 3.0 }, { label: o ? "原有配电柜里" : "新加的飞奕箱", cam: o ? "pccR" : "pnb" }, ...(k === "plant" ? [{ label: "典型房间", cam: "prooms" }] : [])] },
-        4: { say: `跟着「下一步」一步步装：${o ? "先在原有配电柜里装好、接好电" : "先挂新箱子、往箱里装、接好电"}，再装温度传感器、拉线，最后${k === "plant" || k === "valve" ? "上云" : "调试"}。` },
-        5: { say: FX[k](o ? "原有配电柜" : "新箱子"), doors: o ? ["pcc"] : k === "valve" ? ["pnb"] : ["pnb", "pcc"], tour: TOURS[k](o) }, // 柜门开着看箱里的产品、变频器
+        4: { say: `跟着「下一步」一步步装：${o ? "先在原有配电柜里装好" : "先挂新箱子、往箱里装"}，再装温度传感器、拉线；线都接完了再接电，最后通电${k === "plant" || k === "valve" ? "上云" : "调试"}。` },
+        5: { say: FX[k](o ? "原有配电柜" : "新箱子"), doors: o ? ["pcc"] : k === "valve" ? ["pnb"] : ["pnb", "pcc"], tour: TOURS[k](o, h) }, // 柜门开着看箱里的产品、变频器
         6: { say: SIX[k](), doors: [o ? "pcc" : "pnb"] },
       },
       steps: stepsOf(k, key),

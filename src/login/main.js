@@ -51,32 +51,37 @@ async function call(path, body) {
   }
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+// 11-19 用户选的效果 A（知识库 95-附件/登录页三个效果-20261119）：布局照旧，修掉这些——
+//   密码框和按钮之间的空白（报错有内容才占位）、输入框 16 号字（iPhone 遇到小于 16 的输入框一点就整页放大）、
+//   自动填充后的浅蓝底（home.css 的 .bbx-login）、密码能点开看、大写锁定提示、「登录中…」、去掉说明文字。
 const field = (name, label, type = "text", auto = "") =>
-  `<label class="block"><span class="mb-1.5 block text-[13px] text-zinc-600">${label}</span><input name="${name}" type="${type}" ${auto ? `autocomplete="${auto}"` : ""} required class="h-11 w-full rounded-lg bg-zinc-100 px-3 text-sm text-zinc-900 outline-none focus:ring-2 focus:ring-brand/40"></label>`;
+  `<label class="block"><span class="mb-1.5 block text-[13px] text-zinc-600">${label}</span><span class="relative block"><input name="${name}" type="${type}" ${auto ? `autocomplete="${auto}"` : ""} required spellcheck="false" autocapitalize="off" class="h-11 w-full rounded-lg bg-zinc-100 px-3 text-base text-zinc-900 outline-none hover:bg-zinc-200 focus:bg-white focus:ring-2 focus:ring-brand/40${type === "password" ? " pr-11" : ""}">${
+    type === "password"
+      ? `<button type="button" data-eye aria-label="显示密码" aria-pressed="false" title="显示密码" class="absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center rounded-r-lg text-zinc-400 hover:text-zinc-700 focus-visible:outline-2 focus-visible:outline-brand"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path data-slash d="M4 4l16 16" hidden/></svg></button>`
+      : ""
+  }</span>${type === "password" ? `<span data-caps id="caps" class="mt-1.5 block text-xs text-amber-800" hidden>大写锁定已打开</span>` : ""}</label>`;
+const QR = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3M21 14v.01M14 21h7v-4"/></svg>`;
 
 function render(note = "", dingtalk = false) {
   // 钉钉扫码：整页跳到接口，接口再跳钉钉；回来时回到原来要打开的那一页
   const dtHref = `${apiUrl("auth/dingtalk")}?next=${encodeURIComponent(NEXT)}`;
   document.getElementById("root").innerHTML = `
-  <main class="grid min-h-screen place-items-center px-4 py-10">
-    <div class="w-full max-w-[380px]">
-      <img src="${logo}" alt="飞奕方案库" class="mx-auto mb-7 block h-8 w-auto dark:invert">
-      <form class="grid gap-3.5 rounded-2xl bg-white p-6 shadow-sm" novalidate>
-        <div>
-          <h1 class="m-0 text-lg font-semibold text-zinc-900">登录</h1>
-          <p class="m-0 mt-1 text-[13px] text-zinc-500">${dingtalk ? "账号由管理员开通；公司同事也可以用钉钉扫码登录" : "账号由管理员开通"}</p>
-        </div>
+  <main class="bbx-login grid min-h-dvh place-items-center px-4 py-10">
+    <div class="w-full max-w-[400px]">
+      <img src="${logo}" alt="飞奕方案库" class="mx-auto mb-8 block h-8 w-auto dark:invert">
+      <form class="grid gap-4 rounded-2xl bg-white p-7 shadow-sm max-[480px]:p-5" novalidate>
+        <h1 class="m-0 text-xl font-semibold text-zinc-900">登录</h1>
         ${DEAD_SHARE ? `<p class="m-0 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">这个分享链接已失效或被作废，请联系发给你链接的人重新发一个。</p>` : ""}
         ${field("username", "账号", "text", "username") + field("password", "密码", "password", "current-password")}
-        <p data-err class="m-0 min-h-5 text-[13px] text-red-600">${esc(note)}</p>
-        <button class="h-11 cursor-pointer rounded-lg bg-zinc-900 text-sm font-semibold text-white hover:bg-black disabled:cursor-default disabled:opacity-50">登录</button>
+        <p data-err role="alert" class="m-0 text-[13px] text-red-600 empty:hidden">${esc(note)}</p>
+        <button data-submit class="h-11 cursor-pointer rounded-lg bg-zinc-900 text-[15px] font-semibold text-white hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default disabled:opacity-60">登录</button>
         ${
           dingtalk
             ? `<div class="flex items-center gap-3 text-xs text-zinc-400"><span class="h-px flex-1 bg-zinc-200"></span>或<span class="h-px flex-1 bg-zinc-200"></span></div>
-        <a data-dingtalk href="${esc(dtHref)}" class="flex h-11 items-center justify-center gap-2 rounded-lg bg-white text-sm font-semibold text-zinc-800 no-underline ring-1 ring-zinc-200 hover:bg-zinc-50">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3M21 14v.01M14 21h7v-4"/></svg>
-          钉钉扫码登录
-        </a>`
+        <div>
+          <a data-dingtalk href="${esc(dtHref)}" aria-describedby="dt-cap" class="flex h-11 items-center justify-center gap-2 rounded-lg bg-white text-[15px] font-semibold text-zinc-800 no-underline ring-1 ring-zinc-200 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">${QR}钉钉扫码登录</a>
+          <p id="dt-cap" class="m-0 mt-2 text-center text-xs text-zinc-400">限公司钉钉组织成员</p>
+        </div>`
             : ""
         }
       </form>
@@ -85,19 +90,47 @@ function render(note = "", dingtalk = false) {
   </main>`;
   const form = document.querySelector("form");
   const err = form.querySelector("[data-err]");
+  const pw = form.querySelector('[name="password"]');
+  const btn = form.querySelector("[data-submit]");
+  const eye = form.querySelector("[data-eye]");
+  const caps = form.querySelector("[data-caps]");
   form.querySelector("input").focus();
+  // 密码能点开看（和右上角「修改密码」框一样）
+  eye.addEventListener("click", () => {
+    const show = pw.type === "password";
+    pw.type = show ? "text" : "password";
+    eye.setAttribute("aria-pressed", String(show));
+    eye.setAttribute("aria-label", show ? "隐藏密码" : "显示密码");
+    eye.title = show ? "隐藏密码" : "显示密码";
+    eye.querySelector("[data-slash]").toggleAttribute("hidden", !show);
+    pw.focus();
+  });
+  // 打开了大写锁定就提示一句（只在密码框里按键时看）
+  const capsCheck = (e) => {
+    const on = !!e.getModifierState?.("CapsLock");
+    caps.hidden = !on;
+    if (on) pw.setAttribute("aria-describedby", "caps");
+    else pw.removeAttribute("aria-describedby");
+  };
+  pw.addEventListener("keydown", capsCheck);
+  pw.addEventListener("keyup", capsCheck);
+  pw.addEventListener("blur", () => (caps.hidden = true));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (btn.disabled) return;
     const v = Object.fromEntries(new FormData(form));
     if (!v.username || !v.password) return void (err.textContent = "账号和密码都要填");
-    const btn = form.querySelector("button");
     btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    btn.textContent = "登录中…";
     err.textContent = "";
     const r = await call("auth/login", { username: v.username, password: v.password });
     if (r.s === 200) return location.replace(NEXT);
     btn.disabled = false;
+    btn.removeAttribute("aria-busy");
+    btn.textContent = "登录";
     err.textContent = r.s === 0 || r.s >= 500 ? "登录服务没连上，请稍后再试" : r.j.error || `出错了（${r.s}）`;
-    form.querySelector('[name="password"]').select();
+    pw.select();
   });
 }
 

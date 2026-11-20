@@ -293,7 +293,7 @@ export default function buildZone(ctx, meta) {
     { text: "2F 客房、3F 客房两路同样各装一套：电动阀、温度传感器", show: ["v2", "t2", "v3", "t3"], cam: "zSec", doors },
   ];
   const cloudStep = (doors) => ({ text: "通电上云：FQ71A 经 4G 连到飞奕云平台", show: ["cloud"], cam: "zAll", doors });
-  const stage5 = (name, d, cam) => ({ say: `各分区回水温度送到${name}里的 FQ71A、上云 → 回水不降温（没在用热水）的那一路关阀 → 热水只在要用的地方循环。`, doors: [d], tour: [{ label: "各分区 → 云平台", cam: "zFx", hold: TL.s[0] }, { label: "1F 大堂关阀", cam: "zSec" }] }); // 关阀在全景里看（FQ71A → 桥架 → 阀的光点一路看得见）
+  const stage5 = (name, d, cam) => ({ say: `各分区回水温度送到${name}里的 FQ71A、上云 → 回水不降温（没在用热水）的那一路关阀 → 热水只在要用的地方循环。`, doors: [d], tour: [{ label: "各分区 → 云平台", say: "各分区回水温度经 FQ71A 上云：1F 大堂洗手间这一路回水 53 ℃，几乎不降温，没在用热水", cam: "zFx", hold: TL.s[0] }, { label: "1F 大堂关阀", say: `云平台下发，${name}里的 FQ71A 关掉 1F 大堂这一路电动阀：热水只在要用的地方循环，锅炉少烧`, cam: "zSec" }] }); // 关阀在全景里看（FQ71A → 桥架 → 阀的光点一路看得见）
   const fxText = (name) => `各分区回水温度送到${name}里的 FQ71A、上云：1F 大堂洗手间回水 53 ℃，几乎不降温（没在用热水）→ 云平台下发 → FQ71A 关掉这一路电动阀 → 管路少散热，锅炉少烧`;
   const plan = {
     v2: true, mode: M, heat: "boiler", item: "锅炉",
@@ -317,17 +317,17 @@ export default function buildZone(ctx, meta) {
         stages: {
           2: { say: "锅炉房后墙上有分水器、集水器，分了 3 个分区支管；旁边客户原有的配电箱里，下面三排导轨空着，箱里有 220V。", keys: ["pre", "cut", "oSpot"], tour: [{ label: "分水器、集水器", cam: "zSec", hold: 3.2 }, { label: "原有配电箱 · 导轨空位", cam: "zPIn" }] },
           3: { say: "每个分区的回水支管上装一套电动阀 + 温度传感器；3 台 FQ71A（每个阀门一个）和开关电源直接装进客户原有的配电箱，不另加箱子。", keys: ["ofq", ...VT, "cw", "sw", "opw", "rule", "rec", "tbd"], doors: ["z14pb"], tour: [{ label: "3 个分区", cam: "zSec", hold: 3.2 }, { label: "1F 大堂这一路", cam: "zRec", hold: 3.4 }, { label: "原有配电箱 · FQ71A", cam: "zPRec" }] },
-          4: { say: "跟着「下一步」一步步装：先往原有配电箱里装 FQ71A、接好电，再装阀门、温度传感器，拉线，最后上云。" },
+          4: { say: "跟着「下一步」一步步装：先往原有配电箱里装 FQ71A，再装阀门、温度传感器、拉线；线都接完了再接电，最后通电上云。" },
           5: stage5("原有配电箱", "z14pb", "zPCmd"),
           6: { say: "填分区支管数：分水器上的支管、原有配电箱里的 FQ71A跟着变（75W开关电源一个箱子一个，不变），清单跟着变。", doors: ["z14pb"] },
         },
         steps: [
-          // 2026-11-17：箱里两步连着做（装 FQ71A、接电，聚焦箱子），然后全景里装阀门、传感器、拉线
+          // 2026-11-17：先往箱里装 FQ71A（聚焦箱子）；2026-11-19 技术：先接线再上电，接电挪到拉完线之后，然后全景里装阀门、传感器、拉线
           { text: "打开锅炉房后墙上客户原有的配电箱（不贴飞奕标），在空着的导轨上卡 3 台 FQ71A（每个阀门一个）和一个 75W开关电源，不另加箱子", show: ["ofq"], cam: "zPIn", doors: ["z14pb"] },
-          { text: "接电：开关电源接配电箱里原有的 220V（断路器下口），转成 24V，红、黑线接 3 台 FQ71A", show: ["opw"], cam: "zPIn", doors: ["z14pb"] },
           ...valveSteps(["z14pb"]),
           { text: "3 个电动阀的控制线沿桥架拉回配电箱，从箱顶进去，各接一台 FQ71A", show: ["cw"], cam: "zSec", doors: ["z14pb"] },
           { text: "3 支温度传感器的信号线同样沿桥架拉回配电箱，接到 FQ71A", show: ["sw", "tbd"], cam: "zSec", doors: ["z14pb"] },
+          { text: "接电：开关电源接配电箱里原有的 220V（断路器下口），转成 24V，红、黑线接 3 台 FQ71A", show: ["opw"], cam: "zPIn", doors: ["z14pb"] },
           cloudStep(["z14pb"]),
         ],
         fx: { text: fxText("原有配电箱"), dur: TL.dur } },
@@ -335,18 +335,18 @@ export default function buildZone(ctx, meta) {
         stages: {
           2: { say: "锅炉房后墙上有分水器、集水器，分了 3 个分区支管；客户原有的配电箱旁边，后墙上有位置挂一个新箱子，220V 从原有配电箱引。", keys: ["pre", "cut", "nSpot"], tour: [{ label: "分水器、集水器", cam: "zSec", hold: 3.2 }, { label: "后墙 · 新箱子的预留位", cam: "zFSpot" }] },
           3: { say: "每个分区的回水支管上装一套电动阀 + 温度传感器；3 台 FQ71A 和开关电源装进新加的飞奕阀门控制箱（门上贴飞奕标），客户原有的配电箱不装东西。", keys: ["fbox", "ffq", ...VT, "cw", "sw", "fpw", "rule", "rec", "tbd"], doors: ["z14fb"], tour: [{ label: "3 个分区", cam: "zSec", hold: 3.2 }, { label: "1F 大堂这一路", cam: "zRec", hold: 3.4 }, { label: "飞奕阀门控制箱（新加）", cam: "zFRec" }] },
-          4: { say: "跟着「下一步」一步步装：先挂飞奕阀门控制箱、往箱里装 FQ71A、接好电，再装阀门、温度传感器，拉线，最后上云。" },
+          4: { say: "跟着「下一步」一步步装：先挂飞奕阀门控制箱、往箱里装 FQ71A，再装阀门、温度传感器、拉线；线都接完了再接电，最后通电上云。" },
           5: stage5("飞奕阀门控制箱", "z14fb", "zFCmd"),
           6: { say: "填分区支管数：分水器上的支管、飞奕阀门控制箱里的 FQ71A跟着变（75W开关电源一个箱子一个，不变），清单跟着变。", doors: ["z14fb"] },
         },
         steps: [
-          // 2026-11-17：挂箱子在全景里看，往箱里装聚焦箱子，接电（从旁边原有配电箱引线）和后面的阀门、拉线都在全景里看
+          // 2026-11-17：挂箱子在全景里看，往箱里装聚焦箱子，后面的阀门；2026-11-19 技术：先接线再上电，接电（从旁边原有配电箱引线）挪到拉完线之后、拉线都在全景里看
           { text: "原有配电箱旁边的预留位挂一个新的飞奕阀门控制箱（门上贴飞奕标），先挂空箱子", show: ["fbox"], cam: "zSec", doors: [] },
           { text: "打开飞奕阀门控制箱，往导轨上卡 3 台 FQ71A（每个阀门一个）和一个 75W开关电源", show: ["ffq"], cam: "zFIn", doors: ["z14fb"] },
-          { text: "接电：从旁边客户原有的配电箱引一路 220V 到飞奕阀门控制箱，接开关电源，转成 24V", show: ["fpw"], cam: "zSec", doors: ["z14fb"] },
           ...valveSteps(["z14fb"]),
           { text: "3 个电动阀的控制线沿桥架拉到飞奕阀门控制箱，从箱顶进去，各接一台 FQ71A", show: ["cw"], cam: "zSec", doors: ["z14fb"] },
           { text: "3 支温度传感器的信号线同样沿桥架拉到飞奕阀门控制箱，接到 FQ71A", show: ["sw", "tbd"], cam: "zSec", doors: ["z14fb"] },
+          { text: "接电：从旁边客户原有的配电箱引一路 220V 到飞奕阀门控制箱，接开关电源，转成 24V", show: ["fpw"], cam: "zSec", doors: ["z14fb"] },
           cloudStep(["z14fb"]),
         ],
         fx: { text: fxText("飞奕阀门控制箱"), dur: TL.dur } },

@@ -1,5 +1,6 @@
 import { CLOUD_SCENARIOS, cloudFrame } from '../data/cloud-scenarios.js';
 import { towerStaging } from '../data/tower-staging.js';
+import { ZONE_VALVE_TIMELINE } from '../data/zone-valve-timeline.js';
 import './benefits-presentation.css';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -55,13 +56,14 @@ function benefitSignals(plan, quantity) {
   if (!config) return '';
   const result = cloudFrame(line, plan.fx?.dur ?? 5.8, plan.fx?.dur ?? 5.8, quantity);
   const inbound = config.forecast ? '天气预报 + 出塔水温 → 云平台' : config.direct ? '温控器 → 云平台' : config.sensorDirect ? '室内测点 → 云平台' : '现场数据 → 云平台';
-  const outbound = config.kind === 'edge' ? '云端策略 → 本地控制' : `云平台 → ${config.control}`;
+  const outbound = config.direct ? `云平台 → ${config.control}` : `云平台 → ${config.gateway} → ${config.control}`;
   return `<div class="lib-benefit-signals" aria-label="节能联动"><span>${escape(inbound)}</span><span>${escape(outbound)}</span><span class="on">${escape(result.detail)}</span></div>`;
 }
 
 function explanationSteps(plan) {
   const kind = CLOUD_SCENARIOS[plan.line]?.kind;
   if (Number(plan.line) === 155) return [[0, .2, '获取天气预报'], [.2, .36, '复核出塔水温'], [.36, .52, '平台下发'], [.52, .8, '风机减台'], [.8, 1, '状态回传']];
+  if ([161, 169].includes(Number(plan.line))) return [[0, .1, '采集水温与环境'], [.1, .26, '复核湿球与逼近度'], [.26, .4, Number(plan.line) === 169 ? '许可后降频' : '许可后减台'], [.4, .5, '节能运行回传'], [.5, .6, '负荷增加与升温'], [.6, .76, '保护恢复散热'], [.76, 1, '保护结果回传']];
   // Match the actual control timeline, including two separate demand/charge cycles.
   if (['storage', 'temperature', 'ba'].includes(kind)) return [0, 1].flatMap(cycle => [
     [cycle / 2, (cycle + .2) / 2, '采集上报'],
@@ -72,7 +74,10 @@ function explanationSteps(plan) {
   if (kind === 'evaporative') return [[0, .2, '采集上报'], [.2, .52, '预冷许可'], [.52, .645, '泵阀执行'], [.645, .765, '高湿保护'], [.765, .882, '缺水保护'], [.882, 1, '恢复与回传']];
   if (kind === 'edge') return [[0, .2, '采集上报'], [.2, .4, '策略同步'], [.4, .82, '断网本地控制'], [.82, 1, '恢复与补传']];
   // The manifold valve uses its existing 5.8 s animation (valve motion at 4.2–5 s).
-  if (Number(plan.line) === 59) return [[0, 1.8 / 5.8, '采集上报'], [1.8 / 5.8, 4.2 / 5.8, '平台判断与下发'], [4.2 / 5.8, 5 / 5.8, '分区阀执行'], [5 / 5.8, 1, '状态回传']];
+  if (Number(plan.line) === 59) {
+    const { duration, upload, command, execute } = ZONE_VALVE_TIMELINE;
+    return [[0, upload / duration, '采集上报'], [upload / duration, command / duration, '平台判断与下发'], [command / duration, execute / duration, '分区阀执行'], [execute / duration, 1, '状态回传']];
+  }
   return [[0, .2, '采集上报'], [.2, .52, '平台判断与下发'], [.52, .8, '现场执行'], [.8, 1, '状态回传']];
 }
 

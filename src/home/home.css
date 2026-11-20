@@ -64,3 +64,6 @@
 .bbx-toast { animation: bbx-toast-in 0.18s ease-out; }
 @keyframes bbx-toast-in { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .bbx-toast { animation: none; } }
+/* 登录页（src/login/main.js，11-19 效果 A）：浏览器自动填充账号密码后不再变成浅蓝底，跟着主题色走（深色模式也对） */
+.bbx-login input:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px var(--color-zinc-100) inset; -webkit-text-fill-color: var(--color-zinc-900); caret-color: var(--color-zinc-900); }
+.bbx-login input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px var(--color-white) inset, 0 0 0 2px color-mix(in srgb, var(--color-brand) 40%, transparent); }

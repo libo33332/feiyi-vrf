@@ -11,7 +11,7 @@
 //     角色开了「能看内部资料」才给（GET /api/notes），没登录、没开的角色、客户分享链接一个字都拿不到。不受「显示价格」总开关管；
 //     对外的（单项节能率、能耗基准、占系统能耗、系统整体节能率、节能原理）在 3D「节能效益」里给客户看，不归这里；
 //     存法（2026-11-18 用户：「给每条记录赋一个 id……给确定的方案绑定上唯一的 id，这样后面随便怎么更新文档，都能对应上」）：
-//     《方案库整理》表的每一行是一条记录（编号 N001……，固定不变），首页方案绑定到编号上；拿不准的不绑，管理员在后台「内部资料」里绑；
+//     《方案库整理》表的每一行是一条记录，首页方案绑定到编号上；编号 = N + 表里的序号（序号 48 = N048，11-20 用户定和序号统一，见 renameNotes），已有行的序号不再重排、新方案往后加号；拿不准的不绑，管理员在后台「内部资料」里绑；
 //   - /gate：给 nginx 的 auth_request 用（每个页面先问这里能不能看），只听本机，外面访问不到。
 //
 // 地址规范（2026-11-12）：网站根目录 <根> 线上是 https://3d.feiyikj.cn/baibaoxiang/（BBX_BASE=/baibaoxiang），本机是 http://127.0.0.1:5188/。
@@ -87,12 +87,18 @@ function seedPrices() {
 }
 // showPrices：价格总开关（2026-11-12 用户：后台加一个开关，控制所有账号显示不显示价格）。关着时谁都拿不到价格（管理员也是），
 //   网页上配置清单、产品库、产品详情页都不显示价格，后台也不放「价格」页。默认关：模拟价不准，老数据没有这一项时也按关补上，升级不会突然冒出价格
-// dtRole：钉钉扫码第一次登录自动建的账号用哪个角色（11-19 用户「默认客户角色权限，没有管理员权限」；空着 = 用名字叫「客户」的角色）
+// dtRole：钉钉扫码第一次登录自动建的账号用哪个角色。空着 = 自带的「公司同事（钉钉）」（staff）。
+//   11-19 先按用户「默认客户角色权限」用「客户」，同一天用户用钉钉登进来只看得到方案库，说「按照最优方案来做一个默认的配置」，改成 staff
 const DEFAULT_SETTINGS = { requireLogin: true, shareDays: 30, sessionDays: 7, showPrices: false, dtRole: null };
 const BUILTIN_ROLES = [
   { id: "admin", name: "管理员", admin: true, builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100 },
   { id: "default", name: "默认（原价）", builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100, notes: true },
+  // 钉钉扫码进来的人默认用这个（11-19）：钉钉只放公司钉钉组织里的人进来（官方：企业内部应用「仅限本组织内用户使用」，接口还核对组织编号），
+  // 所以按内部账号给——四个页面都能看、能看内部资料（11-16 用户定内部资料「只给内部账号看」）、能发分享链接；
+  // 价格最敏感，默认不看（要看就在后台给这个角色打开）；永远不是管理员。自带角色：后台能改权限，不能删
+  { id: "staff", name: "公司同事（钉钉）", builtin: true, pages: [...PAGES], showPrice: false, canShare: true, pct: 100, notes: true },
 ];
+let DT_MOVED = null; // 启动时从「客户」挪到 staff 的钉钉账号（shape 里记下，服务起来后再写操作记录）
 // 内部资料的各项（键 → 表头原文）和每项字数上限：在 note-fields.mjs（tools/notes-import.mjs 也用）。网页上的字段名从接口拿，网页文件里不放
 export { NOTE_FIELDS };
 // 记录 = 《方案库整理》表的一行（2026-11-18 用户：导出要和他给的参考表「一模一样」，导入也按这个表）：
@@ -165,6 +171,13 @@ function shape(d) {
   d.settings.requireLogin = true; // 11-19 起整站一律要登录：以前在后台关掉过的，启动时改回开
   d.roles = Array.isArray(d.roles) ? d.roles : [];
   for (const r of BUILTIN_ROLES) if (!d.roles.some((x) => x.id === r.id)) d.roles.push({ ...r, pages: [...r.pages] });
+  // 11-19 钉钉默认角色从「客户」改成 staff：之前自动建、还在「客户」上、管理员也没在设置里指定过角色的钉钉账号挪过去（只做一次，dtStaffV 记着）
+  if (!d.dtStaffV) {
+    const kehu = d.roles.find((r) => r.name === "客户" && !r.admin);
+    DT_MOVED = [];
+    if (kehu && !d.settings.dtRole) for (const u of d.users) if (u.dt && u.roleId === kehu.id) ((u.roleId = "staff"), DT_MOVED.push(u.username));
+    d.dtStaffV = 1;
+  }
   d.prices = d.prices && typeof d.prices === "object" ? d.prices : {};
   d.shares = Array.isArray(d.shares) ? d.shares : [];
   d.sessions = Array.isArray(d.sessions) ? d.sessions : [];
@@ -261,6 +274,29 @@ setInterval(backup, 3600e3).unref();
 //   以后表格更新了（2026-11-18 用户：后台导入「现在还闭环不了，先去掉，先由我上传」）：用户把表给到主理人，
 //   node tools/notes-import.mjs <新表.xlsx> --write 按原来的编号重新生成，传上去重启。
 //   文件没找到、读不出来：只在日志里说一句，网站照常跑（内部资料是空的），补传到这个目录后重启就会导入
+// 内部资料换编号：map 旧编号 → 新编号。库里有条不在 map 里的旧记录正好占着某个新编号（新表里删掉的那条），先挪到「X + 原编号」，
+//   下面导入时按「新表里没有了」处理（没改过、没绑的删掉，改过的留着标出来）。先算好再一起换，算出来有两条撞到同一个号就整个不换
+function renameNotes(map, v) {
+  const ok = Object.fromEntries(Object.entries(map).filter(([a, b]) => /^N\d{3,6}$/.test(a) && /^N\d{3,6}$/.test(b)));
+  const targets = new Set(Object.values(ok));
+  const to = {};
+  for (const id of Object.keys(db.noteRecs)) to[id] = ok[id] ?? (targets.has(id) ? "X" + id : id);
+  const used = new Set();
+  for (const nid of Object.values(to)) {
+    if (used.has(nid)) return void console.error(`[bbx-api] 内部资料改编号（${v}）算出来有两条都要用 ${nid}，没改，照旧编号导入`);
+    used.add(nid);
+  }
+  const recs = {};
+  let n = 0;
+  for (const [id, r] of Object.entries(db.noteRecs)) {
+    if (to[id] !== id) n++;
+    recs[to[id]] = { ...r, id: to[id] };
+  }
+  for (const b of Object.values(db.noteBind)) if (b?.id && to[b.id]) b.id = to[b.id];
+  db.noteRecs = recs;
+  audit({ headers: {}, socket: {} }, null, "内部资料改编号", { v, n });
+  console.log(`[bbx-api] 内部资料改编号（${v}）：${n} 条换了编号，绑定、后台改过的内容跟着走`);
+}
 function seedNotes() {
   const f = ENV.BBX_SEED_NOTES ?? join(HERE, "notes-seed.json");
   if (!f) return;
@@ -275,6 +311,13 @@ function seedNotes() {
   }
   const tag = `${j.v}#${createHash("sha256").update(raw).digest("hex").slice(0, 12)}`;
   if (db.notesSeed === tag) return;
+  // 改编号（2026-11-20 用户：平台编号和表里的序号统一，序号 1 = N001、第二页序号 101 = N101）：种子带 rename { v, map: { 旧编号: 新编号 } }，
+  //   导入前先把库里的记录、绑定、后台改过的内容一起换到新编号上；每个 v 只换一次（记在 db.noteRenames），以后的种子带着同一份也不会再换
+  db.noteRenames = Array.isArray(db.noteRenames) ? db.noteRenames : [];
+  if (j.rename?.v && j.rename.map && typeof j.rename.map === "object" && !db.noteRenames.includes(String(j.rename.v))) {
+    renameNotes(j.rename.map, String(j.rename.v));
+    db.noteRenames.push(String(j.rename.v));
+  }
   const s = (x, n = 400) => (x == null ? "" : String(x).slice(0, n));
   const ids = new Set();
   const c = { add: 0, upd: 0, kept: 0, gone: 0, drop: 0, bind: 0 };
@@ -449,10 +492,10 @@ setInterval(() => {
 //   登录页「钉钉扫码登录」→ GET api/auth/dingtalk：发一个一次性随机码（state，10 分钟，同时写进一个短 cookie）→ 302 到钉钉授权页
 //   → 用户手机钉钉扫码、点同意 → 钉钉带 authCode 和 state 跳回 GET api/auth/dingtalk/callback
 //   → 核对 state 和 cookie 对得上（防别人把自己的钉钉登录塞给你）→ 拿 authCode + 应用密钥向钉钉换用户 token → 再拿「这个人是谁」（unionId、昵称）
-//   → 库里找绑这个 unionId 的账号；没有就新建一个（账号名 dt-xxxxxxxxxx，没有密码，角色 = 设置里的 dtRole，默认「客户」）→ 发登录 cookie，回到原来那页。
+//   → 库里找绑这个 unionId 的账号；没有就新建一个（账号名 dt-xxxxxxxxxx，没有密码，角色 = 设置里的 dtRole，默认自带的「公司同事（钉钉）」）→ 发登录 cookie，回到原来那页。
 // 规矩：
 //   - 钉钉登录永远不给管理员：建账号只用非管理员角色；账号的角色被改成管理员（后台不让改）也不放行，管理员只能用账号密码登录；
-//   - 停用的账号进不来（和密码登录一样）；删掉的账号下次扫码会重新建一个「客户」账号，要拦住某人请「停用」不要删；
+//   - 停用的账号进不来（和密码登录一样）；删掉的账号下次扫码会按默认角色重新建一个，要拦住某人请「停用」不要删；
 //   - 只存 unionId 和昵称，不存手机号、不存钉钉 token；钉钉密码我们根本拿不到；
 //   - 只给公司同事用（11-19 用户「现在就做只有公司同事扫码登陆就行」）：钉钉应用建成「企业内部应用」，官方原文「内部应用不支持跨组织授权登录，
 //     仅限本组织内用户使用」，组织外的人钉钉那边就拦了。我们这边再加一层（官方常见问题：「检查返回的corpId字段是否与当前应用的所属企业一致」）：
@@ -492,11 +535,11 @@ function cookieNamed(req, name) {
   }
   return "";
 }
-// 钉钉扫码建的账号用哪个角色：设置里定的；没定就找叫「客户」的；管理员角色一律不用
+// 钉钉扫码建的账号用哪个角色：设置里定的；没定就用自带的「公司同事（钉钉）」；管理员角色一律不用
 function dtRole() {
   const ok = (r) => r && !r.admin;
   const r = db.roles.find((x) => x.id === db.settings.dtRole);
-  return ok(r) ? r : db.roles.find((x) => x.name === "客户" && !x.admin) || null;
+  return ok(r) ? r : db.roles.find((x) => x.id === "staff" && !x.admin) || null;
 }
 async function dtCall(path, init) {
   const r = await fetch(DT.api + path, { ...init, signal: AbortSignal.timeout(8000) });
@@ -1062,6 +1105,13 @@ function seedUsers() {
   }
 }
 seedUsers(); // 放在自动建 admin 后面：空库照旧先有 admin
+if (DT_MOVED) {
+  save(); // 记下 dtStaffV，以后不再挪
+  if (DT_MOVED.length) {
+    audit({ headers: {}, socket: {} }, null, "改账号", { target: DT_MOVED.join("、"), role: "公司同事（钉钉）", why: "钉钉默认角色从「客户」改成「公司同事（钉钉）」，自动挪过去" });
+    console.log(`[bbx-api] 钉钉账号 ${DT_MOVED.join("、")} 从「客户」挪到「公司同事（钉钉）」`);
+  }
+}
 server.listen(PORT, HOST, () => {
   console.log(`[bbx-api] 在 http://${HOST}:${PORT} 运行（数据 ${DATA}，网址 ${ORIGINS[0]}，${SECURE ? "线上" : "本机"}模式）`);
   console.log(DT.on ? `[bbx-api] 钉钉扫码登录：开（回调 ${DT.redirect}；${DT.corp ? "只认配好的组织" : "没配 DINGTALK_CORP_ID，只靠钉钉按组织拦"}）` : "[bbx-api] 钉钉扫码登录：关（没配 DINGTALK_CLIENT_ID / DINGTALK_CLIENT_SECRET）");

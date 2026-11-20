@@ -27,6 +27,7 @@ import { cabinetServiceRow, catalogCabinetPart, cabinetBus, oldCabinetMaterial, 
 import { manualBranchValve, createValveInstaller, applyValveFrame, valveInstallationFrame, VALVE_INSTALL_SECONDS } from "./a8-valve-installation.js";
 import { INSTALLATION_SPEED } from '../../../src/installation-playback.js';
 import { cloudFrame } from '../../../data/cloud-scenarios.js';
+import { ZONE_VALVE_TIMELINE } from '../../../data/zone-valve-timeline.js';
 import { sceneCopies } from '../../../src/scene-copies.js';
 
 export const META = { mode: 12, name: "水冷机组 · 集水器分区增加电动阀控制", products: ["电动阀", "FQ71A", "温度传感器", ...cabinetProducts(59)] };
@@ -109,7 +110,7 @@ export default function planA8(ctx) {
   tee(MG, [-3.7, 2.9, ZS], SUP, 0.11);
   pipe(MG, [[X1, YM, ZR], [-3.25, YM, ZR], [-3.25, 3.55, ZR], [-3.5, 3.55, ZR]], 0.11, RET, { circuit: "a8m" });
   tee(MG, [-3.5, 3.55, ZR], RET, 0.11);
-  X.flowing("a8m", () => true);
+  X.flowing("a8m", () => !(onPlan() && LIB.stage === 4) && (!onPlan() || nOf() > 1 || SLOTS[0].open > .5));
   item(() => true, [M], MG);
   const T = (html, at, cls = TG) => X.tag(world, html, at, cls);
   item(() => LIB.stage !== 4, [M], T("分水器 · 供水", [X0 + 0.45, 0.38, ZS], "tag tag-dim"), T("集水器 · 回水", [X1 - 0.5, 0.38, ZR + 0.05], "tag tag-dim"));
@@ -343,10 +344,12 @@ export default function planA8(ctx) {
   const cloud = sprite(drawCloud, 0.7, 0.42);
   SIG.add(cloud);
   item(() => has("cloud") && tour0() && LIB.stage !== 5, [M], cloud);
-  // ⑤ 时间线（秒）：0.2～1.4 各分区回水温度（绿光点）沿信号线跑回箱里的 FQ71A；一开始到 2.4 FQ71A 上云（蓝）；1.8 云平台判断；2.4～3.6 云平台 → 箱子（橙，下发）；
-  //   3.6～4.4 关阀指令（光点）从箱里的 FQ71A 沿控制线跑到 1～2F 组空的电动阀；4.2～5.0 阀门从开转到关，4.6 起这一路停水（支管变灰）；5.0 主机少出力；5.8 放完
-  const TL = { sig: [0.2, 1.4], say: 1.8, dn: [2.4, 3.6], cmd: [3.6, 4.4], shut: [4.2, 5.0], stop: 4.7, note: 5.0, dur: 5.8 };
-  item(() => LIB.fx && LIB.fxT > TL.note, [M], T(`冷量只送给要用的分区 → 主机少出力`, [-5.6, YM + 0.5, ZR + 0.45], `${TG} tag-note`));
+  // ⑤ 与云端说明共用秒级时间线：1.8 前采集，1.8～3.2 判断，3.2～4.2 下发，
+  //   4.2～5.0 执行关阀，5.0～5.8 回传；进入执行步骤之前阀位保持不动。
+  const timeline = ZONE_VALVE_TIMELINE;
+  const TL = { sig: [.2, timeline.upload], say: timeline.upload, dn: [timeline.decide, timeline.command], cmd: [timeline.decide, timeline.command], shut: [timeline.command, timeline.execute], stop: 4.7, note: timeline.execute, dur: timeline.duration };
+  const resultTag = T('', [-5.6, YM + .5, ZR + .45], `${TG} tag-note`);
+  item(() => LIB.fx && LIB.fxT > TL.note, [M], resultTag);
 
   // ---------- 上云（蓝）、下发（橙）：从装 FQ71A 的那个箱子的箱顶出发；通讯光点：信号线（温度 → FQ71A）、控制线（FQ71A → 1～2F 组空电动阀） ----------
   const mkLink = (x) => {
@@ -484,7 +487,7 @@ export default function planA8(ctx) {
         ["电动阀", v.zones, "每个分区支管一套"],
         ["FQ71", v.zones, `每个阀门一个；子型号待核定（装进${name}）`],
         ["温度+变送器", v.zones, "每个分区支管一套；接口待选型"],
-        ...cabinetBom(59),
+        ...cabinetBom(59, v.cabinets ?? 1),
       ];
     },
   };
@@ -532,8 +535,9 @@ export default function planA8(ctx) {
     }
     lastT = t;
     SPOT.opacity = 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(TT * 5));
-    const cloudState = fx ? cloudFrame(59, t, plan.fx.dur) : null;
+    const cloudState = fx ? cloudFrame(59, t, plan.fx.dur, LIB.qty) : null;
     const shut = cloudState?.action ?? 0;
+    setH(resultTag, n === 1 ? '唯一分区停用 · 冷热源与循环泵按停机许可退出' : `首路停供 · 其余 ${n - 1} 路继续供冷`);
     SLOTS.forEach((sl, k) => {
       const live = on && k < n;
       sl.g.visible = live;

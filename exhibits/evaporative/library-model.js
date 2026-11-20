@@ -35,7 +35,12 @@ function unit(exhibit, parent, kind, index, ready) {
   const width = heatpump ? 2.8 : 1.9, height = heatpump ? 1.75 : 2.65, depth = heatpump ? 1.65 : 1.42;
   const horizontal = index % 3 * 4.5, row = Math.floor(index / 3);
   const root = group(parent, [horizontal, 0, -row * 4.5], `${kind}-unit-${index + 1}`);
-  const original = group(root, [0, 0, 0], 'original-outdoor-equipment');
+  // A real raised mounting level supplies the head for a single-pump gravity return.
+  // The 0.5 m rise is a teaching layout, not a site foundation specification.
+  const mountingRise = .5;
+  const original = group(root, [0, mountingRise, 0], 'original-outdoor-equipment');
+  const plinth = box(original, [width + .18, mountingRise, depth + 1.2], [0, -mountingRise / 2, .3], '#aab4b6');
+  plinth.name = 'raised-gravity-return-foundation';
   const caseMaterial = surface(COLOR.body, 0, .47), coilMaterial = surface('#879493', 1, .52);
   box(original, [width + .3, .13, depth + .5], [0, .065, 0], '#bbc4c6');
   for (const side of [-1, 1]) {
@@ -54,15 +59,15 @@ function unit(exhibit, parent, kind, index, ready) {
   for (const side of [-1, 1]) {
     const heightAt = .65 + (side + 1) * .22;
     const riserX = width / 2 + .4 + side * (heatpump ? .16 : .11);
-    const points = [[side * .24, heightAt, -depth / 2], [side * .24, heightAt, -depth / 2 - .38], [riserX, heightAt, -depth / 2 - .38], [riserX, .18, -depth / 2 - .38]];
+    const points = [[side * .24, heightAt, -depth / 2], [side * .24, heightAt, -depth / 2 - .38], [riserX, heightAt, -depth / 2 - .38], [riserX, .18 - mountingRise, -depth / 2 - .38]];
     pipe(utility, points, heatpump ? .075 : side < 0 ? .035 : .022, heatpump ? side < 0 ? '#3476a2' : '#ce754a' : '#bd8052');
     if (heatpump) for (const offset of [0, .19]) cylinder(utility, [side * .24, heightAt, -depth / 2 - offset], [side * .24, heightAt, -depth / 2 - offset - .04], .11);
   }
-  const name = exhibit.tag(root, `${heatpump ? '风冷热泵' : '多联机外机'} ${String(index + 1).padStart(2, '0')}`, [0, height + .92, 0], 'tag tag-dim tag-lib');
-  const connectionTag = exhibit.tag(root, heatpump ? '原冷冻水供回水' : '原冷媒气液管', [width / 2 + .44, 1.35, -depth / 2 - .38], 'tag tag-dim tag-lib');
+  const name = exhibit.tag(root, `${heatpump ? '风冷热泵' : '多联机外机'} ${String(index + 1).padStart(2, '0')}`, [0, height + .92 + mountingRise, 0], 'tag tag-dim tag-lib');
+  const connectionTag = exhibit.tag(root, heatpump ? '原冷冻水供回水' : '原冷媒气液管', [width / 2 + .44, 1.35 + mountingRise, -depth / 2 - .38], 'tag tag-dim tag-lib');
   const additions = group(root, [0, 0, 0], 'pre-cooling-retrofit');
   const front = depth / 2 + .4, padHeight = height - .34, padCenter = .55 + padHeight / 2;
-  const support = group(additions, [0, 0, front], 'retrofit-supports');
+  const support = group(additions, [0, mountingRise, front], 'retrofit-supports');
   for (const side of [-1, 1]) {
     box(support, [.22, .07, .38], [side * (width / 2 - .04), .17, -.08], COLOR.steel);
     box(support, [.07, height + .05, .07], [side * (width / 2 - .04), height / 2 + .2, 0], COLOR.steel);
@@ -72,7 +77,7 @@ function unit(exhibit, parent, kind, index, ready) {
     }
   }
   box(support, [width, .08, .15], [0, .43, 0], COLOR.steel);
-  const pad = group(additions, [0, 0, front], 'wet-pad-assembly');
+  const pad = group(additions, [0, mountingRise, front], 'wet-pad-assembly');
   const padMaterial = surface('#81715a', 0, .93);
   box(pad, [width - .12, padHeight, .09], [0, padCenter, -.015], padMaterial, .006);
   const ribMaterial = surface('#ad9472', 0, .88);
@@ -112,8 +117,13 @@ function unit(exhibit, parent, kind, index, ready) {
     return instrumentation.userData.ready;
   });
   ready.push(connectPump);
-  const feed = pipe(additions, [[width / 2 - .04, .64, 1.14], [width / 2 + .62, .64, 1.14], [width / 2 + .62, height + .29, 1.14], [width / 2 + .62, height + .29, front + .12], [width / 2 - .08, height + .29, front + .12]], .027, COLOR.supply, 'water-feed');
-  const recovery = pipe(additions, [[width / 2 - .02, .43, front], [width / 2 + .62, .43, front], [width / 2 + .62, .26, front], [width / 2 + .62, .26, .55]], .035, COLOR.recovery, 'water-recovery');
+  const feed = pipe(additions, [[width / 2 - .04, .64, 1.14], [width / 2 + .62, .64, 1.14], [width / 2 + .62, height + .29 + mountingRise, 1.14], [width / 2 + .62, height + .29 + mountingRise, front + .12], [width / 2 - .08, height + .29 + mountingRise, front + .12]], .027, COLOR.supply, 'water-feed');
+  // Return on the left side of the tank, clear of the feed riser and pump.
+  // The inlet remains above normal water level and below the tank lid.
+  const recoveryPoints = [[width / 2 - .02, .43 + mountingRise, front], [width / 2 + .18, .91, front], [width / 2 + .18, .84, .27], [width / 2 + .30, .74, .27]];
+  const recovery = pipe(additions, recoveryPoints, .035, COLOR.recovery, 'water-recovery');
+  cylinder(tank, [-.38, .62, 0], [-.30, .62, 0], .048, COLOR.steel, 12);
+  const recoveryFlow = flow(additions, recoveryPoints, '#dfc8ff', 5);
   const safety = group(additions, [0, 0, 0], 'filter-valve-and-sensors');
   const branchValve = valve(safety, [width / 2 + .62, 1.08, 1.14], ready);
   const filter = detailPart(safety, 'YStrainer', { position: [width / 2 + .18, .64, 1.14], scale: .65 });
@@ -129,7 +139,7 @@ function unit(exhibit, parent, kind, index, ready) {
   floatBall.castShadow = true;
   floatArm.add(floatBall);
   const levelTag = exhibit.tag(levelSensor, '浮球液位 · 通用结构', [0, .22, .13], 'tag tag-dim tag-lib');
-  const weather = group(safety, [width / 2 + .26, height + .62, front + .12], 'outdoor-temperature-humidity-mount');
+  const weather = group(safety, [width / 2 + .26, height + .62 + mountingRise, front + .12], 'outdoor-temperature-humidity-mount');
   product(weather, '室外温湿度传感器', [0, 0, .045], [.34, .43, .21], ready);
   box(weather, [.4, .02, .27], [0, .27, .04], '#e8eeeb', .004);
   box(weather, [.035, .24, .05], [0, -.29, -.024], COLOR.steel, .003);
@@ -139,15 +149,15 @@ function unit(exhibit, parent, kind, index, ready) {
   const junction = [width / 2 + .85, .51, .5];
   box(safety, [.17, .21, .095], junction, '#a7b4b3', .012);
   fasteners(safety, [-1, 1].flatMap(horizontal => [-1, 1].map(vertical => [junction[0] + horizontal * .062, junction[1] + vertical * .077, junction[2] + .054])), 'z', .006);
-  pipe(fieldCables, [[width / 2 + .35, height + .385, front + .135], [width / 2 + .35, height + .34, front + .135], [width / 2 + .02, height + .34, front + .135], [width / 2 + .02, .7, front + .135], [junction[0], .7, front + .135], [junction[0], .7, junction[2]], [junction[0], .615, junction[2]]], .009, '#4d6062');
+  pipe(fieldCables, [[width / 2 + .35, height + .385 + mountingRise, front + .135], [width / 2 + .35, height + .34 + mountingRise, front + .135], [width / 2 + .02, height + .34 + mountingRise, front + .135], [width / 2 + .02, .7, front + .135], [junction[0], .7, front + .135], [junction[0], .7, junction[2]], [junction[0], .615, junction[2]]], .009, '#4d6062');
   pipe(fieldCables, [[width / 2 + 1.05, .55, .27], [width / 2 + 1.05, .51, .27], [width / 2 + 1.05, .51, .48], [junction[0] + .08, .51, .48]], .007, '#4d6062');
   pipe(fieldCables, [[width / 2 + .62, 1.141, 1.285], [width / 2 + .88, 1.141, 1.285], [width / 2 + .88, .62, 1.285], [junction[0], .62, junction[2]]], .008, '#4d6062');
-  const intake = flow(root, [[-.3, height * .54, front + 1.35], [-.3, height * .54, front + .16]], COLOR.hot, 7);
-  const cooled = flow(root, [[-.3, height * .54, front + .13], [-.3, height * .54, depth / 2 - .1]], COLOR.cool, 5);
-  const discharge = flow(root, [[width * .23, height + .66, 0], [width * .23, height + 1.5, 0]], COLOR.hot, 5);
-  const waterFlow = flow(additions, [[width / 2 + .62, .66, 1.14], [width / 2 + .62, height + .29, 1.14], [width / 2 + .62, height + .29, front + .12], [0, height + .29, front + .12]], '#a6f3fa', 9);
-  const waterTag = exhibit.tag(root, '蓝：预冷供水 · 紫：湿帘回水', [width / 2 + .57, .12, front + .48], 'tag tag-dim tag-lib');
-  return { root, original, name, connectionTag, width, height, depth, front, padHeight, padCenter, additions, support, pad, padMaterial, ribMaterial, surfaceWater, droplets, station, tank, tankBody, tankLid, pump, levelWater, levelSensor, floatArm, levelTag, filter, safety, branchValve, feed, recovery, weather, fieldCables, intake, cooled, discharge, waterFlow, waterTag, rotors };
+  const intake = flow(root, [[-.3, height * .54 + mountingRise, front + 1.35], [-.3, height * .54 + mountingRise, front + .16]], COLOR.hot, 7);
+  const cooled = flow(root, [[-.3, height * .54 + mountingRise, front + .13], [-.3, height * .54 + mountingRise, depth / 2 - .1]], COLOR.cool, 5);
+  const discharge = flow(root, [[width * .23, height + .66 + mountingRise, 0], [width * .23, height + 1.5 + mountingRise, 0]], COLOR.hot, 5);
+  const waterFlow = flow(additions, [[width / 2 + .62, .66, 1.14], [width / 2 + .62, height + .29 + mountingRise, 1.14], [width / 2 + .62, height + .29 + mountingRise, front + .12], [0, height + .29 + mountingRise, front + .12]], '#a6f3fa', 9);
+  const waterTag = exhibit.tag(root, '蓝：泵供水 · 紫：下坡重力回水', [width / 2 + .57, .12, front + .48], 'tag tag-dim tag-lib');
+  return { root, original, name, connectionTag, width, height, depth, mountingRise, front, padHeight, padCenter, additions, support, pad, padMaterial, ribMaterial, surfaceWater, droplets, station, tank, tankBody, tankLid, pump, levelWater, levelSensor, floatArm, levelTag, filter, safety, branchValve, feed, recovery, recoveryFlow, weather, fieldCables, intake, cooled, discharge, waterFlow, waterTag, rotors };
 }
 
 function interfaceModule(parent, position, dimensions, name) {
@@ -297,11 +307,11 @@ export function buildEvaporativeLibrary(exhibit, library) {
       box(newSpot, [1.25, .014, .025], [0, 0, side * .37], '#7ba0ae', 0);
       box(newSpot, [.025, .014, .75], [side * .625, 0, 0], '#7ba0ae', 0);
     }
-    const weatherTag = exhibit.tag(sceneRoot, '38 ℃ · 35% RH', [-.5, units[0].height + 1.3, 1.5], 'tag tag-main tag-lib');
+    const weatherTag = exhibit.tag(sceneRoot, '38 ℃ · 35% RH', [-.5, units[0].height + 1.3 + units[0].mountingRise, 1.5], 'tag tag-main tag-lib');
     const powerTag = exhibit.tag(sceneRoot, '估算：总计 100.0 kW', [0, .15, 2.55], 'tag tag-main tag-lib');
-    const statusTag = exhibit.tag(sceneRoot, '高温空气直接进入冷凝器', [0, units[0].height + 1.66, .15], 'tag tag-main tag-lib');
-    const inletTag = exhibit.tag(sceneRoot, '进风', [-.5, 1, units[0].front + .82], 'tag tag-dim tag-lib');
-    const outletTag = exhibit.tag(sceneRoot, '顶部热风排出', [units[0].width * .23, units[0].height + 1.5, 0], 'tag tag-dim tag-lib');
+    const statusTag = exhibit.tag(sceneRoot, '高温空气直接进入冷凝器', [0, units[0].height + 1.66 + units[0].mountingRise, .15], 'tag tag-main tag-lib');
+    const inletTag = exhibit.tag(sceneRoot, '进风', [-.5, 1 + units[0].mountingRise, units[0].front + .82], 'tag tag-dim tag-lib');
+    const outletTag = exhibit.tag(sceneRoot, '顶部热风排出', [units[0].width * .23, units[0].height + 1.5 + units[0].mountingRise, 0], 'tag tag-dim tag-lib');
     const signalParent = group(sceneRoot, [0, 0, 0], 'ordered-control-signals');
     const signals = { old: [], new: [] };
     for (const [key, control] of [['old', oldCabinet], ['new', newCabinet]]) {
@@ -321,7 +331,7 @@ export function buildEvaporativeLibrary(exhibit, library) {
   let current = sets[0], state = { stage: 1, way: 'old', qty: { outdoors: 2 } };
   const chosenCabinet = () => state.way === 'new' ? current.newCabinet : current.oldCabinet;
   const cameraBox = (objects, direction = [.65, .48, 1], padding = 1.12) => ({ box: bounds(...objects), dir: direction, pad: padding });
-  const firstBox = () => new THREE.Box3(new THREE.Vector3(-1.8, .05, -1.5), new THREE.Vector3(current.units[0].width / 2 + 1.3, current.units[0].height + 1.9, current.units[0].front + 1.2));
+  const firstBox = () => new THREE.Box3(new THREE.Vector3(-1.8, .05, -1.5), new THREE.Vector3(current.units[0].width / 2 + 1.3, current.units[0].height + 1.9 + current.units[0].mountingRise, current.units[0].front + 1.2));
   const views = {
     overview: () => cameraBox([...current.units.filter((_, index) => index < (state.qty.outdoors ?? 2)).map(entry => entry.root), current.oldCabinet.root, ...current.cabinetCopies.copies.filter(copy => copy.holder.visible).map(copy => copy.holder)], [.7, .48, 1.15], 1.16),
     first: () => ({ box: firstBox(), dir: [.6, .35, 1], pad: 1.03 }),
@@ -398,6 +408,7 @@ export function buildEvaporativeLibrary(exhibit, library) {
       equipment.cooled.update(seconds, showAir && active);
       equipment.discharge.update(seconds, showAir);
       equipment.waterFlow.update(seconds, active && showAir, .43);
+      equipment.recoveryFlow.update(seconds, active && showAir, .22);
       equipment.rotors.forEach(rotor => { rotor.rotation.y = seconds * 5.2; });
     });
     const selected = chosenCabinet();
