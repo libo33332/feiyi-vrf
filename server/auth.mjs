@@ -87,12 +87,18 @@ function seedPrices() {
 }
 // showPrices：价格总开关（2026-11-12 用户：后台加一个开关，控制所有账号显示不显示价格）。关着时谁都拿不到价格（管理员也是），
 //   网页上配置清单、产品库、产品详情页都不显示价格，后台也不放「价格」页。默认关：模拟价不准，老数据没有这一项时也按关补上，升级不会突然冒出价格
-// dtRole：钉钉扫码第一次登录自动建的账号用哪个角色（11-19 用户「默认客户角色权限，没有管理员权限」；空着 = 用名字叫「客户」的角色）
+// dtRole：钉钉扫码第一次登录自动建的账号用哪个角色。空着 = 自带的「公司同事（钉钉）」（staff）。
+//   11-19 先按用户「默认客户角色权限」用「客户」，同一天用户用钉钉登进来只看得到方案库，说「按照最优方案来做一个默认的配置」，改成 staff
 const DEFAULT_SETTINGS = { requireLogin: true, shareDays: 30, sessionDays: 7, showPrices: false, dtRole: null };
 const BUILTIN_ROLES = [
   { id: "admin", name: "管理员", admin: true, builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100 },
   { id: "default", name: "默认（原价）", builtin: true, pages: [...PAGES], showPrice: true, canShare: true, pct: 100, notes: true },
+  // 钉钉扫码进来的人默认用这个（11-19）：钉钉只放公司钉钉组织里的人进来（官方：企业内部应用「仅限本组织内用户使用」，接口还核对组织编号），
+  // 所以按内部账号给——四个页面都能看、能看内部资料（11-16 用户定内部资料「只给内部账号看」）、能发分享链接；
+  // 价格最敏感，默认不看（要看就在后台给这个角色打开）；永远不是管理员。自带角色：后台能改权限，不能删
+  { id: "staff", name: "公司同事（钉钉）", builtin: true, pages: [...PAGES], showPrice: false, canShare: true, pct: 100, notes: true },
 ];
+let DT_MOVED = null; // 启动时从「客户」挪到 staff 的钉钉账号（shape 里记下，服务起来后再写操作记录）
 // 内部资料的各项（键 → 表头原文）和每项字数上限：在 note-fields.mjs（tools/notes-import.mjs 也用）。网页上的字段名从接口拿，网页文件里不放
 export { NOTE_FIELDS };
 // 记录 = 《方案库整理》表的一行（2026-11-18 用户：导出要和他给的参考表「一模一样」，导入也按这个表）：
@@ -165,6 +171,13 @@ function shape(d) {
   d.settings.requireLogin = true; // 11-19 起整站一律要登录：以前在后台关掉过的，启动时改回开
   d.roles = Array.isArray(d.roles) ? d.roles : [];
   for (const r of BUILTIN_ROLES) if (!d.roles.some((x) => x.id === r.id)) d.roles.push({ ...r, pages: [...r.pages] });
+  // 11-19 钉钉默认角色从「客户」改成 staff：之前自动建、还在「客户」上、管理员也没在设置里指定过角色的钉钉账号挪过去（只做一次，dtStaffV 记着）
+  if (!d.dtStaffV) {
+    const kehu = d.roles.find((r) => r.name === "客户" && !r.admin);
+    DT_MOVED = [];
+    if (kehu && !d.settings.dtRole) for (const u of d.users) if (u.dt && u.roleId === kehu.id) ((u.roleId = "staff"), DT_MOVED.push(u.username));
+    d.dtStaffV = 1;
+  }
   d.prices = d.prices && typeof d.prices === "object" ? d.prices : {};
   d.shares = Array.isArray(d.shares) ? d.shares : [];
   d.sessions = Array.isArray(d.sessions) ? d.sessions : [];
@@ -479,10 +492,10 @@ setInterval(() => {
 //   登录页「钉钉扫码登录」→ GET api/auth/dingtalk：发一个一次性随机码（state，10 分钟，同时写进一个短 cookie）→ 302 到钉钉授权页
 //   → 用户手机钉钉扫码、点同意 → 钉钉带 authCode 和 state 跳回 GET api/auth/dingtalk/callback
 //   → 核对 state 和 cookie 对得上（防别人把自己的钉钉登录塞给你）→ 拿 authCode + 应用密钥向钉钉换用户 token → 再拿「这个人是谁」（unionId、昵称）
-//   → 库里找绑这个 unionId 的账号；没有就新建一个（账号名 dt-xxxxxxxxxx，没有密码，角色 = 设置里的 dtRole，默认「客户」）→ 发登录 cookie，回到原来那页。
+//   → 库里找绑这个 unionId 的账号；没有就新建一个（账号名 dt-xxxxxxxxxx，没有密码，角色 = 设置里的 dtRole，默认自带的「公司同事（钉钉）」）→ 发登录 cookie，回到原来那页。
 // 规矩：
 //   - 钉钉登录永远不给管理员：建账号只用非管理员角色；账号的角色被改成管理员（后台不让改）也不放行，管理员只能用账号密码登录；
-//   - 停用的账号进不来（和密码登录一样）；删掉的账号下次扫码会重新建一个「客户」账号，要拦住某人请「停用」不要删；
+//   - 停用的账号进不来（和密码登录一样）；删掉的账号下次扫码会按默认角色重新建一个，要拦住某人请「停用」不要删；
 //   - 只存 unionId 和昵称，不存手机号、不存钉钉 token；钉钉密码我们根本拿不到；
 //   - 只给公司同事用（11-19 用户「现在就做只有公司同事扫码登陆就行」）：钉钉应用建成「企业内部应用」，官方原文「内部应用不支持跨组织授权登录，
 //     仅限本组织内用户使用」，组织外的人钉钉那边就拦了。我们这边再加一层（官方常见问题：「检查返回的corpId字段是否与当前应用的所属企业一致」）：
@@ -522,11 +535,11 @@ function cookieNamed(req, name) {
   }
   return "";
 }
-// 钉钉扫码建的账号用哪个角色：设置里定的；没定就找叫「客户」的；管理员角色一律不用
+// 钉钉扫码建的账号用哪个角色：设置里定的；没定就用自带的「公司同事（钉钉）」；管理员角色一律不用
 function dtRole() {
   const ok = (r) => r && !r.admin;
   const r = db.roles.find((x) => x.id === db.settings.dtRole);
-  return ok(r) ? r : db.roles.find((x) => x.name === "客户" && !x.admin) || null;
+  return ok(r) ? r : db.roles.find((x) => x.id === "staff" && !x.admin) || null;
 }
 async function dtCall(path, init) {
   const r = await fetch(DT.api + path, { ...init, signal: AbortSignal.timeout(8000) });
@@ -1092,6 +1105,13 @@ function seedUsers() {
   }
 }
 seedUsers(); // 放在自动建 admin 后面：空库照旧先有 admin
+if (DT_MOVED) {
+  save(); // 记下 dtStaffV，以后不再挪
+  if (DT_MOVED.length) {
+    audit({ headers: {}, socket: {} }, null, "改账号", { target: DT_MOVED.join("、"), role: "公司同事（钉钉）", why: "钉钉默认角色从「客户」改成「公司同事（钉钉）」，自动挪过去" });
+    console.log(`[bbx-api] 钉钉账号 ${DT_MOVED.join("、")} 从「客户」挪到「公司同事（钉钉）」`);
+  }
+}
 server.listen(PORT, HOST, () => {
   console.log(`[bbx-api] 在 http://${HOST}:${PORT} 运行（数据 ${DATA}，网址 ${ORIGINS[0]}，${SECURE ? "线上" : "本机"}模式）`);
   console.log(DT.on ? `[bbx-api] 钉钉扫码登录：开（回调 ${DT.redirect}；${DT.corp ? "只认配好的组织" : "没配 DINGTALK_CORP_ID，只靠钉钉按组织拦"}）` : "[bbx-api] 钉钉扫码登录：关（没配 DINGTALK_CLIENT_ID / DINGTALK_CLIENT_SECRET）");
