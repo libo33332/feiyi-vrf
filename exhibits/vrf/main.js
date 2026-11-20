@@ -1984,7 +1984,7 @@ function frame(dt) {
     if (cb.lock) {} else if (dist > 8) { cb.open = false; cb.hold = false; }
     else if (dist < 4 && front && !cb.open && !cb.hold) cb.open = true;
     cb.ang += ((cb.open ? 1 : 0) - cb.ang) * (1 - Math.exp(-dt / 0.25));
-    cb.door.rotation.y = -cb.ang * 1.95; // 约 112°，柜门向左推开
+    cb.door.rotation.y = (cb.doorSign ?? -1) * cb.ang * 1.95; // 约 112°；方案库的飞奕配电柜反过来开（doorSign = +1，铰链在右边，11-19 用户）
   }
   // 栏杆：镜头离平台中心 7 m 以内隐藏，离开后再显示
   for (const r of RAILS) {
@@ -3623,7 +3623,7 @@ function cabClone() {
   if (!CAB_T) {
     const g = ROOF_CAB.g.clone(true);
     for (const m of [ROOF_BUS.wire.m, ROOF_BUS.ring]) { const i = ROOF_CAB.g.children.indexOf(m); if (i >= 0) g.children[i].visible = false; } // 外机引来的那根总线不跟着复制
-    g.children[ROOF_CAB.g.children.indexOf(ROOF_CAB.door)].rotation.y = -1.95; // 门开着
+    g.children[ROOF_CAB.g.children.indexOf(ROOF_CAB.door)].rotation.y = (ROOF_CAB.doorSign ?? -1) * 1.95; // 门开着（和原柜同一个方向）
     CAB_T = stripTags(g);
   }
   return CAB_T.clone(true);
@@ -4134,6 +4134,13 @@ $("[data-kit]").addEventListener("click", (e) => {
 // 点底部讲解条的「▶ 播放」：① 播预警动画的「原本状态」（升温 + 外机发热），③ 播「推荐产品」（引线 + 装 A03FG 接线），播完停在那里
 // 集中控制 ① 原本状态（11-17 用户：删掉原来的升温动画）：屋面原来没有配电柜 → 在配电室里装一台配电柜 → 装好后接着放「推荐产品」
 const CAB_BASE = ROOF_CAB.g.position.clone();
+// 11-19 用户：飞奕配电柜柜门开反了——铰链挪到右边，门往另一边（原来 -112° 改成 +112°）向外打开；只在方案库里
+if (LIB_N && ROOF_CAB.door) {
+  const d = ROOF_CAB.door;
+  d.position.x += CW;
+  for (const c of d.children) c.position.x -= CW;
+  ROOF_CAB.doorSign = 1;
+}
 const CAB_OUT = CAB_BASE.clone(); // 室外取电：外机旁边原来那个位置
 // 11-19 用户：飞奕配电柜按真实尺寸（≤ 12 套 500×600×200，12 套起 600×800×200，宽 × 高 × 深 mm），外机 2 m 高，比例对上；
 //   mount：wall 壁挂（室外贴结构墙 / 配电间室内贴墙，没有支腿，柜底离地 1.0 m）/ stand 室外支架落地（支腿落在屋面上）
