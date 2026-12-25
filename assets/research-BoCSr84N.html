@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>冷却塔协同控制 · 依据与设备清单</title>
+<style>
+:root{font:16px/1.85 "Microsoft YaHei",sans-serif;color:#233e3d;background:#f3f6f3}*{box-sizing:border-box}body{max-width:1100px;margin:auto;padding:50px 36px 80px}h1{font-size:36px;line-height:1.35;max-width:850px;margin:14px 0}h2{font-size:24px;margin-top:46px;border-top:1px solid #cbdcd4;padding-top:24px}h3{font-size:18px;margin-bottom:8px}p{margin:12px 0}.eyebrow{color:#608377;letter-spacing:.16em;font-size:12px}.lead{font-size:19px;color:#42685e;max-width:880px}.note{background:#e2eee7;border-left:4px solid #478675;padding:16px 20px;border-radius:4px}.flow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:24px 0}.flow b{border:1px solid #bfd4c8;background:#fff;border-radius:9px;padding:12px 17px;font-size:14px}.flow span{color:#6d9182}table{width:100%;border-collapse:collapse;background:#fff;margin:20px 0;font-size:14px}th,td{padding:13px 15px;text-align:left;vertical-align:top;border-bottom:1px solid #dfe8e1}th{background:#e1eae3}a{color:#1e7665;text-underline-offset:4px}.small{font-size:13px;color:#5d7b70}li{margin:8px 0}.cards{display:grid;grid-template-columns:1fr 1fr;gap:18px}.card{padding:22px;background:#fff;border:1px solid #d6e1d8;border-radius:14px}.card h3{margin-top:0}@media(max-width:700px){body{padding:26px 18px}h1{font-size:29px}.cards{grid-template-columns:1fr}table{display:block;overflow-x:auto}th,td{min-width:120px}}
+</style>
+<body>
+<div class="eyebrow">FEIYI · 场景 05 / 研究与展示深化 · 2026-11-03</div>
+<h1>从房间需求出发，协调主机、水泵与冷却塔</h1>
+<p class="lead">沿用现有三台横流塔、一台水冷主机和两层风机盘管建筑草稿。回答“双侧进水、按需投塔、柜门按钮、协同节能和飞奕设备”五个问题。</p>
+<p class="note">结论：会根据湿球温度、排热负荷、实测水温及可用设备调整塔数和风机频率；但“开得越少越省电”并不成立。多塔低速可能更优，前提是满足每台塔的布水流量及全系统运行约束。</p>
+
+<h2>01 / 阀后两路，分别进入两侧布水槽</h2>
+<div class="flow"><b>主机冷凝器回塔水</b><span>→</span><b>每塔电动隔断阀</b><span>→</span><b>阀后三通</b><span>→</span><b>左、右布水槽</b><span>→</span><b>两侧填料 / 集水盘</b></div>
+<p>本次把单侧进水改为阀后对称分支，绕开风筒，接到横流塔左右两侧顶部布水槽。目的在于均匀布水、充分利用已有填料的有效润湿面积；增加外部管路本身不会扩大厂家额定填料面积或保证塔能力翻倍。实际入口位置、支管管径、平衡装置、支承和检修空间须以所选塔型接管图为准。</p>
+<p>横流、逆流及闭式塔的内部结构不同，本布置对应当前双侧布水横流塔草稿，不作为所有冷却塔的统一接口。</p>
+
+<h2>02 / 环境与负荷怎样决定投入数量</h2>
+<table><thead><tr><th>输入与边界</th><th>控制动作</th><th>展示重点</th></tr></thead><tbody>
+<tr><td>室外干球、相对湿度、现场气压条件</td><td>估算湿球，结合塔特性和主机冷凝器允许条件重设出塔水温</td><td>天气变凉不直接等于关塔；以实测水温反馈校正</td></tr>
+<tr><td>冷量 + 主机输入功率形成排热需求</td><td>比较可用塔的数量、频率与水量组合</td><td>主机减载后，排热端随需求调整</td></tr>
+<tr><td>各塔最小/最大流量、喷淋/布水水头</td><td>流量不足不能任意摊给所有塔；部分塔隔离时也不能使剩余塔超流量</td><td>“通水塔数”与“运行风机数”分别显示</td></tr>
+<tr><td>出塔水温持续偏差、轮换时长、故障状态</td><td>带回差、确认延时及最小启停时间的加减塔；均衡累计运行时间</td><td>先开水阀、确认阀位/水流，再启动新增塔风机</td></tr>
+</tbody></table>
+<p>SPX 的 3000 ton、4 cell 说明示例：75% 流量可分配到四格、四台风机各以 75% 转速运行，对比三台全速，厂家举例风机轴功率可少约 44%。50% 工况示例的差异更大。其前提均为良好布水；这些是厂家条件示例，不能代入当前项目当作节能承诺。<a href="https://spxcooling.com/variable-flow-over-cooling-towers/">[S1]</a></p>
+<p class="small">同一风机、相近效率与相似工况下，可用 P ∝ n³ 解释降速价值。本版输入电功率另外计入假设的电机效率、变频器效率和待机耗电。三塔状态卡同时显示频率环、功率条与颜色，不宣称实测功率或全系统节能百分比。</p>
+
+<h2>03 / 现场柜有没有每台塔的启停按钮</h2>
+<p><strong>有这种真实的厂家配置。</strong>Marley Basic Control System 手册第 14—16 页明确包含 Hand–Off–Auto 选择开关，第 15 页的单速手动步骤有 Start 启动按钮，并通过 Off 停风机；双速配置还具有 High–Low 选择。第 33 页等零件表列出 H-O-A Selector Switch。<a href="https://spxcooling.com/wp-content/uploads/M92-1320E.pdf">[S2]</a></p>
+<p>因此本方案为 CT-01、CT-02、CT-03 各设置“手动 / 停止 / 自动”、启动、停止、运行/故障指示。按钮进入控制回路，由接触器或变频器驱动电机，不用小型控制器直接带风机动力电。就地停止风机与水路检修隔离分别表达。手动同样不能旁路低液位、故障或其他已设计的安全联锁。</p>
+<p class="note">当前已核实的是厂家可选控制配置。未拿到本项目现场柜门竣工图或清晰照片，不能认定现有现场柜一定具有完全相同的按钮；本次三列柜门操作区属于深化建议。已有外滩源柜内布局参考，也不能单独证明柜门配置。</p>
+
+<h2>04 / 末端—主机—泵—塔的节能闭环</h2>
+<div class="flow"><b>F18G · 房间需求</b><span>→</span><b>FQ11 · 本地策略</b><span>→</span><b>W01G · 主机负荷 / 温度</b><span>→</span><b>泵压差调节</b><span>→</span><b>FQ24 · 塔数 / 频率</b></div>
+<div class="cards">
+<div class="card"><h3>需求减少</h3><p>无人或温度满足的区域关闭水阀，风机按需求停机或降速；汇总其他区域的有效需求，避免一关末端就停整个系统。</p></div>
+<div class="card"><h3>输配与主机响应</h3><p>冷冻泵按最不利末端压差/阀位需求调速，保留主机最低流量。冷冻水设定可在舒适、除湿和主机允许范围内重设；高湿度时优先满足除湿。</p></div>
+<div class="card"><h3>冷凝侧协同</h3><p>对比主机功率下降与塔风机功率增加的得失，选择出塔水温和塔群组合。冷却泵变流量必须确认主机冷凝器及塔的水量范围。</p></div>
+<div class="card"><h3>测量与验证</h3><p>采集冷冻水流量、供回水温度与主机/泵/塔/末端分项电量。在同等气象、冷量和舒适条件下核算 kWh、kW/冷吨或系统 COP；先做基线再评价。</p></div>
+</div>
+<p>特灵公开的杭州商业项目案例从人工运行改为自动冷站，内容包含排程、顺序启停、水泵变频和 Cooling Tower Optimization；厂家报告整体冷站效率较改造前提高 20%。该案例未公开业主名称、完整原始测量数据和柜门按钮照片，且是综合改造结果，不能视为飞奕项目效果或单独冷却塔的贡献。<a href="https://www.trane.com/commercial/asia-pacific/china/en/about-us/case-studies/commercial/digital-solutions-drive--smarter--more-efficient-chiller--plant-.html">[S3]</a></p>
+
+<h2>05 / 飞奕设备与配套清单</h2>
+<p>依据仓库 <code>data/scenarios.json</code> 冷却塔三种方案及 <code>data/products.json</code> 产品定义。本次不改变公共产品资料。实际数量由电机回路、点数、通信方式、柜体热设计和工程选型决定。</p>
+<table><thead><tr><th>型号</th><th>本场景角色</th><th>配置界限</th></tr></thead><tbody>
+<tr><td>FQ24</td><td>核心：风机/变频器控制，本地远程切换，运行故障反馈</td><td>按实际电机回路和端口核定数量</td></tr>
+<tr><td>FQ31</td><td>核心：通信点表接入、协议转换</td><td>温度等模拟量通过匹配采集模块接入，不能把所有探头直接接通信端子</td></tr>
+<tr><td>FQ32</td><td>现有柜内扩展：Wi-Fi / BACnet 等</td><td>按接口需求选择，不与 FQ31 无条件重复配置</td></tr>
+<tr><td>FQ22 / FQ23</td><td>现有柜内扩展：液位、水流、阀位、运行、故障等 IO</td><td>按信号类型和点数选，不默认两者都必需</td></tr>
+<tr><td>FQ11 × 1</td><td>本版柜内已安装模型与接线：本地策略、云端同步、断网运行</td><td>策略需工程组态；云平台连接为演示，未接入真实云服务</td></tr>
+<tr><td>W01G</td><td>全系统扩展：水冷主机通信及允许参数下发</td><td>现场确认机型点表和原控制器写入许可</td></tr>
+<tr><td>F18G × 2</td><td>1F、2F 墙面面板，可操作开关和温度设定</td><td>按实际风机与阀门类型匹配；面板外壳沿用仓库模型，26 ℃ 房温为教学输入</td></tr>
+<tr><td>E90A + 配套电流采集/电表</td><td>建议增加分项能耗计量</td><td>E90A 单独只有电压信息，不能单独构成完整功率/电量测量</td></tr>
+</tbody></table>
+<p><strong>第三方配套：</strong>4G 室外温湿度计、进/出塔温度探头、液位开关、水流开关、变频器、电动阀与执行器、空气开关、24V 电源、接触器/继电器、电表、端子与 PE 排。建议再增加冷冻水热量计/流量计、供回水温度、最不利末端压差、风机电流/振动及循环水电导率。4G 气象点并非保护链路：本地水温、水流和液位保护应能脱离云端运行。</p>
+
+<h2>06 / 已做进展示与工程深化边界</h2>
+<p>本版主界面只保留三个讲解情景：房间需求减少、天气转凉、逐塔手动变频。原有水路投切和保护工况放入“查看详情”。1F/2F 的阀门改至支管前侧低位直管段，回水从后上方绕行，留出执行器空间。</p>
+<p>屋面柜采用防水外门与内操作门两层结构，外层有观察窗、密封条和遮雨帽。内门每台塔的旋钮、启动、停止均可直接点击；三台变频器实体屏幕与右侧状态卡读取同一频率反馈。外壳并未获得本项目防护等级认证，散热、密封、防凝露和电气保护仍须按选型资料深化。</p>
+<table><thead><tr><th>动画情景</th><th>可观察结果</th></tr></thead><tbody>
+<tr><td>阀后双侧布水</td><td>一只进水阀后分成左右支管，进入两侧布水槽，避开风筒</td></tr>
+<tr><td>环境变凉</td><td>湿球下降，三台风机连续降频；转速环、叶轮、输入功率条和颜色同步变化</td></tr>
+<tr><td>末端需求减少</td><td>2F 风盘关阀停风，1F 继续供冷；主机需求、冷冻泵频率下降，三塔保持通水并共同降频</td></tr>
+<tr><td>柜门逐塔操作</td><td>CT-01 手动 25 Hz → 45 Hz → 停止；旋钮及按钮直接控制三维模拟，手动停止后可再次启动</td></tr>
+</tbody></table>
+<p>这是离散状态与简化计算结合的交互演示，并非连接现场的 BMS 或经校准的热工仿真。塔热力关系、26 ℃ 温度下限、3.5 ℃ 逼近度、20 Hz 最低风机频率、冷冻泵频率和冷冻水温度重设均为说明性假设。每台风机采用 5.5 kW 额定轴功率、90% 电机效率、97% 驱动效率与 25 W 待机功耗；设计冷量 600 kW、主机 COP 4.8 用于说明排热需求。右侧能效为分配排热量 / 风机输入电功率，单位 kW/kW，不能当作冷站 COP 或实测节能率。水流箭头只表方向及相对变化。动画将确认延时、阀门行程压缩成秒级；工程必须补齐真实回差、最短启停间隔、故障备用切换、流量配平、液位平衡与水处理方案。</p>
+<p>自然冷却可作为后续独立扩展：只有配置适当板式换热器、旁通管路、水质隔离和防冻措施时，才可讨论满足条件下停压缩机的水侧自然冷却；当前场景不把开放冷却水直接送入风机盘管。</p>
+<h2>资料定位</h2>
+<ol class="small"><li>[S1] SPX Cooling Tech，Variable Flow Over Cooling Towers：75% / 50% 流量示例、有效润湿面积与布水条件。<a href="https://spxcooling.com/variable-flow-over-cooling-towers/">厂家原文</a></li><li>[S2] Marley Basic Control System，M92-1320E：第 14—16 页控制操作，第 33 页等 H-O-A 开关零件表。该手册的具体启停次数和温度要求属于对应产品，不通用照搬。<a href="https://spxcooling.com/wp-content/uploads/M92-1320E.pdf">厂家 PDF</a></li><li>[S3] Trane，Digital Solutions Drive Smarter, More Efficient Chiller Plant Performance in Hangzhou, China：Challenge / Solution / Result。<a href="https://www.trane.com/commercial/asia-pacific/china/en/about-us/case-studies/commercial/digital-solutions-drive--smarter--more-efficient-chiller--plant-.html">公开案例</a></li><li>[S4] Hvac-Digital-Twin/feiyi-baibaoxiang，本地项目产品矩阵与模型资料：用于型号和当前场景配置，不替代正式产品接线手册。</li></ol>
+</body></html>
