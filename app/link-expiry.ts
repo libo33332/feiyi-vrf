@@ -6,11 +6,28 @@
 // 本校验只挡普通访客；真正的时效控制需要后端鉴权配合。
 const EXPIRY_MS = 24 * 60 * 60 * 1000; // 有效期 24 小时（与下方“生成链接”一致）
 
+// 站内跳转（点“方案库”“下一个场景”）会丢掉网址里的 exp，所以带 exp 打开一次后记在本标签页里，
+// 之后没有 exp 的页面沿用这次的有效期；换新链接打开时以新链接为准。
+const KEY = "feiyi-share-exp";
+
 function readExpiry() {
+  let fromUrl: number | null = null;
   try {
     const raw = new URLSearchParams(location.search).get("exp");
     const n = Number(raw);
-    return raw && Number.isFinite(n) ? n : null;
+    fromUrl = raw && Number.isFinite(n) ? n : null;
+  } catch {
+    fromUrl = null;
+  }
+  if (fromUrl !== null) {
+    try {
+      sessionStorage.setItem(KEY, String(fromUrl));
+    } catch {}
+    return fromUrl;
+  }
+  try {
+    const saved = Number(sessionStorage.getItem(KEY));
+    return Number.isFinite(saved) && saved > 0 ? saved : null;
   } catch {
     return null;
   }
